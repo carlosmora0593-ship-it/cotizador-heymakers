@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./acceso.css?v=20261110-1015">
+<link rel="stylesheet" href="./acceso.css?v=20261128-1130">
 </head>
 <body>
 <header class="top">
@@ -91,6 +91,7 @@
           <button class="textButton" id="emailCodeResend" type="button" hidden>Volver a enviar</button>
           <button class="textButton" id="emailCodeChange" type="button" hidden>Usar otro correo</button>
           <button class="textButton" id="emailCodeBack" type="button">Entrar con contraseña</button>
+          <p class="codeHint" id="emailCodeInvite">¿Te dieron un <b>código de invitación</b> con letras, como HM-XXXXXX? Ese no va aquí. <button class="textButton" id="emailCodeToInvite" type="button">Úsalo para crear tu cuenta →</button></p>
         </form>
         <div class="authSwitch" id="authSwitch"><span>¿Primera vez aquí?</span><button class="textButton" type="button" data-mode="alta">Crea una cuenta <span aria-hidden="true">→</span></button></div>
       </section>
@@ -112,11 +113,14 @@
         <section class="license" id="licensePanel" hidden><h3>Licencias del negocio</h3><p id="licenseIntro">Cada licencia cubre un sistema.</p><label class="licenseCycleLabel" for="licenseCycle">Periodo de pago</label><select id="licenseCycle"><option value="mensual">Mensual</option><option value="anual">Anual · paga 10 meses</option></select><div class="licProducts" id="licenseProducts"></div><div class="licGrid" id="licenseCards"></div><div class="notice" id="paymentNotice" hidden></div></section>
         <a class="backLink" href="https://nuvoor.mx">Ver todos los productos de Nuvoor</a>
       </section>
+      <noscript><div class="sinJs" role="alert"><b>Activa JavaScript para entrar</b><span>Nuvoor necesita JavaScript. Actívalo en tu navegador y vuelve a cargar esta página.</span></div></noscript>
       <section class="loadingPane" id="loadingPanel" aria-label="Acceso a Nuvoor">
         <div class="spinner" id="accessSpinner" aria-hidden="true"></div>
         <span id="accessPreparing" role="status">Preparando tu espacio…</span>
         <strong id="accessRetryMessage" role="status" hidden></strong>
+        <small class="accessDetail" id="accessRetryDetail" hidden></small>
         <button class="btn secondaryBtn" id="accessRetry" type="button" hidden>Reintentar</button>
+        <button class="textButton" id="accessOtherAccount" type="button" hidden>Entrar con otra cuenta</button>
         <a class="backLink" id="accessRestaurant" href="./restaurante/" hidden>Abrir Restaurant</a>
       </section>
     </div>
@@ -152,38 +156,61 @@
 </div>
 
 <script>
+/* Si Acceso no termina de abrir, el aviso con «Reintentar» se ve por encima de la portada
+   y dice en qué paso se quedó y por qué (28 nov 2026). */
 (()=>{
   const $=id=>document.getElementById(id), params=new URLSearchParams(location.search);
-  const spinner=$("accessSpinner"), preparando=$("accessPreparing");
-  const mensaje=$("accessRetryMessage"), boton=$("accessRetry"), restaurant=$("accessRestaurant");
+  const card=$("accessCard"), spinner=$("accessSpinner"), preparando=$("accessPreparing");
+  const mensaje=$("accessRetryMessage"), detalle=$("accessRetryDetail"), boton=$("accessRetry");
+  const otra=$("accessOtherAccount"), restaurant=$("accessRestaurant");
   const android=params.get("app")==="android"||!!window.MakersPrinter;
   const producto=params.get("producto");
   if(android)restaurant.href="./restaurante/?app=android";
-  let timer;
-  function termina(){clearTimeout(timer);}
+  let timer, paso="abrir la página", ultimoError="";
+  const faltan=[];
+  addEventListener("error",e=>{
+    const t=e.target;
+    if(t&&t.tagName==="SCRIPT"){faltan.push(String(t.src||"").split("/").pop().split("?")[0]||"script");return;}
+    if(e.message)ultimoError=e.message+(e.filename?" ("+String(e.filename).split("/").pop().split("?")[0]+")":"");
+  },true);
+  addEventListener("unhandledrejection",e=>{const r=e.reason;ultimoError=String(r&&r.message||r||"");});
+  const llaves=()=>{try{return Object.keys(localStorage).filter(k=>/^sb-.+-auth-token$/.test(k));}catch(_){return [];}};
+  function termina(){clearTimeout(timer);if(card)delete card.dataset.fallo;}
   function fallo(texto){
-    termina();
+    clearTimeout(timer);
+    if(card)card.dataset.fallo="1";
     spinner.hidden=true;
     preparando.hidden=true;
     mensaje.textContent=texto||(navigator.onLine===false?"Sin internet. Revisa la conexión de la tablet.":"Nuvoor está tardando en abrir. Puedes reintentar.");
     mensaje.hidden=false;
+    const partes=["Paso: "+paso];
+    if(faltan.length)partes.push("no cargó "+[...new Set(faltan)].join(", "));
+    if(ultimoError)partes.push(ultimoError);
+    if(navigator.onLine===false)partes.push("sin internet");
+    detalle.textContent=partes.join(" · ").slice(0,260);
+    detalle.hidden=false;
     boton.hidden=false;
+    otra.hidden=!llaves().length;
     restaurant.hidden=!(producto==="restaurant"||(android&&!producto));
   }
   function inicia(){
     termina();
     spinner.hidden=false;
     preparando.hidden=false;
-    mensaje.hidden=boton.hidden=restaurant.hidden=true;
+    mensaje.hidden=detalle.hidden=boton.hidden=otra.hidden=restaurant.hidden=true;
     timer=setTimeout(fallo,8000);
   }
   boton.addEventListener("click",()=>location.reload());
-  window.NuvoorCargaAcceso={inicia,termina,fallo,demorada:()=>!mensaje.hidden};
+  otra.addEventListener("click",()=>{
+    try{llaves().forEach(k=>localStorage.removeItem(k));}catch(_){}
+    location.replace("./acceso.html"+location.search);
+  });
+  window.NuvoorCargaAcceso={inicia,termina,fallo,paso:t=>{paso=String(t||paso);},motivo:t=>{ultimoError=String(t||"").slice(0,160);},demorada:()=>!mensaje.hidden};
   inicia();
 })();
 </script>
 <script defer src="./config.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
-<script defer src="./acceso.js?v=20261127-2220"></script>
+<script defer src="./acceso.js?v=20261128-1130"></script>
 </body>
 </html>

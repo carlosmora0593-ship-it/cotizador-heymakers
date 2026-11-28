@@ -360,7 +360,7 @@ async function canjeManual(e){
   finally{b.disabled=false;}
 }
 async function entra(session){
-  sesion=session;show("#loadingPanel");$("#redeemPanel").hidden=true;
+  sesion=session;show("#loadingPanel");pasoAcceso("leer tus negocios");$("#redeemPanel").hidden=true;
   const pendiente=leeInvitacionPendiente(),coincide=pendiente?.email===correoSesion();
   const recibido=params.get("invitacion")||((coincide||!pendiente?.email)?pendiente?.codigo:"")||"";
   let errorCanje="";
@@ -438,7 +438,7 @@ async function usaCodigo(e,reenviar=false){
       if(error&&error.code!=="otp_disabled"&&error.code!=="signup_disabled")throw error;
       ultimoEnvioCodigo=Date.now();
       pasoCodigo(email);
-      mensajeCodigo("Si ese correo tiene acceso, recibirás un código. Si el mensaje incluye un enlace, también puedes usarlo.","good");
+      mensajeCodigo("Si ese correo ya tiene cuenta en Nuvoor, te llegará un código de 6 números (o un enlace). Si todavía no tienes cuenta, crea una con tu código de invitación.","good");
       $("#emailCode").focus();
     }
   }catch(error){
@@ -453,11 +453,21 @@ function conectaAccesoCodigo(){
     setMode("entrar");$("#email").focus();
   });
   $("#emailCodeChange").addEventListener("click",()=>{pasoCodigo();mensajeCodigo("");$("#codeEmail").focus();});
+  /* El código de invitación (letras) va en «Crea una cuenta», no en el código de 6 números del correo (28 nov 2026). */
+  const aInvitacion=$("#emailCodeToInvite");
+  if(aInvitacion)aInvitacion.addEventListener("click",()=>{
+    $("#email").value=$("#codeEmail").value;
+    pasoCodigo();mensajeCodigo("");$("#emailCodeForm").hidden=true;
+    setMode("alta");
+    const ic=$("#inviteCode");if(ic&&!$("#closedSignup").hidden)ic.focus();else $("#personName")?.focus();
+  });
   $("#emailCodeResend").addEventListener("click",e=>usaCodigo(e,true));
   $("#emailCodeForm").addEventListener("submit",usaCodigo);
 }
+const pasoAcceso=t=>{try{window.NuvoorCargaAcceso?.paso?.(t);}catch(_){}};
 async function init(){
   show("#loadingPanel");
+  pasoAcceso("cargar la conexión");
   if(!window.CONFIG||!window.supabase){
     fallaInicio("No se pudo cargar la conexión de Nuvoor. Revisa el internet y reintenta.");
     return;
@@ -483,6 +493,7 @@ async function init(){
   const estadoAltas=consultaConLimite(sb.rpc("altas_abiertas"),2500)
     .then(r=>{ALTAS_ABIERTAS=!r.error&&r.data===true;})
     .catch(()=>{});
+  pasoAcceso("revisar tu sesión");
   const {data,error}=await consultaConLimite(sb.auth.getSession(),6000);
   if(error){
     show("#authPanel");
@@ -500,5 +511,18 @@ async function init(){
   }else if(params.get("alta")==="1")setMode("alta");
   show("#authPanel");
 }
-init().catch(()=>fallaInicio("No se pudo revisar tu sesión. Revisa la conexión y reintenta."));
+/* Si la portada se queda puesta sin estar cargando ni abriendo un sistema, muestra el panel que toca (28 nov 2026). */
+(function vigilaPortada(){
+  const card=$("#accessCard");if(!card)return;let tapada=0;
+  setInterval(()=>{
+    const overlay=$("#launchOverlay"),lanzando=overlay&&!overlay.hidden,carga=$("#loadingPanel"),enCarga=carga&&!carga.hidden;
+    tapada=(!lanzando&&!enCarga&&card.dataset.formReady!=="true")?tapada+1:0;
+    if(tapada<4)return;
+    tapada=0;
+    const destino=!$("#accountPanel").hidden?"business":(accessMode==="business"?"login":accessMode||"login");
+    accessTransition++;panelCopy(destino);
+    card.dataset.screen=destino;card.dataset.phase="steady";card.dataset.formReady="true";card.classList.remove("is-entering");
+  },1000);
+})();
+init().catch(e=>{try{window.NuvoorCargaAcceso?.motivo?.(e&&e.message||e);}catch(_){}fallaInicio("No se pudo revisar tu sesión. Revisa la conexión y reintenta.");});
 })();
