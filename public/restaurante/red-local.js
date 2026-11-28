@@ -78,6 +78,7 @@
     estadoCapacidad.textContent=centralElegida?'Tablet central':'Compatible';
     estadoAjustes.textContent=capacidad?(centralElegida?'Esta tablet recibe los pedidos de las demás cuando se va el internet. También abres la red cuando quieras con el botón «Red» de arriba.':'Esta tablet puede crear una red para que las demás sigan enviando pedidos a cocina. El botón «Red» de arriba la abre o te une a ella cuando quieras.'):
       puente&&capacidad===null?'Revisando si esta tablet puede crear la red…':avisoAndroid;
+    pintaTelefonos();
     if(dialogo.open&&info&&central){
       q('red47Resumen').textContent=tablets+' tablet(s) · '+pedidos+' pedido(s) por la red';
       q('red47Vence').textContent='El código sirve hasta las '+hora(info.codigoVence)+' · La red sigue abierta hasta '+cuando(info.vence);
@@ -168,6 +169,33 @@
     const estado=pos.foto();
     if(estado)llama('publicaEstado',{estado});
   }
+  async function telefono(e){
+    if(!central||!idsValidos.test(e.solicitud||""))return;
+    let resultado={espera:true};
+    try{
+      if(e.tipo==="telefonoPin")resultado=await pos.pinTelefono(e.pin);
+      else{
+        resultado=await pos.recibe(e.pedido);
+        if(resultado.nuevo){pedidos++;publica();pinta();}
+      }
+    }catch(error){resultado={mensaje:error.message||"Revisa el pedido en la caja."};}
+    llama("telefonoRespuesta",{id:e.solicitud,resultado});
+  }
+  function pintaTelefonos(){
+    const datos=dialogo.open&&dialogo.dataset.vista==="abierta"&&info?.telefonos;
+    q("red47Telefonos").hidden=!datos;
+    for(const [id,llave] of [["red47WifiQR","wifi"],["red47ComandaQR","comanda"]]){
+      const img=q(id);
+      if(!datos?.[llave])img.removeAttribute("src");
+      else{
+        const src="data:image/png;base64,"+datos[llave];
+        if(img.getAttribute("src")!==src)img.src=src;
+      }
+    }
+    for(const [id,llave] of [["red47WifiNombre","red"],["red47WifiClave","clave"],["red47Direccion","direccion"]]){
+      q(id).textContent=datos?.[llave]||"";
+    }
+  }
   function evento(e){
     if(!e||e.cuenta&&e.cuenta!==cuenta())return;
     switch(e.tipo){
@@ -192,6 +220,7 @@
         break;
       case 'fallo': if(enviando===e.id)enviando='';break;
       case 'pedido': recibe(e.pedido);break;
+      case 'telefonoPin': case 'telefonoPedido': telefono(e);break;
       case 'estado': if(unida)pos.estado(e.estado);break;
       case 'cerrada':
         central=false;info=null;tablets=0;pedidos=0;
@@ -238,6 +267,14 @@
       <section data-red47="abierta" class="red47Datos"><figure><img alt="Código QR para conectar una tablet" id="red47QR"><figcaption>En la otra tablet: botón «Red» → «Unirme a la red» → escanear. La cámara del celular no lo lee.</figcaption></figure>
       <div><p>Código de un solo uso</p><strong id="red47Codigo"></strong><p id="red47Vence"></p><p id="red47Resumen"></p><p id="red47Tablets"></p></div>
       <div class="red47Botones"><button type="button" class="btn" id="red47Nuevo">Nuevo código</button><button type="button" class="btn primary" id="red47Sube">Cerrar la red y subir</button></div></section>
+      <section id="red47Telefonos" hidden>
+        <h3>Teléfonos</h3>
+        <div class="red47TelefonosQR">
+          <figure><figcaption>1. Conéctate a la red</figcaption><img alt="QR para conectarte al Wi-Fi" id="red47WifiQR"><small>Si pregunta, elige Mantener conexión.</small></figure>
+          <figure><figcaption>2. Abre la comanda</figcaption><img alt="QR para abrir la comanda" id="red47ComandaQR"><small>Un teléfono por código · vigente 10 minutos.</small></figure>
+        </div>
+        <dl><dt>Red</dt><dd id="red47WifiNombre"></dd><dt>Contraseña</dt><dd id="red47WifiClave"></dd><dt>Dirección</dt><dd id="red47Direccion"></dd></dl>
+      </section>
       <p id="red47Mensaje" role="status" hidden></p>`;
     document.body.append(dialogo);
     mensaje=q('red47Mensaje');
@@ -280,7 +317,7 @@
     q('red47Escanea').onclick=()=>llama('escanea');
     q('red47Nuevo').onclick=()=>llama('nuevoCodigo');
     q('red47Sube').onclick=()=>abre('cierre');
-    dialogo.addEventListener('close',()=>{q('red47Pin').value='';q('red47QR').removeAttribute('src');});
+    dialogo.addEventListener('close',()=>{q('red47Pin').value='';q('red47QR').removeAttribute('src');pintaTelefonos();});
     pinta();
   }
   function inicia(adaptador){

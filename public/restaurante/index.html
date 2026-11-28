@@ -1549,10 +1549,10 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 #modalMods .modIncomplete{font-size:11px;color:var(--ink-3);margin:8px 0 0}
 @media(max-width:450px){.configSaveBar{padding:13px}.configSaveBar>.btn{width:100%}#modalMods .modChips{gap:7px}#modalMods .modChip{padding:10px}}
 </style>
-<meta name="nuvoor-build" content="20261127-2345">
+<meta name="nuvoor-build" content="20261128-0930">
 <link rel="stylesheet" href="./tema-nuvoor.css?v=20261119-1428">
 <link rel="stylesheet" href="./limpio.css?v=20261121-1445">
-<link rel="stylesheet" href="./red-local.css?v=20261127-2345">
+<link rel="stylesheet" href="./red-local.css?v=20261128-0930">
 <link rel="stylesheet" href="./personal-fase1.css">
 <link rel="stylesheet" href="../caja-concilia.css">
 <link rel="stylesheet" href="../bloqueo.css?v=20261104-1712">
@@ -2686,7 +2686,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 <script src="./personal-panel.js?v=20261116-1726"></script>
 <script src="../bloqueo.js?v=20261104-1712"></script>
 <script src="../personal/semana.js?v=20261125-1552"></script>
-<script src="./red-local.js?v=20261127-2345"></script>
+<script src="./red-local.js?v=20261128-0930"></script>
 <script src="../personal/semana-ui.js?v=20261125-1552"></script><script src="../personal/actividades.js?v=20261125-1552"></script>
 <script>
 (async function(){
@@ -12047,12 +12047,12 @@ function red47Foto(){
     grupos:nubeClona(MENU.grupos||[]),
     plats:(MENU.plats||[]).map(p=>({
       id:p.id,catId:p.catId,nombre:p.nombre,icono:p.icono,precio:p.precio,unidadVenta:p.unidadVenta,
-      ivaModo:p.ivaModo,mods:p.mods,activo:p.activo,estacion:p.estacion
+      ivaModo:p.ivaModo,mods:p.mods,activo:p.activo,agotado:!!p.agotado,estacion:p.estacion
     }))
   };
   return {menu,mesas:nubeClona(MESAS),abiertas:COMANDAS.filter(c=>c.estado!=="cerrada"&&!c.cancelada&&c.mesaId!=="llevar"&&!c.appId).map(c=>({
     id:c.id,mesaId:c.mesaId,mesaNombre:c.mesaNombre,personas:c.personas,mesero:c.mesero,meseroId:c.meseroId,
-    folio:c.folio,abre:c.abre,fecha:c.fecha,ts:c.ts,estado:"abierta",lineas:[],pagos:[],propina:0
+    folio:c.folio,abre:c.abre,fecha:c.fecha,ts:c.ts,estado:"abierta",lineas:[],pagos:[],propina:0,total:totalLineas(c)
   }))};
 }
 function red47CajaCentral(){
@@ -12075,10 +12075,25 @@ async function red47Autoriza(pin){
     return "";
   }finally{red47Validando=false;}
 }
+let red47PinMovilOcupado=false;
+async function red47PinTelefono(pin){
+  if(!red47CajaCentral()||red47PinMovilOcupado)return {espera:true};
+  if(!/^\d{4,12}$/.test(pin))return {autorizado:false};
+  red47PinMovilOcupado=true;
+  try{
+    const validos=[];
+    for(const persona of EQUIPO.filter(u=>u.activo!==false&&tieneClave(u))){
+      if(await validaClavePerfil(persona,pin))validos.push(persona);
+    }
+    const u=validos.length===1&&validos[0];
+    return u&&["mesero","gerente"].includes(u.rol)
+      ?{autorizado:true,persona:u.id,nombre:u.nombre}:{autorizado:false};
+  }finally{red47PinMovilOcupado=false;}
+}
 function red47Linea(entrada,pedido,envioTotal){
   const plat=(MENU.plats||[]).find(p=>p.id===entrada?.platId&&p.activo!==false);
   const porPeso=plat&&vendePorKilo(plat),cant=Number(entrada?.cant);
-  if(!plat||!red47Id.test(entrada.id||"")||!Number.isFinite(cant)||cant<=0||cant>999||
+  if(!plat||(pedido.canal==="telefono"&&plat.agotado)||!red47Id.test(entrada.id||"")||!Number.isFinite(cant)||cant<=0||cant>999||
      (porPeso?pesoEnKilos(Math.round(cant*1000))!==cant:!Number.isInteger(cant))||!Array.isArray(entrada.mods)||entrada.mods.length>30)
     throw Error("Hay un platillo pendiente. Revisa la carta de la tablet central.");
   const mods=[],elegidos=new Set();
@@ -12103,7 +12118,7 @@ function red47Linea(entrada,pedido,envioTotal){
     enviadaTs:Date.now(),envioId:pedido.id,envioTotal,estado:"pedido",ts:Date.now()};
 }
 async function red47Recibe(pedido){
-  if(!red47CajaCentral()||pedido.cuenta!==RESTAURANT_ACCOUNT.accountId)return {guardado:false};
+  if(!red47CajaCentral()||pedido.cuenta!==RESTAURANT_ACCOUNT.accountId)return {guardado:false,espera:true};
   const persona=EQUIPO.find(u=>u.id===pedido.persona&&u.activo!==false&&["gerente","cajero","mesero"].includes(u.rol));
   if(!persona||!red47Id.test(pedido.comanda||"")||!Array.isArray(pedido.lineas)||!pedido.lineas.length||pedido.lineas.length>150)
     throw Error("Hay una comanda sin perfil activo. Revisa el equipo de la caja.");
@@ -12113,13 +12128,16 @@ async function red47Recibe(pedido){
   if(new Set(pendientes.map(l=>l?.id)).size!==pendientes.length)throw Error("Revisa la comanda repetida.");
   const mesa=pedido.mesa==="llevar"?{id:"llevar",nombre:"Para llevar"}:MESAS.find(m=>m.id===pedido.mesa);
   if(!mesa)throw Error("Hay una comanda de una mesa que la caja no encontró.");
-  const exacta=COMANDAS.find(c=>c.id===pedido.comanda);
+  let exacta=COMANDAS.find(c=>c.id===pedido.comanda),idCuenta=pedido.comanda;
+  // Un teléfono puede traer el id de una cuenta que la caja ya cobró (mesa vuelta a ocupar): abre otra cuenta.
+  if(exacta&&pedido.canal==="telefono"&&(exacta.estado==="cerrada"||exacta.cancelada)){exacta=null;idCuenta=uid();}
   if(exacta&&(exacta.estado==="cerrada"||exacta.cancelada||exacta.mesaId!==mesa.id))throw Error("La cuenta de una comanda ya está cerrada o cambió de mesa.");
   const abierta=exacta||(mesa.id!=="llevar"?COMANDAS.find(c=>c.mesaId===mesa.id&&c.estado!=="cerrada"&&!c.cancelada):null);
-  const personas=Math.min(100,Math.max(1,Math.floor(num(pedido.personas,mesa.lugares||1))));
+  if(pedido.canal==="telefono"&&abierta&&abierta.meseroId!==persona.id)throw Error("La mesa ya está ocupada. Elige otra o consulta en caja.");
+  const personas=Math.min(100,Math.max(1,Math.floor(num(abierta?.personas||pedido.personas,mesa.lugares||1))));
   const nuevas=pendientes.map(p=>red47Linea(p,{...pedido,personas},pendientes.length));
   const c=abierta?{...abierta,lineas:[...abierta.lineas,...nuevas]}:{
-    id:pedido.comanda,folio:folioNuevo("cta"),folioPendiente:REST_NUBE.enabled,mesaId:mesa.id,mesaNombre:mesa.nombre,
+    id:idCuenta,folio:folioNuevo("cta"),folioPendiente:REST_NUBE.enabled,mesaId:mesa.id,mesaNombre:mesa.nombre,
     cliente:mesa.id==="llevar"?String(pedido.cliente||"").slice(0,80):"",personas,abre:horaAhora(),fecha:hoyISO(),
     mesero:persona.nombre,meseroId:persona.id,lineas:nuevas,estado:"abierta",pagos:[],propina:0,ts:Date.now()
   };
@@ -12130,7 +12148,8 @@ async function red47Recibe(pedido){
   if(!$("#tab-mesas").hidden)renderMesas();
   if(!$("#tab-comanda").hidden&&comandaId===c.id)pintaLineas();
   if(!$("#tab-cocina").hidden)renderCocina();
-  await imprimeComandaCocina(c,nuevas);
+  if(pedido.canal==="telefono")imprimeComandaCocina(c,nuevas).catch(()=>toast("Pedido guardado. Revisa la impresora de cocina."));
+  else await imprimeComandaCocina(c,nuevas);
   return {guardado:true,nuevo:true};
 }
 window.NuvoorRedLocal?.inicia({
@@ -12141,7 +12160,7 @@ window.NuvoorRedLocal?.inicia({
   }:null,
   estadoNube:()=>!REST_NUBE.subscriptionBlocked&&$("#restaurantSync")?.classList.contains("error")?"error":"",
   puedeMarcarCentral:()=>esGerente()&&!RESTAURANT_ACCOUNT.personal&&!POS_EVENTO,
-  cajaCentral:red47CajaCentral,autoriza:red47Autoriza,avisa:toast,
+  cajaCentral:red47CajaCentral,autoriza:red47Autoriza,pinTelefono:red47PinTelefono,avisa:toast,
   foto:red47Foto,recibe:red47Recibe,unida:red47Unida,salida:red47Salida,estado:red47Estado,
   confirmado:()=>toast("Pedido recibido en la caja."),
   registra:async resumen=>{

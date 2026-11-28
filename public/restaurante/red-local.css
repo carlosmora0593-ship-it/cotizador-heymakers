@@ -17,6 +17,14 @@
 .red47Datos img{display:block;width:100%;max-width:200px;aspect-ratio:1;object-fit:contain;margin:auto;border-radius:8px}
 .red47Datos figcaption{font-size:12px;margin-top:5px}
 #red47Codigo{font-size:clamp(20px,5vw,34px);font-variant-numeric:tabular-nums}
+#red47Telefonos{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+#red47Telefonos h3{margin:0 0 10px}
+.red47TelefonosQR{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.red47TelefonosQR figure{margin:0;padding:9px 6px;text-align:center;background:var(--surface-2);border-radius:10px}
+.red47TelefonosQR figcaption{font-weight:700}
+.red47TelefonosQR img{display:block;width:min(100%,158px);aspect-ratio:1;margin:8px auto;background:white;border-radius:6px}
+#red47Telefonos dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 12px;margin:10px 0 0}
+#red47Telefonos dl dd{margin:0;overflow-wrap:anywhere;text-align:right}
 .red47Botones{display:flex;gap:8px;flex-wrap:wrap;grid-column:1/-1}
 @media(max-width:520px){.red47Aviso{align-items:start;flex-direction:column}.red47Aviso .btn{width:100%}.red47Dialog{padding:14px}.red47Dialog[data-vista="abierta"] .red47Datos{gap:9px}.red47Botones .btn{flex:1 1 auto}}
 /* Botón «Red» anclado en la barra de arriba. */

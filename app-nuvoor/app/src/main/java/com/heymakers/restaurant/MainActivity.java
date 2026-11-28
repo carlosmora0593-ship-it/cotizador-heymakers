@@ -62,6 +62,7 @@ public final class MainActivity extends Activity {
     private WebView webView;
     private ValueCallback<Uri[]> filePickerCallback;
     private BluetoothPrinterBridge printerBridge;
+    private RedLocalBridge redLocal;
     private final ExecutorService fileQueue = Executors.newSingleThreadExecutor();
     private byte[] pendingFileBytes;
     private String pendingFileName;
@@ -98,6 +99,7 @@ public final class MainActivity extends Activity {
         printerBridge = new BluetoothPrinterBridge(this, webView);
         webView.addJavascriptInterface(printerBridge, "MakersPrinter");
         webView.addJavascriptInterface(new NuvoorDownloadBridge(), "NuvoorDownload");
+        redLocal = new RedLocalBridge(this, webView);
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(PermissionRequest request) {
@@ -316,6 +318,10 @@ public final class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode == RedLocalBridge.PERMISSIONS && redLocal != null) {
+            redLocal.permissionResult();
+            return;
+        }
         if (requestCode == CAMERA_PERMISSION_REQUEST) {
             boolean granted = results.length > 0
                     && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED;
@@ -332,6 +338,10 @@ public final class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == RedLocalBridge.CAMERA && redLocal != null) {
+            redLocal.scanned(resultCode,data);
+            return;
+        }
         if (requestCode == FILE_PICKER_REQUEST && filePickerCallback != null) {
             Uri[] selected = null;
             if (resultCode == RESULT_OK && data != null && data.getData() != null) {
@@ -385,6 +395,7 @@ public final class MainActivity extends Activity {
     protected void onDestroy() {
         finishCameraPermissionRequest(false);
         if (printerBridge != null) printerBridge.close();
+        if (redLocal != null) redLocal.close();
         fileQueue.shutdownNow();
         if (webView != null) {
             webView.removeJavascriptInterface("MakersPrinter");
