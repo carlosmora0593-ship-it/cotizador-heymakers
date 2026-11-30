@@ -6666,32 +6666,42 @@ function aligera(file){
 }
 
 async function initStore(){
+  window.__cargaLista = false;   /* hasta terminar de leer la nube no se escribe config (30 nov 2026) */
   try{ DB = await (window.claude && window.claude.use ? window.claude.use("db") : null); }catch(e){ DB=null; }
   try{ ASSETS = await (window.claude && window.claude.use ? window.claude.use("assets") : null); }catch(e){ ASSETS=null; }
   if(DB){
     storeMode="db";
+    /* 30 nov 2026: si alguna de estas lecturas falla, NO es un negocio vacío. Se avisa, no se abre el
+       asistente y no se guarda catálogo, ajustes ni equipo encima de lo que hay en la nube. */
+    const fallasCarga = [], lee = (que, r) => { if(r && r.error) fallasCarga.push(que); return r; };
+    let basicosListos = false;
+    window.__cargaIncompleta = null; window.__catalogoEnNube = false;
     try{
-      const c = await DB.doc("config/catalogo").get();
+      const c = lee("catálogo", await DB.doc("config/catalogo").get());
+      window.__catalogoEnNube = !!c.exists;
       if(c.exists && c.data().cat) cat = Object.assign({historial:[]}, c.data().cat);
-      const p = await DB.doc("config/parametros").get();
+      const p = lee("ajustes", await DB.doc("config/parametros").get());
       if(p.exists && p.data().P) P = Object.assign(defaultParams(), p.data().P);
       estrenaGuiado();
-      const eq = await DB.doc("config/equipo").get();
+      const eq = lee("equipo", await DB.doc("config/equipo").get());
       if(eq.exists && eq.data().equipo && eq.data().equipo.length) equipo = eq.data().equipo;
-      const q = await DB.collection("cotizaciones").orderBy("fecha","desc").limit(200).get();
+      const q = lee("cotizaciones", await DB.collection("cotizaciones").orderBy("fecha","desc").limit(200).get());
       guardadas = q.docs.map(d=>d.data().cot).filter(Boolean);
-      const v = await DB.collection("ventas").orderBy("fecha","desc").limit(1000).get();
+      const v = lee("ventas", await DB.collection("ventas").orderBy("fecha","desc").limit(1000).get());
       ventas = v.docs.map(d=>d.data().venta).filter(Boolean);
-      const cl = await DB.collection("clientes").limit(500).get();
+      const cl = lee("clientes", await DB.collection("clientes").limit(500).get());
       clientes = cl.docs.map(d=>d.data().cliente).filter(Boolean);
+      basicosListos = true;
       const ctxCaja41=crContexto41(),pendientesCaja41=crLee41(ctxCaja41,"cajas",{});
       const cj=crCajaPlan41()?await DB.collection("caja").orderBy("fecha","desc").limit(400).get():{docs:[]};
       if(!crActual41(ctxCaja41))throw Error("La cuenta cambió durante la carga de caja.");
       cajas=JSON.parse(JSON.stringify(pendientesCaja41));cortes=[];
       cj.docs.map(d=>d.data().caja).filter(Boolean).forEach(c=>{c=NuvoorCortes.dia(pendientesCaja41[c.fecha]||{},c); cajas[c.fecha]=c; if(c.cierre) cortes.push(c); });cortes=Object.values(cajas).filter(c=>c.cierre);for(const c of Object.values(cajas))crOrigen.set(c,ctxCaja41.ambito);crGuarda41(ctxCaja41,"cajas",cajas);
-    }catch(e){ console.warn(e); }
-    
+    }catch(e){ console.warn(e); if(!basicosListos) fallasCarga.push("tu información"); }
+    if(fallasCarga.length){ window.__cargaIncompleta = fallasCarga; avisaCargaIncompleta(); }
+    window.__cargaLista = !fallasCarga.length;
   } else {
+    window.__cargaLista = true;
     cat = Object.assign({historial:[]}, lsGet("cat", cat)); P = Object.assign(defaultParams(), lsGet("P", P));
     estrenaGuiado();
     guardadas = lsGet("cots", []); ventas = lsGet("ventas", []);
@@ -6707,11 +6717,32 @@ async function initStore(){
   try{ migraCostoMin(); }catch(e){}
 }
 let saveT;
+/* Aviso fijo cuando no se pudo leer todo el negocio: recargar es la única salida segura. */
+function avisaCargaIncompleta(){
+  const fallas = window.__cargaIncompleta; if(!fallas) return;
+  let a = document.getElementById("cargaIncompleta");
+  if(!a){
+    a = document.createElement("div"); a.id = "cargaIncompleta"; a.setAttribute("role","alert");
+    a.style.cssText = "position:fixed;z-index:9999;left:50%;top:12px;transform:translateX(-50%);width:min(560px,calc(100% - 24px));" +
+      "display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:14px;background:#2a1220;color:#fff;" +
+      "border:1px solid #F51B95;box-shadow:0 14px 36px -12px rgba(0,0,0,.55);font:600 13px/1.4 system-ui,sans-serif";
+    const t = document.createElement("span"); t.id = "cargaIncompletaTxt"; t.style.flex = "1";
+    const b = document.createElement("button"); b.type = "button"; b.textContent = "Recargar";
+    b.style.cssText = "flex:none;padding:9px 14px;border:0;border-radius:999px;background:#F51B95;color:#fff;font:700 13px system-ui,sans-serif;cursor:pointer";
+    b.addEventListener("click", ()=> location.reload());
+    a.append(t, b); document.body.appendChild(a);
+  }
+  document.getElementById("cargaIncompletaTxt").textContent =
+    "No se pudo cargar " + fallas.join(", ") + " de tu negocio. Para no borrar nada, no se guardan cambios del catálogo, los ajustes ni el equipo hasta que recargues.";
+}
 function persist(what){
   if(window.__exigeVigenciaNuvoor && !window.__exigeVigenciaNuvoor(true)) return;
+  if(window.__cargaIncompleta){ avisaCargaIncompleta(); return; }
   clearTimeout(saveT);
   saveT = setTimeout(async ()=>{
     if(DB){
+      /* Un guardado pedido antes de terminar de leer la nube escribiría lo de fábrica encima del catálogo real. */
+      if(window.__cargaIncompleta || window.__cargaLista === false) return;
       try{
         if(what!=="cots"){ await DB.doc("config/catalogo").set({cat}); await DB.doc("config/parametros").set({P}); }
       }catch(e){ console.warn(e); }
@@ -9613,7 +9644,7 @@ async function ceGuarda(eliminar){
   try{
     // Leer antes de mezclar conserva otros modelos y campos que hayan cambiado.
     const doc=DB?DB.doc("config/catalogo"):null;
-    const r=doc?await doc.get():null;const data=r&&r.exists?r.data():null;
+    const r=doc?await doc.get():null;if(r&&r.error)throw Error("No se pudo leer el catálogo guardado. Revisa tu conexión y vuelve a intentar.");const data=r&&r.exists?r.data():null;
     const siguiente=ceCopia(data&&data.cat?data.cat:cat);siguiente.articulos=siguiente.articulos||[];
     const actual=edit.id?siguiente.articulos.find(a=>a.id===edit.id):null;
     if(edit.id&&(!actual||ceFirma(actual)!==edit.base))throw Error("Este modelo cambió mientras lo editabas. Cierra la ventana y actualiza el catálogo antes de volver a editarlo.");
@@ -11665,6 +11696,8 @@ function arrResumenNums(){
           articulos:falta(p.articulos, cat.articulos), insumos:falta(p.insumos, cat.insumos)};
 }
 function aplicaArranque(){
+  if(window.__cargaIncompleta){ avisaCargaIncompleta(); return; }
+  if(arrEstado.modo === "nuevo" && window.__catalogoEnNube) arrEstado.modo = "agregar";  /* nunca reemplazar un catálogo guardado */
   const p = arrPlan();
   if(arrEstado.modo === "nuevo"){
     cat.tecnicas  = p.tecnicas.map(x=>Object.assign({}, x));
@@ -11755,7 +11788,11 @@ $("#arrAtras").addEventListener("click", ()=> arrAvanza(-1));
    hay cotizaciones o ya capturó su catálogo, no se le estorba. */
 function arranqueSiEsNuevo(){
   if(window.__exigeVigenciaNuvoor && !window.__exigeVigenciaNuvoor(true)) return false;
+  /* 30 nov 2026: nunca con la carga incompleta, y nunca si el negocio ya tiene catálogo guardado
+     en la nube: el asistente «nuevo» reemplaza el catálogo entero. */
+  if(window.__cargaIncompleta) return false;
   if(cat.arranque && cat.arranque.hecho) return false;
+  if(window.__catalogoEnNube) return false;
   if((guardadas||[]).length || (ventas||[]).length || (clientes||[]).length){
     cat.arranque = {hecho:true, saltado:true};  // cuenta con trabajo: no se pregunta
     persist(); return false;
@@ -19929,6 +19966,7 @@ function renderEquipo(){
     '</tbody>';
 }
 async function guardaEquipo(){
+  if(DB && (window.__cargaIncompleta || window.__cargaLista === false)){ avisaCargaIncompleta(); return; }
   if(DB){ try{ await DB.doc("config/equipo").set({equipo}); }catch(e){ toast("No se pudo guardar el equipo"); } }
   else lsSet("equipo", equipo);
 }
@@ -27989,10 +28027,10 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 
 </script>
 
-<script>window.BUILD="20261127-1900";</script>
+<script>window.BUILD="20261130-1800";</script>
 <script>
 (function(){
-  var mio = "20261127-1900";
+  var mio = "20261130-1800";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
@@ -28027,7 +28065,7 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 <script src="personal/admin.js?v=20261125-1552"></script>
 <script src="personal/panel.js?v=20261125-1552"></script>
 <script src="personal/imprenta.js?v=20261125-1552"></script>
-<script src="cuenta.js?v=20261125-1552"></script>
+<script src="cuenta.js?v=20261130-1800"></script>
 <script src="menu-cajon.js?v=20261127-1900"></script>
 <script src="diagnostico.js?v=20261026-2139"></script>
 <script src="uso.js?v=20261110-1700" data-producto="imprenta" defer></script>

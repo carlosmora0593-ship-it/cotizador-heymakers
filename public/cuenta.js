@@ -158,7 +158,8 @@ function refDoc(path){
       const {data,error} = await SB.from(TABLA).select("cuerpo")
         .eq("cuenta_id",CUENTA.id).eq("coleccion",col).eq("doc_id",id).maybeSingle();
       if(error&&col==="caja")throw traduce(error);
-      return {exists: !!data, data: () => data ? data.cuerpo : undefined};
+      /* `error` va aparte: quien carga el negocio necesita distinguir «no existe» de «no se pudo leer». */
+      return {exists: !!data, error: error||null, data: () => data ? data.cuerpo : undefined};
     },
     async set(cuerpo){
       if(col!=="soporte")exigeEscrituraNuvoor();
@@ -184,8 +185,8 @@ function refCol(col){
       let c = SB.from(TABLA).select("cuerpo").eq("cuenta_id",CUENTA.id).eq("coleccion",col);
       if(estado.orden) c = c.order(estado.orden === "fecha" ? "fecha" : "actualizado", {ascending: estado.dir === "asc"});
       c = c.limit(estado.tope);
-      const {data} = await c;
-      return {docs: (data||[]).map(r => ({data: () => r.cuerpo}))};
+      const {data,error} = await c;
+      return {docs: (data||[]).map(r => ({data: () => r.cuerpo})), error: error||null};
     }
   };
   return api;
