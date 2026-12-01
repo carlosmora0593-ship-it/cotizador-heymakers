@@ -209,6 +209,57 @@
   inicia();
 })();
 </script>
+<style id="accesoRescateCss">
+/* 1 dic 2026: rescate de Acceso (ver el script de abajo). */
+.accessCard.accesoRescate .sweepPanel,.accessCard.accesoRescate .panelMessage{display:none!important}
+.accessCard.accesoRescate .pane:not([hidden]){opacity:1!important;transform:none!important;transition:none!important;animation:none!important}
+.accessCard.accesoRescate .loadingPane{position:relative;z-index:2}
+.accesoDiagnostico{position:absolute;left:0;right:0;bottom:8px;z-index:3;margin:0;padding:0 14px;text-align:center;font:500 10px/1.35 "IBM Plex Mono",ui-monospace,monospace;color:var(--quiet,#8a94a6);overflow-wrap:anywhere}
+</style>
+<script>
+/* 1 dic 2026 · Alex seguía viendo sólo el degradado. Si a los 12 s Acceso no quedó listo, ni avisó una falla,
+   ni está abriendo un sistema, se quita la animación y se enseña el panel que toca (o «Reintentar»), con un
+   renglón de diagnóstico: en qué estado se quedó, qué navegador es y el primer error. Escrito en ES5 a propósito,
+   para que corra aunque el navegador sea viejo. */
+(function(){
+  var errores=[];
+  function q(id){return document.getElementById(id);}
+  if(window.addEventListener){window.addEventListener('error',function(e){var m=e&&e.message;if(m&&errores.length<3)errores.push(String(m).slice(0,100));},true);}
+  function navegador(){
+    var u=navigator.userAgent||'',m=u.match(/(Edg|OPR|Firefox|Chrome|CriOS|FxiOS|Version)\/[\d.]+/g)||[],t=m.join(' ');
+    if(/Safari/.test(u)&&!/Chrome|CriOS|Edg|OPR/.test(u))t+=' Safari';
+    return (t||u).slice(0,90);
+  }
+  function soporte(){
+    var f=[];
+    try{new Function('var a;return a?.b')();}catch(e){f.push('sin ?.');}
+    try{if(window.CSS&&CSS.supports){if(!CSS.supports('inset','0'))f.push('sin inset');if(!CSS.supports('width','min(1px,2px)'))f.push('sin min()');}}catch(e){}
+    return f.join(', ');
+  }
+  function rescate(){
+    var c=q('accessCard');if(!c)return;
+    var lanz=q('launchOverlay');if(lanz&&!lanz.hidden)return;
+    if(c.getAttribute('data-form-ready')==='true'||c.getAttribute('data-fallo')==='1')return;
+    var estado=(c.getAttribute('data-screen')||'?')+'/'+(c.getAttribute('data-phase')||'?');
+    var cuenta=q('accountPanel'),auth=q('authPanel'),carga=q('loadingPanel');
+    var panel=(cuenta&&!cuenta.hidden)?cuenta:((auth&&!auth.hidden)?auth:null);
+    c.className+=' accesoRescate';
+    if(panel){c.setAttribute('data-form-ready','true');}
+    else{
+      if(carga)carga.hidden=false;
+      c.setAttribute('data-fallo','1');
+      var sp=q('accessSpinner'),pr=q('accessPreparing'),m=q('accessRetryMessage'),b=q('accessRetry');
+      if(sp)sp.hidden=true;if(pr)pr.hidden=true;
+      if(m){m.textContent='Nuvoor no terminó de abrir en este navegador. Reintenta o usa Chrome actualizado.';m.hidden=false;}
+      if(b){b.hidden=false;b.onclick=function(){location.reload();};}
+    }
+    var s=soporte(),d=document.createElement('p');d.className='accesoDiagnostico';
+    d.textContent='Sin animación · '+estado+' · '+navegador()+(s?' · '+s:'')+(errores.length?' · '+errores[0]:'');
+    c.appendChild(d);
+  }
+  setTimeout(rescate,12000);
+})();
+</script>
 <script defer src="./config.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
 <script defer src="./acceso.js?v=20261128-1130"></script>
