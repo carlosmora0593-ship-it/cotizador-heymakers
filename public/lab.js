@@ -670,6 +670,12 @@ window.__labPersonas={
     if(!Array.isArray(data)) throw new Error("La consulta de personas no devolvió una lista válida.");
     return data||[];
   },
+  /* SQL 49: accesos del personal (empleados) con su negocio. null = todavía no se corre el SQL 49. */
+  async accesos(){
+    const {data,error}=await SB.rpc("staff_accesos_personal");
+    if(error){ if(/PGRST202|42883/.test(error.code||"")||/staff_accesos_personal/.test(error.message||"")) return null; throw new Error(error.message); }
+    return Array.isArray(data)?data:[];
+  },
   async guarda(tipo,id,datos,revision){
     const {data,error}=await SB.rpc("staff_guarda_ficha",{p_tipo:tipo,p_id:id,p_datos:datos,p_revision:revision||null});
     if(error) throw new Error(error.message);
