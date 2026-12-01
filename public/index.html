@@ -3788,6 +3788,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <script src="facturacion-pos.js?v=20261104-2206"></script>
 <script src="caja-concilia.js"></script><link rel="stylesheet" href="caja-concilia.css">
 <link rel="stylesheet" href="personal/panel.css?v=20261125-1552">
+<link rel="stylesheet" href="personal/imprenta-permisos.css?v=20261201-1230">
 <link rel="stylesheet" href="menu-cajon.css?v=20261127-1900">
 </head>
 <body class="sin-sesion">
@@ -4721,6 +4722,13 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
     <header><h2>Cortes anteriores</h2><span class="hint" id="cortesCount"></span></header>
     <div class="body"><div class="saved" id="cortesLista"></div></div>
   </div>
+  <div class="card" data-solo-admin>
+    <header><h2>Caja por turnos</h2><span class="hint">antes estaba en Ajustes › Permisos y costos</span></header>
+    <div class="body">
+      <label class="sw"><input type="checkbox" id="p_turnos"> Llevar la caja por <b>turno de cajero</b></label>
+      <p class="note" style="margin-top:10px">Cada cajero abre su turno con el fondo que recibe y registra su cierre de caja.</p>
+    </div>
+  </div>
 </section>
 
 <!-- ============ VENTAS ============ -->
@@ -5061,11 +5069,6 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
       <div class="tbl-wrap"><table id="t_equipo"></table></div>
         <p class="notaCostos"><b>Quién ve los costos.</b> El administrador siempre. A los demás los autorizas tú con la casilla <b>Ve costos</b>: sin ella ven precios, piezas y totales, pero ni el costo de producción ni la utilidad. El detalle aplicación por aplicación y el aviso de venta bajo costo son sólo del administrador. Ojo: esto <b>esconde</b> los números de la pantalla, no los cifra — quien sepa abrir las herramientas del navegador los puede encontrar.</p>
 
-      <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line)">
-        <h3 style="font-size:14px;margin:0 0 10px">Caja por turnos</h3>
-        <label class="sw"><input type="checkbox" id="p_turnos"> Llevar la caja por <b>turno de cajero</b></label>
-        <p class="note" style="margin-top:10px">Cada cajero abre su turno con el fondo que recibe y registra su cierre de caja.</p>
-      </div>
     </div>
   </div>
   <div class="card secOculta" data-set="folios" data-solo-admin>
@@ -11374,6 +11377,13 @@ registraLanzador("nom", [
    ellas: tres de dinero, tres de gente, dos de la empresa y dos del SAT.
    Puestas en fila no se distinguian; de azulejos, cada una se busca por lo
    que es. */
+/* 1 dic 2026: con Personal activo, la gente se da de alta y se le dan permisos en
+   Personal › Equipo y acceso. «Permisos y costos» ya no tiene azulejo (lo que tenía
+   vive ahora en la ventana de Permisos de cada persona, y «Caja por turnos» en Caja).
+   «Quién entra a la cuenta» sólo se queda si Personal no está activo. */
+function personalLlevaEquipo(){
+  try{ return !!(window.__personalImprentaActivo && window.__personalImprentaActivo()); }catch(e){ return false; }
+}
 function sinClaveCuenta(){
   try{ return equipo.filter(u=>u.activo !== false && !String(u.pin||"").trim()).length; }
   catch(e){ return 0; }
@@ -11388,10 +11398,10 @@ registraLanzador("set", [
   {id:"folios", nombre:"Folios", sub:"las letras de tus documentos", color:"#B26A00", soloAdmin:true,
    icono:'<path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h4"/>',
    card:'[data-set="folios"]'},
-  {id:"altas", nombre:"Quién entra a la cuenta", sub:"da de alta a tu gente", color:"#D2541F", soloAdmin:true,
+  {id:"altas", visible:()=>!personalLlevaEquipo(), nombre:"Quién entra a la cuenta", sub:"da de alta a tu gente", color:"#D2541F", soloAdmin:true,
    icono:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M16 11h6"/>',
    card:'[data-set="altas"]'},
-  {id:"permisos", nombre:"Permisos y costos", sub:"qué ve cada rol", color:"#8B5CF6", soloAdmin:true,
+  {id:"permisos", visible:()=>false, nombre:"Permisos y costos", sub:"qué ve cada rol", color:"#8B5CF6", soloAdmin:true,
    icono:'<path d="M12 3l7 3v6c0 4.2-2.8 7.6-7 9-4.2-1.4-7-4.8-7-9V6Z"/><path d="M9 12l2 2 4-4"/>',
    card:'[data-set="permisos"]'},
   {id:"claves", nombre:"Claves y bloqueo", sub:"el PIN para checar y entrar", color:"#D6127F", soloAdmin:true,
@@ -16145,8 +16155,8 @@ function renderComisiones(enRango){
   if(!filas.length){
     const d = porQueNoHayComisiones(enRango);
     w.innerHTML = '<div class="comVacio">'+d.texto+
-      '<p class="comNota" style="margin:12px 0 0"><b>Dónde se pone el porcentaje:</b> en <b>Ajustes del negocio → Permisos y costos</b>, '+
-        'columna <b>Comisión %</b> de cada persona. Se guarda en cada venta al cobrarla.</p>'+
+      '<p class="comNota" style="margin:12px 0 0"><b>Dónde se pone el porcentaje:</b> en <b>Personal → Equipo y acceso</b>, '+
+        'botón <b>Permisos</b> de cada persona, casilla <b>Comisión</b>. Se guarda en cada venta al cobrarla.</p>'+
       (d.reparar && (typeof rolActual !== "function" || rolActual() === "admin")
         ? '<div class="comBoton"><button class="btn" id="comAplica">Aplicar el porcentaje de hoy a este periodo</button></div>'
         : '')+
@@ -17825,7 +17835,8 @@ const HUBS = window.HUBS = {
       {t:"nom",  ico:"nom",       d:"nompend",  et:"Nómina del periodo",     det:"Lo que se le paga a cada quien, con sus horas extra"},
       {t:"nom",  ico:"historial", d:"nomcerr",  et:"Nóminas cerradas",       det:"Las ya congeladas, pagadas y por pagar", foco:"#nmCerradas"},
       {t:"arc",  ico:"expediente",d:"exped",    et:"Expedientes",            det:"Contratos, identificaciones y papeles de cada persona", foco:"#cardExp"},
-      {t:"set",  ico:"gente",     d:"equipo",   et:"Equipo y permisos",      det:"Quién entra, qué ve, quién cotiza y quién comisiona", foco:"#equipoCaja"}
+      {t:"set",  ico:"gente",     d:"equipo",   et:"Equipo y permisos",      det:"Quién entra, qué ve, quién cotiza y quién comisiona", foco:"#equipoCaja",
+       ir:()=>!!(window.__personalImprenta && window.__personalImprenta.abreEquipo())}
     ]
   }
 };
@@ -17957,6 +17968,7 @@ function abreHub(nombre){
    segundo: sin eso, abrir Ventas para enseñar comisiones deja al usuario
    buscando cuál de las cuatro tarjetas era. */
 function vaAEntrada(x){
+  if(x.ir && x.ir()) return;
   if(!vaATab(x.t)){ toast("Esa sección no está disponible para tu usuario"); return; }
   setTimeout(()=>{
     if(x.accion){
@@ -19152,6 +19164,8 @@ $("#tab-cat").addEventListener("click", e=>{
   if(del){ const tr = del.closest("[data-id]"); cat[tr.dataset.key] = cat[tr.dataset.key].filter(o=>o.id!==tr.dataset.id); persist(); renderTabla(tr.dataset.key); renderResumen(); }
 });
 
+/* Caja por turnos vive en Caja desde el 1 dic 2026; fuera de Ajustes necesita su propio aviso. */
+$("#p_turnos").addEventListener("change", e=>{ P.turnos = e.target.checked; persist(); if(typeof renderCaja==="function") renderCaja(); });
 /* ajustes */
 $("#tab-set").addEventListener("input", e=>{
   const t=e.target;
@@ -19855,7 +19869,23 @@ function rolActual(){ return (window.__rolServidor && window.__rolServidor()) ||
    sin tener que acordarse de cada uno. */
 function puedeVer(sec){
   if(cfgGiro().sin.indexOf(sec) >= 0) return false;
-  return (ROLES[rolActual()] || ROLES.admin).ve.indexOf(sec) >= 0;
+  if((ROLES[rolActual()] || ROLES.admin).ve.indexOf(sec) >= 0) return true;
+  return extrasDe().indexOf(sec) >= 0;
+}
+/* Permisos especiales (1 dic 2026): secciones que el administrador le da a una persona
+   además de las de su puesto, desde Personal › Equipo y acceso › Permisos. Valen para
+   quien entró con su PIN en este aparato; el rol que llega del servidor no las trae.
+   Nómina y Ajustes no se prestan: para eso está el puesto de Administrador. */
+const EXTRAS_SEC = ["cot","mos","sav","pro","dis","cli","arc","caj","ven","cat","inv","com","val"];
+function extrasDe(u){
+  try{
+    if(!u){
+      if(!(window.__perfilConPin && window.__perfilConPin())) return [];
+      u = usuarioActual();
+      if(!u || u.rol !== rolActual()) return [];
+    }
+    return (Array.isArray(u.extra) ? u.extra : []).filter(s=>EXTRAS_SEC.indexOf(s) >= 0);
+  }catch(e){ return []; }
 }
 
 function equipoPorDefecto(){ return [{id:uid(), nombre:"Administrador", rol:"admin", pin:"", activo:true}]; }
@@ -28027,10 +28057,10 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 
 </script>
 
-<script>window.BUILD="20261130-2215";</script>
+<script>window.BUILD="20261201-1230";</script>
 <script>
 (function(){
-  var mio = "20261130-2215";
+  var mio = "20261201-1230";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
@@ -28063,8 +28093,9 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 <script src="personal/semana-ui.js?v=20261125-1552"></script>
 <script src="personal/actividades.js?v=20261125-1552"></script>
 <script src="personal/admin.js?v=20261125-1552"></script>
-<script src="personal/panel.js?v=20261125-1552"></script>
-<script src="personal/imprenta.js?v=20261130-2215"></script>
+<script src="personal/panel.js?v=20261201-1230"></script>
+<script src="personal/imprenta.js?v=20261201-1230"></script>
+<script src="personal/imprenta-permisos.js?v=20261201-1230"></script>
 <script src="cuenta.js?v=20261130-1800"></script>
 <script src="menu-cajon.js?v=20261127-1900"></script>
 <script src="diagnostico.js?v=20261026-2139"></script>

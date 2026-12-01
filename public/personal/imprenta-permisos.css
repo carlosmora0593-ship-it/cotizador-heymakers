@@ -1,0 +1,53 @@
+/* Imprenta › Personal › Equipo y acceso · Permisos de cada persona (1 dic 2026). */
+.impPerm{width:min(640px,calc(100% - 24px));max-height:92dvh;overflow:auto;margin:auto;padding:0;
+  border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--ink);
+  box-shadow:0 24px 70px rgba(4,8,20,.45)}
+.impPerm::backdrop{background:rgba(6,10,22,.62)}
+.impPerm form{display:flex;flex-direction:column;margin:0}
+.impPerm header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
+  padding:18px 20px 14px;border-bottom:1px solid var(--line)}
+.impPerm header small{display:block;color:var(--ink-2);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.impPerm h2{margin:3px 0 0;font-size:21px;line-height:1.2;overflow-wrap:anywhere}
+.impPermCuerpo{display:grid;gap:16px;padding:16px 20px}
+.impPermFila{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.impPermFila input,.impPermFila select{width:100%}
+.impPermSec{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--surface-2)}
+.impPermSec h3{margin:0 0 4px;font-size:14px}
+.impPermSec>p{margin:0 0 12px;color:var(--ink-2);font-size:13px;line-height:1.45}
+.impPermSec[data-imp-todo]>p{margin:0}
+.impPermSec h4{margin:16px 0 4px;font-size:13.5px}
+.impPermSec h4+p{margin:0 0 10px;color:var(--ink-2);font-size:13px}
+.impPermChips{display:flex;flex-wrap:wrap;gap:6px}
+.impPermChip{padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);font-size:12.5px;font-weight:600}
+.impPermRejilla{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.impPermOpc{display:flex;align-items:center;gap:9px;min-height:42px;padding:8px 11px;border:1px solid var(--line);
+  border-radius:11px;background:var(--surface);font-size:13.5px;cursor:pointer;transition:border-color .15s,background .15s}
+.impPermOpc input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--accent)}
+.impPermOpc span{min-width:0;overflow-wrap:break-word}
+.impPermOpc:has(input:checked){border-color:var(--accent);
+  background:color-mix(in srgb,var(--accent) 14%,var(--surface))}
+.impPermOpc:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.impPermDinero{display:grid;gap:12px}
+.impPermCom{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.impPermCom label.f{margin:0}
+.impPermCom span{display:inline-flex;align-items:center;gap:6px;color:var(--ink-2)}
+.impPermCom input{width:92px;text-align:right}
+.impPermNota{margin:0;color:var(--ink-2);font-size:12.5px;line-height:1.45}
+.impPermError{margin:0 20px 4px;padding:10px 12px;border-radius:10px;font-size:13px;font-weight:600;
+  color:var(--ink);background:color-mix(in srgb,#E5484D 18%,var(--surface));border:1px solid color-mix(in srgb,#E5484D 45%,var(--line))}
+.impPermError[hidden]{display:none}
+.impPerm footer{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px 18px;border-top:1px solid var(--line)}
+.impPermN{display:inline-grid;place-items:center;min-width:24px;height:20px;margin-left:4px;padding:0 6px;border-radius:999px;
+  background:var(--accent);color:var(--accent-ink,#06222b);font-size:11.5px;font-weight:700}
+/* Los usuarios con cuenta propia (antes «Quién entra a la cuenta») dentro de Personal. */
+#np-equipo .impCuentas>.card{margin:12px 0 0;box-shadow:none}
+#np-equipo .impCuentas #equipoAlta,#np-equipo .impCuentas #equipoAviso{display:none!important}
+#np-equipo .impCuentas:has(#equipoCaja>.empty){display:none}
+@media (max-width:560px){
+  .impPermFila{grid-template-columns:1fr}
+  .impPermRejilla{grid-template-columns:1fr 1fr}
+  .impPerm header,.impPermCuerpo{padding-inline:16px}
+  .impPerm footer{padding-inline:16px}
+  .impPerm footer .btn{flex:1;justify-content:center}
+}
+@media (max-width:380px){.impPermRejilla{grid-template-columns:1fr}}

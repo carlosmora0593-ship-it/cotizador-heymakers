@@ -17,11 +17,17 @@
   const slotAsi=document.createComment('Asistencia anterior');
   const slotNom=document.createComment('Nómina anterior');
   areaAsi.before(slotAsi);nom.before(slotNom);
+  /* 1 dic 2026: «Quién entra a la cuenta» sale de Ajustes. Con Personal activo sus usuarios
+     con cuenta propia se ven aquí, en Equipo y acceso, dentro de un desplegable. */
+  const altas=$('[data-set="altas"]');
+  const slotAltas=document.createComment('Usuarios con cuenta propia');
+  if(altas)altas.before(slotAltas);
   const lugarDelBoton=document.createComment('Entrada Personal');
   btnAsi.before(lugarDelBoton);
   function restaurarLegado(){
     slotAsi.after(areaAsi);slotNom.after(nom);
     areaAsi.hidden=personal.activo();nom.hidden=true;
+    if(altas){slotAltas.after(altas);altas.classList.add('secOculta');altas.hidden=false;}
   }
   function mostrarLegado(id,admin){
     for(const [nodo,titulo,panel,source] of [
@@ -41,6 +47,17 @@
       if(nodo===nom)renderNomina();
       else renderAsistencia();
     }
+    if(!altas)return;
+    const destino=admin&&id==='equipo'?$('#np-equipo'):null;
+    if(!destino){slotAltas.after(altas);altas.classList.add('secOculta');altas.hidden=false;return;}
+    let details=destino.querySelector('.npLegado.impCuentas');
+    if(!details){
+      details=document.createElement('details');details.className='npLegado impCuentas';
+      const summary=document.createElement('summary');summary.textContent='Usuarios con cuenta propia';
+      details.append(summary);destino.append(details);
+    }
+    if(altas.parentElement!==details)details.append(altas);
+    altas.classList.remove('secOculta');altas.hidden=false;
   }
   const permisoBase=()=>getSession()?.admin===true;
   const gestor=()=>rolActual()==='admin'&&(!personal.activo()||perfilEnNube||personal.sinPin());
@@ -75,7 +92,10 @@
     },
     mostrarLegado,restaurarLegado,
     historial:()=>asistencias.filter(r=>!String(r.id).startsWith('personal-')),
-    legacy:()=>{if(gestor()&&vaATab('set'))abrePorAncla('#equipoCaja');},
+    legacy:()=>{if(gestor()&&vaATab('set'))abrePorAncla('#clvLista');},
+    textoLegado:'Claves de entrada (PIN)',
+    botonesEquipo:()=>window.__impPermisos?.botonNueva()||'',
+    accionesPersona:p=>window.__impPermisos?.boton(p)||'',
     abrirPuerta:()=>pideAcceso({bloqueo:true}),
     capturaChecada(perfil,clave,registrar){
       checando={persona:perfil.persona,registrar};
@@ -198,6 +218,18 @@
         }else personal.mostrar();
       });
     });
+  };
+  /* Permisos especiales y Equipo y acceso (1 dic 2026): ver imprenta-permisos.js. */
+  window.__personalImprentaActivo=()=>personal.activo();
+  window.__perfilConPin=()=>rolPin&&permisoBase();
+  window.__personalImprenta={
+    gestor,
+    refresca:()=>personal.mostrar({forzar:true}),
+    abreEquipo(){
+      if(!personal.activo()||!gestor()||!old.navega('asi'))return false;
+      personal.mostrar({forzar:true});personal.seleccionar('equipo');
+      return true;
+    }
   };
   window.__nombrePerfilPersonal=()=>personal.activo()&&rolPin&&usuarioActual().nombre||'';
   window.__aplicaPerfilPersonal=()=>{if(rolPin||personal.activo())aplicaRol();};

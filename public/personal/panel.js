@@ -168,8 +168,8 @@
       const equipo=root.querySelector('#np-equipo > [data-np-content]');
       if(admin()){
         const currentInvite=invitation;
-        equipo.innerHTML='<div class="npBar"><div><h2>Equipo y acceso</h2><p class="npHint">Perfiles, PIN y acceso desde el celular.</p></div><div class="pfBotones">'+(api.producto==='tiendita'?btn('persona','Agregar persona'):btn('legado','Administrar PIN y permisos'))+'</div></div>'+
-          records(['Persona','Puesto','Horas por semana','Acciones'],people.map(p=>[safe(p.nombre)+(p.activo?'':' · Inactivo'),role(p),safe(p.horasSemana)+' h',btn('expediente','Expediente',p.id)+(api.producto==='tiendita'&&p.activo?btn('pin','Cambiar PIN',p.id):'')]))+
+        equipo.innerHTML='<div class="npBar"><div><h2>Equipo y acceso</h2><p class="npHint">Perfiles, PIN y acceso desde el celular.</p></div><div class="pfBotones">'+(api.producto==='tiendita'?btn('persona','Agregar persona'):(api.botonesEquipo?.()||'')+btn('legado',api.textoLegado||'Administrar PIN y permisos'))+'</div></div>'+
+          records(['Persona','Puesto','Horas por semana','Acciones'],people.map(p=>[safe(p.nombre)+(p.activo?'':' · Inactivo'),role(p),safe(p.horasSemana)+' h',btn('expediente','Expediente',p.id)+(api.accionesPersona?.(p)||'')+(api.producto==='tiendita'&&p.activo?btn('pin','Cambiar PIN',p.id):'')]))+
           '<section class="npBlock"><h2>Acceso por correo</h2><div data-np-invitations></div></section>';
         invitation=equipo.querySelector('[data-np-invitations]');
         if(currentInvite?.hasChildNodes()){invitation.replaceWith(currentInvite);invitation=currentInvite;}
