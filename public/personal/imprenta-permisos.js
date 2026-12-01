@@ -28,6 +28,11 @@
   }
   const extras=u=>(Array.isArray(u?.extra)?u.extra:[]).filter(t=>lista().includes(t)&&!(ROLES[u.rol]||ROLES.admin).ve.includes(t));
   const persona=id=>equipo.find(u=>u.id===id);
+  /* 1 dic 2026: el primer PIN del negocio cambia la puerta: desde ahí todos entran con PIN.
+     Si el administrador no tiene el suyo, al bloquearse la pantalla se queda fuera. Por eso,
+     mientras ningún administrador tenga PIN, el alta con PIN pide también el del administrador. */
+  const adminConPin=()=>equipo.some(x=>x.rol==='admin'&&x.activo!==false&&String(x.pin||'').trim());
+  const adminSinPin=()=>{const yo=persona(usuarioId);return yo&&yo.rol==='admin'&&yo.activo!==false?yo:equipo.find(x=>x.rol==='admin'&&x.activo!==false);};
   const gestor=()=>!!window.__personalImprenta?.gestor?.();
   let abierto=null;
 
@@ -87,7 +92,10 @@
         '</div>'+
         (yo?'<p class="impPermNota">Es tu propio perfil: tu puesto lo cambia otro administrador.</p>':'')+
         (nueva?'<div class="impPermFila"><div><label class="f" for="impPermPin">PIN para entrar y checar</label><input id="impPermPin" name="pin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12" placeholder="4 a 12 números"></div>'+
-          '<p class="impPermNota" style="align-self:end">Puedes dejarlo vacío y ponérselo después en Claves de entrada.</p></div>':'')+
+          '<p class="impPermNota" style="align-self:end">Puedes dejarlo vacío y ponérselo después en Claves de entrada.</p></div>'+
+          (adminConPin()?'':'<div class="impPermFila impPermPrimer" data-imp-primer hidden><div><label class="f" for="impPermPinAdmin">Tu PIN de administrador</label>'+
+            '<input id="impPermPinAdmin" name="pinAdmin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12" placeholder="4 a 12 números"></div>'+
+            '<p class="impPermNota" style="align-self:end">Es el primer PIN del negocio: desde que lo guardes, todos entran con PIN, tú también. Sin el tuyo te quedarías fuera.</p></div>'):'')+
         '<section class="impPermSec" data-imp-todo hidden><h3>Ve todo el negocio</h3><p>Caja, ventas, compras, nómina y ajustes incluidos.</p></section>'+
         '<section class="impPermSec" data-imp-secciones><h3>Qué puede abrir</h3>'+
           '<p>Por su puesto de <b data-imp-puesto></b> ya abre:</p><div class="impPermChips"></div>'+
@@ -106,6 +114,8 @@
     document.body.append(dlg);abierto=dlg;
     pintaSecciones(dlg,u);
     dlg.querySelector('[name=rol]').addEventListener('change',()=>pintaSecciones(dlg,u));
+    const pinNuevo=dlg.querySelector('[name=pin]'),primer=dlg.querySelector('[data-imp-primer]');
+    if(pinNuevo&&primer)pinNuevo.addEventListener('input',()=>{primer.hidden=!pinNuevo.value.trim();});
     dlg.querySelectorAll('[data-cerrar]').forEach(b=>b.onclick=()=>dlg.close());
     dlg.addEventListener('close',()=>{if(abierto===dlg)abierto=null;dlg.remove();},{once:true});
     dlg.querySelector('form').onsubmit=e=>{e.preventDefault();guarda(dlg,u,nueva).catch(err=>falla(dlg,err.message||'No se pudo guardar.'));};
@@ -130,6 +140,13 @@
       if(pin&&!/^[0-9]{4,12}$/.test(pin)){falla(dlg,'El PIN lleva de 4 a 12 números.');return;}
       if(pin&&equipo.some(x=>x.activo!==false&&String(x.pin||'')===pin)){falla(dlg,'Ese PIN ya lo usa otra persona. Escoge otro.');return;}
     }
+    let pinAdmin='';const jefe=pin&&!adminConPin()?adminSinPin():null;
+    if(jefe&&rol!=='admin'){
+      pinAdmin=String(f.elements.pinAdmin?.value||'').trim();
+      if(!pinAdmin){falla(dlg,'Pon también tu PIN de administrador: desde este alta todos entran con PIN y sin el tuyo te quedarías fuera.');f.elements.pinAdmin?.focus();return;}
+      if(!/^[0-9]{4,12}$/.test(pinAdmin)){falla(dlg,'Tu PIN de administrador lleva de 4 a 12 números.');return;}
+      if(pinAdmin===pin){falla(dlg,'Tu PIN y el de '+nombre+' tienen que ser distintos.');return;}
+    }
     const despues=equipo.filter(x=>x.id!==u.id).concat([{...u,rol,activo}]);
     if(!despues.some(x=>x.rol==='admin'&&x.activo!==false)){falla(dlg,'Tiene que quedar al menos un administrador activo.');return;}
     if(typeof DB!=='undefined'&&DB&&(window.__cargaIncompleta||window.__cargaLista===false)){
@@ -145,6 +162,7 @@
       destino.cotiza=v('cotiza').checked;
       if(v('comision').value===''||comision===0)delete destino.comision;else destino.comision=comision;
       if(nueva){destino.pin=pin;equipo.push(destino);}
+      if(jefe&&pinAdmin)jefe.pin=pinAdmin;
       await guardaEquipo();
       try{aplicaRol();}catch(_){}
       try{if(typeof renderClaves==='function')renderClaves();}catch(_){}
@@ -154,7 +172,12 @@
          activo). Los permisos especiales no viajan allá: el botón se repinta aquí. */
       repintaBotones();
       window.__personalImprenta?.refresca();
-      if(typeof toast==='function')toast(nueva?nombre+' ya está en tu equipo':'Permisos de '+nombre+' guardados');
+      if(jefe&&pinAdmin){
+        /* Con el primer PIN la puerta cambia: se bloquea para que el administrador entre con el suyo
+           y siga administrando el equipo. */
+        if(typeof toast==='function')toast(nombre+' ya está en tu equipo. Desde ahora se entra con PIN: entra con el tuyo.');
+        if(typeof bloqueaPantalla==='function')setTimeout(()=>bloqueaPantalla(true),900);
+      }else if(typeof toast==='function')toast(nueva?nombre+' ya está en tu equipo':'Permisos de '+nombre+' guardados');
     }finally{b.disabled=false;}
   }
 
