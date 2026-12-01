@@ -31,5 +31,11 @@ begin
 end $$;
 revoke all on function public.staff_accesos_personal() from public,anon;
 grant execute on function public.staff_accesos_personal() to authenticated;
+-- Para que el Lab sepa que ya está puesta.
+create or replace function public.nuvoor_lab_accesos_personal_disponible()
+returns boolean language sql immutable as $$ select true $$;
+revoke all on function public.nuvoor_lab_accesos_personal_disponible() from public,anon;
+grant execute on function public.nuvoor_lab_accesos_personal_disponible() to authenticated;
 notify pgrst,'reload schema';
 commit;
+select '49 · Lab: accesos del personal' as migracion;

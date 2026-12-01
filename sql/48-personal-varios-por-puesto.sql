@@ -32,5 +32,11 @@ declare a jsonb;b jsonb;p jsonb;v_h numeric;v_lim numeric;avisos jsonb:='[]';ids
  return (select coalesce(jsonb_agg(distinct v),'[]') from jsonb_array_elements(avisos) v);
 end $$;
 revoke all on function public.rest_personal_revisar(uuid,date,jsonb,text) from public;
+-- Para que el Lab sepa que ya está puesta.
+create or replace function public.nuvoor_personal_varios_por_puesto_disponible()
+returns boolean language sql immutable as $$ select true $$;
+revoke all on function public.nuvoor_personal_varios_por_puesto_disponible() from public,anon;
+grant execute on function public.nuvoor_personal_varios_por_puesto_disponible() to authenticated;
 notify pgrst,'reload schema';
 commit;
+select '48 · Personal: varias personas por puesto' as migracion;
