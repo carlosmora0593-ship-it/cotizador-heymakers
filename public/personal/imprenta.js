@@ -181,7 +181,9 @@
     if(personal.activo()){btnNom.hidden=true;limpiaGrupos();}
     if(personal.activo()&&rolPin&&typeof pintaPerfil==='function')pintaPerfil();
   };
-  btnAsi.addEventListener('click',()=>queueMicrotask(()=>personal.mostrar()));
+  /* 30 nov 2026: con un clic de verdad, la microtarea corría antes de que la Imprenta mostrara la pestaña
+     (#tab-asi seguía oculta), el panel no se armaba y Personal salía en blanco. setTimeout espera a que termine el clic. */
+  btnAsi.addEventListener('click',()=>setTimeout(()=>personal.mostrar(),0));
   const start=window.__arranca;
   window.__arranca=function(){
     return Promise.resolve(start()).then(()=>{
