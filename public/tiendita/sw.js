@@ -1,8 +1,8 @@
-const CACHE_NAME = "nuvoor-store-v16-menu";
+const CACHE_NAME = "nuvoor-store-v17-turnos";
 const APP_SCOPE = new URL(self.registration.scope);
 const APP_ASSETS = [
   new URL("../personal/panel.css?v=20261125-1552", APP_SCOPE).href,
-  new URL("../personal/semana.js?v=20261125-1552", APP_SCOPE).href,
+  new URL("../personal/semana.js?v=20261130-2000", APP_SCOPE).href,
   new URL("../personal/semana-ui.js?v=20261125-1552", APP_SCOPE).href,
   new URL("../personal/actividades.js?v=20261125-1552", APP_SCOPE).href,
   new URL("../personal/admin.js?v=20261125-1552", APP_SCOPE).href,

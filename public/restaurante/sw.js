@@ -1,11 +1,13 @@
-// Sello Restaurant: 20261128-0930
-const CACHE_NAME = "nuvoor-restaurant-v68-red-telefonos";
+// Sello Restaurant: 20261130-2000
+const CACHE_NAME = "nuvoor-restaurant-v69-pantalla-cocina";
 const MEDIOS_CACHE = "nuvoor-restaurant-medios-v1";
 const APP_SCOPE = new URL(self.registration.scope);
 const APP_ASSETS = [
   new URL("red-local.js?v=20261128-0930", APP_SCOPE).href,
   new URL("red-local.css?v=20261128-0930", APP_SCOPE).href,
-  new URL("../personal/semana.js?v=20261125-1552", APP_SCOPE).href,
+  new URL("pantalla-cocina.js?v=20261130-2000", APP_SCOPE).href,
+  new URL("pantalla-cocina.css?v=20261130-2000", APP_SCOPE).href,
+  new URL("../personal/semana.js?v=20261130-2000", APP_SCOPE).href,
   new URL("../personal/semana-ui.js?v=20261125-1552", APP_SCOPE).href,
   new URL("../personal/actividades.js?v=20261125-1552", APP_SCOPE).href,
   new URL("personal-jornada.js?v=20261125-1552", APP_SCOPE).href,
@@ -14,7 +16,7 @@ const APP_ASSETS = [
   new URL("index.html", APP_SCOPE).href,
   new URL("manifest.webmanifest", APP_SCOPE).href,
   new URL("tema-nuvoor.css?v=20261119-1428", APP_SCOPE).href,
-  new URL("limpio.css?v=20261121-1445", APP_SCOPE).href,
+  new URL("limpio.css?v=20261130-2000", APP_SCOPE).href,
   new URL("catalogo-alimentos.js?v=1", APP_SCOPE).href,
   new URL("personal-api.js?v=1", APP_SCOPE).href,
   new URL("personal-api.js?v=20261125-1552", APP_SCOPE).href,

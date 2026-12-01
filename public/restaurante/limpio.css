@@ -361,14 +361,16 @@ body.lp .lpHoy .cxItem .btn{white-space:nowrap}
 body.lp .lpHoy .cxVacio{margin:16px 20px;padding:16px;border:1px dashed var(--nvLine);border-radius:12px;color:var(--nvMuted);font-size:13px;text-align:center;list-style:none}
 @media(max-width:760px){body.lp .lpHoy .cxItem{grid-template-columns:minmax(0,1fr);grid-template-areas:"area" "texto" "boton"}body.lp .lpHoy .cxArea{grid-area:area;justify-self:start}body.lp .lpHoy .cxTexto{grid-area:texto}body.lp .lpHoy .cxItemAcc{grid-area:boton;justify-content:flex-start}}
 /* Mesas abiertas y lo vendido, como paneles */
-body.lp #tab-inicio .nvCharts{gap:20px!important;margin:0 0 20px!important}
+body.lp #tab-inicio .nvCharts{gap:20px!important;margin:0 0 20px!important;grid-template-columns:minmax(0,1.65fr) minmax(265px,1fr)!important}
 /* Abajo: eventos y la app */
 body.lp .lpInicioMas{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(265px,1fr);gap:20px;align-items:stretch}
 body.lp .lpInicioMas .eventBanner{margin:0!important}
-body.lp .lpInicioMas .androidApkLink{margin:0!important;align-self:start}
+body.lp .lpInicioMas .androidApkLink{margin:0!important;align-self:start;grid-column:-2/-1}
+body.lp .lpHoy .pfDentro{font-size:11.5px;font-weight:700;border-radius:999px;padding:4px 10px;background:var(--nvSoft);color:var(--nvMuted);white-space:nowrap}
+body.lp .lpHoy .pfDentro.si{background:var(--good-soft,#e3f4ec);color:var(--good,#0E7C57)}
 @keyframes nvRise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @media(max-width:1100px){body.lp #tab-inicio .nvHeader{flex-wrap:wrap}body.lp #tab-inicio .nvHeadTools{width:100%;justify-content:space-between}}
-@media(max-width:900px){body.lp .lpHoy .cxHoyGrid.nvMain,body.lp .lpHoy .cxHoyGrid.nvMain.solo{grid-template-columns:1fr!important;grid-template-areas:"aten" "anun" "equipo"}body.lp .lpInicioMas{grid-template-columns:1fr}}
+@media(max-width:900px){body.lp .lpHoy .cxHoyGrid.nvMain,body.lp .lpHoy .cxHoyGrid.nvMain.solo{grid-template-columns:1fr!important;grid-template-areas:"aten" "anun" "equipo"}body.lp .lpInicioMas{grid-template-columns:1fr}body.lp .lpInicioMas .androidApkLink{grid-column:auto}body.lp #tab-inicio .nvCharts{grid-template-columns:1fr!important}}
 @media(max-width:680px){body.lp #tab-inicio #inTiles.nvMetrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px!important}body.lp #tab-inicio #inTiles .tile.nvMetric{padding:18px 14px 15px!important}body.lp #tab-inicio #inTiles .tile.nvMetric .v{font-size:22px!important}body.lp #tab-inicio .nvMetricIcon{display:none}body.lp #tab-inicio #inTiles .tile.nvMetric .et{padding:0}body.lp #tab-inicio .nvLogo{width:39px;height:39px}body.lp #tab-inicio .nvActions .heroAction{padding:10px 12px!important}body.lp #tab-inicio .nvHeadTools{gap:8px;align-items:flex-start}body.lp .lpHoy .cxItem{padding:14px 16px!important}}
 @media(max-width:680px){body.lp #tab-inicio .nvHeadTools{width:100%;display:flex;align-items:flex-start}body.lp #tab-inicio .nvActions{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:8px}body.lp #tab-inicio .nvActions .heroAction{justify-content:center}body.lp #tab-inicio .nvActions .nvPrimary{grid-column:1 / -1;order:-1}}
 @media(prefers-reduced-motion:reduce){body.lp #tab-inicio *,body.lp #tab-inicio *::before{animation:none!important;transition:none!important}}

@@ -36,11 +36,8 @@
       const a=turnos[i],b=turnos[j];if(!a.persona||!b.persona||!overlap(a,b))continue;
       if(a.persona===b.persona)duplicates.push({a:a.id,b:b.id,persona:a.persona});
     }
-    // Sweep por puesto: sólo avisa si supera el mínimo configurado.
-    for(const puesto of ['gerencia','servicio','cocina']){
-      const events=turnos.filter(t=>t.puesto===puesto&&t.persona).flatMap(t=>{const [a,b]=interval(t);return [{m:a,d:1},{m:b,d:-1}];}).sort((a,b)=>a.m-b.m||a.d-b.d);
-      let n=0,exceso=false;for(const e of events){n+=e.d;if(n>Number(minimos[puesto]||1))exceso=true;}if(exceso)warnings.push('Hay empalmes en '+puesto+'.');
-    }
+    // 30 nov 2026: varias personas pueden trabajar a la misma hora en el mismo puesto
+    // (20 meseros, 10 en cocina). Sólo se revisa que una misma persona no tenga dos turnos a la vez.
     for(const p of personas){const limite=Number(p.horasSemana??48);if((totals[p.id]||0)>limite)warnings.push(p.nombre+' quedaría con '+totals[p.id]+' h de '+limite+' h.');}
     return {duplicates,warnings,totals,covered:turnos.filter(t=>t.persona).length,total:turnos.length};
   }

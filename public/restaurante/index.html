@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F2F6FB">
+<style id="nvArranque">/* 30 nov 2026: mientras se revisa la cuenta y se arma el diseño nuevo, no se enseña el HTML de base (el «Hola» viejo). */
+body:not(.nvListo)>:not(#restaurantAuthGate){visibility:hidden!important}
+body:not(.nvListo)::after{content:"";position:fixed;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:3px solid rgba(68,88,164,.2);border-top-color:#4458a4;animation:nvGira .8s linear infinite;z-index:1}
+@keyframes nvGira{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){body:not(.nvListo)::after{animation:none}}
+</style>
+<script>setTimeout(function(){if(document.body)document.body.classList.add("nvListo");},20000);</script>
 <script id="restaurantThemeBoot">(function(){'use strict';var key="nuvoor_restaurant_tema",root=document.documentElement,media=window.matchMedia?window.matchMedia("(prefers-color-scheme: dark)"):null,choice=null;function read(){try{var v=localStorage.getItem(key);return v==="day"||v==="dark"?v:null;}catch(_){return null;}}function apply(){var theme=choice||(media&&media.matches?"dark":"day");root.setAttribute("data-theme",theme);var meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute("content",theme==="dark"?"#0C1220":"#F2F6FB");document.querySelectorAll("[data-restaurant-theme]").forEach(function(b){var dark=theme==="dark",label=dark?"Modo día":"Modo oscuro";b.setAttribute("aria-label","Activar "+label.toLowerCase());b.setAttribute("aria-pressed",String(dark));b.title=label;var text=b.querySelector("[data-theme-label]"),icon=b.querySelector("[data-theme-icon]");if(text)text.textContent=label;if(icon)icon.textContent=dark?"☀":"☾";});}choice=read();apply();document.addEventListener("DOMContentLoaded",apply);document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-restaurant-theme]");if(!b)return;choice=root.getAttribute("data-theme")==="dark"?"day":"dark";try{localStorage.setItem(key,choice);}catch(_){}apply();});function system(){if(!choice)apply();}if(media){if(media.addEventListener)media.addEventListener("change",system);else if(media.addListener)media.addListener(system);}window.addEventListener("storage",function(e){if(e.key===key){choice=read();apply();}});})();</script>
 <meta name="description" content="Nuvoor Restaurant: mesas, comandas, caja y servicio para tu restaurante.">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1549,10 +1556,11 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 #modalMods .modIncomplete{font-size:11px;color:var(--ink-3);margin:8px 0 0}
 @media(max-width:450px){.configSaveBar{padding:13px}.configSaveBar>.btn{width:100%}#modalMods .modChips{gap:7px}#modalMods .modChip{padding:10px}}
 </style>
-<meta name="nuvoor-build" content="20261128-0930">
+<meta name="nuvoor-build" content="20261130-2000">
 <link rel="stylesheet" href="./tema-nuvoor.css?v=20261119-1428">
-<link rel="stylesheet" href="./limpio.css?v=20261121-1445">
+<link rel="stylesheet" href="./limpio.css?v=20261130-2000">
 <link rel="stylesheet" href="./red-local.css?v=20261128-0930">
+<link rel="stylesheet" href="./pantalla-cocina.css?v=20261130-2000">
 <link rel="stylesheet" href="./personal-fase1.css">
 <link rel="stylesheet" href="../caja-concilia.css">
 <link rel="stylesheet" href="../bloqueo.css?v=20261104-1712">
@@ -1722,7 +1730,9 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 <section id="tab-cocina" hidden>
   <div class="fila" style="margin-bottom:14px">
     <h2 style="font-size:19px">Cocina</h2>
+    <span class="kdsSoloVer" id="kdsSoloVer" hidden>Sólo ver</span>
     <span id="kdsResumen" style="color:var(--ink-3);font-size:12.5px"></span>
+    <button type="button" class="btn sm" id="kdsTv" hidden title="Abre la pantalla de pedidos para la TV de cocina">📺 Pantalla para TV</button>
     <div class="seg" id="kdsVista" style="margin-left:auto">
       <button type="button" data-kv="pendiente" aria-pressed="true">Por hacer</button>
       <button type="button" data-kv="todo" aria-pressed="false">Todo</button>
@@ -2685,8 +2695,9 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 <script src="./personal-admin.js?v=1"></script>
 <script src="./personal-panel.js?v=20261116-1726"></script>
 <script src="../bloqueo.js?v=20261104-1712"></script>
-<script src="../personal/semana.js?v=20261125-1552"></script>
+<script src="../personal/semana.js?v=20261130-2000"></script>
 <script src="./red-local.js?v=20261128-0930"></script>
+<script src="./pantalla-cocina.js?v=20261130-2000"></script>
 <script src="../personal/semana-ui.js?v=20261125-1552"></script><script src="../personal/actividades.js?v=20261125-1552"></script>
 <script>
 (async function(){
@@ -2696,7 +2707,7 @@ let RESTAURANT_SB=null, RESTAURANT_SESSION=null;
 function restaurantSafeId(id){return String(id||"").replace(/[^a-zA-Z0-9_-]/g,"");}
 function restaurantClearCachedSession(){try{if(window.CONFIG&&CONFIG.SUPABASE_URL){const project=new URL(CONFIG.SUPABASE_URL).hostname.split(".")[0];localStorage.removeItem("sb-"+project+"-auth-token");}}catch(_){}}
 function restaurantGate(title,message,detail){
-  const gate=document.getElementById("restaurantAuthGate");gate.hidden=false;
+  const gate=document.getElementById("restaurantAuthGate");gate.hidden=false;document.body.classList.add("nvListo");
   document.getElementById("restaurantAuthTitle").textContent=title;
   document.getElementById("restaurantAuthMessage").textContent=message;
   document.getElementById("restaurantAuthDetail").textContent=detail||"";
@@ -5225,12 +5236,12 @@ $("#comEnviar").addEventListener("click", ()=>{
       }))
     });
     if(!ocupado)return;
-    nuevas.forEach(l=>{l.enviada=h;l.enviadaTs=Date.now();l.envioId=envioId;l.envioTotal=n;l.estado="pedido";});
+    nuevas.forEach(l=>{l.enviada=h;l.enviadaTs=Date.now();l.envioId=envioId;l.envioTotal=n;l.estado="pedido";l.enviadaPor=usuarioActual().id;});
     guardaEstadoLocal();pintaLineas();pintaTabs();
     toast("Pedido guardado en la cola para la caja.");
     return;
   }
-  nuevas.forEach(l=>{l.enviada=h;l.enviadaTs=Date.now();l.envioId=envioId;l.envioTotal=n;l.estado="pedido";});
+  nuevas.forEach(l=>{l.enviada=h;l.enviadaTs=Date.now();l.envioId=envioId;l.envioTotal=n;l.estado="pedido";l.enviadaPor=usuarioActual().id;});
   guardaYa(); pintaLineas(); pintaTabs();
   /* Sólo lo que se acaba de mandar: reimprimir la comanda entera hace que la
      cocina prepare dos veces lo mismo. */
@@ -5419,6 +5430,10 @@ function agregaLinea(p, mods, nota, cant){
    lee una tabla; lee tarjetas y colores.
    =================================================================== */
 let kdsVista = "pendiente";
+/* 30 nov 2026: el mesero ve la cocina sin tocar nada (como la pantalla del cine). */
+let kdsVistaMesero = "mias";
+const cocinaSoloVer = () => rolActual() === "mesero";
+const KDS_EDO = {pedido:["","En cola"], preparando:["prep","Preparando"], listo:["listo","Listo ✓"], entregada:["entregada","Entregado"]};
 
 const pendienteLinea = l => !l.cancelada && l.enviada &&
       (l.estado === "pedido" || l.estado === "preparando" || l.estado === "listo");
@@ -5439,9 +5454,21 @@ function colorEspera(min){
 }
 
 function renderCocina(){
+  const soloVer = cocinaSoloVer(), yo = usuarioActual().id;
+  $("#kdsSoloVer").hidden = !soloVer;
+  $("#kdsTv").hidden = !(esGerente() && window.NuvoorPantallaCocina);
+  const seg = soloVer
+    ? [["mias","Mis mesas",kdsVistaMesero==="mias"],["todas","Todas",kdsVistaMesero==="todas"]]
+    : [["pendiente","Por hacer",kdsVista==="pendiente"],["todo","Todo",kdsVista==="todo"]];
+  const segHtml = seg.map(([k,t,on])=>'<button type="button" data-kv="'+k+'" aria-pressed="'+on+'">'+t+'</button>').join("");
+  if($("#kdsVista").innerHTML !== segHtml) $("#kdsVista").innerHTML = segHtml;
   const cs = abiertas().filter(c=>{
     const hay = vivas(c).some(l=>l.enviada);
     if(!hay && !(c.cancelaciones||[]).length) return false;
+    if(soloVer){
+      if(kdsVistaMesero === "mias" && c.meseroId !== yo) return false;
+      return vivas(c).some(pendienteLinea);
+    }
     if(kdsVista === "todo") return true;
     return vivas(c).some(l=>l.estado === "pedido" || l.estado === "preparando");
   });
@@ -5449,6 +5476,12 @@ function renderCocina(){
   cs.sort((a,b)=> minutosDe(a.abre) - minutosDe(b.abre));
 
   const faltan = porHacer();
+  if(soloVer){
+    const lin = cs.flatMap(c=>vivas(c).filter(pendienteLinea)), listos = lin.filter(l=>l.estado === "listo").length;
+    $("#kdsResumen").textContent = lin.length
+      ? (lin.length - listos) + " en cocina · " + listos + " listo(s) para servir"
+      : (kdsVistaMesero === "mias" ? "Nada de tus mesas en cocina" : "Nada en cocina");
+  } else
   $("#kdsResumen").textContent = faltan.length
     ? faltan.length + " platillo(s) por hacer en " + cs.length + " mesa(s)"
     : "Nada pendiente en cocina";
@@ -5470,12 +5503,21 @@ function renderCocina(){
       const ls = suyas.filter(l=>{
         const k = num(l.comensal,0);
         return (k >= 1 && k <= n ? k : 0) === g.k;
-      }).filter(l=> kdsVista === "todo" ? true : (l.estado === "pedido" || l.estado === "preparando"));
+      }).filter(l=> soloVer ? pendienteLinea(l) : kdsVista === "todo" ? true : (l.estado === "pedido" || l.estado === "preparando"));
       if(!ls.length) return;
       cuerpo += '<div class="kdsSeat">'+esc(g.et)+'</div>';
       cuerpo += ls.map(l=>{
         const mods = (l.mods||[]).map(m=>m.nombre).join(" · ");
         const listo = l.estado === "listo" || l.estado === "entregada";
+        if(soloVer){
+          const e = KDS_EDO[l.estado] || KDS_EDO.pedido;
+          return '<div class="kdsLin">' +
+            '<span class="c">'+etiquetaCantidad(l)+'</span>' +
+            '<span><b>'+esc(l.nombre)+'</b>' +
+              (mods ? '<small>'+esc(mods)+'</small>' : '') +
+              (l.nota ? '<small>✎ '+esc(l.nota)+'</small>' : '') + '</span>' +
+            '<span class="kdsEdo '+e[0]+'">'+e[1]+'</span></div>';
+        }
         return '<div class="kdsLin'+(listo?" lista":"")+'" data-kl="'+esc(c.id)+'|'+esc(l.id)+'">' +
           '<span class="c">'+etiquetaCantidad(l)+'</span>' +
           '<span><b>'+esc(l.nombre)+'</b>' +
@@ -5494,28 +5536,34 @@ function renderCocina(){
       '<div class="kdsCancel"><b>Cancelado '+etiquetaCantidad(x)+' '+esc(x.nombre)+'</b> · ' +
       esc(x.motivo) + ' · ' + esc(x.hora) + (x.merma ? ' <b>(ya estaba hecho)</b>' : '') + '</div>').join("");
 
-    return '<div class="kdsCard '+color+'">' +
+    const todoListo = soloVer && !esperas.length;
+    return '<div class="kdsCard '+color+(todoListo?" todoListo":"")+'">' +
       '<header><b>'+esc(c.mesaNombre)+'</b><small>'+esc(c.mesero||"")+'</small>' +
-        '<span class="reloj">'+(esperas.length ? peor + "′" : "✓")+'</span></header>' +
+        '<span class="reloj">'+(esperas.length ? peor + "′" : soloVer ? "Todo listo" : "✓")+'</span></header>' +
       avisos +
       '<div class="kdsCuerpo">'+(cuerpo || '<div class="empty" style="padding:16px">Todo salió.</div>')+'</div>' +
-      (suyas.some(l=>l.estado === "pedido" || l.estado === "preparando")
+      (!soloVer && suyas.some(l=>l.estado === "pedido" || l.estado === "preparando")
         ? '<div class="kdsPie"><button class="btn bien sm ancho" data-ktodo="'+esc(c.id)+'">Toda la mesa lista</button></div>'
         : '') +
       '</div>';
-  }).join("") || '<div class="empty">No hay nada en cocina. Las comandas aparecen aquí en cuanto el mesero las manda.</div>';
+  }).join("") || (soloVer
+    ? '<div class="empty">'+(kdsVistaMesero === "mias" ? "Ninguna de tus mesas tiene platillos en cocina." : "No hay nada en cocina.")+'</div>'
+    : '<div class="empty">No hay nada en cocina. Las comandas aparecen aquí en cuanto el mesero las manda.</div>');
 }
 $("#kdsVista").addEventListener("click", e=>{
   const b = e.target.closest("[data-kv]"); if(!b) return;
-  kdsVista = b.dataset.kv;
-  $$("#kdsVista button").forEach(x=>x.setAttribute("aria-pressed", String(x.dataset.kv === kdsVista)));
+  if(cocinaSoloVer()) kdsVistaMesero = b.dataset.kv === "todas" ? "todas" : "mias";
+  else kdsVista = b.dataset.kv;
   renderCocina();
 });
+$("#kdsTv").addEventListener("click", ()=>{ if(esGerente()) window.NuvoorPantallaCocina?.abre(); });
 $("#kdsRejilla").addEventListener("click", e=>{
+  if(cocinaSoloVer()) return;   /* el mesero sólo ve */
   const todo = e.target.closest("[data-ktodo]");
   if(todo){
     const c = COMANDAS.find(x=>x.id === todo.dataset.ktodo); if(!c) return;
-    vivas(c).forEach(l=>{ if(l.estado === "pedido" || l.estado === "preparando") l.estado = "listo"; });
+    const h = horaAhora(), ts = Date.now();
+    vivas(c).forEach(l=>{ if(l.estado === "pedido" || l.estado === "preparando"){ l.estado = "listo"; l.listoA = h; l.listoTs = ts; } });
     persist(); renderCocina(); pintaTabs();
     toast(c.mesaNombre + ": todo listo");
     return;
@@ -5527,7 +5575,7 @@ $("#kdsRejilla").addEventListener("click", e=>{
   const l = (c.lineas||[]).find(x=>x.id === lid); if(!l) return;
   l.estado = b.dataset.paso;
   if(l.estado === "preparando") l.empezo = horaAhora();
-  if(l.estado === "listo")      l.listoA = horaAhora();
+  if(l.estado === "listo"){     l.listoA = horaAhora(); l.listoTs = Date.now(); }
   persist(); renderCocina(); pintaTabs();
 });
 
@@ -10875,6 +10923,7 @@ function reiniciaInactividad(){
 }
 function bloqueaPantalla(aMano){
   if(bloqueado) return;
+  if(!aMano && window.NuvoorPantallaCocina?.abierta()) return;   /* la pantalla de pedidos no se bloquea sola */
   const puerta = $("#acceso"); if(!puerta || !puerta.hidden) return;
   if(!aMano && !puedeBloquear()) return;
   if($("#menuCatalogDialog").open) $("#menuCatalogDialog").close();
@@ -11135,6 +11184,7 @@ function arrancaEquipo(){
 }
 let panelPersonal=null;
 function start(){
+  setTimeout(()=>document.body.classList.add("nvListo"),0);   /* se enseña ya armado (ver #nvArranque) */
   panelPersonal=window.NuvoorRestaurantPersonal?.crear({
     root:$("#personalHub"),
     gerente:()=>esGerente()&&!bloqueado&&$("#acceso").hidden,
@@ -11356,8 +11406,38 @@ document.addEventListener('click',e=>{
 },true);
 const pfComandaAnterior=renderComanda;
 renderComanda=function(){pfComandaAnterior();cxMarcaAgotados();};
+/* 30 nov 2026: con el Inicio nuevo, lo de Personal entra en «Qué necesita atención» y en la tarjeta «Equipo de hoy»
+   (su lugar ya existe en limpio.css). Antes se agregaba abajo el bloque viejo «Hoy en tu restaurante», desalineado. */
+function pfHoyPendientes(){
+ if(!pfDatos||!esGerente()||bloqueado)return [];
+ const ir=()=>{vaA('personal');panelPersonal?.elegir('horarios');},s=pfDatos.semana,out=[];
+ const faltan=s.borrador.filter(t=>!t.persona).length;
+ if(faltan)out.push({area:'Personal',tono:'warn',t:faltan+(faltan===1?' turno sin cubrir':' turnos sin cubrir'),d:'Asigna a alguien en los horarios de la semana.',b:'Revisar',a:ir});
+ if(JSON.stringify(s.borrador)!==JSON.stringify(s.publicado))out.push({area:'Personal',t:'Hay cambios de horario sin publicar',d:'El equipo los verá cuando los publiques.',b:'Revisar',a:ir});
+ const tarde=s.publicado.filter(t=>t.fecha===hoyISO()&&t.persona&&!ASISTENCIAS.some(a=>a.uid===t.persona&&a.fecha===hoyISO()&&a.tipo==='entrada')&&Date.now()>new Date(t.fecha+'T'+t.entrada+':00').getTime()+10*60000).length;
+ if(tarde)out.push({area:'Personal',tono:'warn',t:tarde+(tarde===1?' persona sin entrada':' personas sin entrada'),d:'Pasaron más de 10 minutos de su hora de entrada.',b:'Ver equipo',a:ir});
+ const sol=(pfDatos.solicitudes||[]).filter(r=>r.estado==='Pendiente').length;
+ if(sol)out.push({area:'Personal',tono:'warn',t:sol+(sol===1?' solicitud por resolver':' solicitudes por resolver'),d:'Cambios de turno, descansos o vacaciones que pidió el equipo.',b:'Revisar',a:ir});
+ return out;
+}
+function pfPintaEquipoHoy(){
+ const grid=$('#lpHoy .cxHoyGrid')||$('.lpHoy .cxHoyGrid');if(!grid)return;
+ const puestos=(PF_C?.producto?.('restaurant')?.puestos)||{gerencia:'Gerencia',servicio:'Servicio',cocina:'Cocina'};
+ const hoy=pfDatos&&esGerente()&&!bloqueado?pfDatos.semana.publicado.filter(t=>t.fecha===hoyISO()).sort((a,b)=>String(a.entrada).localeCompare(String(b.entrada))):[];
+ let card=$('#cxEquipoCard');
+ if(!hoy.length){card?.remove();grid.classList.add('solo');return;}
+ if(!card){card=document.createElement('div');card.className='card';card.id='cxEquipoCard';grid.append(card);}
+ grid.classList.remove('solo');
+ const dentro=hoy.filter(t=>t.persona&&pfEstaDentro(t.persona)).length;
+ card.innerHTML='<header><h2>Equipo de hoy</h2><span class="hint">'+dentro+' de '+hoy.length+' dentro</span></header><div class="body" style="padding:0"><ul class="cxLista">'+
+  hoy.map(t=>{const u=EQUIPO.find(x=>x.id===t.persona),en=!!(t.persona&&pfEstaDentro(t.persona));
+   return '<li class="cxItem'+(t.persona?'':' warn')+'"><span class="cxArea">'+esc(puestos[t.puesto]||t.puesto)+'</span><span class="cxTexto"><b>'+esc(u?.nombre||'Sin cubrir')+'</b><small>'+esc(t.entrada)+' – '+esc(t.salida)+'</small></span>'+
+    '<span class="cxItemAcc"><span class="pfDentro'+(en?' si':'')+'">'+(t.persona?(en?'Dentro':'Sin entrada'):'Falta asignar')+'</span></span></li>';}).join('')+'</ul></div>';
+}
 function pfPintaHoy(){
- pfPreparaIndicadores();const parent=$('#tab-inicio');if(!parent||!pfDatos)return;let host=$('#cxHoy');if(!host){host=document.createElement('section');host.id='cxHoy';host.className='pfBloque';parent.append(host);}
+ pfPreparaIndicadores();const parent=$('#tab-inicio');if(!parent||!pfDatos)return;
+ if($('#lpAtencion')){$('#cxHoy')?.remove();pfPintaEquipoHoy();lpPintaHoy();return;}
+ let host=$('#cxHoy');if(!host){host=document.createElement('section');host.id='cxHoy';host.className='pfBloque';parent.append(host);}
  if(!puedeVer('inicio')||bloqueado){host.hidden=true;return;}host.hidden=false;
  const solicitudes=esGerente()?(pfDatos.solicitudes||[]).filter(r=>r.estado==='Pendiente'):[];
  const hoy=pfDatos.semana.publicado.filter(t=>t.fecha===hoyISO());
@@ -11906,6 +11986,7 @@ function lpPintaHoy(){
   const abiertasN = abiertas().filter(c=>c.estado !== "cuenta").length;
   if(abiertasN && puedeVer("mesas")) items.push({area:"Servicio", t:abiertasN+(abiertasN === 1 ? " mesa en servicio" : " mesas en servicio"),
     d:"Cuentas abiertas que todavía no piden la cuenta.", b:"Ver el salón", a:()=>vaA("mesas")});
+  if(typeof pfHoyPendientes === "function") items.push(...pfHoyPendientes());
   lpHoyAcciones = items.map(x=>x.a);
   lista.innerHTML = items.length ? items.map((x,i)=>
     '<li class="cxItem'+(x.tono ? " "+x.tono : "")+'"><span class="cxArea">'+esc(x.area)+'</span><span class="cxTexto"><b>'+esc(x.t)+'</b><small>'+esc(x.d)+'</small></span>'+
@@ -12009,7 +12090,7 @@ function lpArranca(){
   if(LP_MAQUETA){ const k = lpVista() || "mesas"; if(document.body.classList.contains("sin-acceso")) lpPintaBarra(); else vaA(k); }
   window.__lpListo = true;
 }
-try{ lpArranca(); }catch(e){ console.error(e); const t = document.createElement("p"); t.className = "cxError"; t.textContent = "La maqueta limpia no pudo arrancar: "+e.message; document.body.prepend(t); }
+try{ lpArranca(); }catch(e){ console.error(e); document.body.classList.add("nvListo"); const t = document.createElement("p"); t.className = "cxError"; t.textContent = "La maqueta limpia no pudo arrancar: "+e.message; document.body.prepend(t); }
 /* <</LIMPIO>> */
 const red47Id=/^[a-zA-Z0-9_-]{1,120}$/;
 let red47Base=null, red47Validando=false, red47Fallos=0, red47Bloqueo=0;
@@ -12115,7 +12196,7 @@ function red47Linea(entrada,pedido,envioTotal){
     ...(porPeso?{unidadVenta:"kg",costoKg:num(plat.costo)}:{}),
     satClave:plat.satClave||"",satNombre:plat.satNombre||"",satUnidad:porPeso?"KGM":plat.satUnidad||"",
     comensal:Math.max(0,Math.min(pedido.personas||0,Math.floor(num(entrada.comensal)))),enviada:horaAhora(),
-    enviadaTs:Date.now(),envioId:pedido.id,envioTotal,estado:"pedido",ts:Date.now()};
+    enviadaTs:Date.now(),envioId:pedido.id,envioTotal,estado:"pedido",ts:Date.now(),...(red47Id.test(pedido.persona||"")?{enviadaPor:pedido.persona}:{})};
 }
 async function red47Recibe(pedido){
   if(!red47CajaCentral()||pedido.cuenta!==RESTAURANT_ACCOUNT.accountId)return {guardado:false,espera:true};
@@ -12152,6 +12233,17 @@ async function red47Recibe(pedido){
   else await imprimeComandaCocina(c,nuevas);
   return {guardado:true,nuevo:true};
 }
+window.NuvoorPantallaCocina?.inicia({
+  comandas:()=>abiertas(), yo:()=>usuarioActual(),
+  nombre:c=>c&&c.mesaId==="llevar"?nombreVisibleComandaPOS(c):String(c&&c.mesaNombre||"Mesa"),
+  cliente:c=>clienteLlevar(c), cantidad:l=>etiquetaCantidad(l), minutos:minutosCocinaLinea, minutosDe:h=>h?minutosDe(h):0, haceMin:h=>minutosEn(h),
+  color:colorEspera, umbral:()=>({ambar:num(P.cocinaAmbar,10),rojo:num(P.cocinaRojo,20)}),
+  sincronia:()=>navigator.onLine===false?"Sin internet: muestra lo último que llegó":"Se actualiza solo",
+  puedeAbrir:()=>usuarioId!==null&&$("#acceso").hidden&&!bloqueado&&puedeVer("cocina")&&(esGerente()||rolActual()==="cajero"),
+  pinNecesario:()=>EQUIPO.some(u=>u.rol==="gerente"&&u.activo!==false&&tieneClave(u)),
+  esPinGerencia:async pin=>{for(const u of EQUIPO.filter(x=>x.rol==="gerente"&&x.activo!==false&&tieneClave(x)))if(await validaClavePerfil(u,pin))return true;return false;},
+  despierta:()=>{try{reiniciaInactividad();}catch(_){}}
+});
 window.NuvoorRedLocal?.inicia({
   identidad:()=>!POS_EVENTO&&RESTAURANT_SESSION?.user?.id===RESTAURANT_ACCOUNT.userId&&
     (usuarioId||RESTAURANT_ACCOUNT.personal)?{
