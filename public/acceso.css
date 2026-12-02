@@ -161,3 +161,14 @@ main{width:100%;flex:1;display:grid;place-items:center;padding:30px 22px 22px}
 .codeHint{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line);color:var(--quiet);font-size:11px;line-height:1.5;text-align:center}
 .codeHint b{color:var(--muted)}
 .codeHint .textButton{display:inline;padding:2px 0}
+/* 1 dic 2026 · En una laptop de 1366 × 768 el botón «Crear cuenta» quedaba cortado y había que bajar dentro de la
+   tarjeta. En computadora, el alta va más compacta: correo y contraseña en un renglón y los sistemas en una línea. */
+@media (min-width:901px){
+  .accessCard[data-screen="signup"] .authPane{padding-top:28px;padding-bottom:24px}
+  .accessCard[data-screen="signup"] .paneIntro{margin-bottom:14px}
+  .accessCard[data-screen="signup"] .choice span{min-height:56px;flex-direction:row;gap:8px;font-size:11px}
+  .accessCard[data-screen="signup"] #authForm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:12px}
+  .accessCard[data-screen="signup"] #authForm > *{grid-column:1/-1}
+  .accessCard[data-screen="signup"] #authForm > .field{grid-column:auto}
+  .accessCard[data-screen="signup"] #msg:empty{display:none}
+}

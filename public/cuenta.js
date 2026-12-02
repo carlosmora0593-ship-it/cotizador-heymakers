@@ -115,6 +115,8 @@ const plan = () => (CUENTA && CUENTA.plan) || "prueba";
 const vigente = () => !!(CUENTA && CUENTA.plan !== "ninguno" &&
   CUENTA.estado === "activa" && new Date(CUENTA.vence) > new Date());
 window.__estadoLicenciaNuvoor=()=>({cargada:!!CUENTA,cuenta:CUENTA?CUENTA.id:null,suspendida:!!CUENTA&&!vigente()});
+/* 1 dic 2026 · El asistente de Imprenta toma de aquí el nombre que se escribió al crear la cuenta. */
+window.__nombreCuentaNuvoor=()=>CUENTA&&CUENTA.nombre||"";
 window.__personalSesionImprenta=()=>CUENTA&&SESION ? {cuenta:CUENTA.id,usuario:SESION.user.id,cliente:SB,admin:rol()==='admin'} : null;
 function exigeEscrituraNuvoor(){
   if(!CUENTA||!vigente())throw {code:"vencida",message:"Tu plan está suspendido. Actualiza tu pago para guardar cambios."};
