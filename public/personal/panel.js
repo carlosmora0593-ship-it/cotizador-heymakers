@@ -274,7 +274,8 @@
       function abrir(){
         if(!active()||!(api.puedeChecar||api.admin)())return false;
         limpiar();enabled=true;confirmation.hidden=true;
-        pin.autocomplete='off';pin.inputMode='numeric';pin.maxLength=12;pin.value='';
+        /* Si la puerta trae su teclado de números, el del aparato no se abre (5 dic 2026). */
+        pin.autocomplete='off';pin.inputMode=door.querySelector('.pfTeclado')?'none':'numeric';pin.maxLength=12;pin.value='';
         check.textContent='Checar turno';note('');
         waiting=Promise.resolve(rpc('bloquear')).catch(e=>{if(scope())note(e.message);});
         return true;

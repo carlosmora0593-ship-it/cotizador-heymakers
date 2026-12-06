@@ -5318,7 +5318,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
       <div class="perfiles" id="accesoPerfiles"></div>
       <div class="pfClave" id="accesoClave" hidden>
         <label class="f" for="accesoPass">Contraseña de <b id="accesoQuien"></b></label>
-        <input id="accesoPass" class="pfPin" type="password" autocomplete="current-password" aria-describedby="accesoError">
+        <input id="accesoPass" class="pfPin" type="password" inputmode="none" autocomplete="current-password" aria-describedby="accesoError">
         <p id="accesoError" class="pfError" role="alert" hidden></p>
         <div class="pfTeclado"><button type="button" data-pfkey="1" aria-label="1">1</button><button type="button" data-pfkey="2" aria-label="2">2</button><button type="button" data-pfkey="3" aria-label="3">3</button><button type="button" data-pfkey="4" aria-label="4">4</button><button type="button" data-pfkey="5" aria-label="5">5</button><button type="button" data-pfkey="6" aria-label="6">6</button><button type="button" data-pfkey="7" aria-label="7">7</button><button type="button" data-pfkey="8" aria-label="8">8</button><button type="button" data-pfkey="9" aria-label="9">9</button><button type="button" data-pfkey="borrar" aria-label="Borrar todo">Borrar</button><button type="button" data-pfkey="0" aria-label="0">0</button><button type="button" data-pfkey="←" aria-label="Borrar último número">←</button></div>
         <div class="pfLockAcc">
@@ -21265,6 +21265,7 @@ function pideAcceso(opc){
   if(!ANUN_TODOS.length) cargaAnuncios();
   if(typeof pintaAnuncioBloqueo === "function") pintaAnuncioBloqueo();
   document.body.classList.add("sin-acceso");
+  accesoTeclado();
   if(bloq) setTimeout(()=>{ const p = $("#accesoPass"); if(p) p.focus(); }, 60);
 }
 function cierraAcceso(){
@@ -21282,6 +21283,7 @@ $("#accesoPerfiles").addEventListener("click", e=>{
   perfilPendiente = u.id;
   $("#accesoQuien").textContent = u.nombre;
   $("#accesoPass").value = ""; $("#accesoError").hidden = true;
+  accesoTeclado();
   $("#accesoClave").hidden = false; $("#accesoPass").focus();
 });
 $("#accesoEntrar").addEventListener("click", ()=>{
@@ -21293,6 +21295,16 @@ $("#accesoEntrar").addEventListener("click", ()=>{
   entraPerfil(u.id, $("#accesoRecordar").checked);
 });
 $("#accesoPass").addEventListener("keydown", e=>{ if(e.key==="Enter") $("#accesoEntrar").click(); });
+/* 5 dic 2026: la puerta trae su propio teclado de números, así que el del teléfono o la tablet
+   no se abre (inputmode="none"; un teclado físico sigue funcionando). Sólo una contraseña
+   vieja con letras necesita el teclado del aparato. */
+function accesoTeclado(){
+  const i = $("#accesoPass"), et = $("#accesoClave label"); if(!i) return;
+  const u = equipo.find(x=>x.id===perfilPendiente), pin = String(u && u.pin || "");
+  const conLetras = !(et && /Inserta tu PIN/.test(et.textContent)) && u && !/^\d*$/.test(pin);
+  i.inputMode = conLetras ? "text" : "none";
+}
+try{ const et = $("#accesoClave label"); if(et) new MutationObserver(accesoTeclado).observe(et, {childList:true, characterData:true, subtree:true}); }catch(e){}
 $("#accesoClave .pfTeclado").addEventListener("click", e=>{
   const b = e.target.closest("[data-pfkey]"); if(!b) return;
   const i = $("#accesoPass"), k = b.dataset.pfkey;
@@ -28203,10 +28215,10 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 
 </script>
 
-<script>window.BUILD="20261205-2330";</script>
+<script>window.BUILD="20261205-2345";</script>
 <script>
 (function(){
-  var mio = "20261205-2330";
+  var mio = "20261205-2345";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
@@ -28239,7 +28251,7 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 <script src="personal/semana-ui.js?v=20261125-1552"></script>
 <script src="personal/actividades.js?v=20261125-1552"></script>
 <script src="personal/admin.js?v=20261125-1552"></script>
-<script src="personal/panel.js?v=20261201-1230"></script>
+<script src="personal/panel.js?v=20261205-2345"></script>
 <script src="personal/imprenta.js?v=20261201-1230"></script>
 <script src="personal/imprenta-permisos.js?v=20261201-1400"></script>
 <script src="cuenta.js?v=20261205-2330"></script>

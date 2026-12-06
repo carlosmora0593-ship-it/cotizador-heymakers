@@ -1,4 +1,4 @@
-const CACHE_NAME = "nuvoor-store-v18-barra-abajo";
+const CACHE_NAME = "nuvoor-store-v19-pin-sin-teclado";
 const APP_SCOPE = new URL(self.registration.scope);
 const APP_ASSETS = [
   new URL("../personal/panel.css?v=20261125-1552", APP_SCOPE).href,
@@ -6,7 +6,7 @@ const APP_ASSETS = [
   new URL("../personal/semana-ui.js?v=20261125-1552", APP_SCOPE).href,
   new URL("../personal/actividades.js?v=20261125-1552", APP_SCOPE).href,
   new URL("../personal/admin.js?v=20261125-1552", APP_SCOPE).href,
-  new URL("../personal/panel.js?v=20261125-1552", APP_SCOPE).href,
+  new URL("../personal/panel.js?v=20261205-2345", APP_SCOPE).href,
   new URL("../restaurante/personal-panel.css", APP_SCOPE).href,
   new URL("../restaurante/personal-fase1.css", APP_SCOPE).href,
   new URL("../restaurante/actividades.css", APP_SCOPE).href,
