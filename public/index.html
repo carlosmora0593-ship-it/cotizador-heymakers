@@ -6051,6 +6051,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <script src="bloqueo.js?v=20261104-1712"></script>
 <script src="variantes.js?v=20261104-1712"></script>
 <script src="conteo.js?v=20261104-1712"></script>
+<script src="config-nube.js?v=20261205-2330"></script>
 <script src="tablero.js?v=20261104-1712"></script>
 <script>
 "use strict";
@@ -6688,6 +6689,7 @@ async function initStore(){
       if(c.exists && c.data().cat) cat = Object.assign({historial:[]}, c.data().cat);
       const p = lee("ajustes", await DB.doc("config/parametros").get());
       if(p.exists && p.data().P) P = Object.assign(defaultParams(), p.data().P);
+      cfgNubeBase(c, p);   /* 5 dic 2026: lo que se leyó es la base para no pisar lo de otro aparato */
       estrenaGuiado();
       const eq = lee("equipo", await DB.doc("config/equipo").get());
       if(eq.exists && eq.data().equipo && eq.data().equipo.length) equipo = eq.data().equipo;
@@ -6724,7 +6726,55 @@ async function initStore(){
   try{ refrescaFotos(); }catch(e){}
   try{ migraCostoMin(); }catch(e){}
 }
-let saveT;
+let saveT, saveFn = null;
+/* ---------- catálogo y ajustes en la nube sin pisar otros aparatos (5 dic 2026) ----------
+   Antes cada guardado subía el catálogo completo que este aparato traía en memoria desde que
+   se abrió, y una tablet o pestaña abierta días atrás regresaba costos y precios viejos.
+   Ahora config-nube.js lee la nube, mezcla campo por campo y sube la mezcla; al volver a
+   la app revisa si hay algo más nuevo y lo trae. */
+let CFG_NUBE = null, cfgRepintaLuego = false;
+function cfgNube(){
+  if(!DB || !window.NuvoorConfigNube) return null;
+  if(!CFG_NUBE || CFG_NUBE.db !== DB) CFG_NUBE = NuvoorConfigNube.crea({
+    db: DB,
+    docs: [{path:"config/catalogo", campo:"cat", lee:()=>cat, pon:v=>{ cat = v; }},
+           {path:"config/parametros", campo:"P", lee:()=>P, pon:v=>{ P = v; }}],
+    listo: ()=> !window.__cargaIncompleta && window.__cargaLista !== false,
+    /* Ventas, producción y diseño no pueden cambiar config en la nube (02-roles.sql): ni lo intentan. */
+    puedeGuardar: ()=>{ try{ const s = window.__personalSesionImprenta && window.__personalSesionImprenta(); return !s || !!s.admin; }catch(e){ return true; } },
+    aviso: t=>{ if(typeof toast === "function") toast(t); },
+    alCambiar: ()=> cfgRepinta()
+  });
+  return CFG_NUBE;
+}
+function cfgNubeBase(c, p){
+  const n = cfgNube(); if(!n) return;
+  if(c && !c.error) n.base("config/catalogo", c.exists && c.data() ? c.data().cat : undefined, c.version);
+  if(p && !p.error) n.base("config/parametros", p.exists && p.data() ? p.data().P : undefined, p.version);
+}
+function cfgEscribiendo(){
+  const a = document.activeElement;
+  return !!(a && a !== document.body && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) || (typeof CE !== "undefined" && !!CE);
+}
+/* Lo que llegó de otro aparato se pinta, pero no mientras alguien está escribiendo. */
+function cfgRepinta(){
+  if(cfgEscribiendo()){ cfgRepintaLuego = true; return; }
+  cfgRepintaLuego = false;
+  try{ renderCatalogo(); }catch(e){ console.warn(e); }
+  try{ renderCot(); }catch(e){ console.warn(e); }
+  try{ renderSet(); }catch(e){ console.warn(e); }
+  try{ if(typeof renderTablero === "function") renderTablero(); }catch(e){}
+  try{ if(typeof refrescaFotos === "function") refrescaFotos(); }catch(e){}
+}
+/* Un guardado pendiente no se pierde si la app se cierra o se va a segundo plano. */
+function cfgGuardaYa(){ if(!saveT) return; clearTimeout(saveT); saveT = null; const f = saveFn; saveFn = null; if(f) f(); }
+function cfgRevisa(forzar){ if(saveT) return; const n = DB && cfgNube(); if(n) n.revisa(forzar); }
+document.addEventListener("visibilitychange", ()=>{ if(document.hidden) cfgGuardaYa(); else cfgRevisa(); });
+window.addEventListener("pagehide", cfgGuardaYa);
+window.addEventListener("focus", ()=> cfgRevisa());
+window.addEventListener("online", ()=> cfgRevisa(true));
+document.addEventListener("focusout", ()=>{ if(cfgRepintaLuego) setTimeout(()=>{ if(cfgRepintaLuego && !cfgEscribiendo()) cfgRepinta(); }, 300); });
+setInterval(()=>{ if(document.hidden) return; if(cfgRepintaLuego && !cfgEscribiendo()) cfgRepinta(); cfgRevisa(); }, 180000);
 /* Aviso fijo cuando no se pudo leer todo el negocio: recargar es la única salida segura. */
 function avisaCargaIncompleta(){
   const fallas = window.__cargaIncompleta; if(!fallas) return;
@@ -6747,15 +6797,18 @@ function persist(what){
   if(window.__exigeVigenciaNuvoor && !window.__exigeVigenciaNuvoor(true)) return;
   if(window.__cargaIncompleta){ avisaCargaIncompleta(); return; }
   clearTimeout(saveT);
-  saveT = setTimeout(async ()=>{
+  saveFn = async ()=>{
+    saveT = null; saveFn = null;
     if(DB){
       /* Un guardado pedido antes de terminar de leer la nube escribiría lo de fábrica encima del catálogo real. */
       if(window.__cargaIncompleta || window.__cargaLista === false) return;
-      try{
-        if(what!=="cots"){ await DB.doc("config/catalogo").set({cat}); await DB.doc("config/parametros").set({P}); }
-      }catch(e){ console.warn(e); }
+      if(what==="cots") return;
+      const n = cfgNube();
+      if(n){ n.guarda(); return; }   /* lee, mezcla y sube; si falla, avisa y reintenta */
+      try{ await DB.doc("config/catalogo").set({cat}); await DB.doc("config/parametros").set({P}); }catch(e){ console.warn(e); }
     } else { lsSet("cat",cat); lsSet("P",P); lsSet("cots",guardadas); }
-  }, 600);
+  };
+  saveT = setTimeout(saveFn, 600);
 }
 
 
@@ -28150,10 +28203,10 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 
 </script>
 
-<script>window.BUILD="20261205-2200";</script>
+<script>window.BUILD="20261205-2330";</script>
 <script>
 (function(){
-  var mio = "20261205-2200";
+  var mio = "20261205-2330";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
@@ -28189,7 +28242,7 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 <script src="personal/panel.js?v=20261201-1230"></script>
 <script src="personal/imprenta.js?v=20261201-1230"></script>
 <script src="personal/imprenta-permisos.js?v=20261201-1400"></script>
-<script src="cuenta.js?v=20261201-1700"></script>
+<script src="cuenta.js?v=20261205-2330"></script>
 <script src="menu-cajon.js?v=20261127-1900"></script>
 <script src="nuvoor-telefono.js?v=20261205-2200"></script>
 <script src="diagnostico.js?v=20261026-2139"></script>

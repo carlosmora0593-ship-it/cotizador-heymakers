@@ -157,11 +157,36 @@ function refDoc(path){
     id,
     path,
     async get(){
-      const {data,error} = await SB.from(TABLA).select("cuerpo")
+      const {data,error} = await SB.from(TABLA).select("cuerpo,actualizado")
         .eq("cuenta_id",CUENTA.id).eq("coleccion",col).eq("doc_id",id).maybeSingle();
       if(error&&col==="caja")throw traduce(error);
-      /* `error` va aparte: quien carga el negocio necesita distinguir «no existe» de «no se pudo leer». */
-      return {exists: !!data, error: error||null, data: () => data ? data.cuerpo : undefined};
+      /* `error` va aparte: quien carga el negocio necesita distinguir «no existe» de «no se pudo leer».
+         `version` (5 dic 2026): cuándo se guardó por última vez, para no pisar lo de otro aparato. */
+      return {exists: !!data, error: error||null, version: data ? data.actualizado || null : null, data: () => data ? data.cuerpo : undefined};
+    },
+    /* Sólo la fecha del último guardado: es una consulta mínima para saber si hay algo nuevo. */
+    async version(){
+      const {data,error} = await SB.from(TABLA).select("actualizado")
+        .eq("cuenta_id",CUENTA.id).eq("coleccion",col).eq("doc_id",id).maybeSingle();
+      return {error: error||null, version: data ? data.actualizado || null : null};
+    },
+    /* Igual que set(), pero regresa la versión que quedó guardada. Lo usan el catálogo y los ajustes.
+       Con `siVersion` sólo escribe si nadie guardó desde esa versión; si alguien sí, regresa {conflicto:true}. */
+    async guarda(cuerpo, siVersion){
+      exigeEscrituraNuvoor();
+      if(siVersion){
+        const {data,error} = await SB.from(TABLA).update({cuerpo})
+          .eq("cuenta_id",CUENTA.id).eq("coleccion",col).eq("doc_id",id).eq("actualizado",siVersion).select("actualizado");
+        if(error) throw traduce(error);
+        const r = Array.isArray(data) ? data[0] : data;
+        return r ? {version: r.actualizado || null} : {conflicto: true};
+      }
+      const fila = {cuenta_id:CUENTA.id, coleccion:col, doc_id:id, cuerpo,
+                    fecha: cuerpo.fecha || null, total: cuerpo.total != null ? cuerpo.total : null};
+      const {data,error} = await SB.from(TABLA).upsert(fila, {onConflict:"cuenta_id,coleccion,doc_id"}).select("actualizado");
+      if(error) throw traduce(error);
+      const r = Array.isArray(data) ? data[0] : data;
+      return {version: r && r.actualizado || null};
     },
     async set(cuerpo){
       if(col!=="soporte")exigeEscrituraNuvoor();
