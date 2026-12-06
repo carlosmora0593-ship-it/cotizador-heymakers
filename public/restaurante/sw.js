@@ -1,5 +1,5 @@
-// Sello Restaurant: 20261205-2030
-const CACHE_NAME = "nuvoor-restaurant-v70-folio-personal";
+// Sello Restaurant: 20261205-2200
+const CACHE_NAME = "nuvoor-restaurant-v71-telefono";
 const MEDIOS_CACHE = "nuvoor-restaurant-medios-v1";
 const APP_SCOPE = new URL(self.registration.scope);
 const APP_ASSETS = [
@@ -17,6 +17,8 @@ const APP_ASSETS = [
   new URL("manifest.webmanifest", APP_SCOPE).href,
   new URL("tema-nuvoor.css?v=20261119-1428", APP_SCOPE).href,
   new URL("limpio.css?v=20261130-2000", APP_SCOPE).href,
+  new URL("../nuvoor-telefono.css?v=20261205-2200", APP_SCOPE).href,
+  new URL("../nuvoor-telefono.js?v=20261205-2200", APP_SCOPE).href,
   new URL("catalogo-alimentos.js?v=1", APP_SCOPE).href,
   new URL("personal-api.js?v=1", APP_SCOPE).href,
   new URL("personal-api.js?v=20261125-1552", APP_SCOPE).href,

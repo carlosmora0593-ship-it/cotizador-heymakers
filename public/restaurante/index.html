@@ -1556,9 +1556,10 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 #modalMods .modIncomplete{font-size:11px;color:var(--ink-3);margin:8px 0 0}
 @media(max-width:450px){.configSaveBar{padding:13px}.configSaveBar>.btn{width:100%}#modalMods .modChips{gap:7px}#modalMods .modChip{padding:10px}}
 </style>
-<meta name="nuvoor-build" content="20261205-2030">
+<meta name="nuvoor-build" content="20261205-2200">
 <link rel="stylesheet" href="./tema-nuvoor.css?v=20261119-1428">
 <link rel="stylesheet" href="./limpio.css?v=20261130-2000">
+<link rel="stylesheet" href="../nuvoor-telefono.css?v=20261205-2200">
 <link rel="stylesheet" href="./red-local.css?v=20261128-0930">
 <link rel="stylesheet" href="./pantalla-cocina.css?v=20261130-2000">
 <link rel="stylesheet" href="./personal-fase1.css">
@@ -10928,7 +10929,10 @@ const tipoEntradaPinPOS = window.CSS?.supports("-webkit-text-security","disc") ?
 const tieneClave = u => !!(u?.pinConfigurado||String((u||{}).pin||"").trim()||String((u||{}).pin_hash||(u||{}).pinHash||"").trim());
 async function validaClavePerfil(u,clave){if(!u)return false;if(RESTAURANT_ACCOUNT.personal){if(u.id!==RESTAURANT_ACCOUNT.personal.persona)return false;const r=await RESTAURANT_SB.personal.pin(String(clave||""));return !r.error&&r.data?.ok===true;}const hash=u.pin_hash||u.pinHash;if(hash){try{return await nubeSha256((REST_NUBE.pinSalt||localStorage.getItem(REST_NUBE_PIN_SALT_KEY)||"")+String(clave||""))===hash;}catch(_){return false;}}return String(clave||"")===String(u.pin||"");}
 const minutosBloqueo = () => { const n = num(P.bloqueoMin, MIN_BLOQUEO); return n > 0 ? n : 0; };
-const puedeBloquear = () => minutosBloqueo() > 0;
+/* Regla de Nuvoor: mientras la persona no tenga PIN, su pantalla no se bloquea (ni sola ni con el candado).
+   Quien entró con su correo y su PIN (personal en su celular) ya lo tiene. */
+const tengoPin = () => !!RESTAURANT_ACCOUNT.personal || tieneClave(usuarioActual());
+const puedeBloquear = () => minutosBloqueo() > 0 && tengoPin();
 
 function reiniciaInactividad(){
   clearTimeout(relojInactivo);
@@ -10939,6 +10943,7 @@ function bloqueaPantalla(aMano){
   if(bloqueado) return;
   if(!aMano && window.NuvoorPantallaCocina?.abierta()) return;   /* la pantalla de pedidos no se bloquea sola */
   const puerta = $("#acceso"); if(!puerta || !puerta.hidden) return;
+  if(!tengoPin()){ if(aMano) toast("Tu pantalla no se bloquea porque todavía no tienes PIN. Créalo en Personal → Equipo y claves."); return; }
   if(!aMano && !puedeBloquear()) return;
   if($("#menuCatalogDialog").open) $("#menuCatalogDialog").close();
   if($("#modalTrasladoMesa").open) $("#modalTrasladoMesa").close();
@@ -10970,10 +10975,10 @@ function pintaNotaBloqueo(){
   const nb = $("#bloqueoNota"); if(!nb) return;
   const yo = usuarioActual(), min = minutosBloqueo();
   if(!min){ nb.textContent = "La pantalla se queda abierta hasta que alguien la cierre."; return; }
-  nb.innerHTML = tieneClave(yo)
+  nb.innerHTML = tengoPin()
     ? 'Al bloquearse te va a pedir <b>tu clave</b>. En un restaurante conviene: la caja queda sola todo el tiempo.'
-    : '<b>' + esc(yo.nombre||"Tu usuario") + '</b> no tiene clave, así que al bloquearse la pantalla se limpia ' +
-      'y hay que volver a elegir perfil. Configura su PIN en Personal → Equipo y claves.';
+    : '<b>' + esc(yo.nombre||"Tu usuario") + '</b> todavía no tiene PIN, así que su pantalla no se bloquea. ' +
+      'Configura su PIN en Personal → Equipo y claves y entonces sí se bloqueará y lo pedirá.';
 }
 
 let perfilPendiente = null;
@@ -12314,5 +12319,6 @@ iniciaRestaurant();
   window.addEventListener("appinstalled",()=>{button.hidden=true;avisaInstalacion("Nuvoor Restaurant quedó instalada.");});
 })();
 </script><script src="../uso.js?v=20261110-1700" data-producto="restaurant" defer></script>
+<script src="../nuvoor-telefono.js?v=20261205-2200" defer></script>
 </body>
 </html>

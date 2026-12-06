@@ -3792,6 +3792,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <link rel="stylesheet" href="personal/panel.css?v=20261125-1552">
 <link rel="stylesheet" href="personal/imprenta-permisos.css?v=20261201-1230">
 <link rel="stylesheet" href="menu-cajon.css?v=20261127-1900">
+<link rel="stylesheet" href="nuvoor-telefono.css?v=20261205-2200">
 </head>
 <body class="sin-sesion">
 <header class="top">
@@ -20927,7 +20928,11 @@ function minutosBloqueo(){ const n = num(P && P.bloqueoMin, MIN_BLOQUEO); return
 /* Sin clave no hay con qué desbloquear: bloquear a alguien así sería
    dejarlo afuera de su propio taller. */
 function tieneClave(u){ return !!String((u||{}).pin||"").trim(); }
-function puedeBloquear(){ return minutosBloqueo() > 0; }
+/* Regla de Nuvoor: mientras la persona no tenga PIN, su pantalla no se bloquea (ni sola ni con el candado). */
+function puedeBloquear(){ return minutosBloqueo() > 0 && tieneClave(usuarioActual()); }
+function avisaSinPin(){
+  if(typeof toast === "function") toast("Tu pantalla no se bloquea porque todavía no tienes PIN. Créalo en Personal → Equipo y acceso.");
+}
 
 function reiniciaInactividad(){
   clearTimeout(relojInactivo);
@@ -20938,6 +20943,7 @@ function reiniciaInactividad(){
 function bloqueaPantalla(aMano){
   if(bloqueado) return;
   const puerta = $("#acceso"); if(!puerta || !puerta.hidden) return;
+  if(!tieneClave(usuarioActual())){ if(aMano) avisaSinPin(); return; }
   if(!aMano && !puedeBloquear()) return;
   if(typeof cierraTour === "function") cierraTour();
   pideAcceso({bloqueo:true});
@@ -21121,8 +21127,8 @@ function pintaNotaBloqueo(){
   if(!min){ nb.innerHTML = "La pantalla se queda abierta hasta que alguien la cierre."; return; }
   nb.innerHTML = tieneClave(yo)
     ? 'Al bloquearse te va a pedir <b>tu clave</b>. Desde esa misma pantalla puedes checar tu entrada y tu salida sin desbloquear.'
-    : '<b>' + esc(yo.nombre||"Tu usuario") + '</b> no tiene clave, así que al bloquearse la pantalla se limpia y hay que ' +
-      'volver a elegir perfil, pero cualquiera puede entrar con un clic. Ponle una clave abajo y entonces sí la pedirá ' +
+    : '<b>' + esc(yo.nombre||"Tu usuario") + '</b> todavía no tiene PIN, así que su pantalla no se bloquea. ' +
+      'Ponle uno en Personal → Equipo y acceso y entonces sí se bloqueará y lo pedirá ' +
       '— y de paso podrá checar su entrada y su salida.';
 }
 
@@ -28144,10 +28150,10 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 
 </script>
 
-<script>window.BUILD="20261201-1700";</script>
+<script>window.BUILD="20261205-2200";</script>
 <script>
 (function(){
-  var mio = "20261201-1700";
+  var mio = "20261205-2200";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
@@ -28185,6 +28191,7 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 <script src="personal/imprenta-permisos.js?v=20261201-1400"></script>
 <script src="cuenta.js?v=20261201-1700"></script>
 <script src="menu-cajon.js?v=20261127-1900"></script>
+<script src="nuvoor-telefono.js?v=20261205-2200"></script>
 <script src="diagnostico.js?v=20261026-2139"></script>
 <script src="uso.js?v=20261110-1700" data-producto="imprenta" defer></script>
 </body>
