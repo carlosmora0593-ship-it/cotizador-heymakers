@@ -28,10 +28,28 @@ final class EscPosKitchenTicket {
     static final class Line {
         final Style style;
         final String text;
+        // 0.1.11: lo que la web manda además del estilo. Null o cero = lo que dice el estilo.
+        final Boolean bold;
+        final boolean center;
+        final boolean tall;
+        final int indent;
+        final String left;
+        final String right;
 
         Line(Style style, String text) {
+            this(style, text, null, false, false, 0, null, null);
+        }
+
+        Line(Style style, String text, Boolean bold, boolean center, boolean tall,
+             int indent, String left, String right) {
             this.style = style;
             this.text = text;
+            this.bold = bold;
+            this.center = center;
+            this.tall = tall;
+            this.indent = Math.max(0, Math.min(8, indent));
+            this.left = left;
+            this.right = right;
         }
     }
 
@@ -41,21 +59,24 @@ final class EscPosKitchenTicket {
         out.write(new byte[]{0x1B, 0x40}); // ESC @: iniciar impresora.
         for (Line line : lines) {
             Style style = line.style;
+            boolean bold = line.bold != null ? line.bold : style.bold;
+            boolean centered = style.centered || line.center;
             boolean doubleWidth = (style.size & 0x10) != 0;
-            boolean doubleHeight = (style.size & 0x01) != 0;
+            boolean doubleHeight = (style.size & 0x01) != 0 || line.tall;
+            int size = (doubleWidth ? 0x10 : 0) | (doubleHeight ? 0x01 : 0);
             // ESC ! and GS ! express the same size using different bits.
-            int printMode = (style.bold ? 0x08 : 0) | (doubleHeight ? 0x10 : 0) | (doubleWidth ? 0x20 : 0);
-            out.write(new byte[]{0x1B, 0x61, (byte) (style.centered ? 1 : 0)});
+            int printMode = (bold ? 0x08 : 0) | (doubleHeight ? 0x10 : 0) | (doubleWidth ? 0x20 : 0);
+            out.write(new byte[]{0x1B, 0x61, (byte) (centered ? 1 : 0)});
             out.write(new byte[]{0x1B, 0x21, (byte) printMode});
-            out.write(new byte[]{0x1B, 0x45, (byte) (style.bold ? 1 : 0)});
-            out.write(new byte[]{0x1D, 0x21, (byte) style.size});
+            out.write(new byte[]{0x1B, 0x45, (byte) (bold ? 1 : 0)});
+            out.write(new byte[]{0x1D, 0x21, (byte) size});
             if (style == Style.RULE) {
                 for (int i = 0; i < columns; i++) out.write('-');
                 out.write('\n');
                 continue;
             }
             int usableColumns = doubleWidth ? columns / 2 : columns;
-            for (String row : normalizeAndWrap(line.text, usableColumns)) {
+            for (String row : layout(line, usableColumns)) {
                 out.write(row.getBytes(StandardCharsets.US_ASCII));
                 out.write('\n');
             }
@@ -80,6 +101,32 @@ final class EscPosKitchenTicket {
         }
         // El socket permanece abierto mientras salen los últimos bytes.
         Thread.sleep(250);
+    }
+
+    /* 0.1.11: sangría y renglones con importe a la derecha. Los espacios se agregan después de
+       normalizar, así que la impresora los recibe tal cual (normalizeAndWrap junta los seguidos). */
+    static String[] layout(Line line, int columns) {
+        int indent = Math.min(line.indent, Math.max(0, columns - 8));
+        String pad = spaces(indent);
+        int width = columns - indent;
+        ArrayList<String> out = new ArrayList<>();
+        String right = line.right == null ? "" : String.join(" ", normalizeAndWrap(line.right, 1000)).trim();
+        if (!right.isEmpty() && right.length() <= width - 2) {
+            String[] left = normalizeAndWrap(line.left == null ? "" : line.left, width - right.length() - 1);
+            for (int i = 0; i < left.length - 1; i++) out.add(pad + left[i]);
+            String last = left.length == 0 ? "" : left[left.length - 1];
+            out.add(pad + last + spaces(Math.max(1, width - last.length() - right.length())) + right);
+            return out.toArray(new String[0]);
+        }
+        for (String row : normalizeAndWrap(line.text, width)) out.add(row.isEmpty() ? row : pad + row);
+        return out.toArray(new String[0]);
+    }
+
+    // String.repeat no existe en todos los Android que soporta la app (minSdk 23).
+    private static String spaces(int count) {
+        char[] chars = new char[Math.max(0, count)];
+        java.util.Arrays.fill(chars, ' ');
+        return new String(chars);
     }
 
     static String[] normalizeAndWrap(String input, int columns) {

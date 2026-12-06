@@ -186,6 +186,8 @@ public final class KitchenPrintService extends Service {
         }
     }
 
+    /* 0.1.11: mismo acomodo que la web (6 dic 2026): folio y mesa en grande al centro, platillo en
+       negritas, modificadores en letra alta normal con sangría y comentarios entre asteriscos. */
     static List<EscPosKitchenTicket.Line> ticketRows(JSONObject order) throws JSONException {
         List<EscPosKitchenTicket.Line> rows = new ArrayList<>();
         JSONArray lines = order.getJSONArray("lineas");
@@ -193,14 +195,15 @@ public final class KitchenPrintService extends Service {
         String app = value(order,"app");
         int guests = Math.max(1, order.optInt("personas", 1));
         boolean byGuest = !takeaway && app.isEmpty() && guests > 1;
-        rows.add(new EscPosKitchenTicket.Line(SUBTITLE,"COCINA"));
+        rows.add(new EscPosKitchenTicket.Line(TITLE,"#" + value(order,"folio").replaceFirst("(?i)^CTA-CTA-?(?=\\d)","CTA-")));
         rows.add(new EscPosKitchenTicket.Line(TITLE,value(order,"mesa").toUpperCase(Locale.ROOT)));
-        rows.add(new EscPosKitchenTicket.Line(SUBTITLE,value(order,"folio").replaceFirst("(?i)^CTA-CTA-?(?=\\d)","CTA-")));
-        rows.add(new EscPosKitchenTicket.Line(DETAIL,value(order,"fecha") + " " + value(lines.getJSONObject(0),"enviada")));
+        rows.add(new EscPosKitchenTicket.Line(DETAIL,fecha(value(order,"fecha")) + " " + value(lines.getJSONObject(0),"enviada")));
         if (!value(order,"mesero").isEmpty()) rows.add(new EscPosKitchenTicket.Line(DETAIL,"Atiende: " + value(order,"mesero")));
         if (byGuest) rows.add(new EscPosKitchenTicket.Line(DETAIL,guests + " comensales"));
-        rows.add(new EscPosKitchenTicket.Line(SUBTITLE,!app.isEmpty() ? "Pedido por app - " + app
+        rows.add(new EscPosKitchenTicket.Line(RULE,""));
+        rows.add(new EscPosKitchenTicket.Line(SUBTITLE,!app.isEmpty() ? "Delivery - " + app
                 : takeaway ? "Para llevar" : "Comer dentro"));
+        rows.add(new EscPosKitchenTicket.Line(RULE,""));
 
         Map<Integer, List<JSONObject>> groups = new TreeMap<>();
         for (int i = 0; i < lines.length(); i++) {
@@ -211,22 +214,31 @@ public final class KitchenPrintService extends Service {
             groups.get(group).add(item);
         }
         for (Map.Entry<Integer, List<JSONObject>> group : groups.entrySet()) {
-            rows.add(new EscPosKitchenTicket.Line(RULE,""));
-            if (byGuest) rows.add(new EscPosKitchenTicket.Line(EMPHASIS,
+            if (byGuest) rows.add(new EscPosKitchenTicket.Line(SUBTITLE,
                     group.getKey() == Integer.MAX_VALUE ? "PARA COMPARTIR" : "COMENSAL " + group.getKey()));
             for (JSONObject item : group.getValue()) {
-                rows.add(new EscPosKitchenTicket.Line(ITEM,item.optInt("cant", 1) + " x "
-                        + value(item,"nombre").toUpperCase(Locale.ROOT)));
+                rows.add(new EscPosKitchenTicket.Line(ITEM,item.optInt("cant", 1) + " x " + value(item,"nombre")));
                 JSONArray mods = item.optJSONArray("mods");
                 if (mods != null) for (int i = 0; i < mods.length(); i++) {
                     JSONObject mod = mods.optJSONObject(i);
                     String text = mod == null ? mods.optString(i, "") : value(mod,"nombre");
-                    if (!text.isEmpty()) rows.add(new EscPosKitchenTicket.Line(EMPHASIS,"> " + text));
+                    if (!text.isEmpty()) rows.add(modificador(text));
                 }
-                if (!value(item,"nota").isEmpty()) rows.add(new EscPosKitchenTicket.Line(EMPHASIS,"Nota: " + value(item,"nota")));
+                String nota = value(item,"nota").trim().replaceAll("^\\*+|\\*+$", "").trim();
+                if (!nota.isEmpty()) rows.add(modificador("*" + nota + "*"));
             }
         }
+        rows.add(new EscPosKitchenTicket.Line(RULE,""));
         return rows;
+    }
+
+    private static EscPosKitchenTicket.Line modificador(String text) {
+        return new EscPosKitchenTicket.Line(DETAIL, text, null, false, true, 4, null, null);
+    }
+
+    private static String fecha(String iso) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(\\d{4})-(\\d{2})-(\\d{2})$").matcher(iso);
+        return m.matches() ? m.group(3) + "/" + m.group(2) + "/" + m.group(1) : iso;
     }
 
     private static String value(JSONObject object, String key) {

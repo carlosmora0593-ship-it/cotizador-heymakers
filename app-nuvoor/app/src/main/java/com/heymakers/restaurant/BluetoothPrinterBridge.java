@@ -219,8 +219,16 @@ public final class BluetoothPrinterBridge {
                 ArrayList<EscPosKitchenTicket.Line> lines = new ArrayList<>();
                 for (int i = 0; i < rows.length(); i++) {
                     JSONObject row = rows.getJSONObject(i);
+                    // 0.1.11: un renglón `legacy` es sólo para apps anteriores; esta acomoda nombre e importe sola.
+                    if (row.optBoolean("legacy", false)) continue;
                     EscPosKitchenTicket.Style style = EscPosKitchenTicket.Style.valueOf(row.getString("style"));
-                    lines.add(new EscPosKitchenTicket.Line(style, row.optString("text")));
+                    // 0.1.11: centrado, negritas, letra alta, sangría e importe a la derecha cuando la web los manda.
+                    Boolean bold = row.has("bold") && !row.isNull("bold") ? row.optBoolean("bold") : null;
+                    lines.add(new EscPosKitchenTicket.Line(style, row.optString("text"), bold,
+                            "center".equals(row.optString("align", "")), row.optBoolean("tall", false),
+                            row.optInt("indent", 0),
+                            row.has("left") && !row.isNull("left") ? row.optString("left") : null,
+                            row.has("right") && !row.isNull("right") ? row.optString("right") : null));
                 }
                 JSONObject options = new JSONObject(optionsJson == null ? "{}" : optionsJson);
                 boolean cut = options.optBoolean("corte", false);

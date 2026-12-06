@@ -1556,7 +1556,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 #modalMods .modIncomplete{font-size:11px;color:var(--ink-3);margin:8px 0 0}
 @media(max-width:450px){.configSaveBar{padding:13px}.configSaveBar>.btn{width:100%}#modalMods .modChips{gap:7px}#modalMods .modChip{padding:10px}}
 </style>
-<meta name="nuvoor-build" content="20261206-0545">
+<meta name="nuvoor-build" content="20261206-0600">
 <link rel="stylesheet" href="./tema-nuvoor.css?v=20261119-1428">
 <link rel="stylesheet" href="./limpio.css?v=20261130-2000">
 <link rel="stylesheet" href="../nuvoor-telefono.css?v=20261205-2200">
@@ -8493,7 +8493,9 @@ function tkFilas(mm){
     if(!der)return;
     const cols=tkCols(mm,style==="TITLE"||style==="ITEM"),t=tkPar(izq,der,cols),extra={left:String(izq||""),right:String(der||"")};
     if(t!==null){fila(style,t,extra);return;}
-    fila(style,izq);fila(style,".".repeat(Math.max(2,cols-String(der).length-1))+" "+der,extra);
+    /* No cabe en un renglón: la app de hoy imprime el nombre y abajo los puntos con el importe;
+       la app 0.1.11 se salta el renglón `legacy` y acomoda nombre e importe ella sola. */
+    fila(style,izq,{legacy:true});fila(style,".".repeat(Math.max(2,cols-String(der).length-1))+" "+der,extra);
   };
   /* Texto al centro y sin negritas: la app de hoy sólo centra en negritas. */
   const centro=t=>String(t||"").split(/\n/).forEach(x=>fila("SUBTITLE",x.trim(),{align:"center",bold:false}));
