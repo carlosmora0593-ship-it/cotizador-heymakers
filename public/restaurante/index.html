@@ -1556,7 +1556,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 #modalMods .modIncomplete{font-size:11px;color:var(--ink-3);margin:8px 0 0}
 @media(max-width:450px){.configSaveBar{padding:13px}.configSaveBar>.btn{width:100%}#modalMods .modChips{gap:7px}#modalMods .modChip{padding:10px}}
 </style>
-<meta name="nuvoor-build" content="20261205-2345">
+<meta name="nuvoor-build" content="20261206-0545">
 <link rel="stylesheet" href="./tema-nuvoor.css?v=20261119-1428">
 <link rel="stylesheet" href="./limpio.css?v=20261130-2000">
 <link rel="stylesheet" href="../nuvoor-telefono.css?v=20261205-2200">
@@ -8164,18 +8164,25 @@ $("#menuCatalogForm").addEventListener("submit",e=>{
 const anchoTicket = () => num((P.ticket||{}).ancho, 80) === 58 ? 58 : 80;
 
 function hojaTicket(ancho=anchoTicket()){
-  const mm = num(ancho,80)===58?58:80;
+  const mm = num(ancho,80)===58?58:80, chico = mm===58;
+  /* 6 dic 2026: el margen de los lados deja el texto dentro de lo que la térmica imprime
+     (72 mm en rollo de 80 y 48 mm en rollo de 58), así queda centrado en el papel. */
   return '@page{size:'+mm+'mm auto;margin:0}' +
-    'body{box-sizing:border-box;margin:0;padding:4mm 3mm;width:'+mm+'mm;background:#fff;color:#000;overflow-wrap:anywhere;' +
-      'font-family:Arial,Roboto,sans-serif;font-size:'+(mm===58?14:15)+'px;line-height:1.3}' +
+    'body{box-sizing:border-box;margin:0;padding:3mm '+(chico?5:4)+'mm 5mm;width:'+mm+'mm;background:#fff;color:#000;overflow-wrap:anywhere;' +
+      'font-family:Roboto,Arial,sans-serif;font-size:'+(chico?14:15)+'px;line-height:1.32}' +
     '.c{text-align:center}.d{text-align:right}.b{font-weight:bold}' +
-    '.g{font-size:'+(mm===58?17:20)+'px;font-weight:bold;letter-spacing:.02em}' +
-    '.xl{font-size:'+(mm===58?24:30)+'px;font-weight:bold;line-height:1.1}' +
-    'hr{border:0;border-top:1px dashed #000;margin:5px 0}' +
+    '.g{font-size:'+(chico?17:19)+'px;font-weight:bold}' +
+    '.xl{font-size:'+(chico?24:30)+'px;font-weight:bold;line-height:1.12}' +
+    'hr{border:0;border-top:2px dotted #000;margin:7px 0}' +
     'table{width:100%;border-collapse:collapse}' +
-    'td{padding:1px 0;vertical-align:top}' +
-    '.logo{max-width:'+(mm===58?38:52)+'mm;max-height:20mm;display:block;margin:0 auto 4px}' +
+    'td{padding:1px 0;vertical-align:top}td.d{white-space:nowrap;padding-left:8px}' +
+    '.logo{max-width:'+(chico?38:52)+'mm;max-height:20mm;display:block;margin:0 auto 4px}' +
     '.sang{padding-left:9px}' +
+    '.tkMeta{margin:1px 0}' +
+    '.tkIt{font-weight:bold;font-size:'+(chico?18:21)+'px;line-height:1.22;margin-top:7px}' +
+    '.tkMod{padding-left:'+(chico?14:18)+'px;font-size:'+(chico?16:18)+'px;line-height:1.28}' +
+    '.tkLin{margin-top:5px}.tkDet,.tkModV{padding-left:'+(chico?10:12)+'px}.tkDet{font-size:'+(chico?13:14)+'px}' +
+    '.tkTot td{font-weight:bold;font-size:'+(chico?18:21)+'px;padding-top:3px}' +
     '.caja{border:1.5px solid #000;padding:3px 5px;margin:4px 0;text-align:center}';
 }
 function ticketHtmlATexto(titulo, cuerpo, anchoMm){
@@ -8340,7 +8347,7 @@ async function ejecutaTrabajoImpresoraPOS(trabajo){
     try{
       if(textoGrande){
         const opciones={corte:!!p.corteAutomatico,avance:p.corteAutomatico?3:8};
-        const renglones=cocina?renglonesComandaPOS(trabajo.rasterModel):renglonesCuentaPOS(trabajo.rasterModel);
+        const renglones=cocina?renglonesComandaPOS(trabajo.rasterModel,mm):renglonesCuentaPOS(trabajo.rasterModel,mm);
         puente.printKitchenTicket(id,p.impresoraBt,mm,JSON.stringify(renglones.map(r=>({...r,text:textoBluetoothPOS(r.text)}))),JSON.stringify(opciones));
       }else if(typeof puente.printTicket==="function"){
         const texto=textoBluetoothPOS(ticketHtmlATexto(trabajo.titulo,trabajo.cuerpo,mm));
@@ -8444,7 +8451,7 @@ const lineaPar = (izq, der, cl) =>
 function datosComandaRasterPOS(c,lineas,tipo="comanda",cancelacion=null){
   const esLlevar=c.mesaId==="llevar", n=Math.max(1,num(c.personas,1));
   const heading=c.appId?String(c.mesaNombre||c.appNombre||"Pedido"):esLlevar?"LLEVAR · "+clienteLlevar(c):String(c.mesaNombre||"Mesa");
-  if(tipo==="cancelacion")return {tipo:"cocina",folio:folioVisualPOS(c.folio),heading:heading.toUpperCase(),fecha:c.fecha||hoyISO(),hora:horaAhora(),mesero:cancelacion&&cancelacion.quien||c.mesero||"",pedido:c.appId?"Pedido por app · "+(c.appNombre||"Plataforma"):esLlevar?"Para llevar":"Comer dentro",cancelacion:true,items:[{cantidad:num(cancelacion&&cancelacion.cant,1),etiquetaCantidad:cancelacion?etiquetaCantidad(cancelacion," x"):"1 x",nombre:cancelacion&&cancelacion.nombre||"Platillo",mods:[],nota:cancelacion&&cancelacion.motivo||cancelacion&&cancelacion.nota||""}]};
+  if(tipo==="cancelacion")return {tipo:"cocina",folio:folioVisualPOS(c.folio),heading:heading.toUpperCase(),fecha:c.fecha||hoyISO(),hora:horaAhora(),mesero:cancelacion&&cancelacion.quien||c.mesero||"",pedido:c.appId?"Delivery · "+(c.appNombre||"App"):esLlevar?"Para llevar":"Comer dentro",cancelacion:true,items:[{cantidad:num(cancelacion&&cancelacion.cant,1),etiquetaCantidad:cancelacion?etiquetaCantidad(cancelacion," x"):"1 x",nombre:cancelacion&&cancelacion.nombre||"Platillo",mods:[],nota:cancelacion&&cancelacion.motivo||cancelacion&&cancelacion.nota||""}]};
   const item=l=>({cantidad:num(l.cant,1),etiquetaCantidad:etiquetaCantidad(l," x"),nombre:l.nombre||"Platillo",mods:(l.mods||[]).map(m=>m.nombre||m),nota:l.nota||""});
   const grupos=[];
   if(esLlevar||c.appId){
@@ -8455,37 +8462,95 @@ function datosComandaRasterPOS(c,lineas,tipo="comanda",cancelacion=null){
     }
     const compartidos=lineas.filter(l=>num(l.comensal,0)===0);if(compartidos.length)grupos.push({titulo:n>1?"PARA COMPARTIR":"",items:compartidos.map(item)});
   }
-  return {tipo:"cocina",folio:folioVisualPOS(c.folio),heading:heading.toUpperCase(),fecha:c.fecha||hoyISO(),hora:horaAhora(),mesero:c.mesero||"",personas:!esLlevar&&!c.appId&&n>1?n:null,pedido:c.appId?"Pedido por app · "+(c.appNombre||"Plataforma"):esLlevar?"Para llevar":"Comer dentro",grupos};
+  return {tipo:"cocina",folio:folioVisualPOS(c.folio),heading:heading.toUpperCase(),fecha:c.fecha||hoyISO(),hora:horaAhora(),mesero:c.mesero||"",personas:!esLlevar&&!c.appId&&n>1?n:null,pedido:c.appId?"Delivery · "+(c.appNombre||"App"):esLlevar?"Para llevar":"Comer dentro",grupos};
 }
 function datosCancelacionRasterPOS(c,x){return datosComandaRasterPOS(c,[x],"cancelacion",x);}
-function renglonesComandaPOS(modelo){
+/* ===================================================================
+   TICKETS CON EL ACOMODO QUE PIDIÓ CARLOS (6 dic 2026, referencia: sus tickets de Loyverse)
+   - Encabezado al centro; folio y mesa en grande.
+   - Platillo en negritas; modificadores en letra normal y con sangría.
+   - Comentarios entre asteriscos: *Llevar*.
+   - Importes a la derecha.
+   Un solo modelo (datosComandaRasterPOS / datosCuentaRasterPOS) arma el HTML (computadora e
+   impresión del sistema) y las filas que la app manda por Bluetooth. La app de hoy junta los
+   espacios, así que los importes se alinean con puntos; cada fila lleva además `align`,
+   `left`/`right`, `indent`, `bold` y `tall` para una versión de la app que los respete.
+   =================================================================== */
+const tkFecha=(iso,hora)=>{const m=String(iso||"").match(/^(\d{4})-(\d{2})-(\d{2})(.*)$/);return (m?m[3]+"/"+m[2]+"/"+m[1]+m[4]:String(iso||""))+(hora?" "+hora:"");};
+const tkNota=t=>{const x=String(t||"").trim().replace(/^\*+|\*+$/g,"").trim();return x?"*"+x+"*":"";};
+const tkCols=(mm,doble)=>{const c=num(mm,80)===58?32:48;return doble?Math.floor(c/2):c;};
+const tkPago=t=>{const x=String(t||"Pago");return x.charAt(0).toUpperCase()+x.slice(1);};
+function tkPar(izq,der,cols){
+  izq=String(izq||"").trim();der=String(der||"").trim();
+  if(!der)return izq;
+  const hueco=cols-izq.length-der.length-2;
+  return hueco>=2?izq+" "+".".repeat(hueco)+" "+der:null;
+}
+function tkFilas(mm){
   const filas=[];
-  const agrega=(style,text)=>{if(text||style==="RULE")filas.push({style,text:text||""});};
-  agrega("SUBTITLE","COCINA");
-  if(modelo.reimpresion)agrega("EMPHASIS","REIMPRESION - NO PREPARAR DE NUEVO");
-  agrega("TITLE",modelo.cancelacion?"CANCELAR":modelo.heading);
-  if(modelo.cancelacion)agrega("SUBTITLE",modelo.heading);
-  agrega("SUBTITLE",modelo.folio);
-  agrega("DETAIL",modelo.fecha+" "+modelo.hora);
-  if(modelo.mesero)agrega("DETAIL",(modelo.cancelacion?"Solicitó: ":"Atiende: ")+modelo.mesero);
-  if(modelo.personas)agrega("DETAIL",modelo.personas+" comensales");
-  agrega("SUBTITLE",modelo.pedido);
-  const grupos=modelo.cancelacion?[{items:modelo.items}]:modelo.grupos;
+  const fila=(style,text,extra)=>{if(text||style==="RULE")filas.push(Object.assign({style,text:String(text||"")},extra||{}));};
+  const par=(izq,der,style="DETAIL")=>{
+    if(!der)return;
+    const cols=tkCols(mm,style==="TITLE"||style==="ITEM"),t=tkPar(izq,der,cols),extra={left:String(izq||""),right:String(der||"")};
+    if(t!==null){fila(style,t,extra);return;}
+    fila(style,izq);fila(style,".".repeat(Math.max(2,cols-String(der).length-1))+" "+der,extra);
+  };
+  /* Texto al centro y sin negritas: la app de hoy sólo centra en negritas. */
+  const centro=t=>String(t||"").split(/\n/).forEach(x=>fila("SUBTITLE",x.trim(),{align:"center",bold:false}));
+  return {filas,fila,par,centro};
+}
+function renglonesComandaPOS(modelo,mm=80){
+  const {filas,fila}=tkFilas(mm);
+  if(modelo.reimpresion)fila("SUBTITLE","REIMPRESION - NO PREPARAR DE NUEVO");
+  if(modelo.cancelacion)fila("TITLE","CANCELAR");
+  fila("TITLE","#"+modelo.folio);
+  fila("TITLE",modelo.heading);
+  fila("DETAIL",tkFecha(modelo.fecha,modelo.hora));
+  if(modelo.mesero)fila("DETAIL",(modelo.cancelacion?"Solicitó: ":"Atiende: ")+modelo.mesero);
+  if(modelo.personas)fila("DETAIL",modelo.personas+" comensales");
+  fila("RULE");
+  fila("SUBTITLE",modelo.pedido);
+  fila("RULE");
+  const grupos=modelo.cancelacion?[{titulo:"",items:modelo.items}]:modelo.grupos;
   for(const grupo of grupos){
-    agrega("RULE");
-    agrega("EMPHASIS",grupo.titulo);
+    if(grupo.titulo)fila("SUBTITLE",grupo.titulo);
     for(const item of grupo.items){
-      agrega("ITEM",(item.etiquetaCantidad||num(item.cantidad,1)+" x")+" "+String(item.nombre||"Platillo").toUpperCase());
-      for(const mod of item.mods||[])agrega("EMPHASIS","> "+mod);
-      if(item.nota)agrega("EMPHASIS",(modelo.cancelacion?"Motivo: ":"Nota: ")+item.nota);
+      fila("ITEM",(item.etiquetaCantidad||num(item.cantidad,1)+" x")+" "+String(item.nombre||"Platillo"));
+      for(const mod of item.mods||[])fila("DETAIL",String(mod),{indent:4,tall:true});
+      if(item.nota)fila("DETAIL",(modelo.cancelacion?"Motivo: ":"")+tkNota(item.nota),{indent:4,tall:true});
     }
   }
+  fila("RULE");
   return filas;
+}
+function htmlComandaPOS(m){
+  let h="";
+  if(m.reimpresion)h+='<div class="c b">REIMPRESIÓN · NO PREPARAR DE NUEVO</div>';
+  if(m.cancelacion)h+='<div class="c xl">CANCELAR</div>';
+  h+='<div class="c xl">#'+esc(m.folio)+'</div><div class="c xl">'+esc(m.heading)+'</div>';
+  h+='<div class="tkMeta">'+esc(tkFecha(m.fecha,m.hora))+'</div>';
+  if(m.mesero)h+='<div class="tkMeta">'+(m.cancelacion?"Solicitó: ":"Atiende: ")+esc(m.mesero)+'</div>';
+  if(m.personas)h+='<div class="tkMeta">'+esc(m.personas)+' comensales</div>';
+  h+='<hr><div class="c g">'+esc(m.pedido)+'</div><hr>';
+  const grupos=m.cancelacion?[{titulo:"",items:m.items}]:m.grupos;
+  grupos.forEach(g=>{
+    if(g.titulo)h+='<div class="c b" style="margin-top:6px">'+esc(g.titulo)+'</div>';
+    g.items.forEach(it=>{
+      h+='<div class="tkIt">'+esc((it.etiquetaCantidad||num(it.cantidad,1)+" x")+" "+String(it.nombre||"Platillo"))+'</div>';
+      (it.mods||[]).forEach(x=>h+='<div class="tkMod">'+esc(x)+'</div>');
+      if(it.nota)h+='<div class="tkMod">'+(m.cancelacion?"Motivo: ":"")+esc(tkNota(it.nota))+'</div>';
+    });
+  });
+  return h+'<hr>';
+}
+function tkDetalle(l){
+  const cant=num(l.cant,1),imp=importeLinea(l),u=cant?imp/cant:imp;
+  return vendePorKilo(l)?etiquetaPeso(cant)+" x "+mx(u)+"/kg":cant+" x "+mx(u);
 }
 function datosCuentaRasterPOS(c,pagos,propina){
   const s=sumaComanda(c),prop=num(propina),n=Math.max(1,num(c.personas,1)),grupos=[];
   const item=l=>({nombre:l.nombre||"Platillo",cantidad:num(l.cant,1),etiquetaCantidad:etiquetaCantidad(l," x"),
-    importe:mx(importeLinea(l)),mods:(l.mods||[]).map(m=>({nombre:m.nombre||"Opción",extra:num(m.extra)})),nota:l.nota||""});
+    importe:mx(importeLinea(l)),detalle:tkDetalle(l),mods:(l.mods||[]).map(m=>({nombre:m.nombre||"Opción",extra:num(m.extra)})),nota:l.nota||""});
   if(c.mesaId==="llevar"){
     const items=vivas(c).map(item);
     if(items.length)grupos.push({k:null,titulo:"",items});
@@ -8493,49 +8558,80 @@ function datosCuentaRasterPOS(c,pagos,propina){
     for(let i=1;i<=n;i++)grupos.push({k:i,titulo:"Comensal "+i});grupos.push({k:0,titulo:"Para compartir"});
   }
   if(c.mesaId!=="llevar")grupos.forEach(g=>{const ls=vivas(c).filter(l=>{const k=num(l.comensal,0);return (k>=1&&k<=n?k:0)===g.k;});if(!ls.length)return;g.items=ls.map(item);if(n<=1&&g.k!==0)g.titulo="";});
-  return {tipo:"cuenta",logo:P.ticket?.mostrarLogo!==false?P.negocio?.logo||"":"",negocio:(P.negocio||{}).nombre||"",direccion:(P.negocio||{}).dir||"",telefono:(P.negocio||{}).tel||"",encabezado:(P.ticket||{}).encabezado||"",nombre:c.appId?String(c.mesaNombre||c.appNombre||"Pedido por app"):nombreVisibleComandaPOS(c),folio:folioVisualPOS(c.folio),fecha:(c.fecha||hoyISO())+" "+String(c.abre||""),cierre:String(c.cierra||horaAhora()),mesero:c.mesero||"",grupos:grupos.filter(g=>g.items&&g.items.length),consumo:mx(s.sub),servicio:s.serv?mx(s.serv):"",iva:(P.ticket||{}).mostrarIva!==false&&s.iva?mx(s.iva):"",propina:prop?mx(prop):"",total:mx(s.total+prop),pagos:(pagos||c.pagos||[]).map(p=>({nombre:p.tipo||"Pago",importe:mx(p.monto)})),cambio:num(c.cambio)?mx(c.cambio):"",division:n>1?porComensal(c).lista.map(x=>({nombre:"Comensal "+x.comensal,importe:mx(x.total+prop/n)})):[],leyenda:(P.ticket||{}).mostrarPropina!==false?(P.ticket||{}).leyenda||"":"",pie:(P.ticket||{}).pie||""};
+  return {tipo:"cuenta",pedido:c.appId?"Delivery · "+(c.appNombre||"App"):c.mesaId==="llevar"?"Para llevar":"Comer dentro",logo:P.ticket?.mostrarLogo!==false?P.negocio?.logo||"":"",negocio:(P.negocio||{}).nombre||"",direccion:(P.negocio||{}).dir||"",telefono:(P.negocio||{}).tel||"",encabezado:(P.ticket||{}).encabezado||"",nombre:c.appId?String(c.mesaNombre||c.appNombre||"Pedido por app"):nombreVisibleComandaPOS(c),folio:folioVisualPOS(c.folio),fecha:(c.fecha||hoyISO())+" "+String(c.abre||""),cierre:String(c.cierra||horaAhora()),mesero:c.mesero||"",grupos:grupos.filter(g=>g.items&&g.items.length),consumo:mx(s.sub),servicio:s.serv?mx(s.serv):"",iva:(P.ticket||{}).mostrarIva!==false&&s.iva?mx(s.iva):"",propina:prop?mx(prop):"",total:mx(s.total+prop),pagos:(pagos||c.pagos||[]).map(p=>({nombre:p.tipo||"Pago",importe:mx(p.monto)})),cambio:num(c.cambio)?mx(c.cambio):"",division:n>1?porComensal(c).lista.map(x=>({nombre:"Comensal "+x.comensal,importe:mx(x.total+prop/n)})):[],leyenda:(P.ticket||{}).mostrarPropina!==false?(P.ticket||{}).leyenda||"":"",pie:(P.ticket||{}).pie||""};
 }
-function renglonesCuentaPOS(modelo){
-  const filas=[];
-  const texto=(style,text)=>{if(text||style==="RULE")filas.push({style,text:text||""});};
-  const importe=(nombre,monto,style="DETAIL")=>{if(monto)texto(style,nombre+" | "+monto);};
-  texto("SUBTITLE",modelo.negocio);
-  texto("DETAIL",modelo.direccion);
-  if(modelo.telefono)texto("DETAIL","Tel. "+modelo.telefono);
-  texto("DETAIL",modelo.encabezado);
-  texto("TITLE",modelo.nombre);
-  texto("SUBTITLE",modelo.folio);
-  texto("DETAIL",modelo.fecha);
-  if(modelo.cierre)texto("DETAIL","Cerró: "+modelo.cierre);
-  if(modelo.mesero)texto("DETAIL","Atendió: "+modelo.mesero);
-  texto("RULE");
+function renglonesCuentaPOS(modelo,mm=80){
+  const {filas,fila,par,centro}=tkFilas(mm);
+  fila("SUBTITLE",modelo.negocio);
+  centro(modelo.direccion);
+  if(modelo.telefono)centro("Tel. "+modelo.telefono);
+  centro(modelo.encabezado);
+  fila("DETAIL"," ");
+  fila("DETAIL","Ticket: "+modelo.folio);
+  fila("DETAIL","Fecha: "+tkFecha(modelo.fecha));
+  if(modelo.cierre)fila("DETAIL","Cobrado: "+modelo.cierre);
+  fila("DETAIL","Pedido: "+modelo.nombre);
+  if(modelo.mesero)fila("DETAIL","Atendió: "+modelo.mesero);
+  fila("RULE");
+  fila("DETAIL",modelo.pedido);
+  fila("RULE");
   for(const grupo of modelo.grupos){
-    texto("EMPHASIS",grupo.titulo);
+    if(grupo.titulo)fila("SUBTITLE",grupo.titulo);
     for(const item of grupo.items){
-      importe((item.etiquetaCantidad||num(item.cantidad,1)+" x")+" "+item.nombre,item.importe,"EMPHASIS");
-      for(const mod of item.mods||[])texto("DETAIL","> "+mod.nombre);
-      if(item.nota)texto("DETAIL","Nota: "+item.nota);
+      par(item.nombre,item.importe);
+      fila("DETAIL",item.detalle,{indent:0});
+      for(const mod of item.mods||[])fila("DETAIL","+ "+mod.nombre+(num(mod.extra)?" (+"+mx(mod.extra)+")":""),{indent:2});
+      if(item.nota)fila("DETAIL",tkNota(item.nota),{indent:2});
     }
   }
-  texto("RULE");
-  importe("Consumo",modelo.consumo);
-  importe("Servicio",modelo.servicio);
-  importe("IVA incluido",modelo.iva);
-  importe("Propina",modelo.propina);
-  importe("TOTAL",modelo.total,"TITLE");
-  for(const pago of modelo.pagos)importe(pago.nombre,pago.importe);
-  importe("Cambio",modelo.cambio);
+  fila("RULE");
+  if(modelo.servicio||modelo.propina)par("Consumo",modelo.consumo);
+  par("Servicio",modelo.servicio);
+  par("Propina",modelo.propina);
+  par("Total",modelo.total,"EMPHASIS");
+  for(const pago of modelo.pagos)par(tkPago(pago.nombre),pago.importe);
+  par("Cambio",modelo.cambio);
+  par("IVA incluido",modelo.iva);
   if(modelo.division.length){
-    texto("RULE");
-    texto("EMPHASIS","Si se divide");
-    for(const parte of modelo.division)importe(parte.nombre,parte.importe);
+    fila("RULE");
+    fila("SUBTITLE","Si se divide");
+    for(const parte of modelo.division)par(parte.nombre,parte.importe);
   }
   if(modelo.leyenda||modelo.pie){
-    texto("RULE");
-    texto("DETAIL",modelo.leyenda);
-    texto("DETAIL",modelo.pie);
+    fila("RULE");
+    centro(modelo.leyenda);
+    centro(modelo.pie);
   }
   return filas;
+}
+function htmlCuentaPOS(m){
+  const par=(izq,der,cl)=>der?'<table'+(cl?' class="'+cl+'"':'')+'><tr><td>'+izq+'</td><td class="d">'+esc(der)+'</td></tr></table>':"";
+  const centro=t=>t?'<div class="c">'+esc(t).replace(/\n/g,"<br>")+'</div>':"";
+  let h="";
+  if(m.logo)h+='<img class="logo" src="'+esc(m.logo)+'" alt="">';
+  h+='<div class="c g">'+esc(m.negocio)+'</div>'+centro(m.direccion)+(m.telefono?centro("Tel. "+m.telefono):"")+centro(m.encabezado);
+  h+='<div style="height:8px"></div>';
+  h+='<div class="tkMeta">Ticket: '+esc(m.folio)+'</div><div class="tkMeta">Fecha: '+esc(tkFecha(m.fecha))+'</div>';
+  if(m.cierre)h+='<div class="tkMeta">Cobrado: '+esc(m.cierre)+'</div>';
+  h+='<div class="tkMeta">Pedido: '+esc(m.nombre)+'</div>';
+  if(m.mesero)h+='<div class="tkMeta">Atendió: '+esc(m.mesero)+'</div>';
+  h+='<hr><div>'+esc(m.pedido)+'</div><hr>';
+  m.grupos.forEach(g=>{
+    if(g.titulo)h+='<div class="c b" style="margin-top:4px">'+esc(g.titulo)+'</div>';
+    g.items.forEach(it=>{
+      h+='<div class="tkLin">'+par(esc(it.nombre),it.importe)+'</div><div class="tkDet">'+esc(it.detalle)+'</div>';
+      (it.mods||[]).forEach(x=>h+='<div class="tkModV">+ '+esc(x.nombre)+(num(x.extra)?' (+'+esc(mx(x.extra))+')':'')+'</div>');
+      if(it.nota)h+='<div class="tkModV">'+esc(tkNota(it.nota))+'</div>';
+    });
+  });
+  h+='<hr>';
+  if(m.servicio||m.propina)h+=par("Consumo",m.consumo);
+  h+=par("Servicio",m.servicio)+par("Propina",m.propina)+par("Total",m.total,"tkTot");
+  m.pagos.forEach(x=>h+=par(esc(tkPago(x.nombre)),x.importe));
+  h+=par("Cambio",m.cambio)+par("IVA incluido",m.iva);
+  if(m.division.length){h+='<hr><div class="c b">Si se divide</div>';m.division.forEach(x=>h+=par(esc(x.nombre),x.importe));}
+  if(m.leyenda||m.pie)h+='<hr>'+centro(m.leyenda)+centro(m.pie);
+  return h;
 }
 function encabezadoTicket(){
   const n = P.negocio || {}, tk = P.ticket || {};
@@ -8551,58 +8647,8 @@ function encabezadoTicket(){
 /* ---------------- el ticket de la cuenta ---------------- */
 function imprimeCuenta(c, pagos, propina, automatico=false){
   if(!c) return;
-  const s = sumaComanda(c);
-  const prop = num(propina);
-  const total = s.total + prop;
-  const tk = P.ticket || {};
-  const n = Math.max(1, num(c.personas,1));
-
-  let cuerpo = encabezadoTicket();
-  const nombreTicket='<span class="b">'+esc(nombreVisibleComandaPOS(c))+'</span>';
-  cuerpo += lineaPar(nombreTicket, esc(folioVisualPOS(c.folio)), "b");
-  cuerpo += lineaPar(esc(c.fecha)+' '+esc(c.abre), esc(c.cierra||horaAhora()));
-  if(c.mesero) cuerpo += '<div>Atendió: '+esc(c.mesero)+'</div>';
-  cuerpo += '<hr>';
-
-  /* Por comensal, igual que en pantalla: así se entrega y así se revisa. */
-  const grupos = [];
-  for(let i=1;i<=n;i++) grupos.push({k:i, et:"Comensal "+i});
-  grupos.push({k:0, et:"Para compartir"});
-  grupos.forEach(g=>{
-    const ls = vivas(c).filter(l=>{ const k = num(l.comensal,0); return (k>=1&&k<=n?k:0) === g.k; });
-    if(!ls.length) return;
-    if(n > 1 || g.k === 0) cuerpo += '<div class="b">'+esc(g.et)+'</div>';
-    ls.forEach(l=>{
-      cuerpo += lineaPar(etiquetaCantidad(l,"")+' '+esc(l.nombre), mx(importeLinea(l)));
-      (l.mods||[]).forEach(m=>{
-        if(num(m.extra)) cuerpo += lineaPar('<span class="sang">+ '+esc(m.nombre)+'</span>', "");
-        else cuerpo += '<div class="sang">· '+esc(m.nombre)+'</div>';
-      });
-      if(l.nota) cuerpo += '<div class="sang">· '+esc(l.nota)+'</div>';
-    });
-  });
-  cuerpo += '<hr>';
-  cuerpo += lineaPar("Consumo", mx(s.sub));
-  if(s.serv) cuerpo += lineaPar("Servicio "+num(P.servicio)+"%", mx(s.serv));
-  if(tk.mostrarIva !== false && s.iva)
-    cuerpo += lineaPar("IVA incluido en consumo", mx(s.iva));
-  if(prop) cuerpo += lineaPar("Propina", mx(prop));
-  cuerpo += '<hr>';
-  cuerpo += '<table><tr><td class="g">TOTAL</td><td class="d g">'+mx(total)+'</td></tr></table>';
-
-  (pagos||c.pagos||[]).forEach(p=> cuerpo += lineaPar(esc(p.tipo), mx(p.monto)));
-  if(num(c.cambio)) cuerpo += lineaPar("Cambio", mx(c.cambio));
-
-  if(n > 1){
-    cuerpo += '<hr><div class="b">Si se divide</div>';
-    porComensal(c).lista.forEach(x=>{
-      cuerpo += lineaPar("Comensal "+x.comensal, mx(x.total + prop/n));
-    });
-  }
-  if(tk.mostrarPropina !== false && tk.leyenda)
-    cuerpo += '<hr><div class="c">'+esc(tk.leyenda)+'</div>';
-  if(tk.pie) cuerpo += '<hr><div class="c">'+esc(tk.pie).replace(/\n/g,"<br>")+'</div>';
-  imprimeHoja("Cuenta " + folioVisualPOS(c.folio), cuerpo, {tipo:"cuenta",automatico:!!automatico,rasterModel:datosCuentaRasterPOS(c,pagos,prop)});
+  const modelo = datosCuentaRasterPOS(c, pagos, num(propina));
+  imprimeHoja("Cuenta " + folioVisualPOS(c.folio), htmlCuentaPOS(modelo), {tipo:"cuenta",automatico:!!automatico,rasterModel:modelo});
 }
 
 /* ---------------- el ticket de cocina ----------------
@@ -8617,34 +8663,7 @@ function lineasParaImpresoraPOS(lineas,impresora){
   const categorias=Array.isArray(impresora.categorias)?impresora.categorias:[];
   return !categorias.length ? lineas.slice() : lineas.filter(l=>categorias.includes(categoriaLineaImpresionPOS(l)));
 }
-function cuerpoComandaCocinaPOS(c,lineas){
-  const esLlevar = c.mesaId === "llevar";
-  const n = Math.max(1, num(c.personas,1));
-  let cuerpo = '<div class="c xl">'+esc(c.appId ? (c.mesaNombre||c.appNombre||"Pedido") : esLlevar ? "LLEVAR · "+clienteLlevar(c) : c.mesaNombre).toUpperCase()+'</div>';
-  cuerpo += '<div class="c g">'+esc(folioVisualPOS(c.folio))+'</div>';
-  cuerpo += '<div class="c">'+esc(horaAhora())+' · '+esc(c.mesero||"")+'</div>';
-  if(!esLlevar && n > 1) cuerpo += '<div class="c">'+n+' comensales</div>';
-  cuerpo += '<hr>';
-
-  /* Con un solo comensal (o para llevar) no hay nada que separar: poner
-     "PARA COMPARTIR" ahi es mentira, no hay con quien compartir. */
-  const separa = !esLlevar && n > 1;
-  const grupos = [];
-  for(let i=1;i<=n;i++) grupos.push({k:i, et:"COMENSAL "+i});
-  grupos.push({k:0, et:"PARA COMPARTIR"});
-  grupos.forEach(g=>{
-    const ls = lineas.filter(l=>{ const k = num(l.comensal,0); return (k>=1&&k<=n?k:0) === g.k; });
-    if(!ls.length) return;
-    if(separa) cuerpo += '<div class="b" style="margin-top:4px">'+esc(g.et)+'</div>';
-    ls.forEach(l=>{
-      cuerpo += '<div class="g">'+etiquetaCantidad(l,"")+'  '+esc(l.nombre).toUpperCase()+'</div>';
-      (l.mods||[]).forEach(m=> cuerpo += '<div class="sang">&gt; '+esc(m.nombre).toUpperCase()+'</div>');
-      if(l.nota) cuerpo += '<div class="caja">'+esc(l.nota).toUpperCase()+'</div>';
-    });
-  });
-  cuerpo += '<hr><div class="c">'+esc(c.fecha)+'</div>';
-  return cuerpo;
-}
+function cuerpoComandaCocinaPOS(c,lineas){ return htmlComandaPOS(datosComandaRasterPOS(c,lineas)); }
 async function reimprimePlatilloPOS(c,boton){
   const l = c.lineas.find(linea=>String(linea.id)===boton.dataset.reimprime);
   if(!l?.enviada||l.cancelada||c.estado==="cerrada"||reimpresionesEnCursoPOS.has(l.id))return;
@@ -8654,8 +8673,8 @@ async function reimprimePlatilloPOS(c,boton){
   reimpresionesEnCursoPOS.add(l.id);
   boton.disabled = true;
   try{
-    const cuerpo = '<div class="c g">REIMPRESIÓN · NO PREPARAR DE NUEVO</div>'+cuerpoComandaCocinaPOS(c,[l]);
     const rasterModel = {...datosComandaRasterPOS(c,[l]),reimpresion:true};
+    const cuerpo = htmlComandaPOS(rasterModel);
     // Es una copia manual. No pasa por el envío a cocina ni modifica el reclamo de impresión original.
     const resultados = await Promise.all(destinos.map(impresora=>imprimeHoja("Reimpresión "+folioVisualPOS(c.folio),cuerpo,{impresora,rasterModel})));
     toast(resultados.flat().every(r=>r.ok)?"Copia enviada a cocina.":"Revisa el aviso de la impresora antes de volver a intentar.");
@@ -8706,13 +8725,7 @@ function procesaLineasEntrantes(){
 /* Lo cancelado también se imprime: si la cocina no tiene pantalla, el papel
    es la única forma de que se entere. */
 async function imprimeCancelacion(c, x){
-  let cuerpo = '<div class="c xl">CANCELAR</div>';
-  cuerpo += '<div class="c g">'+esc(c.appId ? (c.mesaNombre||c.appNombre||"Pedido") : c.mesaId === "llevar" ? "LLEVAR · "+clienteLlevar(c) : c.mesaNombre).toUpperCase()+'</div>';
-  cuerpo += '<div class="c">'+esc(folioVisualPOS(c.folio))+' · '+esc(horaAhora())+'</div><hr>';
-  cuerpo += '<div class="xl">'+etiquetaCantidad(x,"")+'  '+esc(x.nombre).toUpperCase()+'</div>';
-  cuerpo += '<div class="caja">'+esc(x.motivo).toUpperCase()+'</div>';
-  if(x.nota) cuerpo += '<div class="c">'+esc(x.nota)+'</div>';
-  cuerpo += '<div class="c">Pidió: '+esc(x.quien||"")+'</div>';
+  const cuerpo = htmlComandaPOS(datosCancelacionRasterPOS(c,x));
   const destinos=IMPRESORAS.filter(p=>p.cancela&&( !Array.isArray(p.categorias)||!p.categorias.length||p.categorias.includes(x.categoria)));
   await Promise.all(destinos.map(p=>imprimeComandaRutaNube(c,p,[x],"cancelacion",cuerpo)));
 }
@@ -10194,9 +10207,7 @@ function imprimePruebaImpresoraPOS(){
     rasterModel.pedido="Papel "+papel+" mm";
   }else{
     rasterModel=datosCuentaRasterPOS(muestra,[],0);
-    cuerpo=encabezadoTicket()+'<div class="c xl">PRUEBA DE CUENTA</div><hr>'+
-      lineaPar('2 Taco de bistec',esc(rasterModel.grupos[0].items[0].importe),'g')+
-      '<div class="sang">Salsa aparte</div><hr>'+lineaPar('TOTAL',esc(rasterModel.total),'xl');
+    cuerpo=htmlCuentaPOS(Object.assign({},rasterModel,{encabezado:"Papel "+papel+" mm"}));
     rasterModel.encabezado="Papel "+papel+" mm";
   }
   const destino=Object.assign({},p,{categorias:(p.categorias||[]).slice()});
