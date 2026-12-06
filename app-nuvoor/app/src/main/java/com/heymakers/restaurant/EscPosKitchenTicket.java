@@ -66,7 +66,9 @@ final class EscPosKitchenTicket {
             int size = (doubleWidth ? 0x10 : 0) | (doubleHeight ? 0x01 : 0);
             // ESC ! and GS ! express the same size using different bits.
             int printMode = (bold ? 0x08 : 0) | (doubleHeight ? 0x10 : 0) | (doubleWidth ? 0x20 : 0);
-            out.write(new byte[]{0x1B, 0x61, (byte) (centered ? 1 : 0)});
+            /* 0.1.12: siempre a la izquierda y el centrado se hace con espacios. Hay impresoras de 80 mm
+               con rollo de 58 que centran sobre su cabezal completo: el texto quedaba corrido y se cortaba. */
+            out.write(new byte[]{0x1B, 0x61, 0});
             out.write(new byte[]{0x1B, 0x21, (byte) printMode});
             out.write(new byte[]{0x1B, 0x45, (byte) (bold ? 1 : 0)});
             out.write(new byte[]{0x1D, 0x21, (byte) size});
@@ -76,7 +78,7 @@ final class EscPosKitchenTicket {
                 continue;
             }
             int usableColumns = doubleWidth ? columns / 2 : columns;
-            for (String row : layout(line, usableColumns)) {
+            for (String row : layout(line, usableColumns, centered)) {
                 out.write(row.getBytes(StandardCharsets.US_ASCII));
                 out.write('\n');
             }
@@ -106,6 +108,10 @@ final class EscPosKitchenTicket {
     /* 0.1.11: sangría y renglones con importe a la derecha. Los espacios se agregan después de
        normalizar, así que la impresora los recibe tal cual (normalizeAndWrap junta los seguidos). */
     static String[] layout(Line line, int columns) {
+        return layout(line, columns, false);
+    }
+
+    static String[] layout(Line line, int columns, boolean centered) {
         int indent = Math.min(line.indent, Math.max(0, columns - 8));
         String pad = spaces(indent);
         int width = columns - indent;
@@ -118,7 +124,11 @@ final class EscPosKitchenTicket {
             out.add(pad + last + spaces(Math.max(1, width - last.length() - right.length())) + right);
             return out.toArray(new String[0]);
         }
-        for (String row : normalizeAndWrap(line.text, width)) out.add(row.isEmpty() ? row : pad + row);
+        for (String row : normalizeAndWrap(line.text, width)) {
+            if (row.isEmpty()) { out.add(row); continue; }
+            // Centrado dentro del ancho del rollo que se configuró, no del cabezal de la impresora.
+            out.add(pad + (centered ? spaces((width - row.length()) / 2) : "") + row);
+        }
         return out.toArray(new String[0]);
     }
 
