@@ -1556,7 +1556,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 #modalMods .modIncomplete{font-size:11px;color:var(--ink-3);margin:8px 0 0}
 @media(max-width:450px){.configSaveBar{padding:13px}.configSaveBar>.btn{width:100%}#modalMods .modChips{gap:7px}#modalMods .modChip{padding:10px}}
 </style>
-<meta name="nuvoor-build" content="20261130-2000">
+<meta name="nuvoor-build" content="20261205-2030">
 <link rel="stylesheet" href="./tema-nuvoor.css?v=20261119-1428">
 <link rel="stylesheet" href="./limpio.css?v=20261130-2000">
 <link rel="stylesheet" href="./red-local.css?v=20261128-0930">
@@ -3177,6 +3177,15 @@ function vaciaColaNube(){
           nubeGuarda(REST_NUBE_QUEUE_KEY,REST_NUBE.queue);aplicaDocumentosRestaurant(nubeRebaseMap());
           toast("No se guardó "+(q.cuerpo.nombre||"el platillo")+": "+e.message);continue;
         }
+        // Folio repetido (un teléfono del personal que ya pidió folio con la versión anterior): se queda el folio
+        // que ya tiene la nube y se sigue con lo demás, para que sus platillos sí lleguen a la caja.
+        if(q.coleccion==="rest_comandas"&&q.cuerpo&&!q.folioReintento&&(e.code==="23505"||/folio ya existe/i.test(String(e.message||"")))){
+          const srv=String(REST_NUBE.serverDocs[q.key]?.cuerpo?.folio||""),cuerpo=Object.assign({},q.cuerpo);
+          if(srv)cuerpo.folio=srv;else delete cuerpo.folio;
+          q.cuerpo=cuerpo;q.folioReintento=true;
+          const loc=COMANDAS.find(x=>x&&nubeId("comanda",x.id)===q.doc_id);if(loc){if(srv)loc.folio=srv;loc.folioPendiente=false;}
+          nubeGuarda(REST_NUBE_QUEUE_KEY,REST_NUBE.queue);continue;
+        }
         const current=REST_NUBE.queue.find(x=>x.key===q.key);
         if(current)current.intentos=(current.intentos||0)+1;
         nubeGuarda(REST_NUBE_QUEUE_KEY,REST_NUBE.queue);
@@ -3349,7 +3358,8 @@ async function consultaCambiosNube(){
       else aplicaDocumentosRestaurant(nubeRebaseMap());
     }
     if(REST_NUBE.queue.length)await vaciaColaNube();
-    REST_NUBE.error="";actualizaAvisosReclamosNube();actualizaEstadoNube();
+    /* Si algo no se pudo subir, su motivo se queda a la vista («No se pudo sincronizar · …») en vez de «Sincronizando». */
+    if(!REST_NUBE.queue.some(x=>x&&String(x.cuenta_id)===String(RESTAURANT_ACCOUNT.accountId)))REST_NUBE.error="";actualizaAvisosReclamosNube();actualizaEstadoNube();
   }catch(e){REST_NUBE.error=String(e&&e.message||e||"Error de sondeo").slice(0,80);actualizaEstadoNube();}
 }
 function escuchaNubeRestaurant(){
@@ -3889,7 +3899,10 @@ function folioNuevo(tipo){
   return prefijoFolio(tipo)+"-"+serieFolioUnica(tipo)+String(n).padStart(digitosFolio(), "0");
 }
 function folioTicketFinal(n){return letrasFolio()?"CTA-"+serieFolioUnica("cta")+String(n).padStart(digitosFolio(),"0"):"CTA-"+hoyISO().replace(/-/g,"")+"-"+String(n).padStart(2,"0");}
-async function reservaFolioNube(c,esApp){if(!c||!REST_NUBE.enabled||!navigator.onLine)return false;const fecha=c.fecha||hoyISO();if(c.folioPendiente){const n=await asignaFolioNube("cta","ticket:"+fecha+":"+serieFolio());if(n!=null){c.folio=folioTicketFinal(Number(n));c.folioPendiente=false;}}if(esApp&&c.appFolioPendiente){const n=await asignaFolioNube("cta","app:"+fecha+":"+String(c.appId||"app"));if(n!=null){c.appOrderNo=Number(n);c.mesaNombre=(c.appNombre||"Pedido")+" "+n;c.appFolioPendiente=false;}}if(c.folioPendiente===false||c.appFolioPendiente===false){persist();return true;}return false;}
+/* El teléfono del personal se queda con el folio provisional (T-…): el definitivo lo pone la caja al cobrar.
+   Con folios de letras el contador del día volvía a 1 y el servidor rechazaba el folio repetido; eso atoraba
+   todo lo que el mesero mandaba después (5 dic 2026). */
+async function reservaFolioNube(c,esApp){if(!c||!REST_NUBE.enabled||!navigator.onLine||RESTAURANT_ACCOUNT.personal)return false;const fecha=c.fecha||hoyISO();if(c.folioPendiente){const n=await asignaFolioNube("cta","ticket:"+fecha+":"+serieFolio());if(n!=null){c.folio=folioTicketFinal(Number(n));c.folioPendiente=false;}}if(esApp&&c.appFolioPendiente){const n=await asignaFolioNube("cta","app:"+fecha+":"+String(c.appId||"app"));if(n!=null){c.appOrderNo=Number(n);c.mesaNombre=(c.appNombre||"Pedido")+" "+n;c.appFolioPendiente=false;}}if(c.folioPendiente===false||c.appFolioPendiente===false){persist();return true;}return false;}
 
 /* ===================================================================
    MESAS
@@ -5773,6 +5786,7 @@ $("#cobroOk").addEventListener("click", async()=>{
   if(!soyAutoridad()) return;
   let c = comandaActual(); if(!c) return;
   const id=c.id, turnoId=turnoAbierto()?.id;
+  if(!RESTAURANT_ACCOUNT.personal&&String(c.folio||"").startsWith("T-"))c.folioPendiente=true;
   if(c.folioPendiente)await reservaFolioNube(c,false);
   c=COMANDAS.find(x=>x.id===id);
   if(!validaCuentaParaCobro(c,turnoId)) return;

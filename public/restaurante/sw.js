@@ -1,5 +1,5 @@
-// Sello Restaurant: 20261130-2000
-const CACHE_NAME = "nuvoor-restaurant-v69-pantalla-cocina";
+// Sello Restaurant: 20261205-2030
+const CACHE_NAME = "nuvoor-restaurant-v70-folio-personal";
 const MEDIOS_CACHE = "nuvoor-restaurant-medios-v1";
 const APP_SCOPE = new URL(self.registration.scope);
 const APP_ASSETS = [
