@@ -1,0 +1,27 @@
+/* La letra de los sistemas Nuvoor (7 dic 2026).
+   · En iPhone, iPad y Mac: SF Pro, la letra de Apple. Viene en el aparato; la licencia de Apple
+     no deja subirla a la web, por eso se pide la del sistema y no se descarga nada.
+   · En los demás aparatos, la suya: Segoe UI en Windows y Roboto en Android.
+   · Precios, folios y cantidades con la misma letra y cifras del mismo ancho, para que las
+     columnas de dinero cuadren.
+   · Va en una capa (@layer) para ganarle a todas las reglas anteriores, aun a las que traen
+     !important.
+   · Lo que es para el cliente conserva su letra: la hoja de la cotización y de la orden
+     (#docPaper) se ve igual en pantalla que en papel, y nada impreso cambia (sólo @media screen). */
+:root{
+  --nv-letra:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Segoe UI",Roboto,"Helvetica Neue",Arial,system-ui,sans-serif;
+  --nv-mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Roboto Mono",monospace;
+}
+@layer nvLetra{
+  @media screen{
+    *:not(#docPaper):not(#docPaper *){font-family:var(--nv-letra)!important;font-variant-numeric:tabular-nums!important}
+    *:not(#docPaper *)::before,*:not(#docPaper *)::after{font-family:inherit!important}
+    :is(pre,code,kbd,samp):not(#docPaper *){font-family:var(--nv-mono)!important}
+  }
+}
+/* La hoja del cliente (Imprenta) sigue con la letra de antes. */
+#docPaper{font-family:"Nunito Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+/* Para aparatos viejos que no entienden @layer. */
+@media screen{
+  *:not(#docPaper):not(#docPaper *){font-family:var(--nv-letra)!important;font-variant-numeric:tabular-nums!important}
+}
