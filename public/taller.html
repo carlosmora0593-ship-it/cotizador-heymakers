@@ -8,6 +8,63 @@
 <script src="config.js?v=20261016-1350"></script>
 <style>:root{color-scheme:light dark;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}
 
+
+/* Botón inteligente de Cotizar (7 dic 2026): un solo botón largo de Nuvoor dice lo que sigue con la
+   cotización abierta (guardar, confirmar, mandar a producción, avisar, cobrar, terminar). La flecha abre
+   todas las acciones: son los mismos botones de siempre, con sus mismas reglas. */
+#cotAcciones{display:block;padding-top:14px}
+.sb{display:flex;align-items:stretch;border-radius:999px;background:linear-gradient(100deg,#4C4780 0%,#4458A4 45%,#49A6DE 100%);color:#fff;
+  box-shadow:0 14px 26px -16px rgba(68,88,164,.95),inset 0 1px 0 rgba(255,255,255,.3);position:relative;overflow:hidden;min-height:58px}
+.sb::before{content:"";position:absolute;left:0;right:0;top:0;height:50%;background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0));pointer-events:none}
+.sb::after{content:"";position:absolute;top:0;bottom:0;width:40%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);transform:skewX(-18deg);pointer-events:none}
+.sb.brilla::after{animation:sbBrillo .8s ease-out}
+@keyframes sbBrillo{to{left:130%}}
+.sbMain{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:9px 8px 9px 18px;border:0;background:none;color:#fff;text-align:left;font:inherit;cursor:pointer;position:relative;z-index:1}
+.sbMain:active{transform:translateY(1px)}
+.sbMain:focus-visible,.sbMas:focus-visible{outline:2px solid #fff;outline-offset:-5px;border-radius:999px}
+.sbIco{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.18);display:grid;place-items:center;flex:none}
+.sbIco svg{width:19px;height:19px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sbTxt{min-width:0;display:block}
+.sbTxt b{display:block;font-size:16px;font-weight:800;letter-spacing:.01em;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sbTxt small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:12px;opacity:.88;line-height:1.3;overflow:hidden}
+.sbMas{width:52px;flex:none;border:0;border-left:1px solid rgba(255,255,255,.28);background:rgba(10,14,26,.12);color:#fff;display:grid;place-items:center;cursor:pointer;position:relative;z-index:1}
+.sbMas:hover,.sbMain:hover{background-color:rgba(255,255,255,.06)}
+.sbMas svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}
+.sbMas[aria-expanded=true] svg{transform:rotate(180deg)}
+.sb.trabajando .sbIco svg{animation:sbGira .8s linear infinite}
+@keyframes sbGira{to{transform:rotate(360deg)}}
+.sbPasos{display:flex;gap:6px;margin:12px 4px 0}
+.sbPasos i{flex:1;height:5px;border-radius:5px;background:var(--line)}
+.sbPasos i.hecho{background:#49A6DE}
+.sbPasos i.ahora{background:linear-gradient(90deg,#4458A4,#49A6DE);box-shadow:0 0 0 3px rgba(73,166,222,.25)}
+.sbPasosTxt{display:flex;gap:6px;font-size:11px;color:var(--ink-3);margin:5px 4px 0}
+.sbPasosTxt span{flex:1;min-width:0;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:clip}
+@media (max-width:420px){.sbPasosTxt{font-size:10px;letter-spacing:-.01em}}
+#estadoPedido .sbSaldo{flex-basis:100%;display:block;margin-top:2px;padding:8px 12px;border-radius:12px;background:var(--warn-soft);color:var(--warn);border:1px solid var(--warn);font-size:12.5px;font-weight:700}
+.sbVelo{position:fixed;inset:0;z-index:76;background:rgba(10,14,26,.42)}
+@media (min-width:761px){.sbVelo{background:transparent}}
+.sbMenu{position:fixed;z-index:77;width:min(340px,calc(100vw - 24px));max-height:min(72vh,540px);overflow:auto;overscroll-behavior:contain;background:var(--surface);
+  border:1px solid var(--line);border-radius:20px;box-shadow:0 18px 40px -18px rgba(10,14,26,.55)}
+.sbMenu header{position:sticky;top:0;z-index:1;padding:11px 16px;font-size:13px;font-weight:700;color:#fff;background:linear-gradient(100deg,#4C4780 0%,#4458A4 45%,#49A6DE 100%)}
+#sbMenu .btn{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;margin:0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;box-shadow:none;transform:none;
+  padding:11px 16px;text-align:left;font-size:15px;font-weight:600;color:var(--ink);backdrop-filter:none;-webkit-backdrop-filter:none}
+#sbMenu header + .btn{border-top:0}
+#sbMenu .btn:hover:not(:disabled){background:var(--accent-soft);transform:none}
+#sbMenu .btn.primary{background:none;color:var(--ink)}
+#sbMenu .btn.sbActual{font-weight:800;color:#4458A4}
+:root[data-theme="dark"] #sbMenu .btn.sbActual{color:#79CCE0}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #sbMenu .btn.sbActual{color:#79CCE0}}
+#sbMenu .btn[data-sb-nota]::after{content:attr(data-sb-nota);margin-left:auto;padding-left:10px;font-size:12px;font-weight:500;color:var(--ink-3);text-align:right}
+#sbMenu .btn:disabled{color:var(--ink-3);cursor:not-allowed}
+#sbMenu .btn.sbPeligro{color:var(--rojo,#C62828)}
+@media (max-width:760px){
+  .sbMenu{left:8px!important;right:8px!important;top:auto!important;bottom:calc(8px + env(safe-area-inset-bottom,0px))!important;width:auto;max-height:78vh;border-radius:22px}
+  #sbMenu .btn{min-height:50px}
+}
+@media (prefers-reduced-motion:reduce){.sb.brilla::after,.sb.trabajando .sbIco svg{animation:none}}
+/* En el teléfono, el chip del armado se aparta mientras el resumen está a la vista. */
+.armadoTab{transition:opacity .2s,transform .2s}
+@media (max-width:760px){body.resumenVisible .armadoTab{opacity:0;pointer-events:none;transform:translateY(8px)}}
 </style>
 <title>Nuvoor Imprenta</title>
 <link rel="icon" type="image/png" href="./marca/n-64.png">
@@ -4141,16 +4198,26 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
           <div class="rPedido" id="rPedido" hidden></div>
 
         <div class="estadoPedido" id="estadoPedido"></div>
-        <div class="body" style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn primary" id="btnSave">Guardar</button>
-          <button class="btn" id="btnConfirmar">Confirmar pedido</button>
-          <button class="btn" id="btnCobrar">Cobrar</button>
-          <button class="btn" id="btnOrden">Orden de producción</button>
-          <button class="btn" id="btnPrint">Cotización</button>
-          <button class="btn" id="btnEnviar">Enviar</button>
-
-          <button class="btn" id="btnTerminar">Terminar</button>
-          <button class="btn" id="btnNew">Nueva</button>
+        <div class="body sbCaja" id="cotAcciones">
+          <div class="sb" id="sbBoton">
+            <button class="sbMain" id="sbMain" type="button"><span class="sbIco" id="sbIco" aria-hidden="true"></span><span class="sbTxt"><b id="sbT">Guardar cotización</b><small id="sbS">Le da su folio y la deja abierta</small></span></button>
+            <button class="sbMas" id="sbMas" type="button" aria-label="Todas las acciones" aria-haspopup="menu" aria-expanded="false" aria-controls="sbMenu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+          </div>
+          <div class="sbPasos" id="sbPasos" aria-hidden="true"></div>
+          <div class="sbPasosTxt" aria-hidden="true"><span>Guardar</span><span>Confirmar</span><span>Taller</span><span>Avisar</span><span>Cobrar</span><span>Entregar</span></div>
+          <div class="sbVelo" id="sbVelo" hidden></div>
+          <div class="sbMenu" id="sbMenu" role="menu" aria-label="Todas las acciones" hidden>
+            <header>Todas las acciones</header>
+            <button class="btn" id="btnSave" type="button" role="menuitem">Guardar</button>
+            <button class="btn" id="btnConfirmar" type="button" role="menuitem">Confirmar pedido</button>
+            <button class="btn" id="btnCobrar" type="button" role="menuitem">Cobrar</button>
+            <button class="btn" id="btnOrden" type="button" role="menuitem">Orden de producción</button>
+            <button class="btn" id="btnEntregar" type="button" role="menuitem">Confirmar entrega</button>
+            <button class="btn" id="btnPrint" type="button" role="menuitem">Ver la cotización</button>
+            <button class="btn" id="btnEnviar" type="button" role="menuitem">Enviar al cliente</button>
+            <button class="btn" id="btnTerminar" type="button" role="menuitem">Terminar</button>
+            <button class="btn" id="btnNew" type="button" role="menuitem">Nueva cotización</button>
+          </div>
         </div>
       </div>
     </div>
@@ -14327,10 +14394,24 @@ async function mandaAProduccion(folio){
 let entregando = null, entFotos = [];
 function puedeEntregar(){ return ["ventas","admin"].indexOf(rolActual()) >= 0; }
 function listaParaEntregar(g){ return g && g.op && (g.op.estatus||"") === "Lista para entregar"; }
+/* 7 dic 2026 · Para entregar, el pedido se liquida: si debe algo, primero se cobra.
+   La venta a crédito es la excepción: se entrega y el saldo queda en cuentas por cobrar. */
+function debeParaEntregar(g){
+  const v = (ventas || []).find(x=>x.folio === g.folio);
+  if(v && v.pago === "Crédito") return 0;
+  return v ? saldoDe(v) : Math.round(calcDe(g).total * 100) / 100;
+}
 
 function abreEntrega(folio){
   const g = guardadas.find(x=>x.folio===folio); if(!g || !g.op) return;
   if(!puedeEntregar()){ toast("La entrega la confirma Ventas"); return; }
+  { const debe = debeParaEntregar(g);
+    if(debe > 0.004){
+      toast("Para entregar, primero liquida el saldo: faltan " + mx(debe));
+      const vL = (ventas || []).find(x=>x.folio === folio);
+      setTimeout(()=>{ if(vL && typeof abreAbono === "function") abreAbono(folio); else if(typeof abrirCobro === "function") abrirCobro(g); }, 400);
+      return;
+    } }
   entregando = folio; entFotos = [];
   const r = calcDe(g);
   const vEnt = ventas.find(v=>v.folio===folio), saldoEnt = vEnt ? saldoDe(vEnt) : 0;
@@ -14372,6 +14453,7 @@ async function cierraEntrega(){
   if(!entFotos.length){ toast("Falta la evidencia: una foto o el PDF firmado"); return; }
   const quien = ($("#enQuien").value||"").trim();
   if(!quien){ toast("Escribe quién recibió el pedido"); return; }
+  { const debe = debeParaEntregar(g); if(debe > 0.004){ toast("Para entregar, primero liquida el saldo: faltan " + mx(debe)); return; } }
   const f = $("#enFecha").value || hoyISO();
   g.op.estatus = "Entregada";
   g.op.historial = g.op.historial || [];
@@ -18842,8 +18924,8 @@ const PASOS_TOUR = [
   {tab:"cot", sel:"#r_break", tit:"4 · Lo que de verdad te deja",
    txt:"Esta columna es el corazón del cotizador: lo que te cuesta producirlo, a cómo lo vendes y cuánto te queda. Si alguna vez el precio queda abajo del costo, te lo avisa en rojo antes de que lo mandes."},
 
-  {tab:"cot", sel:"#btnSave", tit:"5 · Guardar y confirmar",
-   txt:"Guardar la deja esperando respuesta del cliente. Confirmar pedido la vuelve orden de producción, le baja el material al inventario y la manda al taller. Desde aquí también se imprime, se envía por WhatsApp y se cobra."},
+  {tab:"cot", sel:"#sbBoton", tit:"5 · Un botón para lo que sigue",
+   txt:"Este botón siempre dice lo que toca: guardar, confirmar el pedido (ahí nace la orden de producción y baja el material del inventario), mandarla al taller, avisar al cliente, cobrar lo que falta y entregar (para entregar, el pedido se liquida). La flecha tiene todo lo demás: ver la cotización, enviarla por WhatsApp, terminar o empezar una nueva."},
 
   {tab:"pro", sel:"#proLista", tit:"El taller",
    txt:"Cada orden avanza de estatus y deja su bitácora: quién la movió, cuándo y por qué. Lo vencido se pinta en rojo solo, para que no haya que ir a buscarlo."},
@@ -19346,6 +19428,193 @@ $("#btnTerminar").addEventListener("click", async ()=>{
 });
 $("#btnNew").addEventListener("click", ()=>{ cotizacionNueva(false); toast("Cotización nueva"); });
 
+/* ---------- el botón inteligente de Cotizar (7 dic 2026) ----------
+   Un solo botón largo dice lo que sigue con la cotización abierta y lo hace
+   tocando el botón de siempre (#btnSave, #btnConfirmar, #btnOrden…), que
+   ahora vive en el menú de la flecha. Así cada acción conserva sus reglas:
+   el anticipo al confirmar, el abono si ya hay venta, los roles y el plan.
+   El orden: guardar → confirmar (con anticipo; nace la orden) → mandar a
+   producción (imprimir la orden) → avisar cuando está lista → cobrar lo que
+   falta → terminar y empezar otra. Si hay cambios sin guardar, primero guarda. */
+const BTI = {base:null, tocado:false, clave:"", obj:null, accion:null, ordenes:{}};
+try{ BTI.ordenes = JSON.parse(sessionStorage.getItem("sbOrdenes") || "{}") || {}; }catch(e){ BTI.ordenes = {}; }
+const BTI_IC = {
+  guardar:'<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/>',
+  confirmar:'<path d="M20 6L9 17l-5-5"/>',
+  cobrar:'<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 15h3"/>',
+  produccion:'<path d="M7 8V3h10v5M6 17H4v-7h16v7h-2M7 14h10v7H7z"/>',
+  avisar:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-5A8 8 0 1 1 21 12z"/>',
+  terminar:'<path d="M12 5v14M5 12h14"/>',
+  entregar:'<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>',
+  carga:'<path d="M12 3a9 9 0 1 0 9 9"/>'};
+const sbSvg = k => '<svg viewBox="0 0 24 24">' + (BTI_IC[k] || BTI_IC.guardar) + '</svg>';
+/* Lo que el usuario capturó, sin lo que mueve el flujo (estado, orden, pago):
+   así un cambio de estatus desde Producción no cuenta como «cambios sin guardar». */
+function sbFirma(q){
+  try{
+    const c = JSON.parse(JSON.stringify(q));
+    const conItems = !!(c.items && c.items.length);
+    if(conItems && typeof guardaItemActivo === "function") guardaItemActivo(c);
+    const fuera = new Set(["estado","op","checklist","pago","vendedor","iAct","itemId"].concat(conItems ? CAMPOS_ITEM : []));
+    Object.keys(c).forEach(k=>{ if(k.charAt(0) === "_" || fuera.has(k)) delete c[k]; });
+    return JSON.stringify(c);
+  }catch(e){ return ""; }
+}
+function sbBase(){ try{ BTI.base = {obj:cot, firma:sbFirma(cot)}; BTI.tocado = false; }catch(e){} }
+function sbSucia(){
+  if(!BTI.base || BTI.base.obj !== cot){
+    /* Se acaba de abrir otra: se toma su foto cuando termina de pintarse. */
+    BTI.base = {obj:cot, firma:null}; BTI.tocado = false;
+    setTimeout(()=>{ if(BTI.base && BTI.base.obj === cot && BTI.base.firma === null){ BTI.base.firma = sbFirma(cot); pintaSB(); } }, 0);
+    return false;
+  }
+  if(BTI.tocado) return true;
+  return BTI.base.firma !== null && sbFirma(cot) !== BTI.base.firma;
+}
+function sbEstado(){
+  const visible = id => { const b = document.getElementById(id); return !!b && getComputedStyle(b).display !== "none"; };
+  const guardada = (guardadas || []).some(g=>g.folio === cot.folio);
+  const sucia = guardada && sbSucia();
+  const conf = !!(cot.estado === "confirmada" && cot.op);
+  const r = {guardada, sucia, conf, saldo:0, debe:0, credito:false, est:"", listo:false, empezo:"", hechos:[guardada && !sucia, conf, false, false, false, false]};
+  if(!guardada){
+    r.a = {k:"guardar", t:"Guardar cotización", s:"Le da su folio y la deja abierta", b:"btnSave", paso:0};
+    return r;
+  }
+  let op = null, est = "", v = null, total = 0;
+  if(conf){
+    const g = guardadas.find(x=>x.folio === cot.folio);
+    op = (g && g.op && g.op.folio === cot.op.folio) ? g.op : cot.op;
+    est = r.est = op.estatus || "Pendiente";
+    v = (typeof ventas !== "undefined" && ventas ? ventas : []).find(x=>x.folio === cot.folio) || null;
+    total = v ? num(v.total) : Math.round(calcDe(cot).total * 100) / 100;
+    r.saldo = v ? saldoDe(v) : total;
+    r.credito = !!(v && v.pago === "Crédito");
+    r.debe = r.credito ? 0 : r.saldo;
+    r.listo = est === "Lista para entregar" || est === "Empacada";
+    try{ r.empezo = opEmpezada(cot.op, cot.checklist) || ""; }catch(e){}
+    r.hechos[2] = est !== "Pendiente" || !!BTI.ordenes[op.folio];
+    r.hechos[3] = !!op.avisado || est === "Entregada";
+    r.hechos[4] = r.saldo <= 0.004;
+    r.hechos[5] = est === "Entregada";
+  }
+  if(sucia){ r.a = {k:"guardar", t:"Guardar cambios", s:"Tiene cambios sin guardar", b:"btnSave", paso:0}; return r; }
+  if(!conf){ r.a = {k:"confirmar", t:"Confirmar pedido", s:"Con anticipo · ahí nace la orden", b:"btnConfirmar", paso:1}; return r; }
+  if(est === "Pendiente" && !BTI.ordenes[op.folio]){
+    r.a = {k:"produccion", t:"Mandar a producción", s:"Imprime la orden " + op.folio, b:"btnOrden", paso:2}; return r;
+  }
+  if(r.listo && !op.avisado){
+    r.a = {k:"avisar", t:"Avisar al cliente", fn:()=>avisaCliente(cot.folio, "entrega"), paso:3,
+           s: r.debe > 0.004 ? "Ya está listo · saldo pendiente " + mx(r.debe) : "Ya está listo · WhatsApp o correo"}; return r;
+  }
+  /* Lo que falta se cobra antes de entregar (la venta a crédito se entrega y queda en cuentas por cobrar). */
+  if(r.saldo > 0.004 && visible("btnCobrar") && !(r.credito && r.listo)){
+    const pago = v ? num(v.recibido) : 0;
+    const de = pago > 0 ? "pagó " + mx(pago) + " de " + mx(total) : (r.credito ? "a crédito, aún no paga" : "aún no registra pago");
+    r.a = {k:"cobrar", t:"Cobrar " + mx(r.saldo), b:"btnCobrar", paso:4,
+           s: r.listo ? "Para entregar se liquida · " + de : de.charAt(0).toUpperCase() + de.slice(1)};
+    return r;
+  }
+  if(est === "Lista para entregar" && typeof abreEntrega === "function" && (typeof puedeEntregar !== "function" || puedeEntregar())){
+    r.a = {k:"entregar", t:"Entregar pedido", b:"btnEntregar", paso:5,
+           s: r.credito && r.saldo > 0.004 ? "A crédito · el saldo queda por cobrar" : "Pagado completo · foto de quien recibe"};
+    return r;
+  }
+  r.a = {k:"terminar", t:"Terminar y empezar otra", s: est === "Entregada" ? "Pedido entregado y pagado" : "La guarda y empieza una en blanco", b:"btnTerminar", paso:6};
+  return r;
+}
+function sbBrilla(){ const b = document.getElementById("sbBoton"); if(!b) return; b.classList.remove("brilla"); void b.offsetWidth; b.classList.add("brilla"); }
+function pintaSB(){
+  const caja = document.getElementById("sbBoton"); if(!caja || !cot) return;
+  let r; try{ r = sbEstado(); }catch(e){ return; }
+  const a = r.a; BTI.accion = a;
+  if(!caja.classList.contains("trabajando")) $("#sbIco").innerHTML = sbSvg(a.k);
+  $("#sbT").textContent = a.t; $("#sbS").textContent = a.s;
+  $("#sbMain").setAttribute("aria-label", a.t + ". " + a.s);
+  $("#sbPasos").innerHTML = r.hechos.map((h,i)=>'<i class="' + (h ? "hecho" : i === a.paso ? "ahora" : "") + '"></i>').join("");
+  const nota = (id, t) => { const b = document.getElementById(id); if(!b) return; b.classList.toggle("sbActual", id === a.b); if(id === a.b) t = "lo que sigue"; if(t) b.dataset.sbNota = t; else delete b.dataset.sbNota; };
+  nota("btnSave", r.guardada && !r.sucia ? "sin cambios" : "");
+  nota("btnConfirmar", r.conf && r.empezo ? "ya empezó producción" : "");
+  nota("btnCobrar", r.conf && r.saldo <= 0.004 ? "pagado completo" : "");
+  nota("btnOrden", r.conf ? "" : "primero confirma");
+  { const be = document.getElementById("btnEntregar");
+    const porque = !r.conf || r.est === "Entregada" ? (r.est === "Entregada" ? "ya se entregó" : "primero confirma")
+      : r.est !== "Lista para entregar" ? "cuando esté lista"
+      : r.debe > 0.004 ? "primero liquida"
+      : (typeof puedeEntregar === "function" && !puedeEntregar()) ? "la confirma Ventas" : "";
+    if(be){ be.disabled = !!porque; nota("btnEntregar", porque); } }
+  /* Pedido listo con saldo: se ve en el resumen al volver a abrirlo. */
+  { const ep = document.getElementById("estadoPedido");
+    let ban = ep ? ep.querySelector(".sbSaldo") : null;
+    if(ep && r.conf && r.listo && r.debe > 0.004){
+      if(!ban){ ban = document.createElement("span"); ban.className = "sbSaldo"; ep.appendChild(ban); }
+      ban.textContent = "Para entregar falta liquidar " + mx(r.debe);
+    } else if(ban) ban.remove(); }
+  nota("btnPrint", ""); nota("btnEnviar", ""); nota("btnTerminar", ""); nota("btnNew", "");
+  $("#btnConfirmar").classList.toggle("sbPeligro", r.conf);
+  const clave = a.k + "|" + a.t.split(" ")[0];
+  if(BTI.obj === cot && BTI.clave && BTI.clave !== clave) sbBrilla();
+  BTI.obj = cot; BTI.clave = clave;
+}
+let sbRepinto = null;
+function sbLuego(){ clearTimeout(sbRepinto); sbRepinto = setTimeout(pintaSB, 60); }
+function sbAbre(teclado){
+  const m = $("#sbMenu"), v = $("#sbVelo");
+  pintaSB();
+  m.hidden = false; v.hidden = false; $("#sbMas").setAttribute("aria-expanded", "true");
+  if(window.matchMedia("(min-width:761px)").matches){
+    const r = $("#sbBoton").getBoundingClientRect(), W = m.offsetWidth, H = m.offsetHeight, vw = innerWidth, vh = innerHeight;
+    m.style.left = Math.round(Math.max(12, Math.min(r.right - W, vw - W - 12))) + "px";
+    m.style.top = Math.round(vh - r.bottom >= H + 16 ? r.bottom + 8 : Math.max(12, r.top - H - 8)) + "px";
+  } else { m.style.left = ""; m.style.top = ""; }
+  if(teclado){ const f = m.querySelector(".btn.sbActual:not(:disabled)") || m.querySelector(".btn:not(:disabled)"); if(f) f.focus(); }
+}
+function sbCierra(){
+  const m = $("#sbMenu"); if(!m || m.hidden) return;
+  m.hidden = true; $("#sbVelo").hidden = true; $("#sbMas").setAttribute("aria-expanded", "false");
+}
+(function(){
+  const tab = $("#tab-cot");
+  /* El menú y el velo salen de la tarjeta del resumen (tiene vidrio y recorta),
+     pero se quedan dentro de Cotizar. */
+  if(tab){ tab.appendChild($("#sbVelo")); tab.appendChild($("#sbMenu")); }
+  $("#sbMain").addEventListener("click", ()=>{
+    const caja = $("#sbBoton"); if(caja.classList.contains("trabajando")) return;
+    sbCierra();
+    const a = BTI.accion || sbEstado().a;
+    caja.classList.add("trabajando"); $("#sbIco").innerHTML = sbSvg("carga"); $("#sbS").textContent = "Un momento…";
+    setTimeout(()=>{ caja.classList.remove("trabajando"); pintaSB(); }, 600);
+    if(a.fn) a.fn(); else { const b = document.getElementById(a.b); if(b) b.click(); }
+  });
+  $("#sbMas").addEventListener("click", e=>{ e.stopPropagation(); if($("#sbMenu").hidden) sbAbre(e.detail === 0); else sbCierra(); });
+  $("#sbVelo").addEventListener("click", sbCierra);
+  /* Cualquier opción del menú lo cierra antes de hacer lo suyo. */
+  $("#sbMenu").addEventListener("click", e=>{ if(e.target.closest(".btn")) sbCierra(); }, true);
+  document.addEventListener("keydown", e=>{ if(e.key === "Escape" && !$("#sbMenu").hidden){ sbCierra(); $("#sbMas").focus(); } });
+  window.addEventListener("resize", sbCierra);
+  $("#btnEntregar").addEventListener("click", ()=>{ if(cot && typeof abreEntrega === "function") abreEntrega(cot.folio); });
+  /* Mandar a producción = imprimir la orden. Se recuerda en esta sesión para pasar a lo que sigue. */
+  $("#btnOrden").addEventListener("click", ()=>{
+    if(cot.estado === "confirmada" && cot.op){
+      BTI.ordenes[cot.op.folio] = 1;
+      try{ sessionStorage.setItem("sbOrdenes", JSON.stringify(BTI.ordenes)); }catch(e){}
+      sbLuego();
+    }
+  });
+  /* Los datos fiscales se leen de sus campos hasta guardar: tocarlos ya es un cambio. */
+  if(tab){
+    tab.addEventListener("input", e=>{ if(/^fcl_/.test(e.target.id || "")) BTI.tocado = true; sbLuego(); });
+    tab.addEventListener("change", e=>{ if(/^fcl_/.test(e.target.id || "")) BTI.tocado = true; sbLuego(); });
+  }
+  /* Cobros, abonos, avisos y cambios de estatus terminan en otras ventanas: se vuelve a mirar. */
+  document.addEventListener("click", ()=>{ sbLuego(); setTimeout(pintaSB, 900); });
+  /* En el teléfono, el chip del armado se esconde mientras el resumen está a la vista. */
+  const s = document.querySelector("#tab-cot .summary");
+  if(s && "IntersectionObserver" in window)
+    new IntersectionObserver(es=>{ document.body.classList.toggle("resumenVisible", es.some(x=>x.isIntersecting)); }).observe(s);
+  pintaSB();
+})();
+
 /* ---------- lo que sale del inventario por una orden, y su regreso (nov 2026) ----------
    · Al confirmar (o al mandar a producción desde el cobro) la orden guarda
      en op.salidas lo que sacó: artículos con su talla y color, insumos y
@@ -19479,6 +19748,7 @@ function renderEstado(){
   $("#btnOrden").disabled = !confirmada;
   $("#btnOrden").title = confirmada ? "" : "Primero confirma el pedido";
   $("#btnOrden").style.opacity = confirmada ? "" : ".5";
+  if(typeof pintaSB === "function") pintaSB();
 }
 $("#btnConfirmar").addEventListener("click", async ()=>{
   if(cot.estado === "confirmada"){
@@ -19534,6 +19804,7 @@ async function guardaCot(){
   }catch(e){ guardaBorrador(); toast("No se guardó en la nube. Conservamos tu borrador aquí; vuelve a intentarlo."); return false; }
   const i = guardadas.findIndex(g=>g.folio===rec.folio);
   if(i>=0) guardadas[i]=rec; else guardadas.push(rec);
+  if(typeof sbBase === "function") sbBase();
   return true;
 }
 $("#tab-sav").addEventListener("click", async e=>{
@@ -28061,10 +28332,10 @@ async function accionAyuda(e) {
 }
 </script>
 
-<script>window.BUILD="20261205-2330";</script>
+<script>window.BUILD="20261207-1315";</script>
 <script>
 (function(){
-  var mio = "20261205-2330";
+  var mio = "20261207-1315";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
