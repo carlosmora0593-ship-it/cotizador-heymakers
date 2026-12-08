@@ -577,6 +577,14 @@ window.__labOperacion={
  propietario(){return SOY?.rol==="dueno";}
 };
 
+/* Productos y servicios y Anunciantes (SQL 51): la base revisa permisos, cupo y exclusividad. */
+window.__labCatalogo={
+ async conceptos(){const r=await SB.rpc("lab_conceptos_lista",{});if(r.error)throw r.error;return r.data;},
+ async guardaConcepto(id,datos,revision){const r=await SB.rpc("lab_concepto_guarda",{p_id:id?Number(id):null,p_datos:datos,p_revision:revision||null});if(r.error)throw r.error;return r.data;},
+ async anunciantes(){const r=await SB.rpc("lab_anunciantes_lista",{});if(r.error)throw r.error;return r.data;},
+ async guardaAnunciante(id,datos,revision){const r=await SB.rpc("lab_anunciante_guarda",{p_id:id?Number(id):null,p_datos:datos,p_revision:revision||null});if(r.error)throw r.error;return r.data;}
+};
+
 /* ---------- los tips del tablero ----------
    Mismo trato que los anuncios: tabla propia, sin cuenta, y del otro lado
    las políticas sólo dejan escribir al staff del Lab. */
