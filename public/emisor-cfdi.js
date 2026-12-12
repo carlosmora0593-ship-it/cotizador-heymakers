@@ -613,6 +613,7 @@
     el('div',{class:'nvDrops'},zCer.caja,zKey.caja),
     el('div',{class:'nvClave'},cClave.caja),
     el('div',{class:'nvValida'},validar,res),
+    el('p',{class:'nvAyuda',style:'margin:12px 0 0;line-height:1.5'},el('b',{text:'¿Dónde consigo mis sellos y la contraseña? '}),'El .cer y el .key los obtienes gratis en el SAT con tu e.firma: generas la solicitud con el programa Certifica (ahí creas la contraseña de la llave privada) y descargas el .cer en CertiSAT Web. El SAT no guarda esa contraseña ni la puede recuperar: si la perdiste, tramita sellos nuevos. ',el('a',{href:'https://www.sat.gob.mx/gobmx/Paginas/SAT-07-010.html',target:'_blank',rel:'noopener noreferrer',text:'Ver el trámite oficial del SAT ↗',style:'font-weight:700;white-space:nowrap'})),
     el('p',{class:'nvSeguro'},ico('candado'),el('span',{text:'Tus archivos y tu contraseña viajan cifrados directo a Facturapi, el proveedor autorizado por el SAT para timbrar. Nuvoor no guarda tus llaves privadas ni tu contraseña.'})));
    card3=el('div',{class:'nvCard'},
     el('div',{class:'nvCardT'},el('span',{class:'nvIco',html:ICO.escudo}),el('div',{},el('h4',{text:'3 · Activación'}),el('p',{text:'Lee el aviso, acéptalo y activa. Guardamos una constancia PDF en tu expediente.'}))),
