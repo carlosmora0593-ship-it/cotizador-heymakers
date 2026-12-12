@@ -27,10 +27,11 @@ try{
  for(const [id,sel] of [['precio','#p_margen,[data-set="precio"]'],['folios','[data-set="folios"]'],['empresa','#e_nombre'],['claves','#clvLista'],['tema','#temaRejilla']]){
   await app(`cierraTarjetaSec('set');pintaLanzadorSec('set')`);await page.locator('[data-seclz="set|'+id+'"]').click();
   assert.equal(await page.locator(sel).first().isVisible(),true,id);
+  assert.equal(await page.locator('.bntw').isVisible(),false,'al abrir '+id+' la cuadrícula se oculta');
  }
  // la puerta de facturación abre fiscal + timbrado juntas
  await app(`cierraTarjetaSec('set');pintaLanzadorSec('set')`);await page.locator('[data-seclz="set|timbrado"]').click();
- assert.equal(await page.locator('#cardFiscal').isVisible(),true);assert.equal(await page.locator('#cardTimbrado').isVisible(),true);assert.equal(await page.locator('#e_rfc').count()>0||true,true);
+ assert.equal(await page.locator('.bntw').isVisible(),false,'se oculta al abrir facturación');assert.equal(await page.locator('#cardFiscal').isVisible(),true);assert.equal(await page.locator('#cardTimbrado').isVisible(),true);assert.equal(await page.locator('#e_rfc').count()>0||true,true);
  assert.equal(await app(`(()=>{const b=document.getElementById('bar_set');return !b.hidden})()`),true);
  await page.locator('[data-secvolver="set"]').click();assert.equal(await page.locator('.bntw').isVisible(),true);
  // abrePorAncla sigue llegando a Datos fiscales

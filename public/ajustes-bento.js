@@ -21,21 +21,22 @@
  const svg=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
  const CSS=`
 #lz_set.bntHost{display:block!important;padding:0!important;gap:0!important;grid-template-columns:none!important}
+#lz_set.bntHost[hidden]{display:none!important}
 .bntw{--b-bg:#f8fafc;--b-card:#ffffff;--b-tx:#0f172a;--b-sub:#475569;--b-mute:#64748b;--b-line:#e2e8f0;--b-ac:#2563eb;--b-acs:#eff6ff;--b-ok:#10b981;--b-okd:#047857;--b-okbg:#ecfdf5;--b-warn:#b45309;--b-warnbg:#fffbeb;--b-bad:#b91c1c;--b-badbg:#fef2f2;
  container:bnt/inline-size;color:var(--b-tx);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin-top:4px}
 :root[data-theme="dark"] .bntw{--b-bg:#0b1220;--b-card:#111a2e;--b-tx:#e2e8f0;--b-sub:#b6c2d4;--b-mute:#8fa0b8;--b-line:#243049;--b-ac:#79cce0;--b-acs:#12233b;--b-ok:#34d399;--b-okd:#6ee7b7;--b-okbg:#0f2a24;--b-warn:#fbbf24;--b-warnbg:#2b2108;--b-bad:#fca5a5;--b-badbg:#2f1214}
 .bntw *{box-sizing:border-box}
 .bntw svg{width:20px;height:20px;flex:none}
-.bntBloque{margin:0 0 26px}
+.bntBloque{margin:0 0 40px}
 .bntBloque>h3{margin:0 0 4px;font-size:12px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:var(--b-mute)}
-.bntBloque>p{margin:0 0 12px;font-size:13px;color:var(--b-sub)}
-.bntGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.bnt{position:relative;display:flex;flex-direction:column;gap:10px;min-width:0;text-align:left;cursor:pointer;color:inherit;font:inherit;
- background:var(--b-card);border:1px solid var(--b-line);border-radius:14px;padding:16px;
+.bntBloque>p{margin:0 0 18px;font-size:13px;color:var(--b-sub)}
+.bntGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.bnt{position:relative;display:flex;flex-direction:column;gap:14px;min-width:0;text-align:left;cursor:pointer;color:inherit;font:inherit;
+ background:var(--b-card);border:1px solid var(--b-line);border-radius:14px;padding:22px;
  transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
 .bnt:hover,.bnt:focus-visible{transform:translateY(-2px);box-shadow:0 10px 24px -12px rgba(15,23,42,.28);border-color:#cbd5e1;outline:none}
 .bnt:focus-visible{border-color:var(--b-ac);box-shadow:0 0 0 3px rgba(37,99,235,.25)}
-.bnt.ancho{grid-column:span 2;grid-row:span 2;justify-content:space-between;background:linear-gradient(135deg,var(--b-card) 0%,var(--b-acs) 100%)}
+.bnt.ancho{grid-column:span 2;grid-row:span 2;justify-content:space-between;gap:20px;background:linear-gradient(135deg,var(--b-card) 0%,var(--b-acs) 100%)}
 .bntCab{display:flex;align-items:center;gap:10px}
 .bnt{--c:var(--b-ac)}
 .bntIco{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c);flex:none}
@@ -44,8 +45,8 @@
 .bntT small{display:block;font-weight:500;font-size:12px;color:var(--b-mute);margin-top:2px}
 .bntIr{margin-left:auto;color:var(--b-mute);width:18px;height:18px;opacity:.7}
 .bnt:hover .bntIr{opacity:1;color:var(--b-ac)}
-.bntFilas{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
-.bntDatos{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.bntFilas{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+.bntDatos{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px}
 .bntDato{min-width:0}
 .bntDato span{display:block;font-size:11px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--b-mute)}
 .bntDato b{display:block;font-size:15px;font-weight:750;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -73,7 +74,7 @@
 .bntSw button:focus-visible{outline:2px solid var(--b-ac);outline-offset:1px}
 .bntAcento{width:22px;height:22px;border-radius:50%;border:2px solid var(--b-card);box-shadow:0 0 0 1px var(--b-line);flex:none}
 .bntLink{align-self:flex-start;border:0;background:none;padding:0;color:var(--b-ac);font:700 12.5px/1.2 inherit;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
-.bntNum{position:absolute;top:14px;right:42px;min-width:20px;height:20px;border-radius:10px;padding:0 6px;background:var(--b-warn);color:#fff;font:700 11px/20px inherit;text-align:center}
+.bntNum{position:absolute;top:20px;right:48px;min-width:20px;height:20px;border-radius:10px;padding:0 6px;background:var(--b-warn);color:#fff;font:700 11px/20px inherit;text-align:center}
 @container bnt (max-width:760px){.bntGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.bnt.ancho{grid-row:auto}}
 @container bnt (max-width:480px){.bntGrid{grid-template-columns:minmax(0,1fr)}.bnt.ancho{grid-column:auto;grid-row:auto}}
 @media (prefers-reduced-motion:reduce){.bnt{transition:none}.bnt:hover{transform:none}}
@@ -107,7 +108,7 @@
   const on=!!(f&&f.conectado),rfc=(f&&f.rfc)||E.rfc||'';
   let venc='—',vp='';
   if(f&&f.csd_vigencia_hasta){const n=dias(f.csd_vigencia_hasta);venc=fecha(f.csd_vigencia_hasta);if(n<0)vp=pill('Sello vencido','bad');else if(n<=30)vp=pill('Vence en '+n+' días','warn')}
-  const T=VIVO.timbres,rest=T&&Number.isFinite(+T.restantes)?String(T.restantes)+(Number.isFinite(+T.incluye)?' de '+T.incluye:''):'—';
+  const T=VIVO.timbres,rest=T&&Number.isFinite(+T.restantes)&&+T.incluye>0?String(T.restantes)+' de '+T.incluye:'—';
   return '<div class="bnt ancho" role="button" tabindex="0" data-seclz="set|timbrado" data-bnt="timbrado" style="--c:'+(COL['timbrado'])+'">'+cab('sat','Facturación Electrónica y SAT','CFDI 4.0 · datos fiscales y sellos')+
    '<div class="bntFilas">'+(on?pill('Facturación activa','ok'):pill('Sin conectar','warn'))+vp+'</div>'+
    '<div class="bntDatos">'+dato('RFC vinculado',rfc||'Sin capturar')+dato('Vence tu sello (CSD)',venc)+dato('Timbres restantes',rest)+'</div>'+
@@ -158,7 +159,7 @@
   const C=G('CUENTA')||{},PL=G('PLANES_NUVOOR')||{};
   const k=String(C.plan||'prueba');
   const nom={pro:'Pro Multisucursal',maker:'Maker',basico:'Maker',prueba:'Prueba gratis',ninguno:'Sin plan'}[k]||((PL[k]&&PL[k].nombre)||k);
-  const T=VIVO.timbres,rest=T&&Number.isFinite(+T.restantes)?String(T.restantes):'—';
+  const T=VIVO.timbres,rest=T&&Number.isFinite(+T.restantes)&&+T.incluye>0?String(T.restantes):'—';
   const ia=C.creditos_ia!=null?C.creditos_ia:(C.ia_creditos!=null?C.ia_creditos:null);
   const vence=C.vence?fecha(C.vence):'';
   return '<div class="bnt" role="button" tabindex="0" data-bnt="plan" style="--c:'+(COL['plan'])+'">'+cab('plan','Mi plan y créditos',vence?'vigente hasta '+vence:'')+
