@@ -3844,7 +3844,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 @media(max-width:600px){.fclBasicos{grid-template-columns:1fr;gap:14px}.fclAncho{grid-column:auto}.fclBody .azRej{grid-template-columns:repeat(2,minmax(0,1fr))}.fclFiscal>summary{padding:13px 12px;gap:9px}.fclFiscal summary small{font-size:10px}.fclBadge{font-size:9px;padding:4px 6px}.fclFiscalCampos{padding:15px 12px}.fclPie{align-items:stretch;flex-direction:column;gap:12px}.fclPie .btn{justify-content:center;width:100%;min-height:42px}.fclResumenFilas{grid-template-columns:1fr}.fclResumenFilas .ancho{grid-column:auto}#fclLectura{padding:18px}}
 
 </style>
-<script src="facturacion-pos.js?v=20261104-2206"></script>
+<script src="facturacion-cfdi.js?v=20261211-1815"></script>
 <script src="caja-concilia.js"></script><link rel="stylesheet" href="caja-concilia.css">
 <link rel="stylesheet" href="personal/panel.css?v=20261125-1552">
 <link rel="stylesheet" href="personal/imprenta-permisos.css?v=20261201-1230">
@@ -12307,7 +12307,7 @@ function accionPrincipal(g){
   const e = estadoCot(g);
   if(e.esPedido && !e.vendida) return {et:"Avisar",  attr:'data-avisar="'+esc(g.folio)+'|entrega"',
                                        ti:"Avisarle que su pedido está listo"};
-  if(e.vendida && !e.facturada) return {et:"Facturar", attr:'data-facturar="'+esc(g.folio)+'"', ti:""};
+  if(e.vendida && !e.facturada && puedeFacturarCFDI()) return {et:"Facturar", attr:'data-facturar="'+esc(g.folio)+'"', ti:""};
   if(!e.esPedido) return {et:"Enviar", attr:'data-enviar="'+esc(g.folio)+'"', ti:"Mandársela al cliente"};
   return {et:"Cobrar", attr:'data-cobrar="'+esc(g.folio)+'"', ti:""};
 }
@@ -12375,7 +12375,7 @@ document.addEventListener("click", e=>{
   m.innerHTML =
     (e2.esPedido ? '<button data-verdoc-op="'+esc(folio)+'">Ver la orden</button>' : '') +
     '<button data-enviar="'+esc(folio)+'">Enviar al cliente</button>' +
-    '<button data-facturar="'+esc(folio)+'">Facturar</button>' +
+    (puedeFacturarCFDI() ? '<button data-facturar="'+esc(folio)+'">Facturar / Gestionar CFDI</button>' : '') +
     '<button data-cobrar="'+esc(folio)+'">Cobrar</button>' +
     (e2.esPedido ? '<button data-avisar="'+esc(folio)+'|entrega">Avisar que está lista</button>' : '') +
     '<hr><button class="mal" data-delcot="'+esc(folio)+'">Borrar</button>';
@@ -24624,7 +24624,11 @@ function nvFiscalAbreImprenta(){
 if(window.NuvoorFiscal)NuvoorFiscal.emisor($('#cardTimbrado .body'),()=>({cliente:typeof SB!=='undefined'?SB:null,cuenta:typeof CUENTA!=='undefined'&&CUENTA?CUENTA.id:null,sistema:'taller'}));
 /* END FACTURACION POS */
 
+/* Facturar, cancelar y refacturar: sólo Administrador y Ventas. Diseño y Producción no lo ven.
+   La base y la función del servidor lo vuelven a exigir; esto sólo evita mostrar el botón. */
+function puedeFacturarCFDI(){ const r = rolActual(); return r === "admin" || r === "ventas"; }
 function abreGeneraFactura(folio){
+  if(!puedeFacturarCFDI()){ toast("Facturar lo hacen Administrador y Ventas"); return; }
   const g = guardadas.find(g=>g.folio===folio) || (cot.folio===folio ? cot : null);
   if(!g){ toast("No encuentro esa cotización"); return; }
   /* El candado del crédito. Antes de timbrarle a alguien hay que mirar lo
@@ -28487,10 +28491,10 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 
 </script>
 
-<script>window.BUILD="20261207-1400";</script>
+<script>window.BUILD="20261211-1815";</script>
 <script>
 (function(){
-  var mio = "20261207-1400";
+  var mio = "20261211-1815";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
