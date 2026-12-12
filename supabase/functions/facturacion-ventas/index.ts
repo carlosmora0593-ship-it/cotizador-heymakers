@@ -82,6 +82,14 @@ const objetivo=(ctx:any,id?:string)=>{
  const todas=[ctx.factura,ctx.anterior_vigente,...(ctx.historial||[])].filter(Boolean);
  const f=todas.find((x:any)=>x.id===id);if(!f)throw new FiscalError('Esa factura no pertenece a este documento',409);return f;
 };
+// Timbres del mes (SQL 54). Si el SQL 54 todavía no está, no se bloquea nada.
+async function cupoTimbres(cuenta:string){try{return await rpc('timbres_cupo',{p_cuenta:cuenta});}catch(_){return null;}}
+const AGOTADOS='TIMBRES_AGOTADOS';
+async function revisaTimbres(cuenta:string){
+ const c=await cupoTimbres(cuenta);
+ if(c&&Number(c.disponibles)<=0)throw new FiscalError(AGOTADOS+': ya usaste los '+Number(c.incluye||0)+' timbres de tu plan este mes',409);
+ return c;
+}
 const RESPUESTA=(ctx:any)=>({emisor:ctx.emisor,factura:limpio(ctx.factura),cancelacion:ctx.cancelacion||null,historial:(ctx.historial||[]).map(limpio),anterior_vigente:limpio(ctx.anterior_vigente),ambiente:'test',proveedor:PAC_ACTIVO,proveedores:PACS});
 Deno.serve(async(req:Request)=>{
  if(req.method==='OPTIONS')return new Response('ok',{headers:CORS});if(req.method!=='POST')return respuesta(405,{error:'Método no permitido'});
@@ -100,7 +108,7 @@ Deno.serve(async(req:Request)=>{
   if(!ACCIONES.includes(body.accion))throw new FiscalError('Acción no válida');
   const write=['emitir','reintentar'].includes(body.accion),params={p_cuenta:body.cuenta,p_sistema:body.sistema,p_documento:String(body.documento||''),p_escritura:write};
   const ctx=await rpc('fiscal_pos_contexto',params,token);
-  if(body.accion==='estado')return respuesta(200,RESPUESTA(ctx));
+  if(body.accion==='estado')return respuesta(200,{...RESPUESTA(ctx),timbres:await cupoTimbres(body.cuenta)});
   if(body.accion==='archivo'){
    const f=objetivo(ctx,body.factura_id),format=body.formato,esAcuse=String(format).startsWith('acuse_'),base=esAcuse?String(format).slice(6):format;
    if(!['pdf','xml'].includes(base)||!f||!['timbrada','cancelacion_pendiente','cancelada'].includes(f.estado))throw new FiscalError('El original todavía no está disponible',409);
@@ -152,6 +160,7 @@ Deno.serve(async(req:Request)=>{
      if(!origen)throw new FiscalError('No se encontró la solicitud original',409);
      solicitud={...origen,...r,external_id:idNueva,idempotency_key:idNueva,related_documents:[{relationship:'04',documents:[original.uuid_sat]}]};
     }
+    if(!nueva)await revisaTimbres(body.cuenta);
     const turno=crypto.randomUUID(),job=await rpc('fiscal_pos_refactura_reserva',{p_actor:user.id,p_cuenta:body.cuenta,p_original:original.id,p_solicitud:solicitud,p_token:turno});
     if(job.adquirido)await procesa(job.factura,turno);
     nueva=(await rpc('fiscal_pos_contexto',{...params,p_escritura:false},token)).factura;
@@ -166,8 +175,12 @@ Deno.serve(async(req:Request)=>{
   if(body.accion==='reintentar'&&!existing)throw new FiscalError('Todavía no hay una solicitud para reintentar');
   const requestId='nuvoor-pos-test-'+body.cuenta+'-'+body.sistema+'-'+body.documento+((ctx.historial||[]).length+(ctx.factura?.estado==='cancelada'?1:0)?'-n'+((ctx.historial||[]).length+(ctx.factura?.estado==='cancelada'?1:0)):'');
   let normalized:any=null;if(!existing)try{normalized=prepararFiscalVenta(body.sistema,ctx.documento,body.receptor,requestId);}catch(e){throw new FiscalError((e as Error).message);}
+  if(!existing)await revisaTimbres(body.cuenta);
   const turno=crypto.randomUUID(),job=await rpc('fiscal_pos_reserva',{p_actor:user.id,p_cuenta:body.cuenta,p_sistema:body.sistema,p_documento:body.documento,p_firma:ctx.firma,p_solicitud:normalized?.body||null,p_total:normalized?.total||0,p_token:turno});
   if(job.adquirido)await procesa(job.factura,turno);
   return recarga();
- }catch(e){const err=e as FiscalError;return respuesta(err.status||400,{error:err.status?err.message:'No se pudo preparar la factura. Revisa el desglose de la venta y los datos fiscales',ambiente:'test'});}
+ }catch(e){const err=e as FiscalError;
+  // Se acabaron los timbres del mes y no hay saldo de paquetes: se avisa con un código que la pantalla reconoce.
+  if(String((err as Error)?.message||'').includes(AGOTADOS))return respuesta(409,{error:'Ya usaste los timbres de tu plan este mes. Compra un paquete de timbres para seguir facturando.',codigo:'timbres_agotados',ambiente:'test'});
+  return respuesta(err.status||400,{error:err.status?err.message:'No se pudo preparar la factura. Revisa el desglose de la venta y los datos fiscales',ambiente:'test'});}
 });

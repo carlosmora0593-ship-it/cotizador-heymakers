@@ -1,0 +1,126 @@
+// SQL 54 · Planes Maker y Pro Multisucursal: migración, módulos, códigos y tope de timbres.
+// Correr: node tests/planes-maker-pro.mjs   (PGLITE=ruta/a/pglite/dist/index.js para otra copia de PGlite)
+import fs from 'node:fs';import assert from 'node:assert/strict';import {randomUUID} from 'node:crypto';
+const {PGlite}=await import(process.env.PGLITE||'../tmp/stripe/qa/package/dist/index.js');const db=new PGlite();
+const schema=fs.readFileSync('tests/lab-operacion-sql.mjs','utf8').match(/await db.exec\(`([\s\S]*?)`\);/)[1];await db.exec(schema);
+await db.exec(`alter table cuentas add column producto text default 'taller';alter table cuentas add column productos text[] default array['taller','restaurant','tiendita'];
+alter table cuentas add column estado text default 'activa';alter table cuentas add column plan text default 'pro';alter table cuentas add column vence timestamptz default now()+interval '1 month';
+alter table cuentas add column es_prueba boolean default false;alter table cuentas add column codigo text;alter table cuentas add column ciclo text;alter table cuentas add column forma_pago text;alter table cuentas add column cobro_fallido timestamptz;
+alter table membresias add column creado timestamptz default now();alter table auth.users add column email text;
+alter table lab_bitacora add column antes jsonb;alter table lab_bitacora add column cuenta_id uuid;alter table lab_bitacora add column correo text;
+create table documentos(cuenta_id uuid,coleccion text,doc_id text,cuerpo jsonb,total numeric,fecha timestamptz,actualizado timestamptz,primary key(cuenta_id,coleccion,doc_id));
+create table codigos(codigo text primary key,curso text,plan text not null default 'maker' check (plan in ('basico','maker','pro')),dias int default 15,usos int default 0,usos_max int default 0,activo boolean default true,vence timestamptz);
+create table plan_timbres(plan text primary key,incluye int not null default 0,sobre numeric(10,2) not null default 2);
+insert into plan_timbres values('ninguno',0,0),('basico',0,0),('prueba',20,2),('maker',100,2),('pro',300,2);
+create table pagos_pendientes(id bigserial primary key,cuenta_id uuid,plan text,ciclo text,monto numeric,referencia text,forma text,estado text,aplicado timestamptz,aplicado_por uuid);
+create table rest_personal_accesos(id uuid default gen_random_uuid(),cuenta_id uuid,activo boolean default true,persona_id text,correo text,estado text,enviada timestamptz,aceptada timestamptz);
+create function rest_personal_admin(uuid) returns boolean language sql as $$select true$$;
+create function protege_suscripcion() returns trigger language plpgsql as $$begin
+ if coalesce(current_setting('makers.cambio_autorizado',true),'')='si' then return new;end if;
+ if current_user='authenticated' then new.plan:=old.plan;end if;return new;end$$;
+create trigger protege before update on cuentas for each row execute function protege_suscripcion();`);
+for(const f of ['26-lab-publicidad-facturas.sql','27-facturapi-pruebas.sql','28-facturacion-ventas-prueba.sql','51-lab-productos-y-anunciantes.sql',
+  '52-cfdi-cancelacion-refacturacion.sql','53_lab_facturar_ficha.sql'])await db.exec(fs.readFileSync('sql/'+f,'utf8'));
+const query=async(s,p=[]) => (await db.query(s,p)).rows,one=async(s,p=[]) => (await query(s,p))[0];
+async function as(id,fn){await query("select set_config('request.jwt.claim.sub',$1,false)",[id]);await db.exec('set role authenticated');try{return await fn();}finally{await db.exec('reset role');}}
+
+// ---- Cuentas de antes ----
+const owner=randomUUID(),staff=randomUUID(),otro=randomUUID();
+await query('insert into auth.users values($1),($2),($3)',[owner,staff,otro]);await query("insert into staff values($1,'Lab QA','dueno')",[staff]);
+const ids={};
+for(const [k,prod,plan] of [['tb','taller','basico'],['tm','taller','maker'],['tp','taller','pro'],['rb','restaurant','basico'],['rm','restaurant','maker'],
+  ['re','restaurant','multiempresa'],['sb','tiendita','basico'],['sm','tiendita','maker'],['pr','taller','prueba'],['ni','taller','ninguno']]){
+ ids[k]=randomUUID();await query('insert into cuentas(id,nombre,producto,plan) values($1,$2,$3,$4)',[ids[k],'QA '+k,prod,plan]);
+ await query("insert into membresias(usuario_id,cuenta_id,rol) values($1,$2,'admin')",[owner,ids[k]]);
+}
+await query("insert into codigos(codigo,curso,plan) values('HM-AAAAAA','Curso QA','basico'),('HM-BBBBBB','Curso QA','pro')");
+
+const sql54=fs.readFileSync('sql/54-planes-maker-pro.sql','utf8');
+await db.exec(sql54);
+const plan=async k=>(await one('select plan from cuentas where id=$1',[ids[k]])).plan;
+const esperado={tb:'maker',tm:'maker',tp:'pro',rb:'maker',rm:'pro',re:'pro',sb:'maker',sm:'pro',pr:'prueba',ni:'ninguno'};
+for(const [k,v] of Object.entries(esperado))assert.equal(await plan(k),v,'migración '+k);
+assert.equal((await one('select count(*)::int n from planes_v2_cambios')).n,6);
+
+// Correrlo otra vez no vuelve a mover a nadie, ni a un Restaurant Maker nuevo.
+const nuevoRest=randomUUID();await query("insert into cuentas(id,nombre,producto,plan) values($1,'Rest nuevo','restaurant','maker')",[nuevoRest]);
+await db.exec(sql54);await db.exec(sql54);
+assert.equal((await one('select plan from cuentas where id=$1',[nuevoRest])).plan,'maker');
+assert.equal((await one('select count(*)::int n from planes_v2_cambios')).n,6);
+assert.equal((await one('select nuvoor_planes_v2_disponible() a')).a,true);
+
+// ---- Maker abre todos los módulos ----
+await query("create trigger limite before insert or update on documentos for each row execute function limite_del_plan()");
+for(const col of ['ventas','caja','compras','proveedores','inventario','clientes','cotizaciones','checador','prenomina','vales','herramienta'])
+ await query("insert into documentos(cuenta_id,coleccion,doc_id,cuerpo) values($1,$2,'x','{}')",[ids.tm,col]);
+await assert.rejects(query("insert into documentos(cuenta_id,coleccion,doc_id,cuerpo) values($1,'ventas','x','{}')",[ids.ni]),/SIN_PLAN/);
+await query("update cuentas set vence=now()-interval '1 day' where id=$1",[ids.tb]);
+await assert.rejects(query("insert into documentos(cuenta_id,coleccion,doc_id,cuerpo) values($1,'ventas','x','{}')",[ids.tb]),/SUSCRIPCION_VENCIDA/);
+await query("update cuentas set vence=now()+interval '1 month' where id=$1",[ids.tb]);
+
+// ---- Códigos: todo es Maker ----
+assert.deepEqual((await query('select distinct plan from codigos')).map(r=>r.plan),['maker']);
+await query("insert into codigos(codigo,curso,plan) values('HM-CCCCCC','Viejo','basico')");
+assert.equal((await one("select plan from codigos where codigo='HM-CCCCCC'")).plan,'maker');
+const nc=await as(staff,()=>one("select nuevo_codigo('Curso',10,15,'basico',30) r"));assert.equal(nc.r.plan,'maker');
+await as(otro,async()=>{await assert.rejects(query("select nuevo_codigo('Curso',10,15,'maker',30)"));});
+
+// ---- Lab: cambio de plan con nombres viejos ----
+let r=await as(staff,()=>one("select staff_cambia_plan($1,'basico') r",[ids.pr]));assert.equal(r.r.plan,'maker');
+r=await as(staff,()=>one("select staff_cambia_plan($1,'multiempresa') r",[ids.pr]));assert.equal(r.r.plan,'pro');
+r=await as(staff,()=>one("select staff_cambia_plan($1,'oro') r",[ids.pr]));assert.equal(r.r.ok,false);
+await as(staff,()=>one("select staff_cambia_plan($1,'prueba') r",[ids.pr]));
+
+// ---- Transferencias y conceptos ----
+for(const [k,v] of [['imprenta_maker_v2','maker'],['restaurant_pro_v2','pro'],['store_maker_v2','maker'],['restaurant_multi','pro'],['imprenta_basico','maker'],['rest_normal','maker'],['tienda_multi','pro'],['inventado',null]])
+ assert.equal((await one('select plan_interno_de($1) p',[k])).p,v,k);
+await query("insert into pagos_pendientes(cuenta_id,plan,ciclo,monto,referencia,forma,estado) values($1,'restaurant_pro_v2','anual',4990,'NV-QA','transferencia','esperando')",[ids.rb]);
+await as(staff,()=>query('select aplica_pago(1)'));assert.equal(await plan('rb'),'pro');
+for(const [p,prod,c] of [['imprenta_maker_v2','taller','imprenta_maker_v2_mes'],['restaurant_pro_v2','restaurant','restaurant_pro_v2_mes'],['store_maker_v2','tiendita','store_maker_v2_mes'],
+  ['imprenta_maker','taller','imprenta_maker_mes'],['restaurant_multi','restaurant','multi_restaurant_mes'],['timbres_100','taller','timbres_100']])
+ assert.equal((await one('select facturacion_concepto_de_plan($1,$2) c',[p,prod])).c,c,p);
+assert.ok((await one("select count(*)::int n from lab_conceptos where clave like '%_v2%'")).n>=8);
+
+// ---- Timbres: 30 en Maker, 200 en Pro compartidos, recargas ----
+assert.deepEqual((await query("select plan,incluye from plan_timbres where plan in ('maker','pro') order by plan")).map(x=>[x.plan,x.incluye]),[['maker',30],['pro',200]]);
+const factura=(cuenta,doc)=>query(`insert into fiscal_pos_facturas(cuenta_id,sistema,documento,organizacion,secreto_nombre,origen_firma,solicitud,total_centavos)
+ values($1,'taller',$2,'org_qa','FACTURAPI_POS_PRUEBA_QA','firma','{}',11600) returning id`,[cuenta,doc]);
+for(let i=0;i<30;i++)await factura(ids.tm,'M'+i);
+let cupo=(await one('select timbres_cupo($1) c',[ids.tm])).c;assert.equal(cupo.usados,30);assert.equal(cupo.restantes,0);assert.equal(cupo.saldo,0);
+await assert.rejects(factura(ids.tm,'M30'),/TIMBRES_AGOTADOS/);
+assert.equal((await one("select count(*)::int n from fiscal_pos_facturas where cuenta_id=$1",[ids.tm])).n,30,'la factura rechazada no queda reservada');
+// Paquete pagado: entra una vez aunque Stripe avise dos.
+await query("select timbres_acredita($1,100,'timbres_100',15000,'checkout:cs_test_qa')",[ids.tm]);
+await query("select timbres_acredita($1,100,'timbres_100',15000,'checkout:cs_test_qa')",[ids.tm]);
+await assert.rejects(query("select timbres_acredita($1,5,'timbres_100',15000,'checkout:cs_test_qa')",[ids.tm]),/otro paquete/);
+assert.equal((await one('select timbres_cupo($1) c',[ids.tm])).c.saldo,100);
+await factura(ids.tm,'M30');cupo=(await one('select timbres_cupo($1) c',[ids.tm])).c;
+assert.equal(cupo.saldo,99);assert.equal(cupo.extra_usados_mes,1);assert.equal(cupo.usados,30);
+// Pro: las sucursales del mismo dueño comparten los 200.
+const p2=randomUUID();await query("insert into cuentas(id,nombre,producto,plan) values($1,'Sucursal 2','taller','pro')",[p2]);
+await query("insert into membresias(usuario_id,cuenta_id,rol,creado) values($1,$2,'admin',now())",[owner,p2]);
+for(let i=0;i<120;i++)await factura(ids.tp,'P'+i);
+for(let i=0;i<80;i++)await factura(p2,'Q'+i);
+cupo=(await one('select timbres_cupo($1) c',[p2])).c;assert.equal(cupo.sucursales,2);assert.equal(cupo.restantes,0);
+await assert.rejects(factura(ids.tp,'P120'),/TIMBRES_AGOTADOS/);
+// Un mes que ya cerró no cuenta.
+await query("update fiscal_pos_facturas set creado=creado-interval '40 days' where cuenta_id=$1 and documento like 'P%'",[ids.tp]);
+await factura(ids.tp,'P120');
+// Paquetes a la venta (Productos y servicios, tipo timbres).
+const paq=(await one('select timbres_paquetes() p')).p;assert.deepEqual(paq.map(x=>[x.clave,x.cantidad,x.precio_centavos]),[['timbres_100',100,15000]]);
+// Lo ve el negocio, no un extraño.
+const est=await as(owner,()=>one('select timbres_estado($1) e',[ids.tm]));assert.equal(est.e.saldo,99);assert.equal(est.e.paquetes.length,1);
+await as(otro,async()=>{await assert.rejects(query('select timbres_estado($1)',[ids.tm]),/Sin permiso/);});
+await as(otro,async()=>{await assert.rejects(query("select timbres_acredita($1,100,'x',1,'checkout:robo')",[ids.tm]));});
+const mis=await as(owner,()=>one('select mis_timbres() m'));assert.ok('restantes' in mis.m);
+
+// ---- Personal con PIN ----
+assert.equal((await one("select nuvoor_personal_limite('restaurant','maker') n")).n,15);
+assert.equal((await one("select nuvoor_personal_limite('restaurant','pro') n")).n,999);
+assert.equal((await one("select nuvoor_personal_limite('taller','ninguno') n")).n,0);
+assert.equal((await one('select rest_personal_listar($1) l',[ids.rm])).l.plan,'Pro Multisucursal');
+
+// Convive con el 52 y el 53 vueltos a correr.
+for(const f of ['52-cfdi-cancelacion-refacturacion.sql','53_lab_facturar_ficha.sql'])await db.exec(fs.readFileSync('sql/'+f,'utf8'));
+await assert.rejects(factura(ids.tp,'P999').then(()=>Promise.all(Array.from({length:200},(_,i)=>factura(ids.tp,'Z'+i)))),/TIMBRES_AGOTADOS/);
+console.log('SQL 54 · Maker y Pro Multisucursal: migración única, Maker con todo, códigos Maker, 30/200 timbres con recargas: OK');

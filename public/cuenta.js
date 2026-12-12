@@ -122,30 +122,39 @@ function exigeEscrituraNuvoor(){
   if(!CUENTA||!vigente())throw {code:"vencida",message:"Tu plan está suspendido. Actualiza tu pago para guardar cambios."};
 }
 
-/* Los planes van en escalera: lo que abre uno sigue abierto en los de
-   arriba. La prueba abre todo para que el cliente vea qué está comprando.
-     1 Básico · 2 Maker · 3 Pro                                          */
+/* Desde diciembre de 2026 hay dos planes, iguales en Imprenta, Restaurant y
+   Store. Maker abre TODOS los módulos para una sucursal; Pro Multisucursal
+   suma sucursales (hasta 4 con el mismo RFC), usuarios sin límite, más
+   timbres, reportes consolidados y quita los anuncios externos. Ya no hay
+   pantallas cerradas por plan: lo que cambia es la escala.
+   'basico' y 'multiempresa' son claves viejas: el SQL 54 las pasa a Maker y
+   Pro, y aquí se leen igual por si alguna cuenta llega antes de correrlo. */
 /* 'ninguno' es la cuenta recién creada sin código: existe, entra y mira,
    pero no guarda nada hasta contratar. 'prueba' queda por compatibilidad
    con las cuentas viejas. */
-const NIVEL = {ninguno:0, basico:1, maker:2, pro:3, prueba:3};
+const NIVEL = {ninguno:0, basico:2, maker:2, multiempresa:3, pro:3, prueba:3};
+const PLAN_NUEVO = {basico:"maker", multiempresa:"pro"};
 const PLANES_NUVOOR = {
-  basico:{nombre:"Imprenta · Básico", mensual:199, anual:1990, para:"Cotiza e imprime sin complicaciones.", incluye:["1 usuario","Cotizaciones e impresión"]},
-  maker:{nombre:"Imprenta · Maker", mensual:449, anual:4490, para:"Más herramientas para el trabajo diario.", incluye:["Hasta 3 usuarios","Compras e inventario"]},
-  pro:{nombre:"Imprenta · Pro", mensual:899, anual:8990, para:"Control completo y hasta 4 sucursales.", incluye:["Usuarios sin límite","Caja, reportes y sucursales"]}
+  maker:{nombre:"Imprenta · Maker", corto:"Maker", mensual:199, anual:1990, promo:99, timbres:30,
+    para:"Todo tu negocio en una sucursal, sin módulos cerrados.",
+    incluye:["1 sucursal","Hasta 5 usuarios","30 timbres CFDI al mes","Todos los módulos: cotizador y punto de venta, mesa de diseño, producción, reloj checador, prenómina, vales y almacén de herramienta"]},
+  pro:{nombre:"Imprenta · Pro Multisucursal", corto:"Pro Multisucursal", mensual:499, anual:4990, promo:199, timbres:200,
+    para:"Varias sucursales con el mismo RFC.",
+    incluye:["Hasta 4 sucursales con el mismo RFC","Usuarios sin límite","200 timbres CFDI al mes","Reportes consolidados","Sin anuncios externos"]}
 };
+window.__planesNuvoor = PLANES_NUVOOR;
 const nivelPlan = () => NIVEL[plan()] || 0;
+const planVigenteClave = () => PLAN_NUEVO[plan()] || plan();
 const esPro   = () => vigente() && nivelPlan() >= 3;   // caja, ventas, utilidad
 const esMaker = () => vigente() && nivelPlan() >= 2;   // compras, inventario, equipo
 const sinPlan = () => plan() === "ninguno";
 const esPrueba = () => !!(CUENTA && CUENTA.es_prueba) || plan() === "prueba";
 const nombrePlan = () => {
   if(sinPlan()) return "Sin plan";
-  const p = PLANES_NUVOOR[plan()];
-  if(plan()==="maker" && CUENTA && ["restaurant","tiendita","store"].includes(CUENTA.producto)) return "Multiempresa · hasta 4 sucursales";
+  const p = PLANES_NUVOOR[planVigenteClave()];
   return p ? p.nombre : plan() === "prueba" ? "Prueba" : plan();
 };
-const TOPE_USUARIOS = {basico:1, maker:3, pro:0, prueba:0};   // 0 = sin límite
+const TOPE_USUARIOS = {basico:5, maker:5, multiempresa:0, pro:0, prueba:0};   // 0 = sin límite
 
 /* ---------- Puente: almacén de documentos ---------- */
 const TABLA = "documentos";
@@ -340,17 +349,11 @@ const PERMISOS = {
   /* El taller sí ve el inventario, pero el suyo: existencias sin un peso. */
   produccion: ["inicio","pro","inv","com","val","asi"]
 };
-/* Secciones que no vienen en el plan Básico */
-/* "costos" tampoco es una pestaña: es el control de quién del equipo ve los
-   costos de producción. En Básico todo el equipo los ve, como siempre; desde
-   Pro el administrador puede esconderlos. Se vende la privacidad, no se
-   quita algo que ya tenían. */
-const SOLO_PRO   = ["caj","ven","costos"];
-/* "fac" no es una pestaña: es el bloque de datos fiscales y facturación
-   que vive dentro de Ajustes. Se cuela en la misma lista porque el
-   cotizador pregunta por el mismo lugar, y así hay UNA sola tabla de
-   qué incluye cada plan en lugar de dos que se desincronizan. */
-const SOLO_MAKER = ["com", "inv", "fac"];
+/* Antes había secciones sólo de Pro (caja, ventas, el candado de costos) y
+   sólo de Maker (compras, inventario, facturación). Con los planes de 2026
+   Maker ya trae todo, así que ninguna sección se cierra por plan; la única
+   puerta es tener plan. Las páginas siguen preguntando con __enElPlan(t)
+   por cada sección, y aquí la respuesta es la misma para todas. */
 function enElPlan(t){
   /* Quien nunca contrató no entra a trabajar. Antes esto dejaba pasar todo
      lo que no fuera Caja, Ventas o Compras, con la idea de que viera cómo
@@ -365,9 +368,7 @@ function enElPlan(t){
      sería castigarlo por atrasarse un día. */
   if(sinPlan()) return false;
   // Conservar la consulta del plan contratado; las acciones vencidas se suspenden.
-  if(SOLO_PRO.indexOf(t) >= 0)   return nivelPlan() >= 3;
-  if(SOLO_MAKER.indexOf(t) >= 0) return nivelPlan() >= 2;
-  return true;
+  return nivelPlan() >= 2;
 }
 function puede(seccion){
   return (PERMISOS[rol()] || PERMISOS.admin).indexOf(seccion) >= 0 && enElPlan(seccion);
@@ -388,9 +389,11 @@ window.__anuncios = async function(){
       .select("id,titulo,imagen,enlace,alt,lugar,interna,giros,estados")
       .order("orden", {ascending:true}).order("id", {ascending:true});
     if(error) return [];
-    return data || [];
+    /* Pro Multisucursal no ve anuncios externos: sólo los del propio Nuvoor. */
+    return sinAnunciosExternos() ? (data || []).filter(a=>a && a.interna) : (data || []);
   }catch(e){ return []; }
 };
+function sinAnunciosExternos(){ return !!CUENTA && vigente() && planVigenteClave() === "pro"; }
 /* ---------- los tips del tablero ----------
    Igual que los anuncios: son del Lab y los lee todo el mundo. La base ya
    filtra los apagados.
@@ -838,7 +841,7 @@ async function revisaCodigo(mostrar){
       if(mostrar && avi){
         avi.hidden = false; avi.className = "authCodMsg bien";
         avi.textContent = "Código válido" + (data.curso ? " · " + data.curso : "") +
-          ". Empiezas con plan " + (data.plan === "pro" ? "Pro" : data.plan === "basico" ? "Básico" : "Maker") +
+          ". Empiezas con el plan " + (data.plan === "pro" || data.plan === "multiempresa" ? "Pro Multisucursal" : "Maker") + ", con todo incluido," +
           " por " + data.dias + " días.";
       }
       return data;
@@ -1180,8 +1183,64 @@ function pintaSuscripcion(){
   if(stripeBtn) stripeBtn.addEventListener("click", abrirPortalStripe);
   const dt = q("#suscDatos");
   if(dt) dt.addEventListener("click", ()=>{ q("#modalPlanes").hidden = true; vaA("set"); });
+  pintaTimbres();
 }
 
+/* ---------- Timbres CFDI del mes ----------
+   Maker trae 30 al mes y Pro Multisucursal 200, compartidos entre sus
+   sucursales. La base (SQL 54) los cuenta antes de timbrar; aquí sólo se
+   enseñan y se ofrece comprar un paquete cuando hace falta. Si el SQL 54
+   todavía no está, la sección no aparece. */
+function cajaTimbres(){
+  let caja=q("#suscTimbres");if(caja)return caja;
+  const baja=q("#suscBaja");if(!baja)return null;
+  const tit=document.createElement("h3");tit.className="suscTit";tit.textContent="Timbres CFDI";
+  caja=document.createElement("div");caja.id="suscTimbres";
+  const antes=baja.previousElementSibling&&baja.previousElementSibling.classList.contains("suscTit")?baja.previousElementSibling:baja;
+  antes.parentNode.insertBefore(tit,antes);antes.parentNode.insertBefore(caja,antes);
+  return caja;
+}
+async function pintaTimbres(){
+  if(!CUENTA||sinPlan())return;
+  let r;try{r=await SB.rpc("timbres_estado",{p_cuenta:CUENTA.id});}catch(_){return;}
+  if(!r||r.error||!r.data)return;
+  const t=r.data,caja=cajaTimbres();if(!caja)return;
+  const paquetes=Array.isArray(t.paquetes)?t.paquetes:[],admin=puedeGestionarPlan()&&vigente();
+  const pesos=c=>"$"+(Number(c||0)/100).toLocaleString("es-MX",{minimumFractionDigits:0,maximumFractionDigits:2});
+  /* Con Ajustes Bento, «Tus timbres y créditos» ya enseña el cupo del mes:
+     aquí sólo quedan el saldo comprado, el aviso de agotados y la compra. */
+  const bento=!!window.NuvoorAjustesBento;
+  if(bento){
+    const tit=caja.previousElementSibling;if(tit&&tit.classList.contains("suscTit"))tit.textContent="Comprar timbres";
+    if(!(Number(t.saldo)>0)&&Number(t.disponibles)>0&&!(paquetes.length&&admin)){caja.innerHTML="";return;}
+  }
+  caja.innerHTML='<div class="suscFila">'+
+    (bento?'':Number(t.incluye)>0
+      ? 'Este mes llevas <b>'+Number(t.usados||0)+' de '+Number(t.incluye)+'</b> timbres de tu plan'+(Number(t.sucursales)>1?' (entre tus '+Number(t.sucursales)+' sucursales)':'')+'.'
+      : 'Tu plan no incluye timbres este mes.')+
+    (Number(t.saldo)>0?' Además tienes <b>'+Number(t.saldo)+'</b> timbres comprados que no caducan.':'')+
+    (Number(t.disponibles)<=0?' <b>Ya no te quedan timbres:</b> para seguir facturando compra un paquete.':'')+
+    (paquetes.length&&admin?'<span style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">'+paquetes.map(p=>
+      '<button class="btn sm" type="button" data-timbres="'+escTxt(p.clave)+'">'+Number(p.cantidad)+' timbres · '+pesos(p.precio_centavos)+'</button>').join("")+'</span>':'')+
+    (paquetes.length&&!admin&&vigente()?' Pídele al dueño del negocio que compre un paquete.':'')+
+    '</div><p class="suscFila" id="suscTimbresMsg" role="status" hidden></p>';
+  caja.querySelectorAll("[data-timbres]").forEach(b=>b.addEventListener("click",()=>compraTimbres(b.dataset.timbres,b)));
+}
+async function compraTimbres(paquete,boton){
+  if(!puedeGestionarPlan())return;
+  const msg=q("#suscTimbresMsg");if(boton)boton.disabled=true;
+  if(msg){msg.hidden=false;msg.textContent="Preparando el pago del paquete…";}
+  try{
+    const r=await fetch(FUNCIONES+"crear-pago",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+SESION.access_token,"apikey":CONFIG.SUPABASE_ANON_KEY},body:JSON.stringify({tipo:"timbres",paquete,forma:"tarjeta",producto:"taller",cuenta_id:CUENTA.id,app:new URLSearchParams(location.search).get("app")||""})});
+    const data=await leeJson(r);if(!r.ok||!data.url)throw new Error(data.error||"No se pudo preparar el pago.");
+    location.assign(data.url);
+  }catch(e){if(msg)msg.textContent=e.message||"No se pudo preparar el pago.";if(boton)boton.disabled=false;}
+}
+window.__compraTimbres = compraTimbres;
+
+/* La promoción de apertura es para quien nunca ha pagado: el servidor
+   (crear-pago) decide al final, esto sólo cuida que el texto no prometa. */
+function promoDisponible(){return !!CUENTA&&!CUENTA.pago_previo&&!CUENTA.stripe_suscripcion&&!["basico","maker","pro","multiempresa"].includes(String(CUENTA.plan||""));}
 function puedeGestionarPlan(){return !!PERFIL&&["admin","dueno","owner"].includes(String(PERFIL.rol||"").toLowerCase());}
 let pagoStripeElegido=null;
 function agregaModalStripe(){
@@ -1203,9 +1262,9 @@ function agregaModalStripe(){
 function abrePagoStripe(planElegido,ciclo){
   if(!puedeGestionarPlan()){alert("Pídele al dueño del negocio que contrate.");return;}
   pagoStripeElegido={plan:planElegido,ciclo,cuenta_id:CUENTA.id};agregaModalStripe();
-  const p=PLANES_NUVOOR[planElegido],promo=planElegido==="basico"&&ciclo==="mensual";
+  const p=PLANES_NUVOOR[planElegido],promo=ciclo==="mensual"&&promoDisponible();
   q("#nuvoorStripeTitulo").textContent="Contratar "+p.nombre;
-  q("#nuvoorStripePrecio").textContent=promo?"$98 MXN al mes durante 3 meses; después $199 al mes.":"$"+(ciclo==="anual"?p.anual:p.mensual).toLocaleString("es-MX")+" MXN / "+(ciclo==="anual"?"año":"mes");
+  q("#nuvoorStripePrecio").textContent=promo?"$"+p.promo+" MXN al mes los primeros 3 meses con tarjeta; después $"+p.mensual+" al mes. IVA incluido.":"$"+(ciclo==="anual"?p.anual:p.mensual).toLocaleString("es-MX")+" MXN / "+(ciclo==="anual"?"año":"mes")+", IVA incluido.";
   q("#nuvoorStripeOpciones").hidden=false;q("#nuvoorStripeTransfer").hidden=true;q("#nuvoorStripeAviso").hidden=true;q("#nuvoorStripeAviso").textContent="";q("#modalPagoStripe").hidden=false;
 }
 async function iniciaPagoStripe(forma){
@@ -1233,11 +1292,14 @@ async function abrirPortalStripe(){
 function abrePlanes(){
   pintaSuscripcion();
   const ciclo=q("#cicloSel").value,admin=puedeGestionarPlan();
+  const promo=ciclo==="mensual"&&promoDisponible();
   q("#planesGrid").innerHTML=Object.keys(PLANES_NUVOOR).map(k=>{
-    const p=PLANES_NUVOOR[k],precio=ciclo==="anual"?p.anual:p.mensual,actual=plan()===k&&vigente();
+    const p=PLANES_NUVOOR[k],precio=ciclo==="anual"?p.anual:p.mensual,actual=planVigenteClave()===k&&vigente()&&!esPrueba();
     return '<div class="planCard'+(k==="pro"?" destacado":"")+'" data-plan="'+k+'">'+
-      '<h3>'+p.nombre+'</h3><p class="para">'+p.para+'</p>'+ '<div class="precio">$'+precio.toLocaleString("es-MX")+'<span> MXN / '+(ciclo==="anual"?"año":"mes")+'</span></div>'+
-      '<ul>'+p.incluye.map(i=>"<li>"+i+"</li>").join("")+(k==="basico"&&ciclo==="mensual"?"<li>Promoción: $98 los primeros 3 meses con tarjeta</li>":"")+'</ul>'+
+      '<h3>'+p.nombre+'</h3><p class="para">'+p.para+'</p>'+
+      (promo?'<div class="precio">$'+p.promo+'<span> MXN / mes los primeros 3 meses</span></div><p class="para">Después $'+p.mensual+' al mes, IVA incluido.</p>'
+            :'<div class="precio">$'+precio.toLocaleString("es-MX")+'<span> MXN / '+(ciclo==="anual"?"año":"mes")+'</span></div><p class="para">IVA incluido.</p>')+
+      '<ul>'+p.incluye.map(i=>"<li>"+i+"</li>").join("")+'</ul>'+
       '<button class="btn '+(k==="pro"?"primary":"")+'" data-contratar="'+k+'"'+(actual||!admin?" disabled":"")+'>'+
       (actual?"Es tu plan actual":admin?"Elegir forma de pago":"Pídele al dueño del negocio que contrate")+'</button></div>';
   }).join("");
@@ -1263,6 +1325,11 @@ q("#planesGrid").addEventListener("click",e=>{
 
 /* Al volver de Stripe, esperamos hasta 30 segundos a que llegue el webhook. */
 async function revisaTrasPago(){
+  if(new URLSearchParams(location.search).get("pago")==="timbres"){
+    const vuelta=new URL(location.href);vuelta.searchParams.delete("pago");vuelta.searchParams.delete("sesion");history.replaceState({},"",vuelta.pathname+vuelta.search+vuelta.hash);
+    q("#avisoPagoTxt").textContent="Recibimos tu pago. Los timbres se suman en cuanto Stripe lo confirma, normalmente en unos segundos.";q("#avisoPago").hidden=false;
+    setTimeout(()=>{try{pintaTimbres();}catch(_){}} ,6000);return;
+  }
   if(new URLSearchParams(location.search).get("pago")!=="ok") return;
   q("#avisoPagoTxt").textContent = "Confirmando tu pago con Stripe…";
   q("#avisoPago").hidden = false;
