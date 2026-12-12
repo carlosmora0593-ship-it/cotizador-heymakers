@@ -3885,6 +3885,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <script src="caja-concilia.js"></script><link rel="stylesheet" href="caja-concilia.css">
 <link rel="stylesheet" href="personal/panel.css?v=20261125-1552">
 <script src="emisor-cfdi.js?v=20261211-2230"></script>
+<script src="ajustes-bento.js?v=20261211-2330"></script>
 <link rel="stylesheet" href="personal/imprenta-permisos.css?v=20261201-1230">
 <link rel="stylesheet" href="menu-cajon.css?v=20261127-1900">
 <link rel="stylesheet" href="nuvoor-telefono.css?v=20261205-2200">
@@ -11354,6 +11355,9 @@ function lzIconoSvg(d){
 function pintaLanzadorSec(tab){
   const cfg = SEC_LZ[tab]; if(!cfg) return;
   const w = document.getElementById("lz_" + tab); if(!w) return;
+  /* Ajustes se pinta como Bento (ajustes-bento.js). Si ese archivo no cargó, se queda el lanzador de siempre. */
+  if(tab === "set" && window.NuvoorAjustesBento){ try{ if(window.NuvoorAjustesBento.pinta(w, cfg)) return; }catch(e){} }
+  w.classList.remove("bntHost");
   w.innerHTML = cfg.tarjetas.filter(t=>{
     if(t.visible){ try{ return !!t.visible(); }catch(e){ return true; } }
     if(!t.soloAdmin) return true;
@@ -11599,12 +11603,11 @@ registraLanzador("set", [
   {id:"tema", nombre:"Apariencia", sub:"tema claro u oscuro", color:"#14B8A6",
    icono:'<circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M5 5l1.7 1.7M17.3 17.3 19 19M19 5l-1.7 1.7M6.7 17.3 5 19"/>',
    card:'[data-set="tema"]'},
-  {id:"fiscal", nombre:"Datos fiscales", sub:"RFC y domicilio del SAT", color:"#0680AB",
-   icono:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/>',
-   card:'[data-set="fiscal"]'},
-  {id:"timbrado", nombre:"Facturación electrónica", sub:"cómo se timbran tus facturas", color:"#8B5CF6",
+  /* 11 dic 2026 · «Datos fiscales» ya no es un azulejo aparte: sus campos (RFC, domicilio) viven en la misma
+     puerta que la facturación electrónica y el flujo de sellos. Las dos tarjetas siguen existiendo; abren juntas. */
+  {id:"timbrado", nombre:"Facturación Electrónica y SAT", sub:"datos fiscales, sellos y folios", color:"#2563EB",
    icono:'<path d="M4 4h16v13l-2.7-1.6L14.7 17 12 15.4 9.3 17 6.7 15.4 4 17Z"/><path d="M8 9h8M8 12h5"/>',
-   card:'[data-set="timbrado"]'}
+   card:'[data-set="fiscal"], [data-set="timbrado"]'}
 ], "Ajustes");
 
 /* Los azulejos de Compras. Los cuatro primeros abren la MISMA tabla de
@@ -28417,10 +28420,10 @@ async function accionAyuda(e) {
 }
 </script>
 
-<script>window.BUILD="20261211-2232";</script>
+<script>window.BUILD="20261211-2330";</script>
 <script>
 (function(){
-  var mio = "20261211-2232";
+  var mio = "20261211-2330";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
