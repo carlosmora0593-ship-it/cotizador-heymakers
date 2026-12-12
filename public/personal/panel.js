@@ -126,7 +126,15 @@
       schedule=NuvoorSemanaUI.crear({
         root:root.querySelector('#np-horarios'),producto:api.producto,hoy,gerente:admin,
         mensaje:notify,rpc,cambio:paint,extra:(_s,el)=>activity.mount(el),
-        falla(e){if(lastState||!status)return;status.innerHTML='';const t=document.createElement('span');t.textContent=(e.sinConexion?'Sin conexión con Personal. ':'No se pudo cargar Personal: '+(e.message||'error')+'. ');const b=document.createElement('button');b.type='button';b.className='btn';b.dataset.np='actualizar';b.textContent='Reintentar';status.append(t,b);}
+        falla(e){if(lastState||!status)return;status.innerHTML='';const t=document.createElement('span');
+          if(/Confirma tu PIN/i.test(e.message||'')){
+            /* 12 dic 2026: con PIN en el equipo, cada aparato nuevo pide el PIN; sin uno propio el administrador quedaba atorado sin explicación. */
+            t.textContent='Este aparato necesita tu PIN de administrador para abrir Personal. Si todavía no tienes uno, créalo desde un aparato donde ya entraste (Personal → Equipo y acceso) y vuelve aquí. ';
+            status.append(t);
+            if(api.abrirPuerta){const o=document.createElement('button');o.type='button';o.className='btn primary';o.dataset.np='abrirPuerta';o.textContent='Poner mi PIN';status.append(o);}
+            const r=document.createElement('button');r.type='button';r.className='btn';r.dataset.np='actualizar';r.textContent='Reintentar';status.append(r);return;
+          }
+          t.textContent=(e.sinConexion?'Sin conexión con Personal. ':'No se pudo cargar Personal: '+(e.message||'error')+'. ');const b=document.createElement('button');b.type='button';b.className='btn';b.dataset.np='actualizar';b.textContent='Reintentar';status.append(t,b);}
       });
       root.addEventListener('click',click,{signal:signals.signal});
       root.addEventListener('keydown',key,{signal:signals.signal});
