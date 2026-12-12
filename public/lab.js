@@ -577,6 +577,14 @@ window.__labOperacion={
  propietario(){return SOY?.rol==="dueno";}
 };
 
+/* Facturar a mano desde la ficha del negocio (SQL 53): la base revisa permiso, importes y mes. */
+window.__labFacturar={
+ async pagos(cuenta){const r=await SB.rpc("lab_cuenta_pagos",{p_cuenta:cuenta});if(r.error)throw r.error;return r.data;},
+ async solicita(cuenta,pago,datos){const r=await SB.rpc("lab_factura_manual",{p_cuenta:cuenta,p_pago:pago||null,p_datos:datos});if(r.error)throw r.error;return r.data;},
+ async procesar(){const r=await SB.functions.invoke("facturacion-suscripcion",{body:{accion:"procesar"}});if(r.error)throw r.error;if(r.data?.error)throw new Error(r.data.error);return r.data;},
+ async archivo(id,formato){const r=await SB.rpc("lab_facturas_archivo",{p_id:Number(id),p_formato:formato});if(r.error)throw r.error;const a=await SB.storage.from("facturas-suscripcion").createSignedUrl(r.data,120);if(a.error)throw a.error;return a.data.signedUrl;}
+};
+
 /* Productos y servicios y Anunciantes (SQL 51): la base revisa permisos, cupo y exclusividad. */
 window.__labCatalogo={
  async conceptos(){const r=await SB.rpc("lab_conceptos_lista",{});if(r.error)throw r.error;return r.data;},

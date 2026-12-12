@@ -1,0 +1,92 @@
+/* Nuvoor Lab · Facturar desde la ficha del negocio (SQL 53).
+   Modo día: paleta de Nuvoor Lab facturación (fondo #f8fafc, tarjetas blancas con borde #e2e8f0,
+   texto #0f172a y #64748b, botón #0f172a, acentos #2563eb y #10b981). Modo oscuro: colores del Lab. */
+#lfModal[hidden],#lfModal [hidden],.lfBloque [hidden],.lfBoton[hidden]{display:none!important}
+.lfBoton svg,.lfBloque svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.lfTit{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.lfPago{display:grid;grid-template-columns:86px minmax(0,1fr) auto auto;gap:6px 14px;align-items:center;padding:11px 0;border-top:1px solid var(--line)}
+#lfLista>.lfPago:first-child{border-top:0;padding-top:2px}
+.lfPago time{font-size:12px;color:var(--ink-2);white-space:nowrap}
+.lfDet{min-width:0}
+.lfDet b{display:block;font-size:12.5px;font-weight:600;line-height:1.35}
+.lfDet small{color:var(--ink-3);font-size:11.5px}
+.lfDet .chip{margin-left:4px;vertical-align:1px}
+.lfMotivo{display:block;margin-top:4px;color:var(--critico,#c0124f)!important}
+.lfMonto{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap;text-align:right;font-size:13px}
+.lfAcc{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;align-items:center;max-width:240px}
+.lfAcc small{text-align:right;line-height:1.35}
+.lfNota{margin:8px 0 0;line-height:1.5}
+.lfError{color:var(--critico,#c0124f);font-size:12.5px;margin:0;line-height:1.5}
+#lfModal{position:fixed;inset:0;z-index:300;background:#0a0e1a66;display:flex;align-items:center;justify-content:center;padding:20px}
+body.lfAbierto{overflow:hidden}
+.lfDlg{background:var(--surface);color:var(--ink);border-radius:18px;width:min(620px,100%);max-height:min(92vh,900px);display:flex;flex-direction:column;box-shadow:0 30px 80px #0a0e1a40;overflow:hidden}
+.lfDlg>header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:18px 20px 12px}
+.lfDlg>header h2{margin:0;font-size:17px;letter-spacing:-.2px}
+.lfCuerpo{overflow:auto;padding:0 20px 18px;display:flex;flex-direction:column;gap:12px;font-size:13px}
+.lfDlg>footer{border-top:1px solid var(--line);padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;background:var(--surface)}
+.lfAmb{border-radius:12px;padding:10px 12px;font-size:12.5px;background:var(--aviso-suave,#fff1d6);color:var(--aviso,#9a5b00);line-height:1.45}
+.lfSec{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.lfSec>h4{margin:0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);font-weight:600}
+.lfOpc{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border:1px solid var(--line);border-radius:11px;cursor:pointer;line-height:1.4}
+.lfOpc:has(input:checked){border-color:var(--acento);background:var(--acento-suave)}
+.lfOpc input{width:17px;height:17px;margin:1px 0 0;flex:none;accent-color:var(--acento)}
+.lfOpc span{flex:1;min-width:0}.lfOpc small{display:block;color:var(--ink-3);font-size:11.5px}
+.lfOpc em{font-style:normal;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lfDos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lfDos>div{min-width:0}.lfAncho{grid-column:1/-1}
+.lfDos input,.lfDos select{width:100%}
+.lfKv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:0;font-size:12.5px}
+.lfKv dt{color:var(--ink-3)}.lfKv dd{margin:0;overflow-wrap:anywhere}
+.lfAviso{margin:0;color:var(--aviso,#9a5b00);font-size:12.5px}
+.lfChk{display:flex;gap:8px;align-items:center;font-size:12.5px}
+.lfChk input{width:17px;height:17px;flex:none;accent-color:var(--acento)}
+.lfApagado{color:var(--ink-3)}
+.lfSumas{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 16px;font-variant-numeric:tabular-nums;font-size:13px;margin:0}
+.lfSumas dd{margin:0;text-align:right}
+.lfSumas .lfTot{font-size:16px;font-weight:700;padding-top:6px;border-top:1px solid var(--line)}
+.lfFin{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:18px 0 6px}
+.lfFin h3{margin:0;font-size:17px}.lfFin p{margin:0}
+.lfOk{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:var(--bien-suave,#dff4ec);color:var(--bien,#0b7a55)}
+.lfOk svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.lfGira{width:40px;height:40px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--acento);animation:lfGira .9s linear infinite}
+@keyframes lfGira{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.lfGira{animation:none}}
+.lfUuid{font:12px/1.4 ui-monospace,Menlo,monospace;color:var(--ink-2);overflow-wrap:anywhere}
+@media (max-width:640px){
+ .lfPago{grid-template-columns:minmax(0,1fr) auto}
+ .lfPago time{grid-column:1/-1}
+ .lfAcc{grid-column:1/-1;justify-content:flex-start;max-width:none}
+ .lfAcc small{text-align:left}
+ #lfModal{align-items:flex-end;padding:0}
+ .lfDlg{border-radius:18px 18px 0 0;max-height:94dvh;width:100%}
+ .lfDos{grid-template-columns:1fr}
+ .lfDlg>footer .btn{flex:1;justify-content:center}
+}
+
+/* ---- Paleta de facturación (modo día). En modo oscuro se queda con los colores del Lab. ---- */
+.lfBloque,#lfModal,.lfBoton{--lf-fondo:#f8fafc;--lf-tarjeta:#ffffff;--lf-borde:#e2e8f0;--lf-texto:#0f172a;--lf-texto-2:#64748b;
+ --lf-boton:#0f172a;--lf-boton-2:#1e293b;--lf-azul:#2563eb;--lf-azul-suave:#eff6ff;--lf-verde:#10b981;--lf-verde-suave:#ecfdf5}
+:root[data-theme="dark"] .lfBloque,:root[data-theme="dark"] #lfModal,:root[data-theme="dark"] .lfBoton{--lf-fondo:var(--surface-2);--lf-tarjeta:var(--surface);--lf-borde:var(--line);
+ --lf-texto:var(--ink);--lf-texto-2:var(--ink-3);--lf-boton:var(--acento);--lf-boton-2:var(--acento-2);--lf-azul:var(--acento);--lf-azul-suave:var(--acento-suave);
+ --lf-verde:var(--bien,#3fc59a);--lf-verde-suave:var(--bien-suave,#123b2e)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .lfBloque,:root:not([data-theme="light"]) #lfModal,:root:not([data-theme="light"]) .lfBoton{--lf-fondo:var(--surface-2);--lf-tarjeta:var(--surface);
+ --lf-borde:var(--line);--lf-texto:var(--ink);--lf-texto-2:var(--ink-3);--lf-boton:var(--acento);--lf-boton-2:var(--acento-2);--lf-azul:var(--acento);
+ --lf-azul-suave:var(--acento-suave);--lf-verde:var(--bien,#3fc59a);--lf-verde-suave:var(--bien-suave,#123b2e)}}
+.lfBloque.bloque{background:var(--lf-tarjeta);border:1px solid var(--lf-borde);border-radius:14px;color:var(--lf-texto);
+ -webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
+.lfBloque h3{color:var(--lf-texto)}
+.lfBloque .sitio,.lfDlg .sitio,.lfPago time,.lfDet small,.lfSec>h4,.lfOpc small,.lfKv dt,.lfUuid{color:var(--lf-texto-2)}
+.lfPago,.lfSumas .lfTot,.lfDlg>footer{border-color:var(--lf-borde)}
+.lfDlg{background:var(--lf-fondo);color:var(--lf-texto);border:1px solid var(--lf-borde);border-radius:14px}
+.lfDlg>footer{background:var(--lf-tarjeta)}
+.lfSec,.lfOpc{background:var(--lf-tarjeta);border-color:var(--lf-borde)}
+.lfSec{border-radius:14px}.lfOpc{border-radius:12px}
+.lfOpc:has(input:checked){border-color:var(--lf-azul);background:var(--lf-azul-suave)}
+.lfOpc input,.lfChk input{accent-color:var(--lf-azul)}
+.lfGira{border-color:var(--lf-borde);border-top-color:var(--lf-azul)}
+.lfOk{background:var(--lf-verde-suave);color:var(--lf-verde)}
+.lfBloque .btn.p,#lfModal .btn.p,.lfBoton.btn.p{background-color:var(--lf-boton,#0f172a);background-image:none;border-color:var(--lf-boton,#0f172a);color:#fff;
+ box-shadow:0 1px 2px rgba(15,23,42,.12)}
+.lfBloque .btn.p:hover,#lfModal .btn.p:hover,.lfBoton.btn.p:hover{background-color:var(--lf-boton-2,#1e293b);border-color:var(--lf-boton-2,#1e293b)}
+.lfBloque .btn:not(.p),#lfModal .btn:not(.p){background:var(--lf-tarjeta);border-color:var(--lf-borde);color:var(--lf-texto)}
+@media (max-width:640px){.lfDlg{border-radius:14px 14px 0 0}}
