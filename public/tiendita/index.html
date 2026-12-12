@@ -315,7 +315,7 @@
 <meta name="nuvoor-build" content="20261205-2345">
 <script src="../caja-concilia.js"></script><link rel="stylesheet" href="../caja-concilia.css"><link rel="stylesheet" href="../menu-cajon.css?v=20261127-1900">
 <link rel="stylesheet" href="../nuvoor-telefono.css?v=20261205-2200">
-<link rel="stylesheet" href="../personal/panel.css?v=20261125-1552">
+<link rel="stylesheet" href="../personal/panel.css?v=20261125-1552"><link rel="stylesheet" href="../personal/guias.css?v=20261212-0200">
 <link rel="stylesheet" href="../nuvoor-letra.css?v=20261207-1400">
 </head>
 <body>
@@ -490,12 +490,12 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="../config.js"></script>
-<script src="../personal/semana.js?v=20261130-2000"></script>
-<script src="../personal/semana-ui.js?v=20261125-1552"></script>
+<script src="../personal/semana.js?v=20261212-0200"></script>
+<script src="../personal/semana-ui.js?v=20261212-0200"></script>
 <script src="../personal/actividades.js?v=20261125-1552"></script>
 <script src="../personal/admin.js?v=20261125-1552"></script>
-<script src="../personal/panel.js?v=20261205-2345"></script>
-<script src="../emisor-cfdi.js?v=20261211-2230"></script>
+<script src="../personal/panel.js?v=20261212-0200"></script><script src="../personal/guias.js?v=20261212-0200"></script>
+<script src="../emisor-cfdi.js?v=20261211-2230"></script><script src="../ajustes-bento.js?v=20261212-0200"></script>
 <script>
 "use strict";
 (()=>{
@@ -559,6 +559,20 @@
   }
   document.addEventListener('click',e=>{const b=e.target.closest('[data-fiscal-store]');if(b&&window.NuvoorFiscal)nvFiscalStoreAbre(b.dataset.fiscalStore);});
   if(window.NuvoorFiscal){const card=document.createElement('div');card.className='panel settingsCard';card.innerHTML='<h3>Facturación electrónica</h3><p class="subtleHelp">Emisor fiscal del negocio y conexión de prueba. Los certificados se cargan directamente con el proveedor.</p>';$('#view-ajustes .settingsGrid').append(card);NuvoorFiscal.emisor(card,()=>({cliente:client,cuenta:connected?.id,sistema:'tiendita'}),{secondary:'secondary'});}
+  /* Ajustes · Bento compartido (ajustes-bento.js): sólo entrega datos y lleva a las tarjetas de siempre. */
+  window.NuvoorAjustesDatos=function(){
+    const irA=titulo=>()=>{const c=[...document.querySelectorAll('#view-ajustes .settingsCard')].find(x=>(x.querySelector('h3')?.textContent||'').trim()===titulo);if(c){c.scrollIntoView({behavior:'smooth',block:'start'});c.classList.add('bntFlash');setTimeout(()=>c.classList.remove('bntFlash'),1600);}};
+    const s=app.settings||{},D={
+      producto:'tiendita',negocio:{nombre:s.businessName||'',logo:s.businessLogo||'',tel:'',dir:''},
+      pins:s.pinHash?1:0,bloqueoMin:Number(s.lockMinutes)||0,
+      oscuro:n7TemaActual()==='dark',alternaTema:q=>{if((n7TemaActual()==='dark')!==q)n7CambiaTema();},
+      plan:'',ctx:{cliente:client,cuenta:connected?.id},
+      abre:{negocio:irA('Perfil y giro'),claves:irA('Pantalla de bloqueo'),personal:()=>document.querySelector('[data-view="usuarios"]')?.click()}
+    };
+    if(window.NuvoorFiscal)D.abre.factura=irA('Facturación electrónica');
+    return D;
+  };
+  try{NuvoorAjustesBento.montarPlano();}catch(_){}
   /* END FACTURACION POS */
 
   function renderSales(){const q=$("#salesSearch").value.trim().toLowerCase();const rows=[...app.sales].sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).filter(s=>!q||s.id.toLowerCase().includes(q));$("#salesRows").innerHTML=rows.length?rows.map(s=>'<tr><td><b>'+esc(s.id)+'</b><br><small style="color:var(--muted)">'+fmtDate(s.createdAt)+'</small></td><td>'+s.items.reduce((a,x)=>a+x.qty,0)+' piezas · '+s.items.length+' artículos</td><td><span class="pill">'+esc(s.method)+'</span></td><td><b>'+money(s.total)+'</b></td><td><button class="tableAction" data-ticket="'+esc(s.id)+'">Ver ticket</button> <button class="tableAction" data-fiscal-store="'+esc(s.id)+'">Facturar</button></td></tr>').join(""):'<tr><td colspan="5" class="emptyline">Todavía no hay ventas registradas.</td></tr>';}

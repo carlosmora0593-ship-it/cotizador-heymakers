@@ -1,0 +1,55 @@
+/* Personal · guías visuales y colores por área (compartido por Imprenta, Restaurant y Store). */
+.pgGuia{--g-card:var(--surface,#fff);--g-line:var(--line,#e2e8f0);--g-tx:var(--ink,#0f172a);--g-sub:var(--ink-2,#475569);--g-ac:var(--accent,#2563eb);--g-acs:var(--accent-soft,#eff6ff);
+ --g-ok:#10b981;--g-warn:#f59e0b;--c-gerencia:#8b5cf6;--c-servicio:#2563eb;--c-cocina:#d97706;margin:0 0 16px;color:var(--g-tx)}
+.pgFila{display:flex;justify-content:flex-end;margin:0 0 8px}
+.pgBtn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--g-line);background:var(--g-card);color:var(--g-ac);border-radius:999px;padding:7px 14px;font:700 13px/1 inherit;cursor:pointer}
+.pgBtn b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--g-ac);color:var(--accent-ink,#fff);font-size:12px}
+.pgBtn[aria-expanded="true"]{background:var(--g-acs)}
+.pgBtn:focus-visible,.pgIr:focus-visible,.pgAccion:focus-visible{outline:2px solid var(--g-ac);outline-offset:2px}
+.pgCard{background:var(--g-card);border:1px solid var(--g-line);border-radius:14px;padding:18px}
+.pgCard[hidden]{display:none}
+.pgCuerpo{display:flex;gap:14px;align-items:flex-start}
+.pgIco{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--g-acs);color:var(--g-ac);flex:none}
+.pgIco svg{width:22px;height:22px}
+.pgTxt{min-width:0;flex:1}
+.pgTxt h3{margin:0 0 4px;font-size:16px;font-weight:750}
+.pgTxt p{margin:0 0 10px;color:var(--g-sub);font-size:14px;line-height:1.5}
+.pgTxt ul{margin:8px 0 12px;padding-left:18px;color:var(--g-sub);font-size:13.5px;line-height:1.55}
+.pgAccion{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:10px;background:var(--g-ac);color:var(--accent-ink,#fff);padding:9px 14px;font:700 13px/1 inherit;cursor:pointer}
+.pgAccion svg{width:16px;height:16px}
+.pgPasos{list-style:none;margin:0 0 6px;padding:0;display:grid;gap:10px}
+.pgPasos li{display:flex;align-items:center;gap:12px;border:1px solid var(--g-line);border-radius:12px;padding:10px 12px}
+.pgPasos li.hecho{background:#ecfdf5;border-color:#a7f3d0}
+.pgBola{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--g-acs);color:var(--g-ac);font-weight:800;flex:none}
+.pgBola svg{width:16px;height:16px}
+.pgPasos li.hecho .pgBola{background:var(--g-ok);color:#fff}
+.pgPasos li div{flex:1;min-width:0}.pgPasos b{display:block;font-size:14px}.pgPasos small{display:block;color:var(--g-sub);font-size:12.5px}
+.pgIr{border:1px solid var(--g-line);background:var(--g-card);color:var(--g-ac);border-radius:9px;padding:7px 12px;font:700 12.5px/1 inherit;cursor:pointer}
+.pgFlujo{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:2px 0 10px}
+.pgPaso{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--g-line);border-radius:12px;padding:9px 12px;font-weight:700;font-size:13.5px;background:var(--g-card)}
+.pgPaso i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--g-acs);color:var(--g-ac);font-style:normal;font-size:12px}
+.pgPaso small{font-weight:600;color:var(--g-sub);font-size:11px;margin-left:2px}
+.pgFut{border-style:dashed;opacity:.75}
+.pgFl{color:var(--g-sub);display:inline-grid}.pgFl svg{width:18px;height:18px}
+.pgLeyenda{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
+.pgChip{border-radius:999px;padding:5px 12px;font-size:12.5px;font-weight:700;color:#fff}
+.pgChip[data-puesto="gerencia"]{background:var(--c-gerencia)}.pgChip[data-puesto="servicio"]{background:var(--c-servicio)}.pgChip[data-puesto="cocina"]{background:var(--c-cocina)}
+.pgPlanes{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:0 0 8px}
+.pgPlanes div{border:1px solid var(--g-line);border-radius:12px;padding:10px 12px}.pgPlanes b{display:block}.pgPlanes span{color:var(--g-sub);font-size:13px}
+.pgCobWrap:not(:empty){margin-top:12px}
+.pgCobertura h4{margin:0 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--g-sub)}
+.pgCobGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.pgCob{background:var(--g-card);border:1px solid var(--g-line);border-left:4px solid var(--c-servicio);border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.pgCob[data-puesto="gerencia"]{border-left-color:var(--c-gerencia)}.pgCob[data-puesto="cocina"]{border-left-color:var(--c-cocina)}
+.pgCob span{font-weight:700;font-size:13.5px}.pgCob b{font-size:12px;border-radius:999px;padding:3px 10px}
+.pgCob b.ok{background:#ecfdf5;color:#047857}.pgCob b.warn{background:#fffbeb;color:#b45309}.pgCob b.gris{background:var(--surface-2,#f1f5f9);color:var(--g-sub)}
+.pgSem{border-radius:12px;padding:6px 14px;display:inline-block}
+.pgSem[data-semaforo="verde"]{background:#ecfdf5;color:#047857}.pgSem[data-semaforo="ambar"]{background:#fffbeb;color:#b45309}.pgSem[data-semaforo="rojo"]{background:#fef2f2;color:#b91c1c}
+.pgSemTxt{margin:6px 0 0;font-size:12.5px;color:var(--g-sub)}
+/* Horarios: cada área con su color */
+.pfPuesto[data-puesto]{border-left:4px solid var(--c-servicio);padding-left:8px;border-radius:6px}
+.pfPuesto[data-puesto="gerencia"]{border-left-color:#8b5cf6}.pfPuesto[data-puesto="servicio"]{border-left-color:#2563eb}.pfPuesto[data-puesto="cocina"]{border-left-color:#d97706}
+.personalHubMetric{border-radius:14px}
+:root[data-theme="dark"] .pgGuia{--g-card:#111a2e;--g-line:#243049;--g-tx:#e2e8f0;--g-sub:#b6c2d4}
+:root[data-theme="dark"] .pgPasos li.hecho{background:#0f2a24;border-color:#14532d}
+@media (max-width:560px){.pgCuerpo{flex-direction:column}.pgPasos li{flex-wrap:wrap}}

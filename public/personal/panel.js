@@ -158,6 +158,7 @@
       door.hidden=!(api.abrirPuerta&&(api.puedeChecar||api.admin)()&&state.terminal);
       api.mostrarLegado?.(currentTab,admin());
       const people=state.equipo||[],attendance=state.checadas||[],period=schedule.args().semana;
+      try{const G=window.NuvoorPersonalGuias;if(G)G.estado({producto:api.producto,personas:people.filter(p=>p.activo).length,sinPin:capacidad?capacidad.sinPin:null,turnos:(state.semana?.publicado||[]).length,checadas:attendance.length,terminal:!!state.terminal,cobertura:G.cobertura(state.semana?.publicado,hoy())});}catch(e){console.warn('Guías de Personal:',e&&e.message);}
       const time=date({day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
       const name=id=>safe(people.find(p=>p.id===id)?.nombre||'Perfil anterior');
       const role=p=>safe(config.puestos[config.rolPuesto(p.rol)]||p.rol);
@@ -177,9 +178,18 @@
       }else{equipo.replaceChildren();invitation=null;}
       root.querySelector('#np-asistencias > [data-np-content]').innerHTML='<div class="npBar"><div><h2>Asistencias</h2><p class="npHint">'+(admin()?'Entradas y salidas del negocio.':'Tus entradas y salidas.')+'</p></div><div class="pfBotones">'+btn('actualizar','Actualizar')+((api.puedeChecar||api.admin)()&&admin()?btn('terminal',state.terminal?'Quitar checador de este aparato':'Usar este aparato como checador'):'')+(api.historial&&admin()?btn('historial','Traer historial anterior'):'')+'</div></div>'+
         records(['Persona','Movimiento','Fecha y hora'],attendance.filter(a=>!a.anulada_por).slice().reverse().slice(0,200).map(a=>[name(a.persona),safe(a.tipo),safe(time.format(new Date(a.instante)))]));
-      root.querySelector('#np-prenomina > [data-np-content]').innerHTML='<h2>Prenómina de la semana</h2><p class="npHint">Estimación a partir de las checadas y el sueldo guardado.</p>'+
+      root.querySelector('#np-prenomina > [data-np-content]').innerHTML='<div class="npBar"><h2>Prenómina de la semana</h2>'+(admin()?'<div class="pfBotones">'+btn('csv','Exportar CSV (Excel)')+'</div>':'')+'</div><p class="npHint">Estimación a partir de las checadas y el sueldo guardado.</p>'+
         records(['Persona','Horas','Días asistidos','Estimado'],(state.prenomina||[]).map(p=>[name(p.persona),safe(p.horas),safe(p.dias),currency.format(p.importe||0)+(p.pendiente?' · Pendiente':'')]));
       root.querySelector('#np-sucursales > [data-np-content]').innerHTML='<h2>Negocio actual</h2><div class="npPosts"><div><strong>'+safe(api.negocio?.()||'Mi negocio')+'</strong><small>Los datos de Personal pertenecen a esta cuenta.</small></div></div>';
+    }
+    function exportaCsv(){
+      const filas=lastState?.prenomina||[],gente=lastState?.equipo||[];
+      const celda=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
+      const nombre=id=>gente.find(p=>p.id===id)?.nombre||'Perfil anterior';
+      const csv=['Persona,Horas,Días asistidos,Estimado,Estado'].concat(filas.map(p=>[nombre(p.persona),p.horas,p.dias,Number(p.importe||0).toFixed(2),p.pendiente?'Pendiente':'Listo'].map(celda).join(','))).join('\r\n');
+      const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));
+      const a=document.createElement('a');a.href=url;a.download='prenomina-'+hoy()+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+      notify('Prenómina descargada.');
     }
     function loadInvitations(){
       if(!admin()||!invitation||!window.NuvoorPersonalAdmin)return;
@@ -245,6 +255,7 @@
       const action=b.dataset.np;
       if(action==='actualizar'){mostrar({forzar:true});return;}
       if(action==='abrirPuerta'){api.abrirPuerta?.();return;}
+      if(action==='csv'){exportaCsv();return;}
       manage(action,b.dataset.npPersona).catch(e=>notify(e.message));
     }
     function key(e){

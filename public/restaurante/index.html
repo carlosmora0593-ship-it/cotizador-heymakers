@@ -19,7 +19,7 @@ body:not(.nvListo)::after{content:"";position:fixed;left:50%;top:50%;width:34px;
 <link rel="apple-touch-icon" href="./icons/icon-180.png">
 <link rel="icon" type="image/png" href="../marca/n-64.png">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="stylesheet" href="./personal-panel.css?v=20261116-1726">
+<link rel="stylesheet" href="./personal-panel.css?v=20261116-1726"><link rel="stylesheet" href="../personal/guias.css?v=20261212-0200">
 <style>#pwaInstall{background:#f8f6ec;color:#204a3b;border-color:#d8dece}#pwaInstall:hover{background:#fffdf7;border-color:#fffdf7}.pwaInstall+.turnoChip{margin-left:0}@media(max-width:540px){.pwaInstall{padding:6px 8px;font-size:10px}.turnoChip{font-size:10px}}</style>
 <style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Nuvoor Restaurant</title>
@@ -1556,7 +1556,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 #modalMods .modIncomplete{font-size:11px;color:var(--ink-3);margin:8px 0 0}
 @media(max-width:450px){.configSaveBar{padding:13px}.configSaveBar>.btn{width:100%}#modalMods .modChips{gap:7px}#modalMods .modChip{padding:10px}}
 </style>
-<meta name="nuvoor-build" content="20261207-1400">
+<meta name="nuvoor-build" content="20261212-0200">
 <link rel="stylesheet" href="./tema-nuvoor.css?v=20261119-1428">
 <link rel="stylesheet" href="./limpio.css?v=20261130-2000">
 <link rel="stylesheet" href="../nuvoor-telefono.css?v=20261205-2200">
@@ -2695,13 +2695,13 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 <script src="./catalogo-alimentos.js?v=1"></script>
 <script src="./personal-api.js?v=20261125-1552"></script>
 <script src="./personal-admin.js?v=1"></script>
-<script src="./personal-panel.js?v=20261116-1726"></script>
+<script src="./personal-panel.js?v=20261212-0200"></script><script src="../personal/guias.js?v=20261212-0200"></script>
 <script src="../bloqueo.js?v=20261104-1712"></script>
-<script src="../personal/semana.js?v=20261130-2000"></script>
+<script src="../personal/semana.js?v=20261212-0200"></script>
 <script src="./red-local.js?v=20261128-0930"></script>
 <script src="./pantalla-cocina.js?v=20261130-2000"></script>
-<script src="../personal/semana-ui.js?v=20261125-1552"></script><script src="../personal/actividades.js?v=20261125-1552"></script>
-<script src="../emisor-cfdi.js?v=20261211-2230"></script>
+<script src="../personal/semana-ui.js?v=20261212-0200"></script><script src="../personal/actividades.js?v=20261125-1552"></script>
+<script src="../emisor-cfdi.js?v=20261211-2230"></script><script src="../ajustes-bento.js?v=20261212-0200"></script>
 <script>
 (async function(){
 const RESTAURANT_ACCOUNT_CACHE_KEY="nuvoor_restaurant_account_v1";
@@ -9903,7 +9903,39 @@ $("#tab-set").addEventListener("click",e=>{
   foco?.focus({preventScroll:true});
 });
 
+/* Ajustes · Bento compartido (ajustes-bento.js). Sólo entrega datos y abre las tarjetas de siempre. */
+window.NuvoorAjustesDatos=function(){
+  const abreAj=id=>()=>{const b=document.querySelector('#ajustesMenu [data-abrir-ajuste="'+id+'"]');if(b)b.click();};
+  const D={
+    producto:"restaurant",negocio:P.negocio||{},
+    impuestos:{titulo:"Impuestos y servicio",pills:[["IVA "+num(P.iva,16)+"%"],["Propina "+num(P.propina,10)+"%","gris"],[num(P.servicio,0)>0?"Servicio "+num(P.servicio,0)+"%":"Sin cargo por servicio","gris"]]},
+    folios:[["Cuentas",(letrasFolio()?letrasFolio()+"-":"")+String(1).padStart(digitosFolio(),"0")]],
+    pins:EQUIPO.filter(u=>u.activo!==false&&(u.pin||u.pinHash)).length,bloqueoMin:num(P.bloqueoMin,10),
+    oscuro:document.documentElement.getAttribute("data-theme")==="dark",
+    alternaTema:quiereOscuro=>{if((document.documentElement.getAttribute("data-theme")==="dark")!==quiereOscuro)document.querySelector("[data-restaurant-theme]")?.click();},
+    plan:RESTAURANT_ACCOUNT.plan||"",
+    ctx:{cliente:RESTAURANT_SB,cuenta:RESTAURANT_ACCOUNT.accountId},
+    abre:{negocio:abreAj("ajusteNegocio"),impuestos:abreAj("ajusteCobro"),folios:abreAj("ajusteFolios"),claves:abreAj("ajusteBloqueo"),plan:abreAj("restaurantAccountSettings"),personal:()=>vaA("personal")},
+    despues:()=>{
+      const host=document.getElementById("bntPlano"),menu=document.getElementById("ajustesMenu"),ancho=lpAncho();
+      if(host)host.hidden=!!ajusteAbierto;
+      /* En pantalla ancha la lista de la izquierda se queda completa (es la navegación); en pantalla angosta
+         los azulejos de arriba sustituyen a las tarjetas que ya cubren. */
+      ["ajusteNegocio","ajusteCobro","ajusteFolios","ajusteBloqueo","restaurantAccountSettings","restaurantFiscalSettings"].forEach(id=>{const b=menu.querySelector('[data-abrir-ajuste="'+id+'"]');if(b)b.classList.toggle("bntOculta",!ancho);});
+      let pan=document.getElementById("bntPanorama");
+      if(!pan){pan=document.createElement("section");pan.id="bntPanorama";pan.className="ajusteGrupo";pan.dataset.tono="operacion";
+        pan.innerHTML='<h2>Resumen</h2><div class="ajusteCuadricula"><button type="button" class="ajusteTarjeta" data-abrir-ajuste="" aria-controls="bntPlano"><span class="ajusteIcono">'+iconoAjuste(ICO.inicio)+'</span><span class="ajusteTexto"><strong>Panorama del negocio</strong><small>Estado y accesos de un vistazo</small></span></button></div>';
+        menu.prepend(pan);}
+      pan.classList.toggle("bntOculta",!ancho);
+      menu.querySelectorAll(".ajusteGrupo").forEach(g=>{if(g===pan)return;g.classList.toggle("bntOculta",![...g.querySelectorAll("[data-abrir-ajuste]")].some(b=>!b.classList.contains("bntOculta")));});
+    }
+  };
+  if(!POS_EVENTO&&!RESTAURANT_ACCOUNT.personal)D.abre.factura=abreAj("restaurantFiscalSettings");
+  return D;
+};
+
 function renderSet(){
+  try{window.NuvoorAjustesBento&&NuvoorAjustesBento.montarPlano();}catch(_){}
   pintaVistaAjustes();
   $("#configTitle").textContent=POS_EVENTO?"Ajustes del evento":"Ajustes del restaurante";
   $("#configDescription").textContent=POS_EVENTO
@@ -12092,12 +12124,13 @@ const lpRenderMenuBase = renderMenu;
 renderMenu = function(){ lpRenderMenuBase(); if(lpEsCocina()) lpMenuPanel = "platillos"; lpPintaMenu(); if(lpEl("lpBar")) lpPintaBarra(); };
 const lpVistaAjustesBase = pintaVistaAjustes;
 pintaVistaAjustes = function(){
-  if(lpAncho() && !ajusteAbierto){
+  if(lpAncho() && !ajusteAbierto && !document.getElementById("bntPlano")){
     const primero = [...lpEl("ajustesMenu").querySelectorAll("[data-abrir-ajuste]")][0];
     if(primero) ajusteAbierto = primero.dataset.abrirAjuste;
   }
   lpVistaAjustesBase();
   lpAjustesDosPaneles();
+  try{window.NuvoorAjustesBento&&NuvoorAjustesBento.montarPlano();}catch(_){}
 };
 const lpPintaTabsBase = pintaTabs;
 pintaTabs = function(){

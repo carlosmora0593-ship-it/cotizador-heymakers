@@ -97,7 +97,12 @@
       if(!manager())return;
       $('#personalSucursalActual').innerHTML='<h3>'+esc(api.nombre())+'</h3><p class="hint">'+esc(api.contexto()?'Punto móvil: '+api.contexto():'Restaurante principal')+'</p><p>Los datos de esta tarjeta corresponden únicamente a este negocio y al contexto seleccionado.</p><p class="note">La comparación consolidada estará disponible cuando las sucursales estén vinculadas a la misma licencia. Los negocios independientes conservan su información separada.</p>';
     }
-    function pintar(tab){if(tab==='resumen')resumen();if(tab==='horarios')semana();if(tab==='prenomina')prenomina();if(tab==='sucursales')sucursales()}
+    function guias(){
+      try{const G=window.NuvoorPersonalGuias;if(!G)return;const eq=api.equipo().filter(u=>u.activo!==false);
+        const d=(typeof pfDatos!=='undefined'&&pfDatos)||null,pub=d?.semana?.publicado||[];
+        G.estado({producto:'restaurant',personas:eq.length,sinPin:eq.some(u=>!u.pin&&!u.pinHash),turnos:pub.length||eq.filter(u=>Object.values(api.horario(u)||{}).some(h=>h&&!h.libre&&h.e&&h.s)).length,checadas:eq.filter(u=>api.dentro(u.id)).length,terminal:null,cobertura:d?G.cobertura(pub,new Date().toLocaleDateString('en-CA',{timeZone:'America/Mexico_City'})):null});}catch(e){console.warn('Guías de Personal:',e&&e.message);}
+    }
+    function pintar(tab){guias();if(tab==='resumen')resumen();if(tab==='horarios')semana();if(tab==='prenomina')prenomina();if(tab==='sucursales')sucursales()}
     function render(){aplicaRol()}
     function cancelTouch(){if(!touch)return;clearTimeout(touch.timer);touch.ghost?.remove();touch.element?.classList.remove('moving');touch=null;$$('.personalDay.over').forEach(n=>n.classList.remove('over'))}
     root.addEventListener('click',e=>{
