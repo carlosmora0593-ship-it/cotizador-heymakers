@@ -24,6 +24,15 @@
       TABS.forEach(k=>$('#personalPanel_'+k).hidden=k!==tab);
       if(focus)$('#personalTab_'+tab).focus();
       if(manager())pintar(tab);
+      if(tab==='asistencias')qrAdmin();
+    }
+    /* 12 dic 2026 (SQL 61): el dueño activa el QR, fija el local y marca quién trabaja desde casa. */
+    function qrAdmin(){
+      try{
+        const d=api.disputas&&api.disputas(),box=$('#personalPanel_asistencias');
+        if(!manager()||!d||!d.client||!d.cuenta||!(api.hayNube&&api.hayNube())||!window.NuvoorCheckin||!box||box.querySelector('.qrAdm'))return;
+        NuvoorCheckin.admin(box.querySelector('.personalBlock')||box,{client:d.client,cuenta:d.cuenta,negocio:api.nombre&&api.nombre(),equipo:()=>(api.equipo()||[]).map(u=>({id:u.id,nombre:u.nombre,activo:u.activo!==false})),abrirPuerta:()=>{},mensaje:api.mensaje});
+      }catch(e){console.warn('Check-in:',e&&e.message);}
     }
     function aplicaRol(){
       const admin=manager(),u=api.usuario(),key=String(u.id)+'/'+u.rol+'/'+api.contexto();

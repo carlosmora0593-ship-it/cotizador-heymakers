@@ -37,6 +37,8 @@
    $('#jornadaMarca').textContent='NUVOOR '+label.toUpperCase();
    $('#jornadaPersona').textContent=ctx.nombre+' · '+ctx.negocio;
    $('#jornadaTrabajo').href=route+'?cuenta='+encodeURIComponent(ctx.cuenta);
+   /* 12 dic 2026 (SQL 61): aquí no se bloquea (puede haber una checada que corregir); sólo se ofrece el check-in con QR. */
+   try{if(window.NuvoorCheckin&&device)NuvoorCheckin.guardia({client:sb,cuenta:ctx.cuenta,aparato:device,bloquear:false});}catch(e){}
    $('#jornadaSalir').onclick=async()=>{await sb.auth.signOut();equipo();};
    $('#jornadaTema').onclick=()=>{
      const theme=document.documentElement.dataset.theme==='dark'?'day':'dark';

@@ -77,7 +77,7 @@
     if(!lista.length){caja?.remove();return;}
     if(!caja){caja=document.createElement('section');caja.className='dpDueno';caja.setAttribute('role','alert');host.prepend(caja);}
     caja.innerHTML='<h3>'+lista.length+(lista.length===1?' checada disputada':' checadas disputadas')+'</h3><p>Una persona dice que no fue ella. Confirma si sí lo fue o anúlala.</p>'+
-      lista.map(x=>'<div class="dpFila"><span><b>'+esc(x.nombre)+'</b><small>'+esc(x.tipo)+' · '+esc(hora.format(new Date(x.instante)))+' · '+esc(x.origen==='terminal'?'Aparato checador':x.origen||'')+'</small></span>'+
+      lista.map(x=>'<div class="dpFila"><span><b>'+esc(x.nombre)+'</b><small>'+esc(x.tipo)+' · '+esc(hora.format(new Date(x.instante)))+' · '+esc(x.origen==='terminal'?'Aparato checador':x.origen==='qr-gps'?'QR con GPS':x.origen==='qr-selfie'?'QR con selfie, sin GPS':x.origen||'')+'</small></span>'+
         '<span class="dpBtns"><button type="button" data-dp-res="'+esc(x.id)+'" data-dp-acc="confirmar">Sí fue ella</button><button type="button" class="dpAnula" data-dp-res="'+esc(x.id)+'" data-dp-acc="anular">Anular</button></span></div>').join('');
     if(!caja.dataset.listo){
       caja.dataset.listo='1';

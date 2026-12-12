@@ -19,7 +19,7 @@ body:not(.nvListo)::after{content:"";position:fixed;left:50%;top:50%;width:34px;
 <link rel="apple-touch-icon" href="./icons/icon-180.png">
 <link rel="icon" type="image/png" href="../marca/n-64.png">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="stylesheet" href="./personal-panel.css?v=20261116-1726"><link rel="stylesheet" href="../personal/guias.css?v=20261212-1100">
+<link rel="stylesheet" href="./personal-panel.css?v=20261116-1726"><link rel="stylesheet" href="../personal/guias.css?v=20261212-1400">
 <style>#pwaInstall{background:#f8f6ec;color:#204a3b;border-color:#d8dece}#pwaInstall:hover{background:#fffdf7;border-color:#fffdf7}.pwaInstall+.turnoChip{margin-left:0}@media(max-width:540px){.pwaInstall{padding:6px 8px;font-size:10px}.turnoChip{font-size:10px}}</style>
 <style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Nuvoor Restaurant</title>
@@ -1556,7 +1556,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 #modalMods .modIncomplete{font-size:11px;color:var(--ink-3);margin:8px 0 0}
 @media(max-width:450px){.configSaveBar{padding:13px}.configSaveBar>.btn{width:100%}#modalMods .modChips{gap:7px}#modalMods .modChip{padding:10px}}
 </style>
-<meta name="nuvoor-build" content="20261212-1100">
+<meta name="nuvoor-build" content="20261212-1400">
 <link rel="stylesheet" href="./tema-nuvoor.css?v=20261119-1428">
 <link rel="stylesheet" href="./limpio.css?v=20261130-2000">
 <link rel="stylesheet" href="../nuvoor-telefono.css?v=20261205-2200">
@@ -2695,13 +2695,13 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 <script src="./catalogo-alimentos.js?v=1"></script>
 <script src="./personal-api.js?v=20261125-1552"></script>
 <script src="./personal-admin.js?v=1"></script>
-<script src="../personal/disputas.js?v=20261212-1100"></script><script src="../personal/pin-dueno.js?v=20261212-1100"></script><script src="./personal-panel.js?v=20261212-1100"></script><script src="../personal/guias.js?v=20261212-1100"></script>
+<script src="../personal/disputas.js?v=20261212-1400"></script><script src="../personal/checkin.js?v=20261212-1400"></script><script src="../personal/pin-dueno.js?v=20261212-1400"></script><script src="./personal-panel.js?v=20261212-1400"></script><script src="../personal/guias.js?v=20261212-1400"></script>
 <script src="../bloqueo.js?v=20261104-1712"></script>
-<script src="../personal/semana.js?v=20261212-1100"></script>
+<script src="../personal/semana.js?v=20261212-1400"></script>
 <script src="./red-local.js?v=20261128-0930"></script>
 <script src="./pantalla-cocina.js?v=20261130-2000"></script>
-<script src="../personal/semana-ui.js?v=20261212-1100"></script><script src="../personal/actividades.js?v=20261125-1552"></script>
-<script src="../emisor-cfdi.js?v=20261211-2230"></script><script src="../ajustes-bento.js?v=20261212-1100"></script>
+<script src="../personal/semana-ui.js?v=20261212-1400"></script><script src="../personal/actividades.js?v=20261125-1552"></script>
+<script src="../emisor-cfdi.js?v=20261211-2230"></script><script src="../ajustes-bento.js?v=20261212-1400"></script>
 <script>
 (async function(){
 const RESTAURANT_ACCOUNT_CACHE_KEY="nuvoor_restaurant_account_v1";
@@ -2834,6 +2834,8 @@ function migraDatosRestaurant(info){
   setTimeout(()=>{const node=document.getElementById("toast");if(node){node.textContent=fallidos?"Se copiaron "+copiados+" datos; no cupieron "+fallidos+". Los originales siguen intactos; descarga un respaldo desde Ajustes.":"Se copiaron "+copiados+" datos a "+name+". Los originales siguen intactos.";node.hidden=false;}},0);
 }
 const RESTAURANT_ACCOUNT=await preparaCuentaRestaurant();
+/* 12 dic 2026 (SQL 61): el personal con su propia sesión escanea el QR del negocio para abrir su estación. Sin el SQL no hace nada. */
+try{if(window.RESTAURANT_PERSONAL&&window.NuvoorCheckin){const P=RESTAURANT_PERSONAL;NuvoorCheckin.guardia({client:P.client.personal.raw,cuenta:P.ctx.cuenta,aparato:P.device});}}catch(e){console.warn("Check-in:",e&&e.message);}
 if(!RESTAURANT_ACCOUNT)return;
 migraDatosRestaurant(RESTAURANT_ACCOUNT);
 /* ===================================================================

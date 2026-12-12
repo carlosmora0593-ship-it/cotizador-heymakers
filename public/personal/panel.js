@@ -94,6 +94,8 @@
           const preparado=(api.puedeChecar||api.admin)()?await call(client,'nuvoor_personal_preparar',{p_cuenta:cuenta,p_aparato:use.aparato}):{ok:true};
           if(token!==use||!scope()||preparado?.ok!==true)return false;
           use.comprobado=true;
+          /* 12 dic 2026 (SQL 61): si el negocio usa el QR y hoy no has marcado entrada, se abre el escáner. Sin el SQL no hace nada. */
+          try{if(window.NuvoorCheckin)NuvoorCheckin.guardia({client,cuenta,aparato:use.aparato,mensaje:api.notifica});}catch(_){}
           capacidad=preparado;
           root.hidden=false;
           api.alternar?.(true);
@@ -194,7 +196,9 @@
         if(currentTab==='equipo'&&!invitation.childElementCount)loadInvitations();
       }else{equipo.replaceChildren();invitation=null;}
       root.querySelector('#np-asistencias > [data-np-content]').innerHTML='<div class="npBar"><div><h2>Asistencias</h2><p class="npHint">'+(admin()?'Entradas y salidas del negocio.':'Tus entradas y salidas.')+'</p></div><div class="pfBotones">'+btn('actualizar','Actualizar')+((api.puedeChecar||api.admin)()&&admin()?btn('terminal',state.terminal?'Quitar checador de este aparato':'Usar este aparato como checador'):'')+(api.historial&&admin()?btn('historial','Traer historial anterior'):'')+'</div></div>'+
-        records(['Persona','Movimiento','Fecha y hora'],attendance.filter(a=>!a.anulada_por).slice().reverse().slice(0,200).map(a=>[name(a.persona),safe(a.tipo),safe(time.format(new Date(a.instante)))]));
+        records(['Persona','Movimiento','Fecha y hora'],attendance.filter(a=>!a.anulada_por).slice().reverse().slice(0,200).map(a=>[name(a.persona),safe(a.tipo)+({comida_salida:' (a comer)',comida_regreso:' (regreso de comer)'}[a.momento]||'')+(a.origen==='qr-selfie'?' <span class="npSinPin">Selfie sin GPS</span>':''),safe(time.format(new Date(a.instante)))]));
+      /* 12 dic 2026 (SQL 61): reloj con QR que cambia cada 20 segundos; sólo la administración lo ve. */
+      try{if(admin()&&window.NuvoorCheckin)NuvoorCheckin.admin(root.querySelector('#np-asistencias > [data-np-content]'),{client:api.client(),cuenta:token.cuenta,negocio:api.negocio?.(),equipo:()=>lastState?.equipo||[],abrirPuerta:(api.abrirPuerta&&state.terminal)?api.abrirPuerta:null,mensaje:notify});}catch(_){}
       root.querySelector('#np-prenomina > [data-np-content]').innerHTML='<div class="npBar"><h2>Prenómina de la semana</h2>'+(admin()?'<div class="pfBotones">'+btn('csv','Exportar CSV (Excel)')+'</div>':'')+'</div><p class="npHint">Estimación a partir de las checadas y el sueldo guardado.</p>'+
         records(['Persona','Horas','Días asistidos','Estimado'],(state.prenomina||[]).map(p=>[name(p.persona),safe(p.horas),safe(p.dias),currency.format(p.importe||0)+(p.pendiente?' · Pendiente':'')]));
       root.querySelector('#np-sucursales > [data-np-content]').innerHTML='<h2>Negocio actual</h2><div class="npPosts"><div><strong>'+safe(api.negocio?.()||'Mi negocio')+'</strong><small>Los datos de Personal pertenecen a esta cuenta.</small></div></div>';
