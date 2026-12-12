@@ -600,6 +600,7 @@ body.sin-sesion .telon{display:none!important}
     <div class="sidepie">
       <button class="btn sm" id="btnExporta">Exportar cuentas</button>
       <button class="btn sm mal" id="labSalir">Salir</button>
+      <button type="button" class="btn sm" id="labDemo" hidden title="Abre el recorrido de demostración (sin tocar datos reales)">Presentar demo</button>
       <p class="labPie"><span id="labQuien"></span><br><span id="labVersion"></span></p>
     </div>
   </nav>
@@ -4634,10 +4635,10 @@ function vDiagnosticos() {
 
 </script>
 
-<script>window.BUILD="20261212-1400";</script>
+<script>window.BUILD="20261212-2115";</script>
 <script>
 (function(){
-  var mio = "20261212-1400";
+  var mio = "20261212-2115";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }

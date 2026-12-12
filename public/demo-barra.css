@@ -1,0 +1,47 @@
+/* Nuvoor · Modo Demo · barra del presentador */
+html.nvdOn{margin-top:40px!important}
+#nvdBar{position:fixed;top:0;left:0;right:0;height:40px;z-index:2147483600;display:flex;align-items:center;gap:10px;padding:0 10px;box-sizing:border-box;
+  background:#0a0e1a;color:#e8ecf6;font:600 12px/1 system-ui,-apple-system,"Segoe UI",sans-serif;border-bottom:2px solid #4458a4;overflow-x:auto;white-space:nowrap}
+#nvdBar *{box-sizing:border-box}
+#nvdBar .nvdMarca{display:flex;align-items:center;gap:7px;font-weight:800;letter-spacing:.02em;color:#fff}
+#nvdBar .nvdMarca i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#49a6de;box-shadow:0 0 0 0 rgba(73,166,222,.6);animation:nvdPulso 1.8s infinite}
+@keyframes nvdPulso{70%{box-shadow:0 0 0 7px rgba(73,166,222,0)}100%{box-shadow:0 0 0 0 rgba(73,166,222,0)}}
+#nvdBar .nvdSep{width:1px;height:20px;background:rgba(255,255,255,.18);flex:none}
+#nvdBar .nvdSeg{display:flex;background:rgba(255,255,255,.08);border-radius:8px;padding:2px;flex:none}
+#nvdBar .nvdSeg button{border:0;background:transparent;color:#c4cce0;padding:6px 10px;border-radius:6px;font:inherit;cursor:pointer}
+#nvdBar .nvdSeg button.on{background:#4458a4;color:#fff}
+#nvdBar label{color:#9aa6c4;font-weight:600;flex:none}
+#nvdBar select{background:#161c30;color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:6px 8px;font:inherit;max-width:260px}
+#nvdBar .nvdPasos{display:flex;gap:6px;flex:none}
+#nvdBar .nvdPaso{display:flex;align-items:center;gap:5px;padding:5px 9px;border-radius:999px;background:rgba(255,255,255,.07);color:#9aa6c4;border:1px solid transparent}
+#nvdBar .nvdPaso b{display:inline-flex;width:15px;height:15px;border-radius:50%;align-items:center;justify-content:center;font-size:10px;background:rgba(255,255,255,.14);color:#fff}
+#nvdBar .nvdPaso.ok{background:rgba(14,124,87,.22);color:#9be5c6;border-color:rgba(14,124,87,.6)}
+#nvdBar .nvdPaso.ok b{background:#0e7c57}
+#nvdBar .nvdBtn{border:1px solid rgba(255,255,255,.25);background:transparent;color:#fff;border-radius:8px;padding:6px 10px;font:inherit;cursor:pointer;flex:none}
+#nvdBar .nvdBtn:hover{background:rgba(255,255,255,.1)}
+#nvdBar .nvdBtn.pri{background:#4458a4;border-color:#4458a4}
+#nvdBar .nvdEmp{margin-left:auto}
+#nvdPill{position:fixed;top:6px;right:6px;z-index:2147483600;background:#0a0e1a;color:#fff;border:1px solid #4458a4;border-radius:999px;padding:7px 12px;font:700 11px system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+#nvdPill i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#49a6de;margin-right:6px}
+.nvdCsdBtn{display:inline-flex;align-items:center;gap:8px;margin:0 0 14px;padding:11px 16px;border-radius:12px;border:2px dashed #4458a4;background:rgba(68,88,164,.1);color:inherit;font:700 14px system-ui,sans-serif;cursor:pointer}
+.nvdCsdBtn:hover{background:rgba(68,88,164,.2)}
+.nvdToast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2147483200;background:#0a0e1a;color:#fff;padding:12px 18px;border-radius:12px;font:600 14px system-ui,sans-serif;box-shadow:0 8px 28px rgba(0,0,0,.45);max-width:90vw}
+/* Check-in con QR rotativo */
+#nvdCheck{position:fixed;inset:0;z-index:2147483100;background:rgba(10,14,26,.94);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#0a0e1a}
+#nvdCheck .nvdCard{width:min(460px,100%);background:#fff;border-radius:22px;padding:22px 20px;text-align:center;box-shadow:0 24px 70px rgba(0,0,0,.5)}
+#nvdCheck h2{margin:0 0 4px;font-size:21px}
+#nvdCheck p{margin:0 0 12px;color:#44516b;font-size:14px}
+#nvdCheck .nvdQr{width:min(260px,70vw);aspect-ratio:1;margin:8px auto;padding:10px;border:1px solid #d9e1ef;border-radius:16px;background:#fff;transition:opacity .25s}
+#nvdCheck .nvdQr svg{width:100%;height:100%;display:block}
+#nvdCheck .nvdBarra{height:9px;border-radius:99px;background:#e5eaf5;margin:12px 6px 6px;overflow:hidden}
+#nvdCheck .nvdBarra i{display:block;height:100%;width:100%;background:#4458a4;border-radius:99px;transition:width 1s linear}
+#nvdCheck .nvdBarra.poco i{background:#e0a030}
+#nvdCheck .nvdSeg2{font-weight:700;color:#4458a4}
+#nvdCheck button{border:0;border-radius:12px;padding:13px 18px;font:700 15px system-ui,sans-serif;cursor:pointer;min-height:46px;margin:6px 4px 0}
+#nvdCheck .pri{background:#4458a4;color:#fff}
+#nvdCheck .sec{background:#eef1f8;color:#0a0e1a}
+#nvdCheck .ok{color:#0e7c57;font-size:44px;line-height:1}
+#nvdCheck .nvdDet{display:grid;gap:4px;text-align:left;background:#f4f7fb;border-radius:12px;padding:10px 14px;margin:10px 0;font-size:13px;color:#2a3550}
+
+@media(max-width:1240px){#nvdBar .nvdPaso .t{display:none}#nvdBar .nvdPaso{padding:5px 6px}}
+@media(max-width:900px){#nvdBar .nvdMarca{font-size:0}#nvdBar .nvdMarca i{margin:0}#nvdBar .nvdSep{display:none}#nvdBar label{display:none}}
