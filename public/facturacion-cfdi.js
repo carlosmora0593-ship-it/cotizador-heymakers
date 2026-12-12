@@ -9,7 +9,30 @@
   const url=String(window.CONFIG?.SUPABASE_URL||'').replace(/\/+$/,'');
   const r=await fetch(url+'/functions/v1/facturacion-ventas',{method:'POST',headers:{Authorization:'Bearer '+data.session.access_token,apikey:CONFIG.SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:JSON.stringify({accion,cuenta:c.cuenta,sistema:c.sistema,documento:c.documento||'',...extra}),signal:AbortSignal.timeout(90000)});
   if(getContext()?.cuenta!==c.cuenta)throw Error('La cuenta cambió. Vuelve a abrir la venta');
-  const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'No se pudo consultar la facturación de prueba');return d;
+  const d=await r.json().catch(()=>({}));if(!r.ok){const e=Error(d.error||'No se pudo consultar la facturación de prueba');e.codigo=d.codigo||'';throw e;}return d;
+ }
+ /* Timbres: el plan trae 30 (Maker) o 200 (Pro Multisucursal) al mes y la
+    base los cuenta antes de timbrar. Cuando se acaban se ofrecen los
+    paquetes que el Lab tenga dados de alta; el precio lo pone el servidor. */
+ async function ofrecerTimbres(box,context){
+  let zona=box.root.querySelector('[data-fiscal-timbres]');
+  if(!zona){zona=document.createElement('div');zona.dataset.fiscalTimbres='1';zona.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:10px';box.root.append(zona);}
+  zona.textContent='';
+  let paquetes=[];
+  try{const r=await context.cliente.rpc('timbres_estado',{p_cuenta:context.cuenta});if(!r.error&&Array.isArray(r.data?.paquetes))paquetes=r.data.paquetes;}catch(_){}
+  if(!paquetes.length){const p=document.createElement('p');p.className='note';p.textContent='Pídele a Nuvoor un paquete de timbres para seguir facturando.';zona.append(p);return;}
+  const classes=box.classes||box.options.classes||{primary:'btn primary',secondary:'btn'};
+  for(const pq of paquetes){
+   const b=document.createElement('button');b.type='button';b.className=classes.secondary;
+   b.textContent='Comprar '+Number(pq.cantidad)+' timbres · $'+(Number(pq.precio_centavos||0)/100).toLocaleString('es-MX');
+   b.addEventListener('click',async()=>{b.disabled=true;try{
+     const {data}=await context.cliente.auth.getSession();if(!data?.session)throw Error('Vuelve a iniciar sesión');
+     const url=String(window.CONFIG?.SUPABASE_URL||'').replace(/\/+$/,'');
+     const r=await fetch(url+'/functions/v1/crear-pago',{method:'POST',headers:{Authorization:'Bearer '+data.session.access_token,apikey:CONFIG.SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:JSON.stringify({tipo:'timbres',paquete:pq.clave,forma:'tarjeta',producto:context.sistema,cuenta_id:context.cuenta,app:new URLSearchParams(location.search).get('app')||''})});
+     const d=await r.json().catch(()=>({}));if(!r.ok||!d.url)throw Error(d.error||'No se pudo preparar el pago');location.assign(d.url);
+    }catch(e){box.state.textContent=e.message;b.disabled=false;}});
+   zona.append(b);
+  }
  }
  function boton(texto,action,primary,classes){const b=document.createElement('button');b.type='button';b.className=primary?classes.primary:classes.secondary;b.textContent=texto;b.dataset.fiscalAccion=action;return b;}
  const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -91,7 +114,7 @@
      if(action==='enviar'){toast(box,'Enviado a '+(d.correos||[]).join(', '));box.ui=null;}
      else{box.result=d;if(d.factura&&opt.resultado)await opt.resultado(d.factura);box.ui=null;}
      if(ok)ok(d);
-    }catch(e){if(generation===box.generation){box.error=true;box.state.textContent=e.name==='TimeoutError'?'La respuesta tardó. Usa Consultar antes de volver a intentar.':e.message||'No se pudo completar la operación';}}
+    }catch(e){if(generation===box.generation){box.error=true;box.state.textContent=e.name==='TimeoutError'?'La respuesta tardó. Usa Consultar antes de volver a intentar.':e.message||'No se pudo completar la operación';if(e.codigo==='timbres_agotados')ofrecerTimbres(box,context);}}
     finally{if(generation===box.generation){box.busy=false;pintar(box,box.error);}}
    };
    const leeCampos=()=>{const o={};box.panel.querySelectorAll('[data-fk]').forEach(i=>{o[i.dataset.fk]=i.value;});return o;};
@@ -137,7 +160,7 @@
   const v=vista(box),f=v.f,emisor=v.emisor;
   if(!preservarTexto){
    const mot=v.canc?v.canc.motivo:'';
-   box.state.textContent=box.busy?'Consultando el comprobante…':box.aviso?box.aviso:!box.result?'Comprobando conexión…':!emisor?'Emisor pendiente. Revísalo en Ajustes → Facturación electrónica.':!f?'Emisor conectado en pruebas. Revisa los datos del cliente antes de generar.':
+   box.state.textContent=box.busy?'Consultando el comprobante…':box.aviso?box.aviso:!box.result?'Comprobando conexión…':!emisor?'Emisor pendiente. Revísalo en Ajustes → Facturación electrónica.':!f?'Emisor conectado en pruebas. Revisa los datos del cliente antes de generar.'+(box.result?.timbres&&Number.isFinite(Number(box.result.timbres.disponibles))?' Te quedan '+Number(box.result.timbres.disponibles)+' timbres este mes.':''):
     f.estado==='timbrada'?(v.ant?'Factura nueva vigente · UUID '+f.uuid_sat+'. La anterior sigue vigente: completa la refacturación para cancelarla.':'Factura de prueba preparada · vigente · UUID '+f.uuid_sat+' · originales PDF/XML disponibles.'+(f.relacion==='04'?' Sustituye a una factura anterior (relación 04).':''))
     :f.estado==='cancelacion_pendiente'?'Cancelación en proceso (motivo '+mot+'). El cliente debe aceptarla; la factura sigue vigente hasta que responda. Usa Consultar cancelación.'
     :f.estado==='cancelada'?'Factura cancelada (motivo '+mot+').'+(v.puedeAcuse?' El acuse está disponible.':' El acuse todavía no está listo: usa Consultar cancelación.')+(v.canc&&v.canc.error?' '+v.canc.error:'')

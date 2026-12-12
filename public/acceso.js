@@ -49,7 +49,7 @@ let ALTAS_ABIERTAS=false;
    abre el formulario de cuenta nueva sólo para quien lo trae. El código se
    canjea en cuanto hay sesión: así entra con su plan sin pagar. */
 let invitacion=null;const LS_INVITA="nuvoor_invitacion_pendiente";
-const nombrePlan=p=>p==="pro"?"Pro":p==="basico"?"Básico":"Maker";
+const nombrePlan=p=>p==="pro"||p==="multiempresa"?"Pro Multisucursal":"Maker";
 const textoAlta=()=>invitacion?"Crear cuenta · "+invitacion.dias+" días gratis":"Crear cuenta";
 let sb=null,sesion=null,negocios=[],cuenta=null,productos=[],modo="entrar",requested=[],negociosDisponible=false,skipAutoOpenOnce=false,accessMode="login",accessTransition=0,firstAccessReveal=true,launchTimer=null;
 function esc(s){return String(s||"").replace(/[&<>\"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
@@ -201,6 +201,8 @@ function pintaCuenta(){
   if(params.get("pago")==="ok"){
     $("#accountStatus").innerHTML='<strong>Pago recibido</strong>Estamos esperando la confirmación de Stripe. Tu negocio sigue seleccionado.';
     if(!pagoPollStarted){pagoPollStarted=true;setTimeout(confirmarPagoAcceso,0);}
+  }else if(params.get("pago")==="timbres"){
+    $("#accountStatus").innerHTML='<strong>Pago de timbres recibido</strong>Los timbres se suman en cuanto Stripe confirma el pago, normalmente en unos segundos.';
   }else if(params.get("pago")==="cancelado"){
     $("#accountStatus").innerHTML='<strong>Pago no completado</strong>No se hizo ningún cambio en tu licencia. Puedes intentarlo de nuevo cuando quieras.';
   }
@@ -210,7 +212,14 @@ function pintaCuenta(){
   }
 }
 function puedeContratar(){return !!cuenta&&["admin","dueno","owner"].includes(String(cuenta.rol||"").toLowerCase());}
-function etiquetaPlan(plan,producto){return producto==="taller"?({basico:"imprenta_basico",maker:"imprenta_maker",pro:"imprenta_pro"}[plan]||plan):producto==="restaurant"?({basico:"restaurant_estandar",multiempresa:"restaurant_multi",maker:"restaurant_multi"}[plan]||plan):({basico:"store_estandar",multiempresa:"store_multi",maker:"store_multi"}[plan]||plan);}
+/* Planes 2026: los mismos dos en Imprenta, Restaurant y Store. Las claves
+   viejas (basico, multiempresa) se leen como Maker y Pro. */
+const PLANES_ACCESO=[
+  {id:"maker",name:"Maker",monthly:199,annual:1990,promo:99,description:"1 sucursal · hasta 5 usuarios · 30 timbres CFDI al mes · todos los módulos"},
+  {id:"pro",name:"Pro Multisucursal",monthly:499,annual:4990,promo:199,description:"Hasta 4 sucursales con el mismo RFC · usuarios sin límite · 200 timbres CFDI al mes · reportes consolidados · sin anuncios externos"}
+];
+const planNuevo=p=>p==="basico"?"maker":p==="multiempresa"?"pro":p;
+function etiquetaPlan(plan,producto){const k=planNuevo(plan);return (producto==="taller"?"imprenta":producto==="restaurant"?"restaurant":"store")+"_"+k+"_v2";}
 function formatoPrecio(n){return "$"+Number(n||0).toLocaleString("es-MX");}
 function pintaLicencias(){
   if(cuenta?.personal){$("#licensePanel").hidden=true;return;}
@@ -220,17 +229,10 @@ function pintaLicencias(){
   if(productos.length>1){host.innerHTML='<span class="help">Cuenta anterior · '+esc(badgeProductos(cuenta))+'</span>';cards.innerHTML="";notice.hidden=false;notice.textContent="Esta cuenta antigua conserva varios POS. Para cambiar sus licencias, primero organiza cada sistema en su propia cuenta.";return;}
   const producto=productos[0]||cuenta.producto||"taller",esImprenta=producto==="taller",ciclo=$("#licenseCycle").value||"mensual";
   host.innerHTML='<span class="help">'+esc(P[producto].name)+' · '+esc(cuenta.nombre||"este negocio")+'</span>'+(cuenta.stripe_cliente&&puedeContratar()?'<button class="btn secondaryBtn" id="stripeManage" type="button">Administrar mi suscripción</button>':"");
-  const planes=esImprenta?[
-    {id:"basico",name:"Básico",monthly:199,annual:1990,description:"Hasta 1 usuario · cotizaciones e impresión",promo:true},
-    {id:"maker",name:"Maker",monthly:449,annual:4490,description:"Hasta 3 usuarios · compras e inventario"},
-    {id:"pro",name:"Pro",monthly:899,annual:8990,description:"Usuarios sin límite · incluye hasta 4 sucursales"}
-  ]:[
-    {id:"basico",name:"Estándar",monthly:199,annual:1990,description:"Todo lo necesario para operar",promo:true},
-    {id:"multiempresa",name:"Multiempresa",monthly:899,annual:8990,description:"Hasta 4 sucursales del mismo sistema"}
-  ];
-  $("#licenseIntro").textContent=esImprenta?"Pro incluye hasta 4 sucursales de Imprenta.":"Cada licencia cubre un sistema. Multiempresa es para hasta 4 sucursales de ese mismo sistema.";
+  const planes=PLANES_ACCESO,actual=vigencia(cuenta)&&!cuenta.es_prueba?planNuevo(cuenta.plan):"";
+  $("#licenseIntro").textContent="Los dos planes traen todos los módulos de "+P[producto].name+". Pro Multisucursal es para hasta 4 sucursales con el mismo RFC.";
   const admin=puedeContratar();
-  cards.innerHTML=planes.map(x=>'<article class="licCard"><b>'+x.name+'</b><strong>'+formatoPrecio(ciclo==="anual"?x.annual:x.monthly)+' <small>MXN / '+(ciclo==="anual"?"año":"mes")+'</small></strong><small>'+(x.promo?(ciclo==="mensual"?"Con tarjeta: $98 los primeros 3 meses; después $199. OXXO conserva $199 al mes.":"El pago anual no lleva promoción."):x.description)+(ciclo==="anual"?" · equivale a 10 meses":"")+'</small><button type="button" '+(admin?'data-plan="'+x.id+'"':'disabled')+'>'+(admin?"Contratar":"Pídele al dueño del negocio que contrate")+'</button></article>').join("");
+  cards.innerHTML=planes.map(x=>'<article class="licCard"><b>'+x.name+'</b><strong>'+formatoPrecio(ciclo==="anual"?x.annual:x.monthly)+' <small>MXN / '+(ciclo==="anual"?"año":"mes")+' · IVA incluido</small></strong><small>'+x.description+'</small><small>'+(ciclo==="mensual"?"Primera contratación con tarjeta: $"+x.promo+" al mes los primeros 3 meses; después $"+x.monthly+". OXXO no lleva promoción.":"Equivale a 10 meses. El pago anual no lleva promoción.")+'</small><button type="button" '+(admin&&actual!==x.id?'data-plan="'+x.id+'"':'disabled')+'>'+(actual===x.id?"Es tu plan actual":admin?"Contratar":"Pídele al dueño del negocio que contrate")+'</button></article>').join("");
   cards.querySelectorAll("[data-plan]").forEach(b=>b.addEventListener("click",()=>abrePagoAcceso(b.dataset.plan,producto,ciclo)));
   $("#licenseCycle").onchange=()=>pintaLicencias();
   const manage=$("#stripeManage");if(manage)manage.onclick=()=>administraStripeAcceso();
@@ -241,10 +243,9 @@ function pintaLicencias(){
 function abrePagoAcceso(plan,producto,ciclo){
   if(!puedeContratar()){const n=$("#paymentNotice");n.hidden=false;n.textContent="Pídele al dueño del negocio que contrate.";return;}
   const data={plan,producto,ciclo,cuenta:cuenta.id};pagoSeleccionado=data;
-  const item=producto==="taller"?({basico:[199,1990],maker:[449,4490],pro:[899,8990]}[plan]):({basico:[199,1990],multiempresa:[899,8990]}[plan]);
-  const mensual=ciclo==="mensual",promo=plan==="basico"&&mensual;
-  $("#paymentTitle").textContent="Contratar "+(producto==="taller"?(plan==="basico"?"Imprenta Básico":plan==="maker"?"Imprenta Maker":"Imprenta Pro"):producto==="restaurant"?"Restaurant "+(plan==="multiempresa"?"Multiempresa":"Estándar"):"Store "+(plan==="multiempresa"?"Multiempresa":"Estándar"));
-  $("#paymentPrice").textContent=promo?"$98 MXN al mes durante 3 meses; después $199 al mes.":formatoPrecio(item[mensual?0:1])+" MXN / "+(mensual?"mes":"año");
+  const x=PLANES_ACCESO.find(p=>p.id===planNuevo(plan))||PLANES_ACCESO[0],mensual=ciclo==="mensual";
+  $("#paymentTitle").textContent="Contratar "+P[producto].name+" · "+x.name;
+  $("#paymentPrice").textContent=mensual?"$"+x.promo+" MXN al mes los primeros 3 meses con tarjeta si es tu primera contratación; después "+formatoPrecio(x.monthly)+" al mes. IVA incluido.":formatoPrecio(x.annual)+" MXN / año, IVA incluido.";
   $("#paymentChoices").hidden=false;$("#paymentTransfer").hidden=true;$("#paymentModalNote").hidden=true;$("#paymentModalNote").textContent="";
   $("#paymentModal").hidden=false;$("#paymentModal").setAttribute("aria-hidden","false");
 }
@@ -252,10 +253,10 @@ async function iniciarPagoAcceso(forma){
   if(!pagoSeleccionado||!cuenta||!puedeContratar())return;
   const note=$("#paymentModalNote"),buttons=$$("#paymentChoices button");buttons.forEach(b=>b.disabled=true);note.hidden=false;note.textContent="Preparando el pago…";
   if(forma==="oxxo"){
-    const mensual=pagoSeleccionado.plan==="multiempresa"?899:pagoSeleccionado.plan==="maker"?449:pagoSeleccionado.plan==="pro"?899:199;
+    const mensual=(PLANES_ACCESO.find(p=>p.id===planNuevo(pagoSeleccionado.plan))||PLANES_ACCESO[0]).monthly;
     $("#paymentPrice").textContent=formatoPrecio(mensual)+" MXN / mes con OXXO. La promoción es sólo para tarjeta.";
   }else if(forma==="transferencia"){
-    const anual=pagoSeleccionado.plan==="multiempresa"?8990:pagoSeleccionado.plan==="maker"?4490:pagoSeleccionado.plan==="pro"?8990:1990;
+    const anual=(PLANES_ACCESO.find(p=>p.id===planNuevo(pagoSeleccionado.plan))||PLANES_ACCESO[0]).annual;
     $("#paymentPrice").textContent=formatoPrecio(anual)+" MXN / año por transferencia.";
   }
   try{
