@@ -1,0 +1,13 @@
+import fs from 'node:fs';
+await import('./suspension/prepare.mjs');
+const {abre}=await import('./navegador.mjs');
+const dir='tmp/stripe/preview/';fs.copyFileSync('public/menu-cajon.js',dir+'menu-cajon.js');fs.copyFileSync('public/menu-cajon.css',dir+'menu-cajon.css');let h=fs.readFileSync(dir+'index.html','utf8');fs.writeFileSync(dir+'probe.html',h);
+const q=await abre(dir),{page}=q;
+await page.setViewportSize({width:411,height:670});
+await page.goto(q.url+'/probe.html?producto=taller');await page.waitForFunction(()=>typeof CUENTA!=='undefined'&&CUENTA);
+await page.evaluate(()=>{Object.assign(CUENTA,{plan:'pro',estado:'activa',vence:new Date(Date.now()+86400000*20).toISOString()});Object.assign(PERFIL,{rol:'admin'});pintaCuenta();aplicaPlan();try{aplicaRol();cierraArranque()}catch(e){}});
+await page.waitForTimeout(300);await page.locator('#mcMenuBtn').click();await page.waitForTimeout(300);
+const b=await page.locator('#barra').boundingBox();
+await page.mouse.move(b.x+100,b.y+300);await page.mouse.wheel(0,400);await page.waitForTimeout(300);
+const st=await page.evaluate(()=>document.querySelector('#barra').scrollTop);if(!(st>100))throw new Error('El cajón no se desplaza con la rueda: scrollTop='+st);console.log('Cajón: la rueda desplaza el menú completo: OK');
+await page.screenshot({path:'tmp/stripe/probe-menu.png'});await q.close();
