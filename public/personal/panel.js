@@ -294,6 +294,12 @@
       const text=check.textContent,auto=pin.autocomplete,max=pin.maxLength,mode=pin.inputMode;
       let running=false,enabled=false,waiting=Promise.resolve();
       const confirmation=document.createElement('div');confirmation.hidden=true;confirmation.className='npConfirm';state.after(confirmation);
+      /* 12 dic 2026: «Es mi aparato» deja al gerente reconocido 30 días; sin marcar, 12 horas (aparato compartido). */
+      const mio=document.createElement('label');mio.className='npMio';
+      const mioCaja=document.createElement('input');mioCaja.type='checkbox';mioCaja.checked=localStorage.getItem('nuvoor_personal_mio')!=='0';
+      mioCaja.addEventListener('change',()=>{try{localStorage.setItem('nuvoor_personal_mio',mioCaja.checked?'1':'0');}catch(e){}});
+      mio.append(mioCaja,document.createTextNode(' Es mi aparato: recordarme 30 días (quítalo si es compartido)'));
+      pin.after(mio);
       const note=message=>{error.hidden=!message;error.textContent=message;};
       function abrir(){
         if(!active()||!(api.puedeChecar||api.admin)())return false;
@@ -311,7 +317,7 @@
       }
       async function autenticar(code,persona){
         await waiting;
-        const r=await rpc('identificar',{pin:code,persona});
+        const r=await rpc('identificar',{pin:code,persona,recordar:mioCaja.checked});
         if(!r.ok)throw Error(r.error||'PIN incorrecto.');
         return r;
       }
@@ -375,7 +381,15 @@
       return {abrir,cerrar,autenticar};
     }
     const seleccionar=id=>{if(buttons&&controller&&Object.hasOwn(tabs,id))select(id);};
-    return {activar,mostrar,seleccionar,reiniciar:reset,activo:active,sinPin:()=>current()?.sinPin===true,compatibilidad:()=>current()?.compatibilidad,puerta};
+    const duenoPerfil=()=>{const eq=lastState?.equipo||[];return eq.find(x=>x.id===api.usuario()&&x.activo&&x.rol==='gerente')||eq.find(x=>x.activo&&x.rol==='gerente');};
+    /* PIN obligatorio del dueño: ver pin-dueno.js. tienePin llega con el SQL 57; antes de él sólo se sabe si nadie tiene PIN. */
+    const duenoSinPin=()=>{if(!lastState||!admin())return false;const yo=duenoPerfil();return capacidad?.sinPin===true||(!!yo&&yo.tienePin===false);};
+    async function asignaPinDueno(pin){
+      const yo=duenoPerfil();if(!yo)throw Error('No encontré tu perfil de administración.');
+      await rpc('guardar_pin',{persona:yo.id,pin,recordar:true});
+      await mostrar({forzar:true});
+    }
+    return {activar,mostrar,seleccionar,reiniciar:reset,activo:active,duenoSinPin,asignaPinDueno,sinPin:()=>current()?.sinPin===true,compatibilidad:()=>current()?.compatibilidad,puerta};
   }
   window.NuvoorPersonalPanel={crear};
 })();

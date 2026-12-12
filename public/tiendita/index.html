@@ -315,7 +315,7 @@
 <meta name="nuvoor-build" content="20261205-2345">
 <script src="../caja-concilia.js"></script><link rel="stylesheet" href="../caja-concilia.css"><link rel="stylesheet" href="../menu-cajon.css?v=20261127-1900">
 <link rel="stylesheet" href="../nuvoor-telefono.css?v=20261205-2200">
-<link rel="stylesheet" href="../personal/panel.css?v=20261125-1552"><link rel="stylesheet" href="../personal/guias.css?v=20261212-0600">
+<link rel="stylesheet" href="../personal/panel.css?v=20261125-1552"><link rel="stylesheet" href="../personal/guias.css?v=20261212-0700">
 <link rel="stylesheet" href="../nuvoor-letra.css?v=20261207-1400">
 </head>
 <body>
@@ -490,12 +490,12 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="../config.js"></script>
-<script src="../personal/semana.js?v=20261212-0600"></script>
-<script src="../personal/semana-ui.js?v=20261212-0600"></script>
+<script src="../personal/semana.js?v=20261212-0700"></script>
+<script src="../personal/semana-ui.js?v=20261212-0700"></script>
 <script src="../personal/actividades.js?v=20261125-1552"></script>
 <script src="../personal/admin.js?v=20261125-1552"></script>
-<script src="../personal/panel.js?v=20261212-0600"></script><script src="../personal/guias.js?v=20261212-0600"></script>
-<script src="../emisor-cfdi.js?v=20261211-2230"></script><script src="../ajustes-bento.js?v=20261212-0600"></script>
+<script src="../personal/pin-dueno.js?v=20261212-0700"></script><script src="../personal/panel.js?v=20261212-0700"></script><script src="../personal/guias.js?v=20261212-0700"></script>
+<script src="../emisor-cfdi.js?v=20261211-2230"></script><script src="../ajustes-bento.js?v=20261212-0700"></script>
 <script>
 "use strict";
 (()=>{
@@ -1078,6 +1078,12 @@
         }
         details.append(legacy);legacy.hidden=false;storeOldAttendance();
       }
+    });
+    /* PIN obligatorio del dueño (12 dic 2026): ver personal/pin-dueno.js. */
+    if(window.NuvoorPinDueno)NuvoorPinDueno.montar({
+      necesita:()=>Boolean(session&&connected&&adminCuenta()&&personalStore.activo()&&personalStore.duenoSinPin()),
+      guardar:pin=>personalStore.asignaPinDueno(pin),
+      despues:()=>notify("PIN guardado. Es el mismo para todos tus aparatos.")
     });
     puertaStore=personalStore.puerta({
       raiz:$("#acceso"),pin:"#unlockPin",error:"#unlockMsg",checar:"#accesoCheca",

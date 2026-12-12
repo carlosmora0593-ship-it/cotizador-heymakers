@@ -53,3 +53,5 @@
 :root[data-theme="dark"] .pgGuia{--g-card:#111a2e;--g-line:#243049;--g-tx:#e2e8f0;--g-sub:#b6c2d4}
 :root[data-theme="dark"] .pgPasos li.hecho{background:#0f2a24;border-color:#14532d}
 @media (max-width:560px){.pgCuerpo{flex-direction:column}.pgPasos li{flex-wrap:wrap}}
+.npMio{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--ink-2,#44516b);margin:8px 0}
+.npMio input{margin-top:3px}
