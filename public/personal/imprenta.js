@@ -237,6 +237,7 @@
   if(window.NuvoorPinDueno){
     const duenoPerfil=()=>{const yo=usuarioActual();return yo&&yo.rol==='admin'&&yo.activo!==false?yo:equipo.find(x=>x.rol==='admin'&&x.activo!==false);};
     NuvoorPinDueno.montar({
+      client:()=>getSession()?.cliente,
       necesita:()=>{
         const auth=$('#auth');
         if(document.body.classList.contains('sin-sesion')||(auth&&!auth.hidden))return false;

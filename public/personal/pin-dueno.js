@@ -34,7 +34,9 @@
     for(let i=1;i<d.length;i++){if(d[i]!==d[i-1]+1)sube=false;if(d[i]!==d[i-1]-1)baja=false;}
     return sube||baja||['1212','2580','1122','2020','2021','2022','2023','2024','2025','2026'].includes(p);
   }
+  let OP=null;
   function montar(op){
+    OP=op;
     let fondo=null,cargando=false;
     if(!document.getElementById('pdEstilo')){const s=document.createElement('style');s.id='pdEstilo';s.textContent=CSS;document.head.append(s);}
     function abre(){
@@ -79,5 +81,84 @@
     revisa();
     return {revisa};
   }
-  window.NuvoorPinDueno={montar,debil};
+
+  /* Olvidé mi PIN (12 dic 2026): código de 6 números al correo de la cuenta y PIN nuevo.
+     Antes de aceptar el PIN nuevo la sesión se confirma de nuevo con el código; el servidor (SQL 58) lo comprueba. */
+  function recuperar(){
+    const op=OP;
+    if(!op||document.querySelector('.pdRec'))return;
+    if(!document.getElementById('pdEstilo')){const st=document.createElement('style');st.id='pdEstilo';st.textContent=CSS;document.head.append(st);}
+    const sb=op.client&&op.client();
+    const f=document.createElement('div');f.className='pdFondo pdRec';f.setAttribute('role','dialog');f.setAttribute('aria-modal','true');
+    const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    const marca='<div class="pdFranja"></div><div class="pdCaja"><div class="pdMarca"><img src="'+BASE+'n-64.png" alt=""><span>Nuvoor</span></div><div class="pdIco">'+LOCK+'</div>';
+    const pon=h=>{f.innerHTML=marca+h+'</div>';return f;};
+    const cierra=()=>f.remove();
+    let correo='',espera=0,reloj=null;
+    const mascara=e=>e.replace(/^(.).*(@.*)$/,(m,a,b)=>a+'•••'+b);
+    function paso1(msg){
+      pon('<h1>Recupera tu PIN</h1><p>Te mandamos un código de 6 números al correo de tu cuenta'+(correo?': <b>'+esc(mascara(correo))+'</b>':'')+'. Con él creas un PIN nuevo; no necesitas el anterior.</p>'+
+        (msg?'<div class="pdAviso">'+esc(msg)+'</div>':'')+'<button class="pdBtn" id="rEnv" type="button">Enviar código</button><p class="pdErr" id="rErr" role="alert"></p><p class="pdNota"><a href="#" id="rNo">Cancelar</a></p>');
+      f.querySelector('#rNo').onclick=e=>{e.preventDefault();cierra();};
+      f.querySelector('#rEnv').onclick=envia;
+    }
+    async function envia(){
+      const b=f.querySelector('#rEnv')||f.querySelector('#rRe'),err=f.querySelector('#rErr');
+      if(b)b.disabled=true;if(err)err.textContent='';
+      try{
+        if(!sb||!sb.auth)throw Error('No pude conectar con tu cuenta. Recarga la página e inténtalo otra vez.');
+        const {data}=await sb.auth.getUser();correo=data&&data.user&&data.user.email||'';
+        if(!correo)throw Error('Tu cuenta no tiene un correo para mandar el código.');
+        const r=await sb.auth.signInWithOtp({email:correo,options:{shouldCreateUser:false}});
+        if(r.error)throw r.error;
+        espera=Date.now()+60000;paso2();
+      }catch(x){
+        const m=String(x&&x.message||'');
+        const msg=/rate|seconds|after/i.test(m)?'Espera un minuto antes de pedir otro código.':(m||'No se pudo enviar el código.');
+        if(f.querySelector('#rEnv')){f.querySelector('#rErr').textContent=msg;f.querySelector('#rEnv').disabled=false;}else if(err)err.textContent=msg;
+      }
+    }
+    function paso2(){
+      pon('<h1>Escribe tu código</h1><p>Lo mandamos a <b>'+esc(mascara(correo))+'</b>. Puede tardar un minuto; revisa también el correo no deseado.</p>'+
+        '<form novalidate><label class="pdCampo" for="rCod">Código de 6 números</label><input id="rCod" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="6"><button class="pdBtn" id="rOk" type="submit" disabled style="margin-top:14px">Continuar</button><p class="pdErr" id="rErr" role="alert"></p></form>'+
+        '<p class="pdNota"><a href="#" id="rRe">Reenviar código</a> · <a href="#" id="rNo">Cancelar</a></p>');
+      const cod=f.querySelector('#rCod'),ok=f.querySelector('#rOk'),err=f.querySelector('#rErr');
+      cod.oninput=()=>{cod.value=cod.value.replace(/\D/g,'').slice(0,6);ok.disabled=cod.value.length!==6;};
+      f.querySelector('#rNo').onclick=e=>{e.preventDefault();cierra();};
+      f.querySelector('#rRe').onclick=async e=>{e.preventDefault();if(Date.now()<espera){err.textContent='Espera un minuto antes de pedir otro código.';return;}await envia();};
+      f.querySelector('form').onsubmit=async e=>{
+        e.preventDefault();ok.disabled=true;err.textContent='';
+        try{
+          const r=await sb.auth.verifyOtp({email:correo,token:cod.value,type:'email'});
+          if(r.error)throw r.error;
+          paso3();
+        }catch(x){err.textContent='Ese código no es válido o ya venció. Revisa el correo o pide otro.';cod.value='';cod.focus();}
+      };
+      setTimeout(()=>cod.focus(),50);
+    }
+    function paso3(){
+      pon('<h1>Crea tu PIN nuevo</h1><p>Será el mismo en todos tus aparatos. Al cambiarlo, los demás aparatos te lo volverán a pedir.</p>'+
+        '<form novalidate><label class="pdCampo" for="rP1">PIN nuevo (de 4 a 12 números)</label><input id="rP1" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12">'+
+        '<label class="pdCampo" for="rP2">Repite tu PIN</label><input id="rP2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12">'+
+        '<button class="pdBtn" id="rGo" type="submit" style="margin-top:14px">Guardar mi PIN nuevo</button><p class="pdErr" id="rErr" role="alert"></p></form>');
+      const p1=f.querySelector('#rP1'),p2=f.querySelector('#rP2'),err=f.querySelector('#rErr'),go=f.querySelector('#rGo');
+      for(const c of [p1,p2])c.oninput=()=>{c.value=c.value.replace(/\D/g,'').slice(0,12);};
+      f.querySelector('form').onsubmit=async e=>{
+        e.preventDefault();err.textContent='';
+        const a=p1.value,b=p2.value;
+        if(!/^[0-9]{4,12}$/.test(a)){err.textContent='El PIN lleva de 4 a 12 números.';return;}
+        if(a!==b){err.textContent='Los dos PIN no coinciden. Escríbelos otra vez.';p2.value='';p2.focus();return;}
+        if(debil(a)){err.textContent='Ese PIN es muy fácil de adivinar (como 1234 o 0000). Elige otro.';p1.value='';p2.value='';p1.focus();return;}
+        go.disabled=true;go.textContent='Guardando…';
+        try{await op.guardar(a);cierra();try{op.despues?.();}catch(x){}}
+        catch(x){err.textContent=(x&&x.message)||'No se pudo guardar el PIN. Inténtalo de nuevo.';p1.value='';p2.value='';}
+        finally{go.disabled=false;go.textContent='Guardar mi PIN nuevo';}
+      };
+      setTimeout(()=>p1.focus(),50);
+    }
+    document.body.append(f);paso1();
+    /* El correo enmascarado se muestra en cuanto se sabe. */
+    if(sb&&sb.auth)Promise.resolve(sb.auth.getUser()).then(r=>{const e=r&&r.data&&r.data.user&&r.data.user.email;if(e&&!correo){correo=e;if(f.querySelector('#rEnv')&&!f.querySelector('#rErr').textContent)paso1();}}).catch(()=>{});
+  }
+  window.NuvoorPinDueno={montar,debil,recuperar};
 })();

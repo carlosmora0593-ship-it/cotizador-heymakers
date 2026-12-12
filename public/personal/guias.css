@@ -55,3 +55,4 @@
 @media (max-width:560px){.pgCuerpo{flex-direction:column}.pgPasos li{flex-wrap:wrap}}
 .npMio{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--ink-2,#44516b);margin:8px 0}
 .npMio input{margin-top:3px}
+.npOlvide{display:inline-block;background:none;border:0;padding:4px 0;color:var(--accent-text,#4458a4);text-decoration:underline;cursor:pointer;font:inherit;font-size:13px}

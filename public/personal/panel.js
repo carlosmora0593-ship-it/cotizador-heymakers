@@ -133,7 +133,9 @@
             status.append(t);
             if(!pinPedido){pinPedido=true;try{api.pinRequerido?.();}catch(x){}}
             if(api.abrirPuerta){const o=document.createElement('button');o.type='button';o.className='btn primary';o.dataset.np='abrirPuerta';o.textContent='Poner mi PIN';status.append(o);}
-            const r=document.createElement('button');r.type='button';r.className='btn';r.dataset.np='actualizar';r.textContent='Reintentar';status.append(r);return;
+            const r=document.createElement('button');r.type='button';r.className='btn';r.dataset.np='actualizar';r.textContent='Reintentar';status.append(r);
+            if(window.NuvoorPinDueno&&window.NuvoorPinDueno.recuperar){const o=document.createElement('button');o.type='button';o.className='btn';o.textContent='Olvidé mi PIN';o.addEventListener('click',()=>window.NuvoorPinDueno.recuperar());status.append(o);}
+            return;
           }
           t.textContent=(e.sinConexion?'Sin conexión con Personal. ':'No se pudo cargar Personal: '+(e.message||'error')+'. ');const b=document.createElement('button');b.type='button';b.className='btn';b.dataset.np='actualizar';b.textContent='Reintentar';status.append(t,b);}
       });
@@ -300,6 +302,10 @@
       mioCaja.addEventListener('change',()=>{try{localStorage.setItem('nuvoor_personal_mio',mioCaja.checked?'1':'0');}catch(e){}});
       mio.append(mioCaja,document.createTextNode(' Es mi aparato: recordarme 30 días (quítalo si es compartido)'));
       pin.after(mio);
+      const olvide=document.createElement('button');olvide.type='button';olvide.className='pfLink npOlvide';olvide.textContent='Olvidé mi PIN';
+      olvide.hidden=!(window.NuvoorPinDueno&&window.NuvoorPinDueno.recuperar&&(api.puedeChecar||api.admin)());
+      olvide.addEventListener('click',()=>window.NuvoorPinDueno.recuperar());
+      mio.after(olvide);
       const note=message=>{error.hidden=!message;error.textContent=message;};
       function abrir(){
         if(!active()||!(api.puedeChecar||api.admin)())return false;
@@ -385,6 +391,7 @@
     /* PIN obligatorio del dueño: ver pin-dueno.js. tienePin llega con el SQL 57; antes de él sólo se sabe si nadie tiene PIN. */
     const duenoSinPin=()=>{if(!lastState||!admin())return false;const yo=duenoPerfil();return capacidad?.sinPin===true||(!!yo&&yo.tienePin===false);};
     async function asignaPinDueno(pin){
+      if(!lastState)await mostrar({forzar:true});
       const yo=duenoPerfil();if(!yo)throw Error('No encontré tu perfil de administración.');
       await rpc('guardar_pin',{persona:yo.id,pin,recordar:true});
       await mostrar({forzar:true});

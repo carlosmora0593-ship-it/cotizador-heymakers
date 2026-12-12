@@ -26,5 +26,27 @@ await page.waitForFunction(()=>!document.querySelector('.pdFondo'));
 assert.equal(await page.evaluate(()=>window.__guardado),'4821');
 assert.equal(await page.evaluate(()=>NuvoorPinDueno.debil('2580')),true);
 assert.equal(await page.evaluate(()=>NuvoorPinDueno.debil('4821')),false);
+/* Olvidé mi PIN: código al correo, verificación y PIN nuevo. */
+await page.evaluate(()=>{
+  window.__log=[];
+  const sb={auth:{getUser:async()=>({data:{user:{email:'duena@ejemplo.com'}}}),
+    signInWithOtp:async a=>{window.__log.push(['otp',a.email,a.options.shouldCreateUser]);return{error:null};},
+    verifyOtp:async a=>{window.__log.push(['verifica',a.token,a.type]);return a.token==='123456'?{error:null}:{error:{message:'Token has expired or is invalid'}};}}};
+  NuvoorPinDueno.montar({necesita:()=>false,client:()=>sb,guardar:async p=>{window.__log.push(['guarda',p]);}});
+  NuvoorPinDueno.recuperar();
+});
+await page.locator('.pdRec #rEnv').waitFor();await page.waitForFunction(()=>/•••/.test(document.querySelector('.pdRec').innerText));
+assert.match(await page.locator('.pdRec').innerText(),/d•••@ejemplo\.com/,'correo enmascarado');
+await page.click('#rEnv');await page.locator('#rCod').waitFor();
+assert.equal(await page.locator('#rOk').isDisabled(),true);
+await page.fill('#rCod','000000');await page.click('#rOk');
+await page.waitForFunction(()=>/no es válido/.test(document.querySelector('#rErr')?.textContent||''));
+await page.fill('#rCod','123456');await page.click('#rOk');await page.locator('#rP1').waitFor();
+await page.fill('#rP1','1234');await page.fill('#rP2','1234');await page.click('#rGo');
+assert.match(await page.locator('#rErr').innerText(),/fácil de adivinar/);
+await page.fill('#rP1','7305');await page.fill('#rP2','7305');await page.click('#rGo');
+await page.waitForFunction(()=>!document.querySelector('.pdRec'));
+const log=await page.evaluate(()=>window.__log);
+assert.deepEqual(log,[['otp','duena@ejemplo.com',false],['verifica','000000','email'],['verifica','123456','email'],['guarda','7305']]);
 assert.deepEqual(errs,[]);
 await browser.close();console.log('PIN del dueño: pantalla obligatoria, validaciones y cierre: OK');
