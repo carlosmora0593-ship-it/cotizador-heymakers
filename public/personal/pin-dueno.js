@@ -23,6 +23,10 @@
 .pdBtn{width:100%;border:0;border-radius:12px;padding:14px;font:700 16px system-ui;background:var(--accent,#4458a4);color:#fff;cursor:pointer;min-height:48px}
 .pdBtn[disabled]{opacity:.45;cursor:not-allowed}
 .pdErr{color:var(--mal,#c62828);font-size:14px;min-height:20px;margin:8px 0 0}
+.pdSec{background:transparent;color:var(--accent,#4458a4);border:1.5px solid var(--line,#d9e1ef);margin-top:10px}
+.pdBanner{position:fixed;z-index:2147482000;left:12px;right:12px;bottom:calc(90px + env(safe-area-inset-bottom,0px));max-width:480px;margin:0 auto;display:flex;gap:10px;align-items:center;justify-content:space-between;background:#fff7e6;color:#7a4b00;border:1px solid #f0c36a;border-radius:14px;padding:10px 12px;box-shadow:0 6px 20px rgba(10,14,26,.18);font:600 13px/1.35 system-ui,sans-serif}
+.pdBanner.pdUrg{background:#fde8e8;color:#8f1d1d;border-color:#f1a3a3}
+.pdBBtn{border:0;border-radius:10px;padding:9px 12px;background:#4458a4;color:#fff;font:700 13px system-ui;cursor:pointer;flex:none;min-height:38px}
 .pdNota{font-size:13px;color:var(--ink-3,#64738c);margin-top:12px}
 :root[data-theme=dark] .pdFondo,body.dark .pdFondo{--bg:#0b1220;--ink:#e8eefc;--ink-2:#b4c0d8;--ink-3:#8b99b3;--line:#2a3a5c;--surface:#111a2e;--accent-soft:#1c2748;--accent:#7c8fe0}
 `;
@@ -35,28 +39,38 @@
     return sube||baja||['1212','2580','1122','2020','2021','2022','2023','2024','2025','2026'].includes(p);
   }
   let OP=null;
+  /* Plazo para cuentas que ya existían sin PIN: hasta esta fecha sólo se avisa; después se bloquea. */
+  const LIMITE='2026-12-19';
   function montar(op){
     OP=op;
-    let fondo=null,cargando=false;
+    let fondo=null,cargando=false,banner=null,suaveAbierto=false;
+    const LIM=op.limite||LIMITE;
+    const hoyMX=()=>op.hoy?op.hoy():new Date().toLocaleDateString('en-CA',{timeZone:'America/Mexico_City'});
+    const diasQue=()=>Math.round((Date.parse(LIM+'T12:00:00Z')-Date.parse(hoyMX()+'T12:00:00Z'))/86400000);
+    const enGracia=()=>diasQue()>0;
+    const fechaLarga=()=>new Date(LIM+'T12:00:00').toLocaleDateString('es-MX',{day:'numeric',month:'long'});
+    const recordado=()=>{try{return localStorage.getItem('nuvoor_pin_recordatorio')===hoyMX();}catch(e){return false;}};
     if(!document.getElementById('pdEstilo')){const s=document.createElement('style');s.id='pdEstilo';s.textContent=CSS;document.head.append(s);}
-    function abre(){
+    function abre(suave){
       if(fondo)return;
+      suaveAbierto=!!suave;
       fondo=document.createElement('div');fondo.className='pdFondo';fondo.setAttribute('role','dialog');fondo.setAttribute('aria-modal','true');fondo.setAttribute('aria-labelledby','pdTit');
       fondo.innerHTML='<div class="pdFranja"></div><div class="pdCaja"><div class="pdMarca"><img src="'+BASE+'n-64.png" alt=""><span>Nuvoor</span></div>'+
         '<div class="pdIco">'+LOCK+'</div><h1 id="pdTit">Crea tu PIN de dueño</h1>'+
         '<p>El PIN es la forma en que Nuvoor sabe <b>quién</b> está usando el sistema. Protege tus ventas, clientes y sueldos, y es el mismo en todos tus aparatos.</p>'+
-        '<div class="pdAviso"><b>Es obligatorio.</b> Sin PIN no se puede seguir usando Nuvoor, tampoco en el plan básico.</div>'+
+        (suave?'<div class="pdAviso"><b>Te falta crear tu PIN.</b> Tienes hasta el '+fechaLarga()+' ('+diasQue()+(diasQue()===1?' día':' días')+'). Después, Nuvoor no se podrá usar hasta que lo crees. Aplica en todos los planes.</div>':'<div class="pdAviso"><b>Es obligatorio.</b> Sin PIN no se puede seguir usando Nuvoor, tampoco en el plan básico.</div>')+
         '<form novalidate><label class="pdCampo" for="pdPin">Tu PIN (de 4 a 12 números)</label><input id="pdPin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12">'+
         '<label class="pdCampo" for="pdPin2">Repite tu PIN</label><input id="pdPin2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12">'+
         '<label class="pdChk"><input type="checkbox" id="pdOk"><span>Entiendo que sin mi PIN no puedo usar Nuvoor y que no debo compartirlo.</span></label>'+
-        '<button class="pdBtn" type="submit" id="pdGo" disabled>Guardar mi PIN</button><p class="pdErr" id="pdErr" role="alert"></p></form>'+
+        '<button class="pdBtn" type="submit" id="pdGo" disabled>Guardar mi PIN</button>'+(suave?'<button class="pdBtn pdSec" type="button" id="pdLuego">Recordármelo mañana</button>':'')+'<p class="pdErr" id="pdErr" role="alert"></p></form>'+
         '<p class="pdNota">Anótalo en un lugar seguro. En un aparato nuevo escribirás este mismo PIN una vez; no tendrás que crear otro.</p></div>';
       document.body.append(fondo);
       const $=s=>fondo.querySelector(s),pin=$('#pdPin'),pin2=$('#pdPin2'),ok=$('#pdOk'),go=$('#pdGo'),err=$('#pdErr');
       const solo=e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,12);listo();};
       const listo=()=>{go.disabled=cargando||!ok.checked||pin.value.length<4||pin2.value.length<4;};
       pin.addEventListener('input',solo);pin2.addEventListener('input',solo);ok.addEventListener('change',listo);
-      fondo.addEventListener('keydown',e=>{if(e.key==='Escape')e.preventDefault();});
+      fondo.addEventListener('keydown',e=>{if(e.key==='Escape'&&!suave)e.preventDefault();});
+      if(suave){const l=$('#pdLuego');l.onclick=()=>{try{localStorage.setItem('nuvoor_pin_recordatorio',hoyMX());}catch(e){}cierra();};}
       $('form').addEventListener('submit',async e=>{
         e.preventDefault();err.textContent='';
         const a=pin.value,b=pin2.value;
@@ -70,11 +84,32 @@
       });
       setTimeout(()=>pin.focus(),50);
     }
-    function cierra(){if(fondo){fondo.remove();fondo=null;}}
+    function cierra(){if(fondo){fondo.remove();fondo=null;suaveAbierto=false;}}
+    function pintaBanner(){
+      if(banner)return;
+      banner=document.createElement('div');banner.className='pdBanner';banner.setAttribute('role','status');
+      banner.innerHTML='<span class="pdBTxt"></span><button type="button" class="pdBBtn">Crear mi PIN</button>';
+      banner.querySelector('button').onclick=()=>{if(!fondo)abre(true);};
+      document.body.append(banner);
+    }
+    function quitaBanner(){if(banner){banner.remove();banner=null;}}
+    function actualizaBanner(){
+      if(!banner)return;const d=diasQue();
+      banner.classList.toggle('pdUrg',d<=2);
+      banner.querySelector('.pdBTxt').textContent='Falta tu PIN de dueño. '+(d===1?'Último día: mañana':'Te quedan '+d+' días')+' ('+fechaLarga()+').';
+    }
     function revisa(){
       let hace=false;
       try{hace=!!op.necesita();}catch(e){hace=false;}
-      if(hace)abre();else if(fondo&&!cargando)cierra();
+      if(!hace){quitaBanner();if(fondo&&!cargando)cierra();return;}
+      if(enGracia()){
+        pintaBanner();actualizaBanner();
+        if(!fondo&&!recordado())abre(true);
+      }else{
+        quitaBanner();
+        if(fondo&&suaveAbierto&&!cargando)cierra();   /* se acabó el plazo: pasa a pantalla obligatoria */
+        abre(false);
+      }
     }
     setInterval(revisa,2500);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)revisa();});
@@ -160,5 +195,5 @@
     /* El correo enmascarado se muestra en cuanto se sabe. */
     if(sb&&sb.auth)Promise.resolve(sb.auth.getUser()).then(r=>{const e=r&&r.data&&r.data.user&&r.data.user.email;if(e&&!correo){correo=e;if(f.querySelector('#rEnv')&&!f.querySelector('#rErr').textContent)paso1();}}).catch(()=>{});
   }
-  window.NuvoorPinDueno={montar,debil,recuperar};
+  window.NuvoorPinDueno={montar,debil,recuperar,LIMITE};
 })();

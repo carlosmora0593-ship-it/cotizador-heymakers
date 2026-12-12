@@ -7,9 +7,9 @@ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'C:
 const page=await browser.newPage({viewport:{width:390,height:800}}),errs=[];
 page.on('pageerror',e=>errs.push(e.message));page.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
 await page.setContent('<!doctype html><body><main id="app">Tablero</main></body>');
-await page.evaluate(()=>{window.__falta=true;window.__guardado=null;});
+await page.evaluate(()=>{window.__falta=true;window.__guardado=null;window.__hoy='2026-12-20';});
 await page.addScriptTag({content:js});
-await page.evaluate(()=>{NuvoorPinDueno.montar({necesita:()=>window.__falta,guardar:async p=>{if(p==='5937')throw Error('Ese PIN ya lo usa otra persona. Elige otro.');window.__guardado=p;window.__falta=false;}});});
+await page.evaluate(()=>{NuvoorPinDueno.montar({hoy:()=>window.__hoy,necesita:()=>window.__falta,guardar:async p=>{if(p==='5937')throw Error('Ese PIN ya lo usa otra persona. Elige otro.');window.__guardado=p;window.__falta=false;}});});
 const f=page.locator('.pdFondo');await f.waitFor();
 assert.ok(await page.locator('#pdTit').innerText()==='Crea tu PIN de dueño');
 assert.equal(await page.locator('#pdGo').isDisabled(),true,'sin PIN ni casilla no guarda');
@@ -48,5 +48,27 @@ await page.fill('#rP1','7305');await page.fill('#rP2','7305');await page.click('
 await page.waitForFunction(()=>!document.querySelector('.pdRec'));
 const log=await page.evaluate(()=>window.__log);
 assert.deepEqual(log,[['otp','duena@ejemplo.com',false],['verifica','000000','email'],['verifica','123456','email'],['guarda','7305']]);
+
+/* Plazo para cuentas que ya existían sin PIN: antes del 19 de diciembre avisa y deja posponer; después bloquea. */
+const p2=await browser.newPage({viewport:{width:390,height:800}});p2.on('pageerror',e=>errs.push(e.message));
+await p2.setContent('<!doctype html><body><main>Tablero</main></body>');
+await p2.addScriptTag({content:js});
+await p2.evaluate(()=>{window.__hoy='2026-12-16';window.__falta=true;NuvoorPinDueno.montar({hoy:()=>window.__hoy,necesita:()=>window.__falta,guardar:async()=>{window.__falta=false;}});});
+await p2.locator('.pdFondo').waitFor();
+assert.match(await p2.locator('.pdFondo').innerText(),/Te falta crear tu PIN[\s\S]*19 de diciembre[\s\S]*3 días/);
+assert.equal(await p2.locator('.pdBanner').count(),1,'hay aviso flotante');
+assert.match(await p2.locator('.pdBanner').innerText(),/Te quedan 3 días/);
+await p2.click('#pdLuego');assert.equal(await p2.locator('.pdFondo').count(),0,'pospuesto por hoy');
+assert.equal(await p2.locator('.pdBanner').count(),1,'el aviso flotante se queda');
+await p2.evaluate(()=>NuvoorPinDueno.montar&&0);
+await p2.click('.pdBBtn');await p2.locator('.pdFondo').waitFor();   /* el aviso reabre la pantalla */
+await p2.click('#pdLuego');
+await p2.evaluate(()=>{window.__hoy='2026-12-18';});await p2.waitForTimeout(2800);
+assert.match(await p2.locator('.pdBanner').innerText(),/Último día/);assert.ok(await p2.locator('.pdBanner.pdUrg').count());
+await p2.evaluate(()=>{window.__hoy='2026-12-19';});
+await p2.waitForFunction(()=>document.querySelector('.pdFondo')&&!document.querySelector('#pdLuego'),null,{timeout:6000});
+assert.equal(await p2.locator('.pdBanner').count(),0,'sin aviso: ya es obligatorio');
+assert.match(await p2.locator('.pdFondo').innerText(),/Es obligatorio/);
+await p2.evaluate(()=>{window.__falta=false;});await p2.waitForFunction(()=>!document.querySelector('.pdFondo'),null,{timeout:6000});
 assert.deepEqual(errs,[]);
 await browser.close();console.log('PIN del dueño: pantalla obligatoria, validaciones y cierre: OK');
