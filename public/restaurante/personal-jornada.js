@@ -52,6 +52,7 @@
    let ui;
    const activities=NuvoorActividades.crear({producto:product,args:()=>ui.args(),hoy,equipo:()=>ui.get()?.equipo||[],gerente:()=>false,mensaje,client:()=>sb,rpc:(a,d)=>call('rest_actividades_rpc',a,{...d,solo_mio:true})});
    ui=NuvoorSemanaUI.crear({producto:product,extra:(_state,root)=>activities.mount(root),root:$('#jornadaPanel'),hoy,gerente:()=>false,persona:()=>ctx.persona,mensaje,rpc:(a,d)=>call('rest_personal_fase1',a,d)});
+   if(window.NuvoorDisputas)NuvoorDisputas.persona($('#jornadaPanel'),{rpc:(fn,a)=>sb.rpc(fn,{p_cuenta:ctx.cuenta,p_aparato:device,...a}),mensaje});
    status.textContent='Consulta tu horario, checadas y solicitudes.';
    await ui.load();
    const refrescar=()=>{if(!document.hidden&&!document.querySelector('dialog[open]')){ui.load();activities.load();}};

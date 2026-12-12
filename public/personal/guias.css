@@ -56,3 +56,4 @@
 .npMio{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--ink-2,#44516b);margin:8px 0}
 .npMio input{margin-top:3px}
 .npOlvide{display:inline-block;background:none;border:0;padding:4px 0;color:var(--accent-text,#4458a4);text-decoration:underline;cursor:pointer;font:inherit;font-size:13px}
+.npSinPin{display:inline-block;margin-left:6px;border-radius:999px;padding:1px 8px;font:700 11px system-ui;background:var(--warn-soft,#f8eedc);color:var(--warn,#966019)}

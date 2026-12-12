@@ -179,13 +179,15 @@
       const role=p=>safe(config.puestos[config.rolPuesto(p.rol)]||p.rol);
       const present=new Map(attendance.map(x=>[x.persona,x.tipo]));
       const pending=(state.solicitudes||[]).filter(x=>['Pendiente','Esperando al compañero'].includes(x.estado)).length;
-      const metrics=[['Personas activas',people.filter(p=>p.activo).length],['En turno',[...present.values()].filter(x=>x==='entrada').length],['Turnos publicados',state.semana.publicado.length],['Solicitudes',pending]];
+      const sinPin=people.some(p=>typeof p.tienePin==='boolean')?people.filter(p=>p.activo&&p.tienePin===false).length:null;
+      const metrics=[['Personas activas',people.filter(p=>p.activo).length],['En turno',[...present.values()].filter(x=>x==='entrada').length],['Turnos publicados',state.semana.publicado.length],['Solicitudes',pending]].concat(sinPin===null?[]:[['Sin PIN',sinPin]]);
       root.querySelector('#np-resumen > [data-np-content]').innerHTML='<div class="personalHubStats">'+metrics.map(([label,n])=>'<div class="personalHubMetric"><small>'+label+'</small><strong>'+n+'</strong></div>').join('')+'</div><section class="npBlock"><h2>Turnos y cobertura</h2><p class="npHint">Versión publicada '+state.semana.version+' · Semana del '+safe(period.split('-').slice(1).reverse().join('/'))+'</p><div class="npPosts">'+Object.entries(config.puestos).map(([id,label])=>'<div><strong>'+safe(label)+'</strong><small>Mínimo de referencia por día: '+safe(config.minimos[id]??1)+'</small></div>').join('')+'</div></section>';
+      try{if(admin()&&window.NuvoorDisputas)NuvoorDisputas.dueno(root.querySelector('#np-resumen > [data-np-content]'),{client:api.client(),cuenta:token.cuenta,activo:true,mensaje:notify,despues:()=>mostrar({forzar:true})});}catch(e){console.warn('Disputas:',e&&e.message);}
       const equipo=root.querySelector('#np-equipo > [data-np-content]');
       if(admin()){
         const currentInvite=invitation;
         equipo.innerHTML='<div class="npBar"><div><h2>Equipo y acceso</h2><p class="npHint">Perfiles, PIN y acceso desde el celular.</p></div><div class="pfBotones">'+(api.producto==='tiendita'?btn('persona','Agregar persona'):(api.botonesEquipo?.()||'')+btn('legado',api.textoLegado||'Administrar PIN y permisos'))+'</div></div>'+
-          records(['Persona','Puesto','Horas por semana','Acciones'],people.map(p=>[safe(p.nombre)+(p.activo?'':' · Inactivo'),role(p),safe(p.horasSemana)+' h',btn('expediente','Expediente',p.id)+(api.accionesPersona?.(p)||'')+(api.producto==='tiendita'&&p.activo?btn('pin','Cambiar PIN',p.id):'')]))+
+          records(['Persona','Puesto','Horas por semana','Acciones'],people.map(p=>[safe(p.nombre)+(p.activo?'':' · Inactivo')+(p.activo&&p.tienePin===false?' <span class="npSinPin">Sin PIN</span>':''),role(p),safe(p.horasSemana)+' h',btn('expediente','Expediente',p.id)+(api.accionesPersona?.(p)||'')+(api.producto==='tiendita'&&p.activo?btn('pin','Cambiar PIN',p.id):'')]))+
           '<section class="npBlock"><h2>Acceso por correo</h2><div data-np-invitations></div></section>';
         invitation=equipo.querySelector('[data-np-invitations]');
         if(currentInvite?.hasChildNodes()){invitation.replaceWith(currentInvite);invitation=currentInvite;}

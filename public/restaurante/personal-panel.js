@@ -60,6 +60,7 @@
       return {total,minutos,abiertas,sinSueldo,registros,filas,pendiente:abiertas>0||sinSueldo>0};
     }
     function resumen(){
+      try{const d=api.disputas&&api.disputas();if(d&&d.client&&d.cuenta&&api.hayNube&&api.hayNube()&&window.NuvoorDisputas)NuvoorDisputas.dueno($('#personalPanel_resumen'),{client:d.client,cuenta:d.cuenta,activo:manager(),mensaje:api.mensaje,despues:()=>pintar('resumen')});}catch(e){console.warn('Disputas:',e&&e.message);}
       if(!manager())return;
       const r=dates();if(!r.ok){$('#personalResumenStats').innerHTML='<p class="personalInlineEmpty">Revisa el rango de fechas.</p>';$('#personalCostoComparado').replaceChildren();return;}
       const ventas=api.ventas(r.desde,r.hasta),l=labor(r.desde,r.hasta),sinAsistencias=ventas.venta>0&&!l.registros,pendiente=l.pendiente||sinAsistencias;
