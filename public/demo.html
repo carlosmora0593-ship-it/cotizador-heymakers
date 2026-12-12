@@ -62,12 +62,24 @@ button.b{border:0;border-radius:12px;padding:13px 18px;font:700 15px system-ui,s
   };
   let giro=(new URLSearchParams(location.search).get('giro'))||'restaurant';if(!GIROS[giro])giro='restaurant';
   const h=(t)=>{const e=document.createElement('template');e.innerHTML=t.trim();return e.content.firstChild;};
+  const PREGUNTA={taller:'Imprenta, serigrafía, sublimación o artículos personalizados',restaurant:'Restaurante, taquería, cafetería o fonda',tiendita:'Tienda, abarrotes, papelería o miscelánea'};
+  /* Paso 0: la misma pregunta con la que arranca el recorrido en nuvoor.mx. */
+  function paso0(){
+    const main=$('#main');main.replaceChildren(h(`<div>
+      <h1>¿A qué te dedicas?</h1>
+      <p class="sub">Cuéntanos de tu negocio y te armamos el sistema indicado. Elige el giro que quieres mostrar.</p>
+      <div class="giros" id="giros">${Object.entries(GIROS).map(([k,v])=>`<button type="button" class="giro" data-g="${k}"><span class="ic">${v[0]}</span><b>${v[1]}</b><small>${PREGUNTA[k]}</small></button>`).join('')}</div>
+      ${D.cfg()&&D.cfg().sesion?'<div class="fila"><button class="b sec" type="button" id="sigue">Continuar la demo actual</button></div>':''}
+    </div>`));
+    main.querySelectorAll('.giro').forEach(b=>b.onclick=()=>{giro=b.dataset.g;inicio();});
+    const s=$('#sigue');if(s)s.onclick=()=>{location.href=D.urlGiro(D.cfg().giro);};
+  }
   function inicio(){
     const c=D.cfg();
     const main=$('#main');main.replaceChildren(h(`<div>
       <h1>Crea tu cuenta de demostración</h1>
       <p class="sub">Elige el giro que quieres mostrar. Todo ocurre en la memoria de este navegador: no se toca Supabase ni Facturapi.</p>
-      <div class="giros" id="giros">${Object.entries(GIROS).map(([k,v])=>`<button type="button" class="giro${k===giro?' on':''}" data-g="${k}"><span class="ic">${v[0]}</span><b>${v[1]}</b><small>${v[2]}</small></button>`).join('')}</div>
+      <p class="nota" style="margin:0 0 14px">Giro elegido: <b>${GIROS[giro][0]} ${GIROS[giro][1]}</b> · <a href="#" id="cambia">cambiar</a></p>
       <div class="campos">
         <div><label for="n">Tu nombre</label><input id="n" autocomplete="off"></div>
         <div><label for="c">Correo</label><input id="c" type="email" autocomplete="off"></div>
@@ -77,11 +89,10 @@ button.b{border:0;border-radius:12px;padding:13px 18px;font:700 15px system-ui,s
       <div class="fila">
         <button class="b aut" type="button" id="aut">✨ Autocompletar negocio de prueba</button>
         <button class="b pri" type="button" id="crea">Crear cuenta demo</button>
-        ${c&&c.sesion?'<button class="b sec" type="button" id="sigue">Continuar la demo actual</button>':''}
       </div>
       <p class="nota">Tip de presentación: tras crear la cuenta usa la barra superior para cambiar de giro, de rol (“Ver como:”) y seguir el checklist de Primer Día.</p>
     </div>`));
-    main.querySelectorAll('.giro').forEach(b=>b.onclick=()=>{giro=b.dataset.g;inicio();});
+    $('#cambia').onclick=e=>{e.preventDefault();paso0();};
     $('#aut').onclick=()=>{const m=MUESTRA[giro];$('#n').value=m.nombre;$('#c').value=m.correo;$('#b').value=m.negocio;$('#p').value='demo-nuvoor-2026';};
     $('#crea').onclick=()=>{
       if(!$('#n').value.trim()||!$('#b').value.trim())$('#aut').click();
@@ -89,7 +100,6 @@ button.b{border:0;border-radius:12px;padding:13px 18px;font:700 15px system-ui,s
       if(giro==='taller')location.href=D.urlGiro('taller');   /* Imprenta ya trae su asistente de bienvenida real */
       else asistente(0);
     };
-    const s=$('#sigue');if(s)s.onclick=()=>{location.href=D.urlGiro(c.giro);};
   }
   function asistente(i){
     const c=D.cfg(),g=c.giro,n=c.negocios[g].nombre,emp=D.empleados(g);
@@ -109,7 +119,7 @@ button.b{border:0;border-radius:12px;padding:13px 18px;font:700 15px system-ui,s
   }
   /* «Reiniciar Demo» pasa por aquí para limpiar sin que la app anterior vuelva a guardar su estado al cerrarse. */
   if(new URLSearchParams(location.search).get('reiniciar')==='1'&&D.cfg()){const g=D.cfg().giro;D.reiniciar();location.replace(D.urlGiro(g));return;}
-  inicio();
+  paso0();
 })();
 </script>
 </body>

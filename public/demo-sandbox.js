@@ -17,6 +17,7 @@ try{sessionStorage.setItem('nuvoor_demo','1');}catch(e){}
 /* ---------- Dónde estamos ---------- */
 const cs=document.currentScript;
 const BASE=cs&&cs.src?cs.src.replace(/[^\/]*$/,''):location.origin+'/';
+const V='20261212-2215';
 const enDemoHtml=/\/demo\.html$/.test(location.pathname);
 
 /* ---------- Almacenamiento aislado (prefijo) ---------- */
@@ -321,7 +322,7 @@ window.NuvoorDemo={
 /* ---------- Carga de las otras piezas (en orden, antes de que corra la página) ---------- */
 try{
   /* pdf-lib se carga aquí (sin huella SRI) para que la constancia y la factura PDF salgan aun sin internet. */
-  document.write('<script src="'+BASE+'vendor/pdf-lib-1.17.1.min.js"><\/script><script src="'+BASE+'demo-cfdi.js"><\/script>');
-  if(!enDemoHtml)document.write('<link rel="stylesheet" href="'+BASE+'demo-barra.css"><script src="'+BASE+'demo-barra.js" defer><\/script>');
+  document.write('<script src="'+BASE+'vendor/pdf-lib-1.17.1.min.js"><\/script><script src="'+BASE+'demo-cfdi.js?v='+V+'"><\/script>');
+  if(!enDemoHtml)document.write('<link rel="stylesheet" href="'+BASE+'demo-barra.css?v='+V+'"><script src="'+BASE+'demo-barra.js?v='+V+'" defer><\/script>');
 }catch(e){}
 })();
