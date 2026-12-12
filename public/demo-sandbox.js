@@ -17,7 +17,7 @@ try{sessionStorage.setItem('nuvoor_demo','1');}catch(e){}
 /* ---------- Dónde estamos ---------- */
 const cs=document.currentScript;
 const BASE=cs&&cs.src?cs.src.replace(/[^\/]*$/,''):location.origin+'/';
-const V='20261212-2245';
+const V='20261212-2310';
 const enDemoHtml=/\/demo\.html$/.test(location.pathname);
 
 /* ---------- Almacenamiento aislado (prefijo) ---------- */
@@ -41,8 +41,6 @@ const prox=new Proxy(api,{
 });
 try{Object.defineProperty(window,'localStorage',{get:()=>prox,configurable:true});}catch(e){}
 
-/* En pantallas anchas la demo muestra el menú lateral fijo (Imprenta y Store); en celular queda el cajón ☰. */
-try{if(window.innerWidth>=1000&&base.getItem(NS+'nuvoor_menu')===null)base.setItem(NS+'nuvoor_menu','fijo');}catch(e){}
 const S={
   get(k,d){try{const v=base.getItem(NS+'__d_'+k);return v?JSON.parse(v):d;}catch(e){return d;}},
   set(k,v){try{base.setItem(NS+'__d_'+k,JSON.stringify(v));}catch(e){}}

@@ -53,3 +53,10 @@ html.nvdOn .lpBar,html.nvdOn .lpVelo{top:40px!important}
 html.nvdOn body.lp aside#barra,html.nvdOn body aside#barra.lpCajon{top:40px!important}
 html.nvdOn aside#barra{top:40px!important}
 html.nvdOn #n7Barra{top:40px!important}
+/* Pantallas anchas: el menú actual (cajón de Nuvoor) queda abierto y fijo a la izquierda, sin esconderse tras el ☰. */
+@media(min-width:1100px){
+  html.nvdOn body.mc .mcCajonBarra,html.nvdOn body.lp #barra{transform:none!important;visibility:visible!important;box-shadow:none!important;width:280px!important;border-right:1px solid rgba(128,140,170,.28)!important}
+  html.nvdOn body.mc,html.nvdOn body.lp{padding-left:280px!important}
+  html.nvdOn body.mc .mcBar,html.nvdOn .lpBar{left:280px!important}
+  html.nvdOn #mcMenuBtn,html.nvdOn #lpMenuBtn,html.nvdOn .mcVelo,html.nvdOn .lpVelo{display:none!important}
+}
