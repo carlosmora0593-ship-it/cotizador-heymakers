@@ -1,4 +1,4 @@
-const CACHE_NAME = "nuvoor-store-v31-checkin-barra";
+const CACHE_NAME = "nuvoor-store-v32-demo";
 const APP_SCOPE = new URL(self.registration.scope);
 const APP_ASSETS = [
   new URL("../personal/panel.css?v=20261125-1552", APP_SCOPE).href,

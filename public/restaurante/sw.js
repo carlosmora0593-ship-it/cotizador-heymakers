@@ -1,5 +1,5 @@
 // Sello Restaurant: 20261206-0600
-const CACHE_NAME = "nuvoor-restaurant-v86-checkin-barra";
+const CACHE_NAME = "nuvoor-restaurant-v87-demo";
 const MEDIOS_CACHE = "nuvoor-restaurant-medios-v1";
 const APP_SCOPE = new URL(self.registration.scope);
 const APP_ASSETS = [
