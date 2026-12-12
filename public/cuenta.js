@@ -1207,8 +1207,15 @@ async function pintaTimbres(){
   const t=r.data,caja=cajaTimbres();if(!caja)return;
   const paquetes=Array.isArray(t.paquetes)?t.paquetes:[],admin=puedeGestionarPlan()&&vigente();
   const pesos=c=>"$"+(Number(c||0)/100).toLocaleString("es-MX",{minimumFractionDigits:0,maximumFractionDigits:2});
+  /* Con Ajustes Bento, «Tus timbres y créditos» ya enseña el cupo del mes:
+     aquí sólo quedan el saldo comprado, el aviso de agotados y la compra. */
+  const bento=!!window.NuvoorAjustesBento;
+  if(bento){
+    const tit=caja.previousElementSibling;if(tit&&tit.classList.contains("suscTit"))tit.textContent="Comprar timbres";
+    if(!(Number(t.saldo)>0)&&Number(t.disponibles)>0&&!(paquetes.length&&admin)){caja.innerHTML="";return;}
+  }
   caja.innerHTML='<div class="suscFila">'+
-    (Number(t.incluye)>0
+    (bento?'':Number(t.incluye)>0
       ? 'Este mes llevas <b>'+Number(t.usados||0)+' de '+Number(t.incluye)+'</b> timbres de tu plan'+(Number(t.sucursales)>1?' (entre tus '+Number(t.sucursales)+' sucursales)':'')+'.'
       : 'Tu plan no incluye timbres este mes.')+
     (Number(t.saldo)>0?' Además tienes <b>'+Number(t.saldo)+'</b> timbres comprados que no caducan.':'')+

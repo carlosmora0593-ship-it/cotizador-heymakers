@@ -895,6 +895,45 @@ body.sin-acceso .wrap,body.sin-acceso header.top{display:none}
 .disApp .acc{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 .disApp .ver{font-size:11px;color:var(--ink-3);margin-top:6px}
 .cambiado{background:var(--cyan-soft);color:var(--cyan);font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px}
+/* Pre-Prensa & Photo IA · Próximamente (solo aviso: no guarda nada ni toca la orden) */
+#tab-dis>.card>header{flex-wrap:wrap;row-gap:8px}
+#tab-dis .ppProxBtn{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:8px;background:#f8fafc;color:#0f172a;
+  border:1px solid #cbd5e1;border-radius:999px;font-weight:700;box-shadow:0 1px 2px rgba(15,23,42,.06);
+  transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+#tab-dis .ppProxBtn:hover{transform:translateY(-1px);border-color:#2563eb;box-shadow:0 6px 16px rgba(37,99,235,.18)}
+#tab-dis .ppProxBtn:active{transform:none}
+#tab-dis .ppProxBtn::after{content:"";position:absolute;inset:0;pointer-events:none;transform:translateX(-120%);
+  background:linear-gradient(110deg,transparent 30%,rgba(37,99,235,.22) 50%,transparent 70%)}
+#tab-dis .ppProxBtn:hover::after{animation:ppBrillo .9s ease}
+#tab-dis .ppProxBtn .ppEtq{background:#2563eb;color:#fff}
+.ppDot{width:8px;height:8px;border-radius:50%;background:#2563eb;flex:none;animation:ppPulso 2s ease-out infinite}
+.ppEtq{display:inline-block;font-size:10px;font-weight:700;line-height:1.3;padding:2px 8px;border-radius:99px;background:#eff4ff;color:#2563eb;white-space:nowrap}
+@keyframes ppPulso{0%{box-shadow:0 0 0 0 rgba(37,99,235,.45)}70%{box-shadow:0 0 0 7px rgba(37,99,235,0)}100%{box-shadow:0 0 0 0 rgba(37,99,235,0)}}
+@keyframes ppBrillo{to{transform:translateX(120%)}}
+#modalPrePress{-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);background:rgba(15,23,42,.38);animation:ppFondo .22s ease-out}
+#modalPrePress .card{width:min(620px,100%);max-height:calc(100vh - 32px);overflow:auto;background:#f8fafc;color:#0f172a;color-scheme:light;
+  border:1px solid #e2e8f0;animation:ppEntra .32s cubic-bezier(.2,.8,.3,1)}
+#modalPrePress .card>header{background:#fff;border-bottom:1px solid #e2e8f0}
+#modalPrePress h2,#modalPrePress h3{color:#0f172a}
+#modalPrePress .ppLead{margin:0;color:#475569;font-size:14px;line-height:1.55}
+.ppFunciones{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:14px 0 4px}
+.ppFun{display:grid;grid-template-columns:auto 1fr;column-gap:10px;row-gap:2px;align-items:start;background:#fff;border:1px solid #e2e8f0;
+  border-radius:12px;padding:12px;animation:ppSube .38s cubic-bezier(.2,.8,.3,1) both;animation-delay:calc(.12s + var(--i,0)*70ms)}
+.ppFun .ppNum{grid-row:span 2;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:#eff4ff;color:#2563eb;font-weight:700;font-size:13px}
+.ppFun b{font-size:14px;color:#0f172a}
+.ppFun span:last-child{font-size:13px;color:#475569;line-height:1.45}
+#modalPrePress .ppSub{font-size:13px;margin:16px 0 8px;text-transform:uppercase;letter-spacing:.05em;color:#64748b}
+.ppPlanes{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.ppPlan{display:flex;flex-direction:column;gap:2px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;
+  animation:ppSube .38s cubic-bezier(.2,.8,.3,1) both;animation-delay:.45s}
+.ppPlan+.ppPlan{animation-delay:.52s;border-color:#bfdbfe}
+.ppPlan b{font-size:14px;color:#0f172a}
+.ppPlan .ppPrecio{font-size:20px;font-weight:800;color:#2563eb}
+.ppPlan span:last-child{font-size:13px;color:#475569}
+#modalPrePress .ppNota{margin:10px 0 0;font-size:12px;color:#64748b}
+@keyframes ppFondo{from{opacity:0}to{opacity:1}}
+@keyframes ppEntra{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+@keyframes ppSube{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
 .mbadge{display:inline-block;background:var(--warn);color:#fff;border-radius:20px;font-size:10px;
   font-weight:800;padding:1px 7px;margin-left:6px;vertical-align:middle;font-variant-numeric:tabular-nums}
@@ -3844,11 +3883,13 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 @media(max-width:600px){.fclBasicos{grid-template-columns:1fr;gap:14px}.fclAncho{grid-column:auto}.fclBody .azRej{grid-template-columns:repeat(2,minmax(0,1fr))}.fclFiscal>summary{padding:13px 12px;gap:9px}.fclFiscal summary small{font-size:10px}.fclBadge{font-size:9px;padding:4px 6px}.fclFiscalCampos{padding:15px 12px}.fclPie{align-items:stretch;flex-direction:column;gap:12px}.fclPie .btn{justify-content:center;width:100%;min-height:42px}.fclResumenFilas{grid-template-columns:1fr}.fclResumenFilas .ancho{grid-column:auto}#fclLectura{padding:18px}}
 
 </style>
-<script src="facturacion-cfdi.js?v=20261212-1930"></script>
+<script src="facturacion-cfdi.js?v=20261212-0215"></script>
 <script src="caja-concilia.js"></script><link rel="stylesheet" href="caja-concilia.css">
 <link rel="stylesheet" href="personal/panel.css?v=20261125-1552">
+<script src="emisor-cfdi.js?v=20261212-0130"></script>
+<script src="ajustes-bento.js?v=20261212-0030"></script>
 <link rel="stylesheet" href="personal/imprenta-permisos.css?v=20261201-1230">
-<link rel="stylesheet" href="menu-cajon.css?v=20261127-1900">
+<link rel="stylesheet" href="menu-cajon.css?v=20261212-0100">
 <link rel="stylesheet" href="nuvoor-telefono.css?v=20261205-2200">
 <link rel="stylesheet" href="nuvoor-letra.css?v=20261207-1400">
 </head>
@@ -4741,6 +4782,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
   <div class="card" style="margin-top:20px">
     <header><h2>Mesa de diseño</h2>
       <span class="hint" id="disResumen" style="margin-left:auto"></span>
+      <button class="btn sm ppProxBtn" type="button" id="disPrePress" aria-haspopup="dialog"><span class="ppDot" aria-hidden="true"></span>Pre-Prensa &amp; Photo IA · <span class="ppEtq">Próximamente</span></button>
       <button class="btn sm" id="disRefrescar">Refrescar</button>
     </header>
     <div class="body">
@@ -5448,6 +5490,23 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
   </div>
 </div>
 
+<div class="modal" id="modalPrePress" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="ppTitulo">
+    <header><h2 id="ppTitulo">Pre-Prensa &amp; Photo IA</h2><span class="ppEtq">Próximamente</span>
+      <button class="btn sm ghost" type="button" id="ppCerrar" style="margin-left:auto">Cerrar</button></header>
+    <div class="body">
+      <p class="ppLead">Deja tus archivos listos para prensa sin salir de Nuvoor Imprenta. Se activa muy pronto y te avisaremos aquí mismo. Mientras tanto, la Mesa de diseño sigue igual.</p>
+      <div class="ppFunciones" id="ppFunciones"></div>
+      <h3 class="ppSub">Incluido en tu plan</h3>
+      <div class="ppPlanes">
+        <div class="ppPlan"><b>Plan Maker</b><span class="ppPrecio">$199/mes</span><span>5 créditos de IA de bienvenida</span></div>
+        <div class="ppPlan"><b>Plan Pro Multisucursal</b><span class="ppPrecio">$499/mes</span><span>25 créditos de IA de bienvenida</span></div>
+      </div>
+      <p class="ppNota">Además, recargas de créditos opcionales cuando las necesites.</p>
+      <div class="row-actions" style="margin-top:14px"><button class="btn primary" type="button" id="ppEntendido">Entendido</button></div>
+    </div>
+  </div>
+</div>
 <div class="modal" id="modalFactura" hidden>
   <div class="card" style="width:min(560px,100%);max-height:90vh;overflow:auto">
     <header><h2>Generar factura</h2></header>
@@ -11302,6 +11361,9 @@ function lzIconoSvg(d){
 function pintaLanzadorSec(tab){
   const cfg = SEC_LZ[tab]; if(!cfg) return;
   const w = document.getElementById("lz_" + tab); if(!w) return;
+  /* Ajustes se pinta como Bento (ajustes-bento.js). Si ese archivo no cargó, se queda el lanzador de siempre. */
+  if(tab === "set" && window.NuvoorAjustesBento){ try{ if(window.NuvoorAjustesBento.pinta(w, cfg)) return; }catch(e){} }
+  w.classList.remove("bntHost");
   w.innerHTML = cfg.tarjetas.filter(t=>{
     if(t.visible){ try{ return !!t.visible(); }catch(e){ return true; } }
     if(!t.soloAdmin) return true;
@@ -11547,12 +11609,11 @@ registraLanzador("set", [
   {id:"tema", nombre:"Apariencia", sub:"tema claro u oscuro", color:"#14B8A6",
    icono:'<circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M5 5l1.7 1.7M17.3 17.3 19 19M19 5l-1.7 1.7M6.7 17.3 5 19"/>',
    card:'[data-set="tema"]'},
-  {id:"fiscal", nombre:"Datos fiscales", sub:"RFC y domicilio del SAT", color:"#0680AB",
-   icono:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/>',
-   card:'[data-set="fiscal"]'},
-  {id:"timbrado", nombre:"Facturación electrónica", sub:"cómo se timbran tus facturas", color:"#8B5CF6",
+  /* 11 dic 2026 · «Datos fiscales» ya no es un azulejo aparte: sus campos (RFC, domicilio) viven en la misma
+     puerta que la facturación electrónica y el flujo de sellos. Las dos tarjetas siguen existiendo; abren juntas. */
+  {id:"timbrado", nombre:"Facturación Electrónica y SAT", sub:"datos fiscales, sellos y folios", color:"#2563EB",
    icono:'<path d="M4 4h16v13l-2.7-1.6L14.7 17 12 15.4 9.3 17 6.7 15.4 4 17Z"/><path d="M8 9h8M8 12h5"/>',
-   card:'[data-set="timbrado"]'}
+   card:'[data-set="fiscal"], [data-set="timbrado"]'}
 ], "Ajustes");
 
 /* Los azulejos de Compras. Los cuatro primeros abren la MISMA tabla de
@@ -20988,6 +21049,28 @@ $("#disFiltro").addEventListener("click", e=>{
 });
 $("#disBuscar").addEventListener("input", renderDiseno);
 $("#disRefrescar").addEventListener("click", async ()=>{ await recargaOrdenes(); renderDiseno(); toast("Al día"); });
+/* Pre-Prensa & Photo IA · Próximamente: solo un aviso. No guarda nada ni toca la orden.
+   Para cambiar el nombre o el texto de una tarjeta, edita esta lista. */
+const PREPRESS_FUNCIONES = [
+  {t:"Vectorización",          d:"Convierte el logo borroso que mandó el cliente en un vector limpio."},
+  {t:"Contorno CutContour",    d:"Línea de corte automática con el nombre CutContour, lista para tu plotter."},
+  {t:"Imposición de pliegos",  d:"Acomoda tarjetas, stickers y talonarios en el pliego con marcas de corte y registro."},
+  {t:"Mejora 4x con IA",       d:"Agranda y limpia fotos o logos chiquitos hasta 4 veces su tamaño."}
+];
+$("#ppFunciones").innerHTML = PREPRESS_FUNCIONES.map((f,i)=>
+  '<div class="ppFun" style="--i:'+i+'"><span class="ppNum">'+(i+1)+'</span><b>'+esc(f.t)+'</b><span>'+esc(f.d)+'</span></div>').join("");
+let ppVolverA = null;
+function abrePrePress(){ ppVolverA = document.activeElement; $("#modalPrePress").hidden = false; $("#ppEntendido").focus(); }
+function cierraPrePress(){
+  $("#modalPrePress").hidden = true;
+  if(ppVolverA && document.body.contains(ppVolverA)) ppVolverA.focus();
+  ppVolverA = null;
+}
+$("#disPrePress").addEventListener("click", abrePrePress);
+$("#ppCerrar").addEventListener("click", cierraPrePress);
+$("#ppEntendido").addEventListener("click", cierraPrePress);
+$("#modalPrePress").addEventListener("click", e=>{ if(e.target === $("#modalPrePress")) cierraPrePress(); });
+document.addEventListener("keydown", e=>{ if(e.key === "Escape" && !$("#modalPrePress").hidden){ e.preventDefault(); e.stopPropagation(); cierraPrePress(); } }, true);
 $("#tab-dis").addEventListener("click", async e=>{
   const an = e.target.closest("[data-addnota]");
   if(an){ const ta = document.querySelector('[data-nota="'+an.dataset.addnota+'"]'); await agregaNota(an.dataset.addnota, ta? ta.value : ""); renderDiseno(); return; }
@@ -28491,10 +28574,10 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 
 </script>
 
-<script>window.BUILD="20261212-1930";</script>
+<script>window.BUILD="20261212-0215";</script>
 <script>
 (function(){
-  var mio = "20261212-1930";
+  var mio = "20261212-0215";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
@@ -28530,10 +28613,10 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 <script src="personal/panel.js?v=20261205-2345"></script>
 <script src="personal/imprenta.js?v=20261201-1230"></script>
 <script src="personal/imprenta-permisos.js?v=20261201-1400"></script>
-<script src="cuenta.js?v=20261212-1930"></script>
+<script src="cuenta.js?v=20261212-0215"></script>
 <script src="menu-cajon.js?v=20261127-1900"></script>
 <script src="nuvoor-telefono.js?v=20261205-2200"></script>
-<script src="diagnostico.js?v=20261212-1930"></script>
+<script src="diagnostico.js?v=20261212-0215"></script>
 <script src="uso.js?v=20261110-1700" data-producto="imprenta" defer></script>
 </body>
 </html>

@@ -1,5 +1,6 @@
 import {prepararFiscalVenta,validarComprobante,centavos,receptorFiscal,UUID} from '../_shared/fiscal-ventas.ts';
 import {PacError as FiscalError,crearPac,estadoCancelacion,MOTIVOS,PACS,type PacAdapter} from '../_shared/pac.ts';
+import {AUTOSERVICIO,llaveAutoservicio} from '../_shared/emisor-cfdi.ts';
 const SB=(Deno.env.get('SUPABASE_URL')||'').replace(/\/+$/,''),SERVICE=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||'';
 const cab={apikey:SERVICE,Authorization:'Bearer '+SERVICE,'Content-Type':'application/json'};
 const CORS={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type,apikey,x-client-info','Access-Control-Allow-Methods':'POST,OPTIONS'};
@@ -9,7 +10,7 @@ async function rpc(name:string,data:any,token?:string){
  const r=await fetch(SB+'/rest/v1/rpc/'+name,{method:'POST',headers:token?{...cab,Authorization:'Bearer '+token}:cab,body:JSON.stringify(data),signal:AbortSignal.timeout(12000)});
  if(!r.ok){const d=await r.json().catch(()=>({}));throw new FiscalError(String(d.message||'No se pudo consultar el seguimiento fiscal').slice(0,240),r.status===401||r.status===403||d.code==='42501'?403:409);}return r.status===204?null:r.json();
 }
-function llave(nombre:string){if(!/^FACTURAPI_POS_PRUEBA(_[A-Z0-9_]{1,48})?$/.test(nombre))throw new FiscalError('Falta configurar el emisor de este negocio',409);const k=Deno.env.get(nombre)||'';if(!k.startsWith('sk_test_'))throw new FiscalError('La conexión fiscal de prueba de este negocio está pendiente. Revísala en Ajustes',409);return k;}
+function llave(nombre:string){if(!/^FACTURAPI_POS_PRUEBA(_[A-Z0-9_]{1,48})?$/.test(nombre)||nombre===AUTOSERVICIO)throw new FiscalError('Falta configurar el emisor de este negocio',409);const k=Deno.env.get(nombre)||'';if(!k.startsWith('sk_test_'))throw new FiscalError('La conexión fiscal de prueba de este negocio está pendiente. Revísala en Ajustes',409);return k;}
 const hex=async(b:ArrayBuffer)=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(x=>x.toString(16).padStart(2,'0')).join('');
 async function subir(bytes:ArrayBuffer,ref:string,format:string){
  const up=await fetch(SB+'/storage/v1/object/facturas-ventas/'+ref.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:{...cab,'Content-Type':format==='pdf'?'application/pdf':'application/xml','x-upsert':'false'},body:bytes,signal:AbortSignal.timeout(18000)});
@@ -36,7 +37,8 @@ const limpio=(f:any)=>{if(!f)return null;const {solicitud,secreto_nombre,turno,h
 const sinDatos=(r:string)=>String(r).replace(/sk_(?:test|live|user)_[A-Za-z0-9_-]+/g,'[oculta]').slice(0,240);
 const mensaje=(e:unknown,defecto:string)=>e instanceof FiscalError?e.message:sinDatos(String((e as Error).message||defecto));
 async function pacDe(nombreSecreto:string,organizacion:string){
- const pac=crearPac(PAC_ACTIVO,llave(nombreSecreto)),org=await pac.organizacion();
+ // Autoservicio (SQL 55): la llave de prueba de la organización se pide a Facturapi con FACTURAPI_USER_KEY.
+ const pac=crearPac(PAC_ACTIVO,nombreSecreto===AUTOSERVICIO?await llaveAutoservicio(organizacion):llave(nombreSecreto)),org=await pac.organizacion();
  if(org.id!==organizacion)throw Error('La conexión pertenece a otro emisor. Revisa Ajustes; no se operó con esta conexión');return pac;
 }
 async function procesa(f:any,turno:string){

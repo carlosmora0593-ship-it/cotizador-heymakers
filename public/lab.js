@@ -585,6 +585,12 @@ window.__labFacturar={
  async archivo(id,formato){const r=await SB.rpc("lab_facturas_archivo",{p_id:Number(id),p_formato:formato});if(r.error)throw r.error;const a=await SB.storage.from("facturas-suscripcion").createSignedUrl(r.data,120);if(a.error)throw a.error;return a.data.signedUrl;}
 };
 
+/* Expediente legal del negocio (SQL 56): la base revisa que sea del equipo de Nuvoor. */
+window.__labExpediente={
+ async lista(cuenta){const r=await SB.rpc("lab_expediente_lista",{p_cuenta:cuenta});if(r.error)throw r.error;return r.data;},
+ async archivo(id){const r=await SB.rpc("lab_expediente_archivo",{p_id:id});if(r.error)throw r.error;const a=await SB.storage.from("expedientes-legales").createSignedUrl(r.data,120);if(a.error)throw a.error;return a.data.signedUrl;}
+};
+
 /* Productos y servicios y Anunciantes (SQL 51): la base revisa permisos, cupo y exclusividad. */
 window.__labCatalogo={
  async conceptos(){const r=await SB.rpc("lab_conceptos_lista",{});if(r.error)throw r.error;return r.data;},

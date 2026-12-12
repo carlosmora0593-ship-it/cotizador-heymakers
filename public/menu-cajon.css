@@ -98,3 +98,10 @@ body.mc.mcRapido .mcCajonBarra,body.mc.mcRapido .mcVelo{transition:none!importan
 
 /* Con la puerta o el acceso en pantalla, el cajón nunca se asoma. */
 html body.mc.sin-acceso .mcCajonBarra,html body.mc.sin-sesion .mcCajonBarra{transform:translateX(-102%)!important;visibility:hidden!important}
+
+/* 12 dic 2026 · El cajón es el único que se desplaza. El menú de adentro (#tabs y su lista) también era un
+   contenedor con scroll (overflow + overscroll contain) aunque cupiera completo: se tragaba la rueda y el dedo
+   y el cajón no se movía, así que no se alcanzaban los últimos botones. */
+body.mc.mcImprenta #barra #tabs,
+body.mc.mcImprenta #barra .nvNavLista{overflow:visible!important;overscroll-behavior:auto!important;max-height:none!important}
+body.mc.mcImprenta #barra{overscroll-behavior:contain}
