@@ -97,6 +97,8 @@
     botonesEquipo:()=>window.__impPermisos?.botonNueva()||'',
     accionesPersona:p=>window.__impPermisos?.boton(p)||'',
     abrirPuerta:()=>pideAcceso({bloqueo:true}),
+    /* 12 dic 2026: en un aparato nuevo el servidor pide reconocer quién eres; se abre el teclado de PIN solo. */
+    pinRequerido:()=>{if(permisoBase()&&cajaPuerta.hidden)pideAcceso({bloqueo:bloqueado});},
     capturaChecada(perfil,clave,registrar){
       checando={persona:perfil.persona,registrar};
       abreCheca(perfil.persona);

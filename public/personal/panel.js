@@ -27,7 +27,7 @@
     const root=api.root;
     const config=NuvoorSemana.producto(api.producto);
     let token=null,controller=null,activacion=null,capacidad=null,schedule=null,activity=null,editor=null,lastLoad=0,lastState=null,timer=null,epoch=0,currentTab='resumen';
-    let status,invitation,buttons,panels,gerenteServidor=false;
+    let status,invitation,buttons,panels,gerenteServidor=false;let pinPedido=false;
     const namespace=()=>[api.usuario(),api.cuenta()].join('_');
     const scope=()=>!!(token&&api.cuenta()&&api.usuario()&&token.llave===namespace());
     const current=()=>scope()?capacidad:null;
@@ -129,8 +129,9 @@
         falla(e){if(lastState||!status)return;status.innerHTML='';const t=document.createElement('span');
           if(/Confirma tu PIN/i.test(e.message||'')){
             /* 12 dic 2026: con PIN en el equipo, cada aparato nuevo pide el PIN; sin uno propio el administrador quedaba atorado sin explicación. */
-            t.textContent='Este aparato necesita tu PIN de administrador para abrir Personal. Si todavía no tienes uno, créalo desde un aparato donde ya entraste (Personal → Equipo y acceso) y vuelve aquí. ';
+            t.textContent='Este aparato todavía no sabe quién eres. Escribe tu mismo PIN de siempre (no hay que crear otro); se pide una sola vez por aparato. ';
             status.append(t);
+            if(!pinPedido){pinPedido=true;try{api.pinRequerido?.();}catch(x){}}
             if(api.abrirPuerta){const o=document.createElement('button');o.type='button';o.className='btn primary';o.dataset.np='abrirPuerta';o.textContent='Poner mi PIN';status.append(o);}
             const r=document.createElement('button');r.type='button';r.className='btn';r.dataset.np='actualizar';r.textContent='Reintentar';status.append(r);return;
           }
@@ -162,7 +163,7 @@
     }
     function paint(state){
       if(!scope()||!controller||!state?.ok)return;
-      lastState=state;
+      lastState=state;pinPedido=false;
       status.textContent='';
       for(const b of buttons)b.hidden=b.dataset.npTab==='equipo'&&!admin();
       if(currentTab==='equipo'&&!admin())select('resumen');
