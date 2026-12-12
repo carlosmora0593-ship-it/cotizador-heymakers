@@ -44,7 +44,7 @@
   function montar(op){
     OP=op;
     let fondo=null,cargando=false,banner=null,suaveAbierto=false;
-    const LIM=op.limite||LIMITE;
+    let LIM=op.limite||LIMITE;
     const hoyMX=()=>op.hoy?op.hoy():new Date().toLocaleDateString('en-CA',{timeZone:'America/Mexico_City'});
     const diasQue=()=>Math.round((Date.parse(LIM+'T12:00:00Z')-Date.parse(hoyMX()+'T12:00:00Z'))/86400000);
     const enGracia=()=>diasQue()>0;
@@ -98,7 +98,9 @@
       banner.classList.toggle('pdUrg',d<=2);
       banner.querySelector('.pdBTxt').textContent='Falta tu PIN de dueño. '+(d===1?'Último día: mañana':'Te quedan '+d+' días')+' ('+fechaLarga()+').';
     }
+    let esperaPlazo=!!(op.client&&!op.limite);
     function revisa(){
+      if(esperaPlazo)return;
       let hace=false;
       try{hace=!!op.necesita();}catch(e){hace=false;}
       if(!hace){quitaBanner();if(fondo&&!cargando)cierra();return;}
@@ -111,9 +113,18 @@
         abre(false);
       }
     }
+    /* El plazo lo cambia el equipo de Nuvoor en Lab → Seguridad (SQL 59). Sin ese SQL se queda el de origen. */
+    async function traePlazo(){
+      try{
+        const sb=op.client&&op.client();if(!sb||!sb.rpc)return;
+        const r=await sb.rpc('nuvoor_pin_plazo'),v=r&&r.data;
+        if(typeof v==='string'&&/^\d{4}-\d{2}-\d{2}/.test(v))LIM=v.slice(0,10);
+      }catch(e){}
+    }
     setInterval(revisa,2500);
+    setInterval(()=>traePlazo().then(revisa),600000);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)revisa();});
-    revisa();
+    if(esperaPlazo)Promise.race([traePlazo(),new Promise(r=>setTimeout(r,3000))]).then(()=>{esperaPlazo=false;revisa();});else revisa();
     return {revisa};
   }
 

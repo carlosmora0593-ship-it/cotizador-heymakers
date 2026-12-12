@@ -3,7 +3,8 @@
    Lee staff_seguridad(): sólo el equipo de Nuvoor la puede llamar. */
 (function(){
 "use strict";
-const S = {datos:null, error:"", cargando:null, horas:168, pestana:"cambios", aviso:"", probando:false};
+const S = {datos:null, error:"", cargando:null, horas:168, pestana:"cambios", aviso:"", probando:false,
+  plazo:null, plazoError:"", plazoEdit:"", plazoMsg:"", plazoGuardando:false};
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const repinta = () => { if(typeof pinta === "function") pinta(); };
 const hayCliente = () => { try{ return typeof SB !== "undefined" && SB && typeof SB.rpc === "function"; }catch(_){ return false; } };
@@ -57,7 +58,55 @@ function fmt(v){
   return typeof v === "object" ? JSON.stringify(v) : String(v);
 }
 
+/* Plazo del PIN obligatorio del dueño (SQL 59): hasta esa fecha sólo se avisa; después se bloquea. */
+async function cargaPlazo(){
+  if(!hayCliente()) return;
+  try{
+    const {data, error} = await SB.rpc("staff_pin_plazo_leer");
+    if(error) throw error;
+    S.plazo = data; S.plazoError = ""; if(!S.plazoEdit) S.plazoEdit = data.fecha;
+  }catch(err){
+    S.plazo = null; S.plazoError = err && err.code === "PGRST202" ? "sql" : err && err.code === "42501" ? "permiso" : "conexion";
+  }
+  repinta();
+}
+async function guardaPlazo(fecha){
+  if(S.plazoGuardando || !hayCliente()) return;
+  S.plazoGuardando = true; S.plazoMsg = ""; repinta();
+  try{
+    const {data, error} = await SB.rpc("staff_pin_plazo_guardar", {p_fecha: fecha});
+    if(error) throw error;
+    S.plazoEdit = data.fecha;
+    S.plazoMsg = "Listo: desde el " + fechaLarga(data.fecha) + " los dueños sin PIN quedan bloqueados. Antes de esa fecha sólo ven el aviso.";
+    await cargaPlazo();
+  }catch(err){ S.plazoMsg = "No se pudo guardar. " + ((err && err.message) || ""); }
+  finally{ S.plazoGuardando = false; repinta(); }
+}
+function fechaLarga(f){ const d = new Date(String(f).slice(0,10) + "T12:00:00"); return isNaN(d) ? String(f) : d.toLocaleDateString("es-MX", {day:"numeric", month:"long", year:"numeric"}); }
+function hoyMX(){ return new Date().toLocaleDateString("en-CA", {timeZone:"America/Mexico_City"}); }
+function tarjetaPlazo(){
+  const cab = '<h3>PIN obligatorio del dueño</h3>';
+  if(S.plazoError){
+    const t = S.plazoError === "sql" ? "Para cambiar el plazo desde aquí, ejecuta el SQL 59 en Base de datos. Mientras tanto las apps usan el 19 de diciembre de 2026."
+      : S.plazoError === "permiso" ? "Sólo el equipo de Nuvoor puede cambiar este plazo." : "No se pudo consultar el plazo. Pulsa Actualizar.";
+    return '<div class="lsBloque lsPlazo">' + cab + '<p class="vacio">' + t + (S.plazoError === "sql" ? ' <button type="button" class="btn sm" data-nlgo="base">Abrir Base de datos</button>' : '') + '</p></div>';
+  }
+  if(!S.plazo) return '<div class="lsBloque lsPlazo">' + cab + '<p class="vacio">Revisando…</p></div>';
+  const f = String(S.plazo.fecha).slice(0,10), dias = Math.round((Date.parse(f + "T12:00:00Z") - Date.parse(hoyMX() + "T12:00:00Z")) / 86400000);
+  const estado = dias > 0 ? '<span class="chip aviso">Aviso: faltan ' + dias + (dias === 1 ? ' día' : ' días') + '</span>' : '<span class="chip mal">Ya es obligatorio</span>';
+  return '<div class="lsBloque lsPlazo">' + cab +
+    '<p>Los dueños que todavía no tienen PIN ven un aviso con los días que faltan. <b>Desde la fecha de abajo</b> no pueden usar Nuvoor hasta crearlo. Aplica a todos los planes y a Imprenta, Restaurant y Store.</p>' +
+    '<p>Plazo vigente: <b>' + esc(fechaLarga(f)) + '</b> ' + estado + (S.plazo.propia ? '' : ' <small class="lsTenue">(el de origen)</small>') + '</p>' +
+    '<div class="lsPlazoFila"><label for="lpFecha">Obligatorio desde</label><input type="date" id="lpFecha" data-lp-fecha value="' + esc(S.plazoEdit || f) + '" min="2026-12-01">' +
+    '<button type="button" class="btn sm primary" data-lp-guardar' + (S.plazoGuardando ? " disabled" : "") + '>' + (S.plazoGuardando ? "Guardando…" : "Guardar plazo") + '</button>' +
+    '<button type="button" class="btn sm" data-lp-origen' + (S.plazoGuardando ? " disabled" : "") + '>Volver al ' + esc(fechaLarga(S.plazo.origen || "2026-12-19")) + '</button>' +
+    '<button type="button" class="btn sm" data-lp-hoy' + (S.plazoGuardando ? " disabled" : "") + '>Obligatorio desde hoy</button></div>' +
+    (S.plazoMsg ? '<p class="lsMsg" role="status">' + esc(S.plazoMsg) + '</p>' : '') +
+    '<small class="lsTenue">Si pones una fecha de hoy o pasada, el bloqueo es inmediato. El cambio llega a las apps en unos minutos y queda anotado en Cambios delicados.</small></div>';
+}
+
 async function carga(){
+  cargaPlazo();
   if(S.cargando) return S.cargando;
   if(!hayCliente()){ S.error = "conexion"; repinta(); return; }
   S.error = "";
@@ -143,7 +192,7 @@ function vista(){
       : S.error ? "No se pudo consultar el monitor. Pulsa Actualizar para volver a intentar."
       : "Revisando…";
     const boton = S.error === "sql" ? ' <button type="button" class="btn sm" data-nlgo="base">Abrir Base de datos</button>' : '';
-    return '<section class="tarjeta lsSeg">' + cabeza + '<div class="vacio">' + texto + boton + '</div></section>';
+    return '<section class="tarjeta lsSeg">' + cabeza + '<div class="vacio">' + texto + boton + '</div>' + tarjetaPlazo() + '</section>';
   }
   const d = S.datos, r = d.resumen || {};
   const n = v => v == null ? "—" : Number(v).toLocaleString("es-MX");
@@ -173,7 +222,7 @@ function vista(){
   return '<section class="tarjeta lsSeg">' + cabeza +
     (S.aviso ? '<p class="lsMsg" role="status">' + esc(S.aviso) + '</p>' : '') +
     '<div class="lsTiles">' + tiles + '</div>' + yo +
-    '<div class="lsBloque"><h3>Alertas</h3>' + alertas(d) + '</div>' +
+    '<div class="lsBloque"><h3>Alertas</h3>' + alertas(d) + '</div>' + tarjetaPlazo() +
     '<div class="lsTabs" role="tablist">' + tabs + '</div>' + cuerpo + ayuda + '</section>';
 }
 function cuenta(){
@@ -183,7 +232,17 @@ function cuenta(){
   el.textContent = n == null ? "—" : n;
   el.classList.toggle("urge", !!n);
 }
+document.addEventListener("change", e => {
+  const c = e.target.closest("[data-lp-fecha]"); if(c) S.plazoEdit = c.value;
+});
 document.addEventListener("click", e => {
+  const g = e.target.closest("[data-lp-guardar],[data-lp-origen],[data-lp-hoy]");
+  if(g && g.closest(".lsSeg")){
+    const f = g.hasAttribute("data-lp-origen") ? ((S.plazo && S.plazo.origen) || "2026-12-19") : g.hasAttribute("data-lp-hoy") ? hoyMX() : (S.plazoEdit || (S.plazo && S.plazo.fecha));
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(String(f))){ S.plazoMsg = "Elige una fecha."; repinta(); return; }
+    if(g.hasAttribute("data-lp-hoy") && !confirm("¿Bloquear desde hoy a todos los dueños que todavía no tienen PIN?")) return;
+    guardaPlazo(String(f)); return;
+  }
   const b = e.target.closest("[data-ls-horas],[data-ls-refresca],[data-ls-prueba],[data-ls-tab]");
   if(!b || !b.closest(".lsSeg")) return;
   if(b.hasAttribute("data-ls-prueba")){ prueba(); return; }
