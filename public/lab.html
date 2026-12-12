@@ -2004,7 +2004,9 @@ const REVISA_RPC_MIG = {
   "50-prueba-de-15-dias.sql": "nuvoor_prueba_15_dias_disponible",
   "51-lab-productos-y-anunciantes.sql": "nuvoor_lab_catalogo_disponible",
   "52-cfdi-cancelacion-refacturacion.sql": "nuvoor_cfdi_cancelacion_disponible",
-  "53_lab_facturar_ficha.sql": "nuvoor_lab_facturar_disponible"
+  "53_lab_facturar_ficha.sql": "nuvoor_lab_facturar_disponible",
+  "55-emisor-cfdi-autoservicio.sql": "nuvoor_emisor_autoservicio_disponible",
+  "56-aviso-legal-csd.sql": "nuvoor_aviso_legal_disponible"
 };
 let estadoMig = {};          /* archivo -> true | false | undefined */
 
@@ -4628,10 +4630,10 @@ function vDiagnosticos() {
 
 </script>
 
-<script>window.BUILD="20261211-2232";</script>
+<script>window.BUILD="20261211-2300";</script>
 <script>
 (function(){
-  var mio = "20261211-2232";
+  var mio = "20261211-2300";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
