@@ -1,5 +1,5 @@
 // Sello Restaurant: 20261206-0600
-const CACHE_NAME = "nuvoor-restaurant-v75-guias-ajustes";
+const CACHE_NAME = "nuvoor-restaurant-v76-jornada";
 const MEDIOS_CACHE = "nuvoor-restaurant-medios-v1";
 const APP_SCOPE = new URL(self.registration.scope);
 const APP_ASSETS = [
@@ -7,11 +7,11 @@ const APP_ASSETS = [
   new URL("red-local.css?v=20261128-0930", APP_SCOPE).href,
   new URL("pantalla-cocina.js?v=20261130-2000", APP_SCOPE).href,
   new URL("pantalla-cocina.css?v=20261130-2000", APP_SCOPE).href,
-  new URL("../personal/semana.js?v=20261212-0200", APP_SCOPE).href,
-  new URL("../personal/guias.css?v=20261212-0200", APP_SCOPE).href,
-  new URL("../personal/guias.js?v=20261212-0200", APP_SCOPE).href,
-  new URL("../ajustes-bento.js?v=20261212-0200", APP_SCOPE).href,
-  new URL("../personal/semana-ui.js?v=20261212-0200", APP_SCOPE).href,
+  new URL("../personal/semana.js?v=20261212-0300", APP_SCOPE).href,
+  new URL("../personal/guias.css?v=20261212-0300", APP_SCOPE).href,
+  new URL("../personal/guias.js?v=20261212-0300", APP_SCOPE).href,
+  new URL("../ajustes-bento.js?v=20261212-0300", APP_SCOPE).href,
+  new URL("../personal/semana-ui.js?v=20261212-0300", APP_SCOPE).href,
   new URL("../personal/actividades.js?v=20261125-1552", APP_SCOPE).href,
   new URL("personal-jornada.js?v=20261125-1552", APP_SCOPE).href,
   new URL("../caja-concilia.css", APP_SCOPE).href,
@@ -26,7 +26,7 @@ const APP_ASSETS = [
   new URL("personal-api.js?v=1", APP_SCOPE).href,
   new URL("personal-api.js?v=20261125-1552", APP_SCOPE).href,
   new URL("personal-admin.js?v=1", APP_SCOPE).href,
-  new URL("personal-panel.js?v=20261212-0200", APP_SCOPE).href,
+  new URL("personal-panel.js?v=20261212-0300", APP_SCOPE).href,
   new URL("personal-panel.css?v=20261116-1726", APP_SCOPE).href,
   new URL("personal-semana.js", APP_SCOPE).href,
   new URL("personal-semana-ui.js", APP_SCOPE).href,

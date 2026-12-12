@@ -20,7 +20,7 @@
    }finally{busy=false;}
   }
   function error(e){api.mensaje(e.message||'No se pudo conectar.');}
-  async function load(){if(busy)return;try{const r=await api.rpc('leer',args());if(!r?.ok)throw Error(r?.error||'No se pudo cargar.');if(JSON.stringify(r)!==last){state=r;last=JSON.stringify(r);render();api.cambio?.(r);}}catch(e){if(!state){api.root.innerHTML='<p class="pfAviso" role="status">'+esc(e.missing?'Las nuevas funciones de Personal esperan SQL 39 en Lab → Base de datos. Los módulos actuales siguen disponibles.':e.message||'Personal no pudo conectar. Intenta actualizar.')+'</p>'+button('Volver a revisar','data-pf="refresh"');}}}
+  async function load(){if(busy)return;try{const r=await api.rpc('leer',args());if(!r?.ok)throw Error(r?.error||'No se pudo cargar.');if(JSON.stringify(r)!==last){state=r;last=JSON.stringify(r);render();api.cambio?.(r);}}catch(e){api.falla?.(e);if(!state){api.root.innerHTML='<p class="pfAviso" role="status">'+esc(e.missing?'Las nuevas funciones de Personal esperan SQL 39 en Lab → Base de datos. Los módulos actuales siguen disponibles.':e.message||'Personal no pudo conectar. Intenta actualizar.')+'</p>'+button('Volver a revisar','data-pf="refresh"');}}}
   function turns(){return state?.semana[manager()?'borrador':'publicado']||[];}
   function review(t=turns()){return C.review(t,state.equipo,config.minimos,api.producto);}
   function impact(r){

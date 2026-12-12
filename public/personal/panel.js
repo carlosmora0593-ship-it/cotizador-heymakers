@@ -40,8 +40,11 @@
     }
     async function call(client,name,args){
       let r;
-      try{r=await client.rpc(name,args);}
-      catch(error){error.sinConexion=error instanceof TypeError;throw error;}
+      try{
+        /* 12 dic 2026: en el celular «Cargando Personal…» se quedaba para siempre si la respuesta nunca llegaba. */
+        r=await Promise.race([client.rpc(name,args),new Promise((_,no)=>setTimeout(()=>{const e=Error('La conexión tardó demasiado.');e.sinConexion=true;no(e);},25000))]);
+      }
+      catch(error){error.sinConexion=error.sinConexion||error instanceof TypeError;throw error;}
       if(r.error){
         const e=Error(r.error.message||'No se pudo conectar con Personal.');
         e.missing=permMissing(r.error);
@@ -122,7 +125,8 @@
       activity=NuvoorActividades.crear(actions);
       schedule=NuvoorSemanaUI.crear({
         root:root.querySelector('#np-horarios'),producto:api.producto,hoy,gerente:admin,
-        mensaje:notify,rpc,cambio:paint,extra:(_s,el)=>activity.mount(el)
+        mensaje:notify,rpc,cambio:paint,extra:(_s,el)=>activity.mount(el),
+        falla(e){if(lastState||!status)return;status.innerHTML='';const t=document.createElement('span');t.textContent=(e.sinConexion?'Sin conexión con Personal. ':'No se pudo cargar Personal: '+(e.message||'error')+'. ');const b=document.createElement('button');b.type='button';b.className='btn';b.dataset.np='actualizar';b.textContent='Reintentar';status.append(t,b);}
       });
       root.addEventListener('click',click,{signal:signals.signal});
       root.addEventListener('keydown',key,{signal:signals.signal});

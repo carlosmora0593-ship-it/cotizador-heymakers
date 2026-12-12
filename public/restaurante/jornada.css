@@ -1,0 +1,31 @@
+/* Mi jornada con la cara de Nuvoor: franja de color, logo, iconos en cada sección. Sólo presentación. */
+.jFranja{height:5px;background:linear-gradient(90deg,#4c4780,#4458a4 40%,#49a6de 75%,#79cce0)}
+.pfContexto{max-width:1040px;margin:0 auto;padding:16px 16px 40px}
+.jCab{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 16px;box-shadow:0 1px 2px rgba(10,14,26,.04)}
+.jQuien{display:flex;align-items:center;gap:12px;min-width:0}
+.jLogo{display:flex;align-items:center;gap:8px;flex:none}
+.jLogo img.n{width:40px;height:40px;border-radius:11px}
+.jLogo img.p{height:15px;width:auto}
+:root[data-theme="dark"] .jLogo img.p{filter:invert(1) brightness(1.2)}
+.jTexto{min-width:0}
+.jTexto small{display:block;color:var(--ink-3);font-size:11px;letter-spacing:.08em;font-weight:700}
+.jTexto h1{margin:0;font-size:22px;line-height:1.15}
+.jTexto .hint{margin:2px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jAvatar{width:44px;height:44px;border-radius:50%;background:var(--accent-soft);color:var(--accent-text);display:grid;place-items:center;font-weight:800;font-size:16px;flex:none}
+.pfBotones{display:flex;gap:8px;flex-wrap:wrap}
+.pfBotones .btn{gap:7px;min-height:40px;padding:8px 12px;font-size:14px}
+.pfBotones .btn svg{width:18px;height:18px;flex:none}
+@media(max-width:640px){.pfBotones{width:100%}.pfBotones .btn{flex:1 1 calc(50% - 8px)}.jLogo img.p{display:none}}
+#jornadaEstado{display:flex;align-items:center;gap:8px;margin:12px 2px;padding:9px 12px;border-radius:12px;background:var(--cyan-soft);color:var(--cyan);font-size:13px;font-weight:600}
+#jornadaEstado:empty{display:none}
+#jornadaPanel h2,#jornadaPanel h3{display:flex;align-items:center;gap:10px}
+#jornadaPanel h2{font-size:20px}
+#jornadaPanel h3{font-size:16px}
+.jIco{width:32px;height:32px;border-radius:10px;background:var(--accent-soft);color:var(--accent-text);display:inline-grid;place-items:center;flex:none}
+.jIco svg{width:19px;height:19px}
+h3 .jIco{width:28px;height:28px;border-radius:9px}
+h3 .jIco svg{width:16px;height:16px}
+.jIco.verde{background:var(--good-soft);color:var(--good)}
+.jIco.ambar{background:var(--warn-soft);color:var(--warn)}
+.jIco.cielo{background:var(--cyan-soft);color:var(--cyan)}
+#jornadaPanel .pfDias>*{border-radius:14px}
