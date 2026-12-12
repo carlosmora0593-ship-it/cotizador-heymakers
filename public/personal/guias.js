@@ -58,7 +58,10 @@
  function html(t){
   const c=contenido(t);if(!c)return '';
   const P=puestos();let extra='';
-  if(c.pasos)extra='<ol class="pgPasos">'+PASOS.map(([n,tt,d,ir],i)=>{const h=hechoPaso(i);return '<li class="'+(h?'hecho':'')+'"><span class="pgBola">'+(h?ico(IC.ok):n)+'</span><div><b>'+tt+'</b><small>'+d+'</small></div><button type="button" class="pgIr" data-pg-ir="'+ir+'">'+(h?'Revisar':'Hacer')+'</button></li>'}).join('')+'</ol>';
+  if(c.pasos)extra='<ol class="pgPasos">'+PASOS.map(([n,tt,d,ir],i)=>{const h=hechoPaso(i);
+   /* Sin datos todavía (p. ej. el celular aún no recibe la respuesta) no se afirma que falte algo. */
+   if(h===null)return '<li><span class="pgBola">…</span><div><b>'+tt+'</b><small>Comprobando lo que ya tienes…</small></div><button type="button" class="pgIr" disabled>…</button></li>';
+   return '<li class="'+(h?'hecho':'')+'"><span class="pgBola">'+(h?ico(IC.ok):n)+'</span><div><b>'+tt+'</b><small>'+d+'</small></div><button type="button" class="pgIr" data-pg-ir="'+ir+'">'+(h?'Revisar':'Hacer')+'</button></li>'}).join('')+'</ol>';
   if(c.flujo)extra='<div class="pgFlujo" aria-label="Flujo del día"><span class="pgPaso"><i>1</i>Entrada</span><span class="pgFl">'+ico(IC.flecha)+'</span><span class="pgPaso pgFut" title="Todavía no se registra"><i>·</i>Comida y regreso<small>próximamente</small></span><span class="pgFl">'+ico(IC.flecha)+'</span><span class="pgPaso"><i>2</i>Salida</span></div>';
   if(c.colores)extra='<div class="pgLeyenda">'+Object.entries(P).map(([k,v])=>'<span class="pgChip" data-puesto="'+k+'">'+esc(v)+'</span>').join('')+'</div>';
   if(c.plan)extra='<div class="pgPlanes"><div><b>Maker</b><span>1 sucursal</span></div><div><b>Pro Multisucursal</b><span>hasta 4 sucursales, mismo RFC</span></div></div>';
