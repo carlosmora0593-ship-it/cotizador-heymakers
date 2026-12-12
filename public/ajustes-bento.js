@@ -37,8 +37,9 @@
 .bnt:focus-visible{border-color:var(--b-ac);box-shadow:0 0 0 3px rgba(37,99,235,.25)}
 .bnt.ancho{grid-column:span 2;grid-row:span 2;justify-content:space-between;background:linear-gradient(135deg,var(--b-card) 0%,var(--b-acs) 100%)}
 .bntCab{display:flex;align-items:center;gap:10px}
-.bntIco{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:var(--b-acs);color:var(--b-ac);flex:none}
-.bnt.ancho .bntIco{background:var(--b-ac);color:#fff}
+.bnt{--c:var(--b-ac)}
+.bntIco{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c);flex:none}
+.bnt.ancho .bntIco{background:var(--c);color:#fff}
 .bntT{font-weight:750;font-size:15px;letter-spacing:-.01em;line-height:1.2;min-width:0;flex:1}
 .bntT small{display:block;font-weight:500;font-size:12px;color:var(--b-mute);margin-top:2px}
 .bntIr{margin-left:auto;color:var(--b-mute);width:18px;height:18px;opacity:.7}
@@ -96,6 +97,7 @@
  const rolAdmin=()=>{try{return typeof rolActual!=='function'||rolActual()==='admin'}catch(e){return true}};
 
  /* ---------- cada azulejo ---------- */
+ const COL={timbrado:'#8B5CF6',precio:'#0680AB',folios:'#B26A00',empresa:'#64748B',claves:'#D6127F',tema:'#14B8A6',plan:'#D2541F'};
  const cab=(ico,t,sub)=>'<div class="bntCab"><span class="bntIco">'+svg(ICO[ico])+'</span><span class="bntT">'+esc(t)+(sub?'<small>'+esc(sub)+'</small>':'')+'</span><span class="bntIr">'+svg(ICO.flecha)+'</span></div>';
  const dato=(k,v)=>'<div class="bntDato"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>';
  const pill=(t,c)=>'<span class="bntPill'+(c?' '+c:'')+'">'+esc(t)+'</span>';
@@ -106,7 +108,7 @@
   let venc='—',vp='';
   if(f&&f.csd_vigencia_hasta){const n=dias(f.csd_vigencia_hasta);venc=fecha(f.csd_vigencia_hasta);if(n<0)vp=pill('Sello vencido','bad');else if(n<=30)vp=pill('Vence en '+n+' días','warn')}
   const T=VIVO.timbres,rest=T&&Number.isFinite(+T.restantes)?String(T.restantes)+(Number.isFinite(+T.incluye)?' de '+T.incluye:''):'—';
-  return '<div class="bnt ancho" role="button" tabindex="0" data-seclz="set|timbrado" data-bnt="timbrado">'+cab('sat','Facturación Electrónica y SAT','CFDI 4.0 · datos fiscales y sellos')+
+  return '<div class="bnt ancho" role="button" tabindex="0" data-seclz="set|timbrado" data-bnt="timbrado" style="--c:'+(COL['timbrado'])+'">'+cab('sat','Facturación Electrónica y SAT','CFDI 4.0 · datos fiscales y sellos')+
    '<div class="bntFilas">'+(on?pill('Facturación activa','ok'):pill('Sin conectar','warn'))+vp+'</div>'+
    '<div class="bntDatos">'+dato('RFC vinculado',rfc||'Sin capturar')+dato('Vence tu sello (CSD)',venc)+dato('Timbres restantes',rest)+'</div>'+
    '<p class="bntMini">'+(on?'Tus datos fiscales, sellos, folios y aviso de privacidad están en un solo lugar.':'Captura tus datos, sube tus sellos y acepta el aviso: en minutos facturas desde aquí.')+'</p></div>';
@@ -114,7 +116,7 @@
  function tPrecio(){
   const P=G('P')||{};const ivaOn=P.ivaOn!==false,red=Number(P.redondeo)||0;
   const util=(P.origen==='utilidad'||P.origen==null)?(Number(P.margen)||0)+'% de utilidad':'Utilidad por costo';
-  return '<div class="bnt" role="button" tabindex="0" data-seclz="set|precio" data-bnt="precio">'+cab('precio','Parámetros de precio','utilidad, IVA y redondeo')+
+  return '<div class="bnt" role="button" tabindex="0" data-seclz="set|precio" data-bnt="precio" style="--c:'+(COL['precio'])+'">'+cab('precio','Parámetros de precio','utilidad, IVA y redondeo')+
    '<div class="bntFilas">'+pill(util)+pill(ivaOn?'IVA '+(Number(P.iva)||0)+'%':'IVA apagado',ivaOn?'':'gris')+pill(red>0?'Redondeo a $'+red:'Sin redondeo','gris')+'</div></div>';
  }
  function tFolios(){
@@ -123,30 +125,30 @@
    const sig=t=>{const c=foliosCfg();const n=Math.max(Number((c.desde||{})[t])||1,ultimoFolio(t)+1);return armaFolio(t,n)};
    filas=[['Cotizaciones','cot'],['Órdenes','op'],['Ventas','mos']].map(([n,t])=>{let v='—';try{v=sig(t)}catch(e){}return '<div class="bntFolio"><span>'+n+'</span><code>'+esc(v)+'</code></div>'}).join('');
   }catch(e){filas='<p class="bntMini">Elige las letras de tus documentos.</p>'}
-  return '<div class="bnt" role="button" tabindex="0" data-seclz="set|folios" data-bnt="folios">'+cab('folios','Folios de documentos','el siguiente de cada uno')+'<div>'+filas+'</div>'+
+  return '<div class="bnt" role="button" tabindex="0" data-seclz="set|folios" data-bnt="folios" style="--c:'+(COL['folios'])+'">'+cab('folios','Folios de documentos','el siguiente de cada uno')+'<div>'+filas+'</div>'+
    '<p class="bntMini">Aparte del folio fiscal de tus facturas.</p></div>';
  }
  function tEmpresa(){
   const P=G('P')||{},E=P.empresa||{};let logo='';try{logo=typeof logoSrc==='function'?logoSrc():E.logo||''}catch(e){}
   const dir=[E.calle,E.numExt,E.colonia,E.municipio].filter(Boolean).join(' ');
   const nom=E.nombre||'Tu negocio',ini=esc((nom.trim()[0]||'N').toUpperCase());
-  return '<div class="bnt" role="button" tabindex="0" data-seclz="set|empresa" data-bnt="empresa">'+cab('empresa','Datos de tu empresa','lo que sale impreso')+
+  return '<div class="bnt" role="button" tabindex="0" data-seclz="set|empresa" data-bnt="empresa" style="--c:'+(COL['empresa'])+'">'+cab('empresa','Datos de tu empresa','lo que sale impreso')+
    '<div class="bntEnc">'+(logo?'<img src="'+esc(logo)+'" alt="Logo de '+esc(nom)+'">':'<i>'+ini+'</i>')+'<div><b>'+esc(nom)+'</b><small>'+esc([E.tel,E.mail].filter(Boolean).join(' · ')||'Sin teléfono ni correo')+'</small><small>'+esc(dir||'Sin dirección')+'</small></div></div>'+
    '<p class="bntMini">Así se ve el encabezado de tus cotizaciones.</p></div>';
  }
- function tClaves(sinClave){
+ function tClaves(sinClave,conAltas){
   let pins=0,min=0;try{pins=(G('equipo')||[]).filter(u=>u.activo!==false&&String(u.pin||'').trim()).length}catch(e){}
   try{min=typeof minutosBloqueo==='function'?minutosBloqueo():0}catch(e){}
   const per=[...document.querySelectorAll('[data-tab]')].some(b=>/^\s*Personal\b/i.test(b.textContent||''));
-  return '<div class="bnt" role="button" tabindex="0" data-seclz="set|claves" data-bnt="claves">'+cab('claves','Claves, PIN y bloqueo','el PIN para checar y entrar')+
+  return '<div class="bnt" role="button" tabindex="0" data-seclz="set|claves" data-bnt="claves" style="--c:'+(COL['claves'])+'">'+cab('claves','Claves, PIN y bloqueo','el PIN para checar y entrar')+
    (sinClave?'<span class="bntNum" title="Personas sin clave">'+esc(sinClave)+'</span>':'')+
    '<div class="bntFilas">'+pill(pins+(pins===1?' PIN activo':' PINs activos'),pins?'':'gris')+pill(min>0?'Bloqueo a los '+min+' min':'Sin bloqueo automático',min>0?'':'gris')+'</div>'+
-   (per?'<button type="button" class="bntLink" data-bnt="personal">Ir a Personal →</button>':'')+'</div>';
+   (per?'<button type="button" class="bntLink" data-bnt="personal">Altas y permisos en Personal →</button>':conAltas?'<button type="button" class="bntLink" data-seclz="set|altas">Quién entra a la cuenta →</button>':'')+'</div>';
  }
  function tTema(){
   const T=G('TEMA')||{},M=G('TEMAS')||{};const oscuro=(M[T.preset]||{}).modo==='dark';
   let ac='';try{ac=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()}catch(e){}
-  return '<div class="bnt" role="button" tabindex="0" data-seclz="set|tema" data-bnt="tema">'+cab('tema','Apariencia y tema','paletas, vidrio y esquinas')+
+  return '<div class="bnt" role="button" tabindex="0" data-seclz="set|tema" data-bnt="tema" style="--c:'+(COL['tema'])+'">'+cab('tema','Apariencia y tema','paletas, vidrio y esquinas')+
    '<div class="bntFilas"><div class="bntSw" role="group" aria-label="Modo de color">'+
    '<button type="button" data-bnt="modo" data-modo="papel" aria-pressed="'+(!oscuro)+'">Claro</button>'+
    '<button type="button" data-bnt="modo" data-modo="tecno" aria-pressed="'+oscuro+'">Oscuro</button></div>'+
@@ -159,12 +161,9 @@
   const T=VIVO.timbres,rest=T&&Number.isFinite(+T.restantes)?String(T.restantes):'—';
   const ia=C.creditos_ia!=null?C.creditos_ia:(C.ia_creditos!=null?C.ia_creditos:null);
   const vence=C.vence?fecha(C.vence):'';
-  return '<div class="bnt" role="button" tabindex="0" data-bnt="plan">'+cab('plan','Mi plan y créditos',vence?'vigente hasta '+vence:'')+
+  return '<div class="bnt" role="button" tabindex="0" data-bnt="plan" style="--c:'+(COL['plan'])+'">'+cab('plan','Mi plan y créditos',vence?'vigente hasta '+vence:'')+
    '<div class="bntFilas">'+pill('Plan '+nom)+'</div>'+
    '<div class="bntDatos">'+dato('Timbres CFDI del mes',rest)+dato('Créditos de IA',ia!=null?String(ia):'Próximamente')+'</div></div>';
- }
- function tAltas(){
-  return '<div class="bnt" role="button" tabindex="0" data-seclz="set|altas" data-bnt="altas">'+cab('altas','Quién entra a la cuenta','da de alta a tu gente')+'</div>';
  }
 
  /* Devuelve true si pintó. Respeta visible()/soloAdmin de cada azulejo, igual que el lanzador de siempre. */
@@ -173,7 +172,7 @@
   const hay={};cfg.tarjetas.filter(ok).forEach(t=>{hay[t.id]=t});
   let sinClave=0;try{sinClave=hay.claves&&hay.claves.cuenta?+hay.claves.cuenta()||0:0}catch(e){}
   const A=[hay.timbrado&&tFactura(),hay.precio&&tPrecio(),hay.folios&&tFolios()].filter(Boolean).join('');
-  const B=[hay.empresa&&tEmpresa(),hay.claves&&tClaves(sinClave),hay.altas&&tAltas(),hay.tema&&tTema(),tPlan()].filter(Boolean).join('');
+  const B=[hay.empresa&&tEmpresa(),hay.claves&&tClaves(sinClave,!!hay.altas),hay.tema&&tTema(),tPlan()].filter(Boolean).join('');
   w.classList.add('bntHost');
   w.innerHTML='<div class="bntw">'+
    (A?'<section class="bntBloque"><h3>Operación y finanzas</h3><p>Lo que cobras, cómo facturas y cómo se numera.</p><div class="bntGrid">'+A+'</div></section>':'')+

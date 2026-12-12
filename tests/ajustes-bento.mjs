@@ -17,6 +17,7 @@ try{
  const fact=await tx('[data-bnt="timbrado"]');assert.match(fact,/Facturación Electrónica y SAT/);assert.match(fact,/Facturación activa/);assert.match(fact,/EKU9003173C9/);assert.match(fact,/Vence en 1[12] días/);assert.match(fact,/27 de 30/);
  assert.equal(await page.locator('[data-seclz="set|fiscal"]').count(),0,'ya no hay azulejo Datos fiscales');
  assert.equal(await page.locator('.bntw .bnt.ancho').count(),1);
+ assert.equal(await page.locator('.bntw [data-seclz="set|altas"].bnt').count(),0,'Quién entra ya no es tarjeta de Ajustes');
  for(const id of ['precio','folios','empresa','claves','tema'])assert.equal(await page.locator('[data-seclz="set|'+id+'"]').count(),1,id);
  assert.equal(await page.locator('[data-bnt="plan"]').count(),1);
  assert.match(await tx('[data-bnt="precio"]'),/IVA 16%/);assert.match(await tx('[data-bnt="folios"]'),/COT-/);assert.match(await tx('[data-bnt="empresa"]'),/Imprenta Ejemplo/);assert.match(await tx('[data-bnt="plan"]'),/Pro Multisucursal/);
