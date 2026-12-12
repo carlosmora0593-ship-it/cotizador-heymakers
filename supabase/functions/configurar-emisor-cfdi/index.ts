@@ -1,20 +1,25 @@
 // configurar-emisor-cfdi · Ajustes del negocio → Facturación electrónica (autoservicio).
-// Exclusivamente ambiente TEST de Facturapi. Requiere el SQL 55.
+// Exclusivamente ambiente TEST de Facturapi. Requiere los SQL 55 y 56.
 //
 // POST multipart/form-data (configurar):
-//   negocio_id, rfc, razon_social, regimen, cp, serie, folio, cer (archivo), key (archivo), password
+//   negocio_id, rfc, razon_social, regimen, cp, serie, folio, cer (archivo), key (archivo), password,
+//   aceptacion_id y aceptacion_pdf (el PDF que armó el navegador con pdf-lib)
 //   · cer/key/password son obligatorios la primera vez; después son opcionales (sólo cambian datos o folio).
-// POST JSON {accion:'estado'|'prueba', negocio_id}
+//   · Cada vez que se cargan sellos hace falta una aceptación del aviso vigente (de las últimas 2 horas).
+// POST JSON {accion:'estado'|'aceptar'|'prueba', negocio_id}
+//   · aceptar: registra quién acepta el Aviso de Privacidad y la Carta de Responsabilidad CSD, con la hora
+//     del servidor, su correo, la versión y la huella del texto. Devuelve el sello de auditoría para el PDF.
 //
 // Secretos: SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY (de Supabase) y FACTURAPI_USER_KEY (la pone Carlos).
 // El .cer, el .key y la contraseña viajan en memoria directo a Facturapi: no se guardan ni se escriben en logs.
 import {AUTOSERVICIO,EmisorError,REGIMENES,ajustaSerie,errorFacturapi,leeCer,llaveAutoservicio,olvidaLlave,organizaciones,revisaCer,userKey,validaDatos} from '../_shared/emisor-cfdi.ts';
 import {PacError} from '../_shared/pac.ts';
+import {AVISO_VERSION,avisoParaPantalla,hexUtf16,sha256Hex} from '../_shared/aviso-legal.ts';
 const SB=(Deno.env.get('SUPABASE_URL')||'').replace(/\/+$/,''),SERVICE=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||'';
 const cab={apikey:SERVICE,Authorization:'Bearer '+SERVICE,'Content-Type':'application/json'};
 const CORS={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type,apikey,x-client-info','Access-Control-Allow-Methods':'POST,OPTIONS'};
 const respuesta=(status:number,data:any)=>new Response(JSON.stringify(data),{status,headers:{...CORS,'Content-Type':'application/json','Cache-Control':'no-store'}});
-const MAX_ARCHIVO=64*1024,MAX_CUERPO=256*1024;
+const MAX_ARCHIVO=64*1024,MAX_PDF=512*1024,MAX_CUERPO=768*1024,BUCKET='expedientes-legales';
 
 async function rpc(name:string,data:any,token?:string){
  let r:Response;
@@ -22,7 +27,7 @@ async function rpc(name:string,data:any,token?:string){
  catch(_){throw new EmisorError('No pudimos consultar tu negocio. Intenta de nuevo.',503);}
  if(!r.ok){
   const d=await r.json().catch(()=>({}));
-  if(d.code==='PGRST202'||/function .* does not exist|Could not find the function/i.test(String(d.message||'')))throw new EmisorError('Falta instalar el SQL 55 en Nuvoor. Avísale a Nuvoor.',503);
+  if(d.code==='PGRST202'||/function .* does not exist|Could not find the function/i.test(String(d.message||'')))throw new EmisorError('Falta instalar el SQL '+(/aviso|expediente/.test(name)?'56':'55')+' en Nuvoor. Avísale a Nuvoor.',503);
   throw new EmisorError(String(d.message||'No se pudo guardar la configuración').slice(0,240),r.status===401||r.status===403||d.code==='42501'?403:409);
  }
  return r.status===204?null:r.json();
@@ -48,6 +53,8 @@ async function configurar(user:any,form:FormData){
  }
  // Permiso (sólo admin del negocio) y estado actual, antes de tocar Facturapi.
  const ctx=await rpc('fiscal_emisor_autoservicio_contexto',{p_actor:user.id,p_cuenta:cuenta});
+ // Sin aviso aceptado no se cargan sellos. El PDF se guarda antes de llamar a Facturapi.
+ const aceptacion=conArchivos?await guardaAceptacion(user,cuenta,form):null;
  const api=organizaciones(userKey());
  let org:string=ctx.org_autoservicio||'';
  if(!org&&ctx.organizacion&&ctx.activo&&!ctx.autoservicio){
@@ -71,7 +78,36 @@ async function configurar(user:any,form:FormData){
  olvidaLlave(org);await api.llaveTest(org); // comprueba que facturacion-ventas podrá timbrar con esta organización
  const numero=String(o?.certificate?.serial_number||info?.numero||'').replace(/\D/g,'').slice(0,40)||null;
  await rpc('fiscal_emisor_autoservicio_guarda',{p_actor:user.id,p_cuenta:cuenta,p_org:org,p_datos:{...datos,csd_vigencia_hasta:vence.toISOString(),csd_numero:numero}});
+ if(aceptacion)await rpc('fiscal_emisor_aviso_vincula',{p_actor:user.id,p_cuenta:cuenta,p_id:aceptacion,p_vigencia_desde:info?.desde?info.desde.toISOString():null});
  return {ok:true,ficha:await ficha(user,cuenta,null)};
+}
+
+// ---------- Aviso de Privacidad y Carta de Responsabilidad CSD ----------
+async function aceptar(user:any,cuenta:string,body:any,req:Request){
+ const aviso=await avisoParaPantalla();
+ if(String(body.version||'')!==aviso.version||String(body.hash||'').toLowerCase()!==aviso.hash)throw new EmisorError('El aviso se actualizó. Recarga la página y vuelve a leerlo.',409);
+ const ip=String(req.headers.get('x-forwarded-for')||'').split(',')[0].trim().slice(0,64);
+ const r=await rpc('fiscal_aviso_registra',{p_actor:user.id,p_cuenta:cuenta,p_datos:{version:aviso.version,hash:aviso.hash,
+  rfc:String(body.rfc||'').toUpperCase().slice(0,13),razon:String(body.razon||'').slice(0,300),ip,agente:String(req.headers.get('user-agent')||'').slice(0,300)}});
+ return {ok:true,aceptacion:r};
+}
+// Comprueba la aceptación que acompaña a los sellos y sube su PDF al bucket privado (una vez).
+async function guardaAceptacion(user:any,cuenta:string,form:FormData):Promise<string>{
+ const id=String(form.get('aceptacion_id')||''),pdfF=form.get('aceptacion_pdf');
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))throw new EmisorError('Acepta el Aviso de Privacidad y la carta de responsabilidad de sellos para activar la facturación.',422);
+ const a=await rpc('fiscal_aviso_para_sellos',{p_actor:user.id,p_cuenta:cuenta,p_id:id,p_version:AVISO_VERSION});
+ if(a.pdf_path)return id;
+ if(!(pdfF instanceof File)||!pdfF.size)throw new EmisorError('No llegó el PDF de tu aceptación. Intenta de nuevo.',422);
+ if(pdfF.size>MAX_PDF)throw new EmisorError('El PDF de tu aceptación es demasiado grande. Intenta de nuevo.',422);
+ const b=new Uint8Array(await pdfF.arrayBuffer()),t=new TextDecoder('latin1').decode(b);
+ if(!t.startsWith('%PDF-')||!t.toUpperCase().includes(hexUtf16(String(a.sello)))||!t.toUpperCase().includes(hexUtf16(id)))throw new EmisorError('El PDF de tu aceptación no corresponde. Recarga la página y vuelve a aceptar el aviso.',422);
+ const ruta=cuenta.toLowerCase()+'/aviso-csd-'+id.toLowerCase()+'.pdf';
+ let r:Response;
+ try{r=await fetch(SB+'/storage/v1/object/'+BUCKET+'/'+ruta,{method:'POST',headers:{apikey:SERVICE,Authorization:'Bearer '+SERVICE,'Content-Type':'application/pdf','x-upsert':'false'},body:b,signal:AbortSignal.timeout(20000)});}
+ catch(_){throw new EmisorError('No pudimos guardar el PDF de tu aceptación. Intenta de nuevo.',503);}
+ if(!r.ok&&r.status!==409){const d=await r.json().catch(()=>({}));if(r.status===400&&/duplicate|exists/i.test(String(d?.message||d?.error||''))){/* ya estaba */}else throw new EmisorError('No pudimos guardar el PDF de tu aceptación. Intenta de nuevo.',503);}
+ await rpc('fiscal_aviso_adjunta_pdf',{p_actor:user.id,p_cuenta:cuenta,p_id:id,p_path:ruta,p_sha:await sha256Hex(b)});
+ return id;
 }
 
 // Ficha para la pantalla. Si es autoservicio y lo ve el admin, la vigencia y el folio se leen en vivo.
@@ -93,6 +129,16 @@ async function ficha(user:any,cuenta:string,token:string|null){
   }catch(_){out.en_vivo=false;}
  }
  if(out.csd_vigencia_hasta){const dias=Math.floor((new Date(out.csd_vigencia_hasta).getTime()-Date.now())/86400000);out.dias_para_vencer=dias;}
+ if(token){
+  // Aviso legal (SQL 56) y cupo de timbres del plan (SQL 54). Si falta alguno, la pantalla lo omite.
+  // fiscal_emisor_ficha trae la aceptación vigente (fecha, versión y, para el admin, correo y ruta del PDF);
+  // aquí se le suma el texto actual del aviso para la pantalla.
+  const ac=out.aviso&&typeof out.aviso==='object'?out.aviso:null;
+  out.aviso=await avisoParaPantalla();
+  if(ac){out.aviso.aceptado_en=ac.aceptado_en;out.aviso.version_aceptada=ac.version;if(ac.correo)out.aviso.correo=ac.correo;if(ac.pdf_path)out.aviso.pdf_path=ac.pdf_path;}
+  try{out.aviso.listo=(await rpc('nuvoor_aviso_legal_disponible',{}))===true;}catch(_){out.aviso.listo=false;}
+  try{const t=await rpc('timbres_cupo',{p_cuenta:cuenta});if(t&&Number.isFinite(Number(t.incluye)))out.timbres={incluye:Number(t.incluye),usados:Number(t.usados)||0,restantes:Number(t.restantes)||0,saldo:Number(t.saldo)||0,disponibles:Number(t.disponibles)||0,mes:String(t.mes||'')};}catch(_){}
+ }
  return out;
 }
 
@@ -143,6 +189,7 @@ Deno.serve(async(req:Request)=>{
   if(!/^[a-f0-9-]{36}$/i.test(cuenta))throw new EmisorError('Negocio incorrecto');
   if(body.accion==='estado')return respuesta(200,await ficha(user,cuenta,token));
   if(body.accion==='prueba')return respuesta(200,await prueba(user,cuenta));
+  if(body.accion==='aceptar')return respuesta(200,await aceptar(user,cuenta,body,req));
   throw new EmisorError('Acción no válida');
  }catch(e){
   // Nunca se regresa ni se registra el contenido del formulario: sólo el mensaje ya preparado.

@@ -3,14 +3,19 @@
 // Uso: node tests/emisor-autoservicio.mjs  (requiere tmp/stripe/qa/package de PGlite, como los demás).
 import fs from 'node:fs';import assert from 'node:assert/strict';import {randomUUID} from 'node:crypto';import {execFileSync} from 'node:child_process';import os from 'node:os';import path from 'node:path';
 import {errorFacturapi,leeCer,revisaCer,validaDatos} from '../supabase/functions/_shared/emisor-cfdi.ts';
+import {AVISO_VERSION,avisoParaPantalla,hexUtf16} from '../supabase/functions/_shared/aviso-legal.ts';
+import {createRequire} from 'node:module';
+const {PDFDocument,StandardFonts}=createRequire(import.meta.url)('../public/vendor/pdf-lib-1.17.1.min.js');
 const {PGlite}=await import('../tmp/stripe/qa/package/dist/index.js');const db=new PGlite();
 const schema=fs.readFileSync('tests/lab-operacion-sql.mjs','utf8').match(/await db.exec\(`([\s\S]*?)`\);/)[1];await db.exec(schema);
 await db.exec(`alter table cuentas add column producto text default 'taller';alter table cuentas add column productos text[] default array['taller','restaurant','tiendita'];alter table cuentas add column estado text default 'activa';alter table cuentas add column plan text default 'pro';alter table cuentas add column vence timestamptz default now()+interval '1 month';
+alter table auth.users add column if not exists email text;
 create table documentos(cuenta_id uuid,coleccion text,doc_id text,cuerpo jsonb,total numeric,fecha timestamptz,primary key(cuenta_id,coleccion,doc_id));`);
-for(const f of ['26-lab-publicidad-facturas.sql','28-facturacion-ventas-prueba.sql','52-cfdi-cancelacion-refacturacion.sql','55-emisor-cfdi-autoservicio.sql','55-emisor-cfdi-autoservicio.sql'])await db.exec(fs.readFileSync('sql/'+f,'utf8'));
+for(const f of ['26-lab-publicidad-facturas.sql','28-facturacion-ventas-prueba.sql','52-cfdi-cancelacion-refacturacion.sql','55-emisor-cfdi-autoservicio.sql','55-emisor-cfdi-autoservicio.sql','56-aviso-legal-csd.sql','56-aviso-legal-csd.sql'])await db.exec(fs.readFileSync('sql/'+f,'utf8'));
 const query=async(s,p=[]) => (await db.query(s,p)).rows,one=async(s,p=[]) => (await query(s,p))[0];
-const admin=randomUUID(),ventas=randomUUID(),designer=randomUUID(),other=randomUUID(),c1=randomUUID(),c2=randomUUID();
-for(const id of [admin,ventas,designer,other])await query('insert into auth.users values($1)',[id]);
+const admin=randomUUID(),ventas=randomUUID(),designer=randomUUID(),other=randomUUID(),lab=randomUUID(),c1=randomUUID(),c2=randomUUID();
+for(const id of [admin,ventas,designer,other,lab])await query('insert into auth.users(id,email) values($1,$2)',[id,'qa-'+id.slice(0,8)+'@example.test']);
+await query("insert into staff(id,nombre,rol) values($1,'Lab QA','soporte')",[lab]);
 await query("insert into cuentas(id,nombre) values($1,'Negocio QA'),($2,'Otro negocio QA')",[c1,c2]);
 await query("insert into membresias values($1,$2,'admin'),($3,$2,'ventas'),($4,$2,'diseno'),($5,$6,'admin')",[admin,c1,ventas,designer,other,c2]);
 async function as(id,fn){await query("select set_config('request.jwt.claim.sub',$1,false)",[id||'']);await db.exec('set role authenticated');try{return await fn();}finally{await db.exec('reset role');}}
@@ -49,8 +54,8 @@ await assert.rejects(query("select fiscal_emisor_autoservicio_contexto($1,$2)",[
 const handlers=[];const env={SUPABASE_URL:'https://sb.example.test',SUPABASE_SERVICE_ROLE_KEY:'service-qa-only',FACTURAPI_USER_KEY:'sk_user_FAKE_ONLY'};
 globalThis.Deno={env:{get:k=>env[k]},serve:fn=>handlers.push(fn)};
 const json=(d,status=200)=>new Response(JSON.stringify(d),{status,headers:{'content-type':'application/json'}});
-const tokens={'admin-session':admin,'ventas-session':ventas,'design-session':designer,'other-session':other};
-const orgs=new Map(),inv=new Map(),log=[];let nOrg=0,nInv=0,claveBuena='clave-correcta',vistos=[];
+const tokens={'lab-session':lab,'admin-session':admin,'ventas-session':ventas,'design-session':designer,'other-session':other};
+const orgs=new Map(),inv=new Map(),log=[],subidos=new Map();let nOrg=0,nInv=0,claveBuena='clave-correcta',vistos=[];
 const orgDeLlave=a=>{const m=/^Bearer sk_test_ORG_(.+)$/.exec(a||'');return m?m[1]:null;};
 globalThis.fetch=async(input,opts={})=>{
  const u=new URL(input),p=u.pathname,auth=opts.headers?.Authorization||'';
@@ -59,6 +64,9 @@ globalThis.fetch=async(input,opts={})=>{
   if(p.startsWith('/rest/v1/rpc/')){const name=p.split('/').at(-1),data=JSON.parse(opts.body),vals=Object.values(data).map(v=>v&&typeof v==='object'?JSON.stringify(v):v),run=()=>query('select '+name+'('+Object.keys(data).map((k,i)=>k+'=> $'+(i+1)).join(',')+') result',vals);
    try{const rows=auth==='Bearer service-qa-only'?await run():await as(tokens[auth.replace('Bearer ','')]||other,run);return json(rows[0]?.result??null);}catch(e){return json({message:e.message,code:e.code},400);}}
   if(p.startsWith('/storage/v1/object/sign/'))return json({signedURL:'/object/sign/facturas-ventas/qa?token=fake'});
+  if(p.startsWith('/storage/v1/object/expedientes-legales/')){
+   assert.equal(auth,'Bearer service-qa-only','el PDF lo sube el servidor');assert.equal(opts.headers['x-upsert'],'false');assert.equal(opts.headers['Content-Type'],'application/pdf');
+   const ruta=p.slice('/storage/v1/object/expedientes-legales/'.length);if(subidos.has(ruta))return json({message:'The resource already exists'},409);subidos.set(ruta,Buffer.from(opts.body));return json({Key:'expedientes-legales/'+ruta});}
   if(p.startsWith('/storage/v1/object/'))return json({});
  }
  if(u.origin==='https://www.facturapi.io'){
@@ -104,6 +112,12 @@ function form(extra={},archivos={}){const fd=new FormData();fd.set('negocio_id',
  if(archivos.cer)fd.set('cer',new File([archivos.cer],archivos.cerNombre||'00001000000500003416.cer'));if(archivos.key)fd.set('key',new File([archivos.key],'Claveprivada_FIEL.key'));if(archivos.password!=null)fd.set('password',archivos.password);return fd;}
 const configurar=(fd,token='admin-session')=>conf(new Request(URLF,{method:'POST',headers:token?{Authorization:'Bearer '+token}:{},body:fd}));
 const accion=(accion,token='admin-session',cuenta=c1)=>conf(new Request(URLF,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({accion,negocio_id:cuenta})}));
+const acepta=async(extra={},token='admin-session',cuenta=c1)=>jr(await conf(new Request(URLF,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json','x-forwarded-for':'203.0.113.7, 10.0.0.1','user-agent':'QA'},body:JSON.stringify({accion:'aceptar',negocio_id:cuenta,version:aviso.version,hash:aviso.hash,rfc:'abc101010111',razon:'NEGOCIO QA',...extra})})));
+// Constancia como la arma el navegador (emisor-cfdi.js): pdf-lib con el sello y el folio en los metadatos.
+async function constancia(a,{sello=a.sello,id=a.id}={}){const pdf=await PDFDocument.create(),pg=pdf.addPage([612,792]),f=await pdf.embedFont(StandardFonts.Helvetica);
+ pg.drawText('Constancia de aceptacion - Nuvoor Lab',{x:50,y:740,size:14,font:f});pdf.setSubject(sello);pdf.setKeywords([id,a.version,a.hash]);return new Uint8Array(await pdf.save({useObjectStreams:false}));}
+const conAviso=(a,pdf)=>({aceptacion_id:a.id,...(pdf?{aceptacion_pdf:new File([pdf],'aviso.pdf',{type:'application/pdf'})}:{})});
+const aviso=await avisoParaPantalla();
 const buenos={cer:csd,key:llaveFalsa,password:'clave-correcta'};
 
 // ---------- 4. Validaciones y permisos antes de Facturapi ----------
@@ -116,27 +130,62 @@ d=await jr(await configurar(form({razon_social:'NEGOCIO QA S.A. DE C.V.'},buenos
 d=await jr(await configurar(form({},{cer:csd})));assert.equal(d.s,400);assert.match(d.error,/\.cer, el archivo \.key y escribe la contraseña/);
 d=await jr(await configurar(form({},{...buenos,cer:fiel})));assert.equal(d.s,422);assert.match(d.error,/e\.firma \(FIEL\)/);
 d=await jr(await configurar(form({},{...buenos,cer:ajeno})));assert.equal(d.s,422);assert.match(d.error,/RFC ZZZ101010111/);
+// ---------- 4b. Aviso de Privacidad y Carta de Responsabilidad CSD (SQL 56) ----------
+d=await jr(await accion('estado'));assert.equal(d.s,200);assert.equal(d.aviso.version,AVISO_VERSION);assert.equal(d.aviso.listo,true);assert.match(d.aviso.hash,/^[0-9a-f]{64}$/);assert.ok(d.aviso.secciones.length>=2);
+assert.ok(!('timbres' in d),'sin SQL 54 el cupo de timbres no aparece (ni como null)');assert.ok(!JSON.stringify(d).includes('null,"aviso"'));
+d=await jr(await configurar(form({},buenos)));assert.equal(d.s,422,'sin aviso aceptado no se cargan sellos');assert.match(d.error,/Acepta el Aviso de Privacidad/);
+d=await acepta({hash:'0'.repeat(64)});assert.equal(d.s,409);assert.match(d.error,/aviso se actualizó/);
+d=await acepta({},'ventas-session');assert.notEqual(d.s,200,'ventas no acepta por el negocio');
+d=await acepta({},'other-session');assert.notEqual(d.s,200,'un admin de otro negocio no acepta por éste');
+d=await acepta();assert.equal(d.s,200,d.error);const ac=d.aceptacion;
+assert.match(ac.id,/^[0-9a-f-]{36}$/);assert.match(ac.sello,/^[0-9a-f]{64}$/);assert.equal(ac.correo,'qa-'+admin.slice(0,8)+'@example.test');assert.equal(ac.rfc,'ABC101010111');assert.equal(ac.version,AVISO_VERSION);assert.equal(ac.hash,aviso.hash);
+let fa=await one('select * from fiscal_aceptaciones_legales where id=$1',[ac.id]);assert.equal(fa.ip,'203.0.113.7');assert.equal(fa.usuario_id,admin);assert.equal(fa.cuenta_id,c1);assert.equal(fa.pdf_path,null);
+await as(admin,async()=>assert.rejects(query('select * from fiscal_aceptaciones_legales'),/permission denied/,'la tabla no se lee directo desde el navegador'));
+for(const fn of ["fiscal_aviso_registra($1,$2,'{}'::jsonb)","fiscal_aviso_para_sellos($1,$2,gen_random_uuid(),'x')","fiscal_aviso_adjunta_pdf($1,$2,gen_random_uuid(),'x','x')","fiscal_emisor_aviso_vincula($1,$2,gen_random_uuid(),null)"])
+ await as(admin,async()=>assert.rejects(query('select '+fn,[admin,c1]),/permission denied/,fn+' es sólo del servidor'));
+const pdfBueno=await constancia(ac);
+d=await jr(await configurar(form(conAviso(ac,await constancia(ac,{sello:'f'.repeat(64)})),buenos)));assert.equal(d.s,422,'PDF con otro sello');assert.match(d.error,/no corresponde/);
+d=await jr(await configurar(form(conAviso(ac,new TextEncoder().encode('no soy pdf')),buenos)));assert.equal(d.s,422);
+d=await jr(await configurar(form(conAviso(ac),buenos)));assert.equal(d.s,422,'falta el PDF la primera vez');assert.match(d.error,/No llegó el PDF/);
+const otraAc=(await acepta({},'other-session',c2)).aceptacion;assert.ok(otraAc?.id,'el admin del otro negocio sí acepta el suyo');
+d=await jr(await configurar(form(conAviso(otraAc,await constancia(otraAc)),buenos)));assert.equal(d.s,409,'no se usa la aceptación de otro negocio');assert.match(d.error,/Acepta el Aviso/);
+assert.equal(subidos.size,0,'nada se subió con aceptaciones inválidas');
 assert.equal(log.length,0,'ningún error de captura llegó a Facturapi');
 d=await jr(await configurar(form()));assert.equal(d.s,422,'la primera vez se piden los sellos');assert.match(d.error,/Sube tus sellos/);
 assert.equal(nOrg,1);let fila=await one('select * from fiscal_pos_emisores where cuenta_id=$1',[c1]);assert.equal(fila.activo,false,'la reserva no activa la facturación');assert.equal(fila.org_autoservicio,'org1');
 
 // ---------- 5. Contraseña incorrecta → mensaje claro, no se crea otra organización ----------
-d=await jr(await configurar(form({},{...buenos,password:'clave-mala-123'})));assert.equal(d.s,422);assert.match(d.error,/contraseña de la llave privada \(\.key\) no es correcta/);
+d=await jr(await configurar(form(conAviso(ac,pdfBueno),{...buenos,password:'clave-mala-123'})));assert.equal(d.s,422);assert.match(d.error,/contraseña de la llave privada \(\.key\) no es correcta/);
 assert.ok(!JSON.stringify(d).includes('clave-mala-123'));assert.equal(nOrg,1,'reintentar no deja organizaciones huérfanas');
 
 // ---------- 6. Conexión correcta ----------
-d=await jr(await configurar(form({folio:'5'},buenos)));assert.equal(d.s,200,d.error);
+assert.equal(subidos.size,1,'la constancia se guardó antes de hablar con Facturapi');
+const ruta=c1+'/aviso-csd-'+ac.id+'.pdf';assert.ok(subidos.has(ruta),'ruta privada por negocio');assert.ok(subidos.get(ruta).toString('latin1').toUpperCase().includes(hexUtf16(ac.sello)));
+d=await jr(await configurar(form({folio:'5',...conAviso(ac)},buenos)));assert.equal(d.s,200,d.error);assert.equal(subidos.size,1,'el reintento no vuelve a subir el PDF');
+fa=await one('select * from fiscal_aceptaciones_legales where id=$1',[ac.id]);assert.equal(fa.pdf_path,ruta);assert.match(fa.pdf_sha256,/^[0-9a-f]{64}$/);assert.ok(fa.usado_en);
+
 assert.equal(d.ficha.conectado,true);assert.equal(d.ficha.autoservicio,true);assert.equal(d.ficha.rfc,'ABC101010111');assert.equal(d.ficha.serie_cfdi,'A');assert.equal(d.ficha.folio_cfdi,5);assert.ok(d.ficha.dias_para_vencer<30,'avisa vencimiento cercano');
 assert.equal(orgs.get('org1').serie,'A');assert.equal(orgs.get('org1').series[0].next_folio_test,5);assert.equal(orgs.get('org1').legal.legal_name,'NEGOCIO QA');
 fila=await one('select * from fiscal_pos_emisores where cuenta_id=$1',[c1]);
-assert.equal(fila.activo,true);assert.equal(fila.organizacion,'org1');assert.equal(fila.secreto_nombre,'FACTURAPI_POS_PRUEBA_AUTOSERVICIO');assert.equal(fila.regimen,'601');assert.ok(fila.csd_vigencia_hasta);
-const todo=JSON.stringify(await query('select * from fiscal_pos_emisores'));for(const secreto of ['clave-correcta','sk_test_','sk_user_'])assert.ok(!todo.includes(secreto),'nada secreto en la tabla: '+secreto);
+assert.equal(fila.activo,true);assert.equal(fila.organizacion,'org1');assert.equal(fila.aviso_aceptacion_id,ac.id);assert.equal(fila.aviso_pdf_path,ruta);assert.ok(fila.csd_vigencia_desde);assert.equal(fila.secreto_nombre,'FACTURAPI_POS_PRUEBA_AUTOSERVICIO');assert.equal(fila.regimen,'601');assert.ok(fila.csd_vigencia_hasta);
+const todo=JSON.stringify(await query('select * from fiscal_pos_emisores'))+JSON.stringify(await query('select * from fiscal_aceptaciones_legales'));for(const secreto of ['clave-correcta','sk_test_','sk_user_'])assert.ok(!todo.includes(secreto),'nada secreto en la tabla: '+secreto);
 assert.deepEqual([...new Set(vistos)],['clave-mala-123','clave-correcta'],'la contraseña sólo fue a Facturapi');
 
 // ---------- 7. Estado: admin en vivo, ventas sólo lectura ----------
 d=await jr(await accion('estado'));assert.equal(d.s,200);assert.equal(d.en_vivo,true);assert.equal(d.disponible,true);assert.equal(d.puede_editar,true);assert.ok(!('organizacion' in d)&&!('secreto_nombre' in d));
 d=await jr(await accion('estado','ventas-session'));assert.equal(d.s,200);assert.equal(d.puede_editar,false);assert.equal(d.conectado,true);assert.equal(d.en_vivo,undefined);
+assert.equal(d.aviso.aceptado_en!=null,true);assert.equal(d.aviso.correo,undefined,'ventas no ve el correo de quien aceptó');assert.equal(d.aviso.pdf_path,undefined);
+d=await jr(await accion('estado'));assert.equal(d.aviso.pdf_path,ruta,'el admin ve la ruta para descargar');assert.ok(d.aviso.correo);assert.ok(d.csd_vigencia_desde);
 d=await jr(await accion('estado','design-session'));assert.equal(d.s,403);
+// Expediente en Lab: sólo el equipo de Nuvoor; el bucket lo leen staff y el admin del negocio.
+let ex=await as(lab,()=>one('select lab_expediente_lista($1) r',[c1]));assert.equal(ex.r.length,1);assert.equal(ex.r[0].id,ac.id);assert.equal(ex.r[0].tiene_pdf,true);assert.equal(ex.r[0].en_uso,true);
+assert.equal((await as(lab,()=>one('select lab_expediente_archivo($1) r',[ac.id]))).r,ruta);
+for(const u of [admin,ventas,other])await as(u,async()=>{await assert.rejects(query('select lab_expediente_lista($1)',[c1]));await assert.rejects(query('select lab_expediente_archivo($1)',[ac.id]));});
+for(const[u,ok]of [[lab,true],[admin,true],[ventas,false],[designer,false],[other,false]])assert.equal((await as(u,()=>one('select expediente_legal_puede_ver($1) r',[ruta]))).r,ok,'lectura del bucket para '+u);
+assert.equal((await as(other,()=>one('select expediente_legal_puede_ver($1) r',['../'+ruta]))).r,false);
+// Una aceptación vieja (más de 2 horas) ya no sirve para cargar sellos.
+const vieja=(await acepta()).aceptacion;await query("update fiscal_aceptaciones_legales set aceptado_en=now()-interval '3 hours' where id=$1",[vieja.id]);
+d=await jr(await configurar(form(conAviso(vieja,await constancia(vieja)),buenos)));assert.equal(d.s,409);assert.match(d.error,/más de 2 horas/);
 d=await jr(await accion('prueba','ventas-session'));assert.equal(d.s,403,'sólo el admin emite el timbre de prueba');
 
 // ---------- 8. Facturar una venta con la organización de autoservicio ----------
@@ -170,5 +219,8 @@ d=await jr(await accion('estado'));assert.equal(d.s,200);assert.equal(d.disponib
 d=await jr(await configurar(form({folio:'10'})));assert.equal(d.s,503);assert.match(d.error,/Nuvoor/);
 env.FACTURAPI_USER_KEY='sk_user_FAKE_ONLY';
 
+// ---------- 12. Cupo de timbres del plan (SQL 54) si está instalado ----------
+await db.exec(`create function timbres_cupo(p_cuenta uuid,p_excluir uuid default null) returns jsonb language sql as $$select jsonb_build_object('plan','maker','mes','2026-12','incluye',30,'usados',2,'restantes',28,'saldo',0,'disponibles',28)$$;`);
+d=await jr(await accion('estado'));assert.deepEqual([d.timbres.restantes,d.timbres.incluye],[28,30]);
 fs.rmSync(tmp,{recursive:true,force:true});
-console.log('OK emisor-autoservicio: SQL 55 dos veces, permisos, CSD/FIEL/RFC, contraseña, organización única, folios, facturación y timbre de prueba');
+console.log('OK emisor-autoservicio: SQL 55 y 56 dos veces, aviso y constancia PDF, expediente Lab, permisos, CSD/FIEL/RFC, contraseña, organización única, folios, facturación y timbre de prueba');
