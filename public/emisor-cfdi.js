@@ -431,6 +431,8 @@
     for(const[k,[n,m,fi]]of Object.entries(REGIMENES)){if(tipo==='moral'&&!m||tipo==='fisica'&&!fi)continue;regimen.append(el('option',{value:k,text:k+' · '+n}));}
     regimen.value=[...regimen.options].some(o=>o.value===actual)?actual:'';
    };
+   // Lo capturado se conserva: si aún no hay emisor, se parte de lo que ya se guardó en Datos fiscales del negocio.
+   if(!tx(f.rfc)&&typeof P!=='undefined'&&P&&P.empresa){const E=P.empresa;if(E.rfc)rfc.value=String(E.rfc).toUpperCase();if(E.razon)razon.value=E.razon;if(E.cpFiscal)cp.value=E.cpFiscal;if(E.regimen)regimen.append(el('option',{value:E.regimen,text:E.regimen}));if(E.regimen)regimen.value=E.regimen;if(E.serie)serie.value=E.serie;if(E.folioFactura)folio.value=E.folioFactura;}
    llenaRegimen();
    // 2 · Bóveda CSD
    const archivos={cer:null,key:null},info={cer:null,error:''};
@@ -588,6 +590,15 @@
     }
    });
 
+   const guardaEstado=el('span',{class:'nvSub',role:'status','aria-live':'polite'});
+   const guardaBtn=el('button',{type:'button',class:'nvBtn chico'},ico('ok'),'Guardar datos');
+   const guardaFila=el('div',{style:'display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:16px'},guardaBtn,guardaEstado);
+   guardaBtn.addEventListener('click',()=>{
+    if(typeof P==='undefined'||!P||!P.empresa||typeof persist!=='function'){guardaEstado.textContent='Aquí no se pudo guardar. Se guardan al activar.';return;}
+    const E=P.empresa;E.rfc=rfc.value.trim().toUpperCase();E.razon=razon.value.trim();E.cpFiscal=cp.value.trim();if(regimen.value)E.regimen=regimen.value;E.serie=serie.value.trim().toUpperCase()||E.serie;E.folioFactura=Number(folio.value)||E.folioFactura;
+    try{persist();guardaEstado.textContent='✓ Guardado. Estos datos ya aparecen en tus datos fiscales; tus sellos y contraseña nunca se guardan.';if(typeof toast==='function')toast('Datos fiscales guardados');}
+    catch(e){guardaEstado.textContent='No se pudo guardar. Intenta de nuevo.';}
+   });
    const avisos=[];
    if(f.disponible===false)avisos.push(el('p',{class:'nvMsg info',role:'status',style:'margin:0 0 14px',text:'La conexión de Nuvoor con Facturapi todavía no está lista. Puedes capturar tus datos, pero aún no se podrán activar.'}));
    if(!aviso||aviso.listo===false)avisos.push(el('p',{class:'nvMsg warn',role:'status',style:'margin:0 0 14px',text:'Falta que Nuvoor publique el Aviso de Privacidad para sellos digitales. Por ahora no se pueden cargar sellos.'}));
@@ -595,7 +606,8 @@
     el('div',{class:'nvCardT'},el('span',{class:'nvIco',html:ICO.id}),el('div',{},el('h4',{text:'1 · Identidad fiscal'}),el('p',{text:'Tal como aparece en tu Constancia de Situación Fiscal.'}))),
     el('div',{class:'nvGrid'},cRfc.nodo,cCp.nodo,el('div',{class:'ancho'},cRaz.nodo),cReg.nodo),
     el('p',{class:'nvSep',text:'Folios de tus facturas'}),
-    el('div',{class:'nvGrid'},cSer.nodo,cFol.nodo));
+    el('div',{class:'nvGrid'},cSer.nodo,cFol.nodo),
+    guardaFila);
    card2=el('div',{class:'nvCard'},
     el('div',{class:'nvCardT'},el('span',{class:'nvIco',html:ICO.candado}),el('div',{},el('h4',{text:'2 · Bóveda CSD'}),el('p',{text:actualizando?'Carga tus sellos sólo si vas a renovarlos. Si sólo cambias datos o folios, déjalo vacío.':'Tus sellos digitales del SAT (no los de tu e.firma).'}))),
     el('div',{class:'nvDrops'},zCer.caja,zKey.caja),

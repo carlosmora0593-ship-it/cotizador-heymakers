@@ -44,6 +44,8 @@ try{
  await page.setViewportSize({width:390,height:844});await app(`cierraTarjetaSec('set');pintaLanzadorSec('set')`);await page.waitForTimeout(300);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),true,'sin desborde horizontal en móvil');
  await page.screenshot({path:'tmp/stripe/ajustes-bento-movil.png',fullPage:true});
+ // Mi plan: la ventana muestra timbres y créditos
+ await app(`SB.rpc=async n=>n==='timbres_estado'?{data:{restantes:27,incluye:30}}:{error:{message:'x'}}`);await page.locator('[data-bnt="plan"]').click();await page.waitForSelector('#bntPlanExtra');await page.waitForFunction(()=>/27/.test(document.getElementById('bntPlanExtra').textContent));assert.match(await page.locator('#bntPlanExtra').innerText(),/de 30/);await page.screenshot({path:'tmp/stripe/ajustes-bento-plan.png'});await app(`document.getElementById('btnCerrarPlanes')&&document.getElementById('btnCerrarPlanes').click()`);
  // rol que no es admin: no ve Folios ni Claves
  await page.setViewportSize({width:1200,height:900});await app(`PERFIL.rol='ventas';window.__rolServidor=()=>'ventas';aplicaRol();pintaLanzadorSec('set')`);
  assert.equal(await page.locator('[data-seclz="set|folios"],[data-seclz="set|claves"]').count(),0);

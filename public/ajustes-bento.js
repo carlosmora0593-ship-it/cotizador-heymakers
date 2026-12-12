@@ -26,6 +26,14 @@
  container:bnt/inline-size;color:var(--b-tx);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin-top:4px}
 :root[data-theme="dark"] .bntw{--b-bg:#0b1220;--b-card:#111a2e;--b-tx:#e2e8f0;--b-sub:#b6c2d4;--b-mute:#8fa0b8;--b-line:#243049;--b-ac:#79cce0;--b-acs:#12233b;--b-ok:#34d399;--b-okd:#6ee7b7;--b-okbg:#0f2a24;--b-warn:#fbbf24;--b-warnbg:#2b2108;--b-bad:#fca5a5;--b-badbg:#2f1214}
 .bntw *{box-sizing:border-box}
+.bntPlanX{margin:16px 0;padding:18px;border:1px solid var(--b-line);border-radius:14px;background:var(--b-card)}
+.bntPlanX h3{margin:0 0 12px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--b-mute)}
+.bntPlanG{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px}
+.bntPlanG span{display:block;font-size:12px;font-weight:650;color:var(--b-mute);text-transform:uppercase;letter-spacing:.04em}
+.bntPlanG b{display:block;font-size:30px;font-weight:800;line-height:1.15;margin-top:2px}
+.bntPlanG b small{font-size:14px;font-weight:600;color:var(--b-sub)}
+.bntPlanG p{margin:6px 0 0;font-size:12.5px;color:var(--b-sub)}
+.bntBar{height:8px;border-radius:99px;background:var(--b-line);overflow:hidden;margin-top:8px}.bntBar i{display:block;height:100%;background:var(--b-ok);border-radius:99px}
 .bntw svg{width:20px;height:20px;flex:none}
 .bntBloque{margin:0 0 40px}
 .bntBloque>h3{margin:0 0 4px;font-size:12px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:var(--b-mute)}
@@ -181,6 +189,21 @@
   carga();
   return true;
  }
+
+/* ---------- «Mi plan»: bloque de timbres y créditos dentro de la ventana ---------- */
+ function planExtra(refresca){
+  const caja=document.getElementById('suscResumen');if(!caja)return;
+  let b=document.getElementById('bntPlanExtra');
+  if(!b){b=document.createElement('section');b.id='bntPlanExtra';b.className='bntw bntPlanX';caja.insertAdjacentElement('afterend',b)}
+  const T=VIVO.timbres,inc=T&&+T.incluye>0?+T.incluye:0,rest=T&&Number.isFinite(+T.restantes)?+T.restantes:null,usados=inc&&rest!=null?inc-rest:0;
+  const C=G('CUENTA')||{},ia=C.creditos_ia!=null?C.creditos_ia:(C.ia_creditos!=null?C.ia_creditos:null);
+  const pct=inc?Math.max(0,Math.min(100,Math.round(rest/inc*100))):0;
+  b.innerHTML='<h3>Tus timbres y créditos</h3><div class="bntPlanG"><div><span>Timbres CFDI de este mes</span><b>'+(inc?rest+' <small>de '+inc+'</small>':'—')+'</b>'+
+   (inc?'<div class="bntBar"><i style="width:'+pct+'%"></i></div><p>'+usados+' usados · se renuevan cada mes</p>':'<p>Se muestran cuando tu plan trae timbres incluidos.</p>')+'</div>'+
+   '<div><span>Créditos de IA</span><b>'+(ia!=null?esc(ia):'Próximamente')+'</b><p>Para Pre-Prensa y Photo IA.</p></div></div>';
+  if(refresca!==false){VIVO.t=0;carga().then(()=>{if(document.getElementById('bntPlanExtra')&&VIVO.timbres)planExtra(false)})}
+ }
+ document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#btnPlanes,[data-bnt="plan"]'))setTimeout(()=>planExtra(),80)},true);
 
  /* ---------- acciones propias (no abren tarjeta) ---------- */
  document.addEventListener('click',e=>{

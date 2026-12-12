@@ -29,7 +29,7 @@ const MSG={
  fiel:'Ese archivo es de tu e.firma (FIEL), no de tus sellos digitales (CSD). Para facturar se usan los sellos: los tramitas gratis en el SAT con el programa Certifica.',
  vencido:'Tus sellos digitales (CSD) ya vencieron. Tramita unos nuevos en el SAT y vuelve a subirlos.',
  revocado:'El SAT tiene esos sellos como revocados o sin efecto. Tramita unos nuevos y vuelve a subirlos.',
- pareja:'El archivo .key no corresponde a ese .cer. Sube los dos archivos del mismo certificado.',
+ pareja:'Facturapi no aceptó la pareja .cer y .key. Casi siempre es la contraseña: debe ser la de la llave privada que creaste junto con tus sellos (no la de tu e.firma ni la del portal del SAT). Si estás seguro, vuelve a bajar los dos archivos del SAT.',
  archivo:'No pudimos leer el archivo .cer. Sube el archivo original que te dio el SAT (termina en .cer).',
 };
 // Convierte la respuesta de Facturapi en un mensaje que entienda el dueño del negocio.
@@ -43,7 +43,7 @@ export function errorFacturapi(status:number,mensaje:string,etapa:'organizacion'
   if(/fiel|e\.firma|firma electr|efirma/.test(t))return new EmisorError(MSG.fiel,422);
   if(/venci|expir|caduc|vigencia/.test(t))return new EmisorError(MSG.vencido,422);
   if(/revoc|sin efecto/.test(t))return new EmisorError(MSG.revocado,422);
-  if(/no corresponde|no coincide|pareja|match|pair/.test(t))return new EmisorError(MSG.pareja,422);
+  if(/no corresponde|no coincide|pareja|match|pair/.test(t))return new EmisorError(MSG.pareja+(m?' Facturapi respondió: «'+m+'».':''),422);
   return new EmisorError('Facturapi no aceptó los sellos'+(m?': '+m:'. Revisa tus archivos .cer y .key y la contraseña.'),422);
  }
  if(etapa==='legal')return new EmisorError('Facturapi no aceptó los datos fiscales'+(m?': '+m:'. Revisa la razón social, el régimen y el código postal.'),422);
