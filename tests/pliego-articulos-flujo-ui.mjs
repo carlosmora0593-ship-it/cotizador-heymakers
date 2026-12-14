@@ -57,6 +57,14 @@ try {
     await listo();
     const tj = await txt('#plTarjeta'); assert.match(tj, /Armado · \d+\.\d\d m/); assert.match(tj, /\d+ % aprovechado · por silueta/); assert.match(tj, /ahorra \d+\.\d\d m/); assert.match(tj, /Ajustar aquí/); assert.match(tj, /Abrir en Pre-Press/);
   });
+  await t('la miniatura de la tarjeta dibuja siluetas reales (no cuadros encimados) y el flotante se aparta de «Ajustar aquí»', async () => {
+    await page.locator('#plTarjeta').scrollIntoViewIfNeeded(); await page.waitForTimeout(500);
+    const r = await page.evaluate(() => { const cv = document.querySelector('[data-pltmini]'), g = cv.getContext('2d'), d = g.getImageData(0, 0, cv.width, cv.height).data; let rel = 0, tot = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) { tot++; if (d[i] < 255) rel++; }
+      const h = NuvoorPliego._hechos.get(cot.armado[0].id), cajas = (h.Lv.placed || []).length; return { tot, rel, cajas, tab: getComputedStyle(document.getElementById('armadoTab')).opacity }; });
+    assert.ok(r.tot > 0 && r.cajas > 1); assert.equal(r.tab, '0', 'el flotante no tapa la tarjeta');
+    const fuente = await page.evaluate(() => NuvoorPliego._int.hechos.get(cot.armado[0].id).info); assert.ok(Object.values(fuente).some((i) => i && i.canvas), 'hay siluetas reales con las que dibujar');
+    await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(500);
+  });
   await t('el botón flotante «Armado · X m» siempre visible y el botón de Aplicaciones dicen los metros reales, no la merma vieja', async () => {
     const largo = await page.evaluate(() => armadoDe(cot.armado[0]).largoPagadoCm / 100);
     const tab = await txt('#armadoTab'); assert.equal(tab, 'Armado · ' + largo.toFixed(2) + ' m'); assert.equal(await page.locator('#armadoTab').isVisible(), true);
@@ -90,8 +98,9 @@ try {
   });
   for (const [tema, nombre, w, h] of [['papel', 'claro', 390, 844], ['tecno', 'oscuro', 390, 844]]) {
     await t('celular ' + nombre + ': Artículos personalizados con el armado conectado (capturas)', async () => {
-      await page.setViewportSize({ width: w, height: h }); await page.evaluate((tema) => { TEMA.preset = tema; aplicaTema(); }, tema);
-      await listo(); await page.waitForTimeout(800);
+      await page.setViewportSize({ width: w, height: h }); await listo();
+      await page.evaluate((tema) => { TEMA.preset = tema; aplicaTema(); }, tema); await page.waitForTimeout(1200);
+      assert.equal(await page.evaluate(() => document.documentElement.getAttribute('data-theme')), nombre === 'oscuro' ? 'dark' : 'light');
       const d = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth); assert.ok(d <= 1, 'desborda ' + d);
       await page.locator('[data-paso="apps"]').scrollIntoViewIfNeeded(); await foto('[data-paso="apps"]', 'real-13-articulos-390-' + nombre + '-apps');
       await page.locator('#plSigue').scrollIntoViewIfNeeded(); await foto('.sumCard, #tab-cot .cols > div:last-child', 'real-13-articulos-390-' + nombre + '-resumen');

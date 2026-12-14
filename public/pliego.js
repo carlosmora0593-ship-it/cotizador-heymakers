@@ -342,8 +342,17 @@
       (rs && real ? '<span class="plDet">' + rs.uso + ' % aprovechado · ' + rs.modo + (rs.ahorraM > 0 ? ' · ahorra ' + fmt(rs.ahorraM, 2) + ' m' : '') + '</span>' : '') + '<span class="plEtiq" style="margin-top:4px">Nuvoor Pre-Press</span></div>' +
       '<div class="plAcc"><button type="button" class="plBtn" data-plabre="1">Ajustar aquí</button><button type="button" class="plBtn" data-plprefuera="1">Abrir en Pre-Press ↗</button></div></div>';
     host.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.plabre) X.abreCajon(); else if (b.dataset.plprefuera && root.NuvoorPliego.abrePrePress) root.NuvoorPliego.abrePrePress('rollo', row, { desde: 'cotizar' }); };
+    tapaFlotante(host);
     const mini = $('[data-pltmini]', host);
     if (h && !h.Lv.sinPliego && mini) dibujaMini(mini, h);
+  }
+  /* El botón flotante «Armado · X m» se aparta mientras la tarjeta está a la vista: así no tapa «Ajustar aquí». */
+  let vigiaTarjeta = null;
+  function tapaFlotante(host) {
+    if (!root.IntersectionObserver) return;
+    if (vigiaTarjeta) vigiaTarjeta.disconnect();
+    vigiaTarjeta = new IntersectionObserver((es) => { const t = document.getElementById('armadoTab'); if (t) t.classList.toggle('plApartado', es.some((e) => e.isIntersecting)); }, { threshold: 0 });
+    vigiaTarjeta.observe(host);
   }
   function dibujaMini(cv, h) {
     const Lv = h.Lv, mat = h.mat, g = cv.getContext('2d'), W = cv.width, H = cv.height, largo = Math.max(30, Lv.buyCm || Lv.usedCm || 30);
@@ -352,8 +361,11 @@
     g.clearRect(0, 0, W, H);
     (Lv.placed || []).forEach((p) => {
       const r = p.r % 4, rw = (r % 2 ? p.hcm : p.wcm), rh = (r % 2 ? p.wcm : p.hcm);
-      g.fillStyle = as; g.strokeStyle = ac; g.lineWidth = .6; g.beginPath();
-      g.rect(ox + (mat.orilla + (p.x + p.k) * M.CELL) * k, oy + (mat.orilla + (p.y + p.k) * M.CELL) * k, Math.max(1, rw * k), Math.max(1, rh * k)); g.fill(); g.stroke();
+      const q = M.posCm(mat, p), uid = String(p.key).split(':')[0], info = h.info && h.info[uid], x = ox + q.x * k, y = oy + q.y * k;
+      if (info && info.canvas) {   // la silueta real del diseño, girada como quedó en el pliego (igual que en Diseño y Producción)
+        const tr = [[0, 0], [rw, 0], [rw, rh], [0, rh]][r];
+        g.save(); g.translate(x + tr[0] * k, y + tr[1] * k); g.rotate(r * Math.PI / 2); g.drawImage(info.canvas, 0, 0, Math.max(1, p.wcm * k), Math.max(1, p.hcm * k)); g.restore();
+      } else { g.fillStyle = as; g.strokeStyle = ac; g.lineWidth = .6; g.beginPath(); g.rect(x, y, Math.max(1, rw * k), Math.max(1, rh * k)); g.fill(); g.stroke(); }
     });
   }
 
