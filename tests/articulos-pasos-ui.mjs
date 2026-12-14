@@ -58,7 +58,7 @@ try {
   const abiertos = () => page.evaluate(() => [...document.querySelectorAll('.caAcc')].map((s) => s.dataset.caacc + (s.classList.contains('abierto') ? '+' : '-') + (s.classList.contains('hecho') ? 'v' : '')).join(' '));
   const inicia = async () => {
     await page.evaluate(() => { document.querySelectorAll('.modal').forEach((m) => { m.hidden = true; }); try { svCierra(); } catch (e) {} cot.cantidad = 2; cot.tallas = []; delete cot.armado; cot.apps = []; document.querySelector('[data-tab="cot"]').click(); renderCot(); caAbre('playeras'); NuvoorVariantes.valida = () => ''; });
-    await page.waitForSelector('.caAcc'); await page.waitForTimeout(500);
+    await page.waitForSelector('.caAcc'); await page.evaluate(() => document.querySelectorAll('[class*="toast"],[id*="toast"]').forEach((e) => { e.style.display = 'none'; })); await page.waitForTimeout(500);
   };
   const cap = async (nombre) => { if (!CAPT) return; await page.waitForTimeout(700); await page.screenshot({ path: path.join(CAPT, nombre + '.png') }); };
   const temas = async (nombre) => { for (const [tema, n] of [['papel', 'claro'], ['tecno', 'oscuro']]) { await page.evaluate((tema) => { TEMA.preset = tema; aplicaTema(); }, tema); await cap(nombre + '-' + n); } await page.evaluate(() => { TEMA.preset = 'papel'; aplicaTema(); }); };
@@ -110,6 +110,10 @@ try {
   });
   await t('en escritorio también (capturas)', async () => {
     await page.setViewportSize({ width: 1280, height: 800 }); await inicia(); await page.click('[data-caacc-listo="tallas"]'); await cap('07-escritorio-tipo');
+    const ap = await page.evaluate(() => [...document.querySelectorAll('.caAcc')].map((e) => Math.round(e.getBoundingClientRect().height)));
+    assert.ok(ap.every((h) => h >= 50), 'ningún paso se aplasta: ' + ap.join(',')); assert.ok(ap[1] > 150, 'el paso abierto muestra sus opciones: ' + ap[1]);
+    for (const [tema, n] of [['tecno', 'oscuro']]) { await page.evaluate((tema) => { TEMA.preset = tema; aplicaTema(); }, tema); await cap('07-escritorio-tipo-' + n); }
+    await page.evaluate(() => { TEMA.preset = 'papel'; aplicaTema(); caAvanza('tipo'); cv2PintaFormApp(); }); await cap('08-escritorio-donde');
   });
   assert.deepEqual(errores, []);
 } finally { if (browser) await browser.close(); server.close(); }
