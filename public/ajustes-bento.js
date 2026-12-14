@@ -16,7 +16,6 @@
   tema:'<circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M5 5l1.7 1.7M17.3 17.3 19 19M19 5l-1.7 1.7M6.7 17.3 5 19"/>',
   plan:'<path d="M12 3l2.6 5.4 5.9.8-4.3 4.2 1 5.9L12 16.4 6.8 19.3l1-5.9L3.5 9.2l5.9-.8Z"/>',
   altas:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M16 11h6"/>',
-  pliegos:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>',
   flecha:'<path d="M5 12h14M13 6l6 6-6 6"/>'
  };
  const svg=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
@@ -109,7 +108,7 @@
  const rolAdmin=()=>{try{return typeof rolActual!=='function'||rolActual()==='admin'}catch(e){return true}};
 
  /* ---------- cada azulejo ---------- */
- const COL={pliegos:'#0F766E',timbrado:'#8B5CF6',precio:'#0680AB',folios:'#B26A00',empresa:'#64748B',claves:'#D6127F',tema:'#14B8A6',plan:'#D2541F'};
+ const COL={timbrado:'#8B5CF6',precio:'#0680AB',folios:'#B26A00',empresa:'#64748B',claves:'#D6127F',tema:'#14B8A6',plan:'#D2541F'};
  const cab=(ico,t,sub)=>'<div class="bntCab"><span class="bntIco">'+svg(ICO[ico])+'</span><span class="bntT">'+esc(t)+(sub?'<small>'+esc(sub)+'</small>':'')+'</span><span class="bntIr">'+svg(ICO.flecha)+'</span></div>';
  const dato=(k,v)=>'<div class="bntDato"><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>';
  const pill=(t,c)=>'<span class="bntPill'+(c?' '+c:'')+'">'+esc(t)+'</span>';
@@ -157,11 +156,6 @@
    '<div class="bntFilas">'+pill(pins+(pins===1?' PIN activo':' PINs activos'),pins?'':'gris')+pill(min>0?'Bloqueo a los '+min+' min':'Sin bloqueo automático',min>0?'':'gris')+'</div>'+
    (per?'<button type="button" class="bntLink" data-bnt="personal">Altas y permisos en Personal →</button>':conAltas?'<button type="button" class="bntLink" data-seclz="set|altas">Quién entra a la cuenta →</button>':'')+'</div>';
  }
- function tPliegos(){
-  const on=!!(G('P')||{}).pliegoSilueta;
-  return '<div class="bnt" role="button" tabindex="0" data-seclz="set|pliegos" data-bnt="pliegos" style="--c:'+(COL['pliegos'])+'">'+cab('pliegos','Armado por pliegos','acomoda tus diseños en el rollo')+
-   '<div class="bntFilas"><button type="button" class="pliTog" data-pli-sw role="switch" aria-checked="'+on+'"><i aria-hidden="true"></i><span>'+(on?'Prendido':'Apagado')+'</span></button></div></div>';
- }
  function tTema(){
   const T=G('TEMA')||{},M=G('TEMAS')||{};const oscuro=(M[T.preset]||{}).modo==='dark';
   let ac='';try{ac=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()}catch(e){}
@@ -188,7 +182,7 @@
   const ok=t=>{if(t.visible){try{return !!t.visible()}catch(e){return true}}if(!t.soloAdmin)return true;return rolAdmin()};
   const hay={};cfg.tarjetas.filter(ok).forEach(t=>{hay[t.id]=t});
   let sinClave=0;try{sinClave=hay.claves&&hay.claves.cuenta?+hay.claves.cuenta()||0:0}catch(e){}
-  const A=[hay.timbrado&&tFactura(),hay.precio&&tPrecio(),hay.folios&&tFolios(),hay.pliegos&&tPliegos()].filter(Boolean).join('');
+  const A=[hay.timbrado&&tFactura(),hay.precio&&tPrecio(),hay.folios&&tFolios()].filter(Boolean).join('');
   const B=[hay.empresa&&tEmpresa(),hay.claves&&tClaves(sinClave,!!hay.altas),hay.tema&&tTema(),tPlan()].filter(Boolean).join('');
   w.classList.add('bntHost');
   w.innerHTML='<div class="bntw">'+
