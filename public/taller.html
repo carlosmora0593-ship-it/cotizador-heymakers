@@ -3861,7 +3861,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <link rel="stylesheet" href="clientes-selector.css?v=20261104-1712">
 <link rel="stylesheet" href="tablero.css?v=20261104-1712">
 <link rel="stylesheet" href="bloqueo.css?v=20261104-1712">
-<link rel="stylesheet" href="pliego.css?v=armador1">
+<link rel="stylesheet" href="pliego.css?v=armador2">
 <style id="mvEstilo">
 .mvSeccionTitulo{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:20px 0 14px}.mvSeccionTitulo h2{font-size:17px;margin:0}.mvSeccionTitulo span{font-size:11px;color:var(--ink-3)}
 #mosRejilla.mvCategorias{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.mvCategoria{min-height:152px;padding:20px 10px 17px!important;gap:8px!important}.mvCategoria .svIco{width:62px;height:62px}.mvCategoria b{font-size:15px}.mvCategoria small{font-size:12px;color:var(--ink-3)}
@@ -3886,7 +3886,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <script src="caja-concilia.js"></script><link rel="stylesheet" href="caja-concilia.css">
 <link rel="stylesheet" href="personal/panel.css?v=20261125-1552"><link rel="stylesheet" href="personal/guias.css?v=20261212-1400">
 <script src="emisor-cfdi.js?v=20261212-0130"></script>
-<script src="ajustes-bento.js?v=20261212-1400"></script>
+<script src="ajustes-bento.js?v=20261214-0241"></script>
 <link rel="stylesheet" href="personal/imprenta-permisos.css?v=20261201-1230">
 <link rel="stylesheet" href="menu-cajon.css?v=20261212-0100">
 <link rel="stylesheet" href="nuvoor-telefono.css?v=20261205-2200">
@@ -5252,6 +5252,14 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
         <button class="btn primary" id="moAplicar">Aplicar a mi catálogo</button>
         <span class="hint">Puedes volver aquí y ajustar los montos cuando quieras.</span>
       </div>
+    </div>
+  </div>
+  <div class="card secOculta" data-set="pliegos" data-solo-admin>
+    <header><h2>Armado por pliegos</h2><span class="hint">acomoda tus diseños en el rollo</span></header>
+    <div class="body">
+      <p class="note" style="margin:0 0 14px">Con el armado <b>prendido</b>, Cotizar acomoda las piezas por su silueta en el rollo y Diseño, Pre-Press y Producción trabajan con ese pliego (largo a comprar, «Material a ocupar» y PNG a 300 dpi). <b>Apagado</b>, Imprenta funciona exactamente como siempre. Puedes cambiarlo cuando quieras: lo que ya cotizaste no se altera.</p>
+      <button type="button" class="pliTog" id="pliSw" data-pli-sw role="switch" aria-checked="false"><i aria-hidden="true"></i><span id="pliTxt">Apagado</span></button>
+      <p class="hint" id="pliQuien" style="margin:10px 0 0"></p>
     </div>
   </div>
   <div class="card secOculta" data-set="tema">
@@ -11623,7 +11631,7 @@ function personalLlevaEquipo(){
   try{ return !!(window.__personalImprentaActivo && window.__personalImprentaActivo()); }catch(e){ return false; }
 }
 function sinClaveCuenta(){
-  try{ return equipo.filter(u=>u.activo !== false && !String(u.pin||"").trim()).length; }
+  try{ return equipo.filter(u=>u.activo !== false && !tienePinNube(u)).length; }
   catch(e){ return 0; }
 }
 registraLanzador("set", [
@@ -11636,6 +11644,9 @@ registraLanzador("set", [
   {id:"folios", nombre:"Folios", sub:"las letras de tus documentos", color:"#B26A00", soloAdmin:true,
    icono:'<path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h4"/>',
    card:'[data-set="folios"]'},
+  {id:"pliegos", nombre:"Armado por pliegos", sub:"acomoda tus diseños en el rollo", color:"#0F766E", soloAdmin:true,
+   icono:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>',
+   card:'[data-set="pliegos"]'},
   {id:"altas", visible:()=>!personalLlevaEquipo(), nombre:"Quién entra a la cuenta", sub:"da de alta a tu gente", color:"#D2541F", soloAdmin:true,
    icono:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M16 11h6"/>',
    card:'[data-set="altas"]'},
@@ -12498,7 +12509,7 @@ function renderSet(){
   $("#p_iva").value=P.iva; $("#p_ivaOn").checked=!!P.ivaOn; $("#p_redondeo").value=String(P.redondeo); $("#p_vigencia").value=P.vigencia; $("#p_plazoCobro").value=num(P.plazoCobro,15);
   const pcb = $("#p_comisionBase"); if(pcb) pcb.value = baseComision();
   const pbl = $("#p_bloqueo"); if(pbl) pbl.value = String(num(P.bloqueoMin, MIN_BLOQUEO));
-  pintaNotaBloqueo(); renderClaves(); renderFolios();
+  pintaNotaBloqueo(); renderClaves(); renderFolios(); renderPliegos();
   P.compras = P.compras || {tope:2000, siempre:false};
   $("#p_compraTope").value = num(P.compras.tope); $("#p_compraSiempre").checked = !!P.compras.siempre;
   $("#p_origen").value = P.origen==="lista" ? "lista" : "utilidad";
@@ -17963,7 +17974,7 @@ function pendientesMios(){
       if(porFac.length) p.push({t:"ven", que:"Facturas pendientes", det: porFac.length+" venta(s) que pidieron factura"});
       const f = (typeof pedirTodo === "function") ? pedirTodo() : [];
       if(f.length) p.push({t:"inv", hay:1, que:"Material por pedir", det: f.length+" cosa(s) abajo del mínimo"});
-      const sinClave = equipo.filter(u=>u.activo !== false && !String(u.pin||"").trim());
+      const sinClave = equipo.filter(u=>u.activo !== false && !tienePinNube(u));
       if(sinClave.length && usaChecador()) p.push({t:"set", que:"Falta clave", det: sinClave.map(u=>u.nombre||"").join(", ")+" no puede checar"});
     }
     if(r === "admin" || r === "ventas"){
@@ -20480,10 +20491,35 @@ function renderEquipo(){
       '<td><button class="btn icon sm" data-delusr="'+u.id+'"'+(equipo.length<2?" disabled":"")+'>✕</button></td></tr>').join("")+
     '</tbody>';
 }
-async function guardaEquipo(){
-  if(DB && (window.__cargaIncompleta || window.__cargaLista === false)){ avisaCargaIncompleta(); return; }
-  if(DB){ try{ await DB.doc("config/equipo").set({equipo}); }catch(e){ toast("No se pudo guardar el equipo"); } }
-  else lsSet("equipo", equipo);
+/* Lo que el servidor devuelve de config/equipo NO trae el PIN (SQL 46 lo guarda como hash y deja pinConfigurado:true),
+   así que «tiene PIN» es: lo tengo escrito aquí, o el servidor dice que ya hay uno. */
+function tienePinNube(u){ return !!u && (!!String(u.pin||"").trim() || u.pinConfigurado === true); }
+async function guardaEquipo(opc){
+  const estricto = !!(opc && opc.estricto);
+  if(DB && (window.__cargaIncompleta || window.__cargaLista === false)){ avisaCargaIncompleta(); if(estricto) throw Error("Todavía no termina de cargar tu negocio. Inténtalo en un momento."); return false; }
+  if(DB){
+    try{ await DB.doc("config/equipo").set({equipo}); return true; }
+    catch(e){ toast("No se pudo guardar el equipo"); if(estricto) throw e; return false; }
+  }
+  lsSet("equipo", equipo); return true;
+}
+/* Guarda el PIN de una persona y COMPRUEBA en el servidor que quedó: antes se avisaba «PIN guardado» aunque el guardado fallara. */
+async function guardaPinEquipo(id, pin){
+  const u = equipo.find(x=>x.id === id); if(!u) throw Error("No encontré tu perfil de administrador.");
+  const antes = {pin:u.pin, pc:u.pinConfigurado};
+  u.pin = pin;
+  try{
+    await guardaEquipo({estricto:true});
+    if(DB){
+      const r = await DB.doc("config/equipo").get();
+      const s = r && !r.error && r.exists && r.data() && r.data().equipo;
+      if(!Array.isArray(s)) throw Error("No pude confirmar que el servidor guardó tu PIN. Inténtalo otra vez.");
+      const p = s.find(x=>x.id === id);
+      if(!p || !(String(p.pin||"") === pin || p.pinConfigurado === true)) throw Error("El servidor no guardó tu PIN. Inténtalo otra vez; si sigue igual, avisa a soporte.");
+    }
+    u.pinConfigurado = true;
+    return true;
+  }catch(e){ u.pin = antes.pin; if(antes.pc === undefined) delete u.pinConfigurado; else u.pinConfigurado = antes.pc; throw e; }
 }
 $("#userNuevo").addEventListener("click", ()=>{
   equipo.push({id:uid(), nombre:"Nueva persona", rol:"ventas", pin:"", activo:true});
@@ -21423,6 +21459,47 @@ let clvAbierto = {};
 function clvOn(u){ return tieneClave(u) || !!clvAbierto[u.id]; }
 function clvFila(id, sel){ return $('#clvLista [data-clv="'+id+'"] '+sel); }
 
+/* Interruptor del armado por pliegos (P.pliegoSilueta) en Ajustes. Sólo el dueño o un administrador lo cambia; nace apagado. */
+function pliegosPuede(){
+  try{
+    if(typeof rolActual === "function" && rolActual() !== "admin") return false;
+    const s = window.__personalSesionImprenta && window.__personalSesionImprenta();
+    return !s || s.admin === true;
+  }catch(e){ return true; }
+}
+function pliegosCambia(on){
+  if(!pliegosPuede()){ toast("Sólo el dueño o un administrador puede cambiar el armado por pliegos."); renderPliegos(); return false; }
+  P.pliegoSilueta = !!on;
+  persist();
+  renderPliegos();
+  try{ if(typeof window.pintaLanzadorSec === "function") window.pintaLanzadorSec("set"); }catch(e){}
+  try{ if(typeof renderCot === "function") renderCot(); }catch(e){}
+  try{ if(typeof renderDiseno === "function") renderDiseno(); }catch(e){}
+  try{ if(typeof renderProduccion === "function") renderProduccion(); }catch(e){}
+  toast(on ? "Armado por pliegos prendido." : "Armado por pliegos apagado: Imprenta queda como siempre.");
+  return true;
+}
+function renderPliegos(){
+  const on = !!(P && P.pliegoSilueta), puede = pliegosPuede();
+  document.querySelectorAll("[data-pli-sw]").forEach(b=>{
+    b.setAttribute("aria-checked", String(on));
+    if(b.id === "pliSw") b.disabled = !puede;
+    const t = b.querySelector("span"); if(t && b.id === "pliSw") t.textContent = on ? "Prendido" : "Apagado";
+  });
+  const q = $("#pliQuien"); if(q) q.textContent = puede ? "Sólo el dueño o un administrador puede cambiarlo." : "Sólo el dueño o un administrador puede cambiarlo; tu rol sólo lo consulta.";
+}
+document.addEventListener("click", e=>{
+  const b = e.target.closest && e.target.closest("[data-pli-sw]"); if(!b) return;
+  e.preventDefault(); e.stopPropagation();
+  pliegosCambia(b.getAttribute("aria-checked") !== "true");
+}, true);
+document.addEventListener("keydown", e=>{
+  if((e.key !== "Enter" && e.key !== " ") || !e.target.closest) return;
+  const b = e.target.closest("[data-pli-sw]"); if(!b) return;
+  e.preventDefault(); e.stopPropagation();
+  pliegosCambia(b.getAttribute("aria-checked") !== "true");
+}, true);
+
 function renderFolios(){
   const m = $("#folMuestra"); if(!m) return;
   const c = foliosCfg();
@@ -21573,7 +21650,7 @@ $("#clvLista").addEventListener("input", e=>{
 function clvPrimeroAdmin(u){
   if(!u || u.rol === "admin") return false;
   const admin = equipo.filter(x=>x.rol === "admin" && x.activo !== false);
-  if(!admin.length || admin.some(x=>tieneClave(x))) return false;
+  if(!admin.length || admin.some(x=>tienePinNube(x))) return false;
   toast("Primero ponle clave al administrador: desde la primera clave, todos entran con la suya.");
   const a = admin[0];
   clvAbierto[a.id] = true; renderClaves();
@@ -28481,10 +28558,10 @@ async function accionAyuda(e) {
 }
 </script>
 
-<script>window.BUILD="20261214-0223";</script>
+<script>window.BUILD="20261214-0241";</script>
 <script>
 (function(){
-  var mio = "20261214-0223";
+  var mio = "20261214-0241";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
@@ -28518,7 +28595,7 @@ async function accionAyuda(e) {
 <script src="personal/actividades.js?v=20261125-1552"></script>
 <script src="personal/admin.js?v=20261125-1552"></script>
 <script src="personal/disputas.js?v=20261212-1400"></script><script src="personal/checkin.js?v=20261212-1400"></script><script src="personal/panel.js?v=20261212-1400"></script><script src="personal/guias.js?v=20261212-1400"></script>
-<script src="personal/pin-dueno.js?v=20261212-1400"></script><script src="personal/imprenta.js?v=20261212-1400"></script>
+<script src="personal/pin-dueno.js?v=20261212-1400"></script><script src="personal/imprenta.js?v=20261214-0241"></script>
 <script src="personal/imprenta-permisos.js?v=20261201-1400"></script>
 <script src="cuenta.js?v=20261205-2330"></script>
 <script src="menu-cajon.js?v=20261127-1900"></script>
