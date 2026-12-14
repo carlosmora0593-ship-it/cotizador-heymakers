@@ -3880,7 +3880,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <link rel="stylesheet" href="clientes-selector.css?v=20261104-1712">
 <link rel="stylesheet" href="tablero.css?v=20261104-1712">
 <link rel="stylesheet" href="bloqueo.css?v=20261104-1712">
-<link rel="stylesheet" href="pliego.css?v=20261214-0505">
+<link rel="stylesheet" href="pliego.css?v=20261214-1735">
 <style id="mvEstilo">
 .mvSeccionTitulo{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:20px 0 14px}.mvSeccionTitulo h2{font-size:17px;margin:0}.mvSeccionTitulo span{font-size:11px;color:var(--ink-3)}
 #mosRejilla.mvCategorias{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.mvCategoria{min-height:152px;padding:20px 10px 17px!important;gap:8px!important}.mvCategoria .svIco{width:62px;height:62px}.mvCategoria b{font-size:15px}.mvCategoria small{font-size:12px;color:var(--ink-3)}
@@ -3905,10 +3905,10 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <script src="caja-concilia.js"></script><link rel="stylesheet" href="caja-concilia.css">
 <link rel="stylesheet" href="personal/panel.css?v=20261125-1552"><link rel="stylesheet" href="personal/guias.css?v=20261212-1400">
 <script src="emisor-cfdi.js?v=20261212-0130"></script>
-<script src="ajustes-bento.js?v=20261214-0505"></script>
+<script src="ajustes-bento.js?v=20261214-1735"></script>
 <link rel="stylesheet" href="personal/imprenta-permisos.css?v=20261201-1230">
 <link rel="stylesheet" href="menu-cajon.css?v=20261212-0100">
-<link rel="stylesheet" href="nuvoor-telefono.css?v=20261205-2200">
+<link rel="stylesheet" href="nuvoor-telefono.css?v=20261214-1735">
 <link rel="stylesheet" href="nuvoor-letra.css?v=20261207-1400">
 </head>
 <body class="sin-sesion">
@@ -6194,11 +6194,11 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <script src="conteo.js?v=20261104-1712"></script>
 <script src="config-nube.js?v=20261205-2330"></script>
 <script src="tablero.js?v=20261104-1712"></script>
-<script src="pliego-motor.js?v=20261214-0505"></script>
-<script src="pliego.js?v=20261214-0505"></script>
-<script src="pliego-prepress.js?v=20261214-0505"></script>
-<script src="pliego-diseno.js?v=20261214-0505"></script>
-<script src="pliego-prod.js?v=20261214-0505"></script>
+<script src="pliego-motor.js?v=20261214-1735"></script>
+<script src="pliego.js?v=20261214-1735"></script>
+<script src="pliego-prepress.js?v=20261214-1735"></script>
+<script src="pliego-diseno.js?v=20261214-1735"></script>
+<script src="pliego-prod.js?v=20261214-1735"></script>
 <script>
 "use strict";
 const $ = s => document.querySelector(s);
@@ -16409,6 +16409,20 @@ function cotizacionNueva(conEjemplo){
   renderCot();
   /* Una cotización nueva empieza en el primer paso, no donde quedó la anterior. */
   if(typeof guiaPinta === "function"){ GUIA.actual = guiaPasos()[0]; guiaPinta(); }
+}
+
+/* El «+ Cotizar» de la barra de abajo (celular): desde otra pantalla lleva a Cotizar; estando ya en Cotizar empieza una cotización nueva.
+   Si la actual tiene cambios sin guardar, primero pregunta. */
+function cotizarDesdeBarra(){
+  try{
+    const guardada = (guardadas||[]).some(g=>g.folio === cot.folio);
+    const sinGuardar = guardada ? sbSucia() : !!String(cot.cliente||"").trim();
+    if(sinGuardar && !confirm("Esta cotización tiene cambios sin guardar. ¿Empezar una nueva y dejarla así?")) return false;
+    cotizacionNueva(false);
+    window.scrollTo({top:0, behavior:"smooth"});
+    toast("Cotización nueva");
+    return true;
+  }catch(e){ return false; }
 }
 /* Al terminar: se limpia la pantalla y se arranca una nueva, en blanco. */
 function terminaYEmpieza(queFue){
@@ -28620,10 +28634,10 @@ async function accionAyuda(e) {
 }
 </script>
 
-<script>window.BUILD="20261214-0505";</script>
+<script>window.BUILD="20261214-1735";</script>
 <script>
 (function(){
-  var mio = "20261214-0505";
+  var mio = "20261214-1735";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
@@ -28661,7 +28675,7 @@ async function accionAyuda(e) {
 <script src="personal/imprenta-permisos.js?v=20261201-1400"></script>
 <script src="cuenta.js?v=20261205-2330"></script>
 <script src="menu-cajon.js?v=20261127-1900"></script>
-<script src="nuvoor-telefono.js?v=20261205-2200"></script>
+<script src="nuvoor-telefono.js?v=20261214-1735"></script>
 <script src="diagnostico.js?v=20261026-2139"></script>
 <script src="uso.js?v=20261110-1700" data-producto="imprenta" defer></script>
 </body>
