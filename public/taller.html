@@ -3908,7 +3908,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <script src="ajustes-bento.js?v=20261214-0505"></script>
 <link rel="stylesheet" href="personal/imprenta-permisos.css?v=20261201-1230">
 <link rel="stylesheet" href="menu-cajon.css?v=20261212-0100">
-<link rel="stylesheet" href="nuvoor-telefono.css?v=20261205-2200">
+<link rel="stylesheet" href="nuvoor-telefono.css?v=20261214-0530">
 <link rel="stylesheet" href="nuvoor-letra.css?v=20261207-1400">
 </head>
 <body class="sin-sesion">
@@ -16410,6 +16410,20 @@ function cotizacionNueva(conEjemplo){
   /* Una cotización nueva empieza en el primer paso, no donde quedó la anterior. */
   if(typeof guiaPinta === "function"){ GUIA.actual = guiaPasos()[0]; guiaPinta(); }
 }
+
+/* El «+ Cotizar» de la barra de abajo (celular): desde otra pantalla lleva a Cotizar; estando ya en Cotizar empieza una cotización nueva.
+   Si la actual tiene cambios sin guardar, primero pregunta. */
+function cotizarDesdeBarra(){
+  try{
+    const guardada = (guardadas||[]).some(g=>g.folio === cot.folio);
+    const sinGuardar = guardada ? sbSucia() : !!String(cot.cliente||"").trim();
+    if(sinGuardar && !confirm("Esta cotización tiene cambios sin guardar. ¿Empezar una nueva y dejarla así?")) return false;
+    cotizacionNueva(false);
+    window.scrollTo({top:0, behavior:"smooth"});
+    toast("Cotización nueva");
+    return true;
+  }catch(e){ return false; }
+}
 /* Al terminar: se limpia la pantalla y se arranca una nueva, en blanco. */
 function terminaYEmpieza(queFue){
   const folio = cot.folio;
@@ -28661,7 +28675,7 @@ async function accionAyuda(e) {
 <script src="personal/imprenta-permisos.js?v=20261201-1400"></script>
 <script src="cuenta.js?v=20261205-2330"></script>
 <script src="menu-cajon.js?v=20261127-1900"></script>
-<script src="nuvoor-telefono.js?v=20261205-2200"></script>
+<script src="nuvoor-telefono.js?v=20261214-0530"></script>
 <script src="diagnostico.js?v=20261026-2139"></script>
 <script src="uso.js?v=20261110-1700" data-producto="imprenta" defer></script>
 </body>

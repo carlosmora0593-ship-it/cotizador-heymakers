@@ -46,7 +46,7 @@ const CONF = {
       botones:[
         {k:"inicio", t:"Inicio",  i:"casa",    ir:()=>ir("inicio"), es:v=>v==="inicio"},
         {k:"mos",    t:"Vender",  i:"carrito", ir:()=>ir("mos"),    es:v=>v==="mos", ve:()=>puede("mos")},
-        {k:"cot",    t:"Cotizar", i:"mas",     ir:()=>ir("cot"),    es:v=>v==="cot", ve:()=>puede("cot"), centro:true},
+        {k:"cot",    t:"Cotizar", i:"mas",     ir:()=>{ if(window.cotizarDesdeBarra && $('.wrap > section#tab-cot') && !$('.wrap > section#tab-cot').hidden) window.cotizarDesdeBarra(); else ir("cot"); }, es:v=>v==="cot", ve:()=>puede("cot"), centro:true},
         {k:"sav",    t:"Pedidos", i:"lista",   ir:()=>ir("sav"),    es:v=>v==="sav" || v==="pro" || v==="dis", ve:()=>puede("sav")},
         {k:"mas",    t:"Más",     i:"mosaico", mas:true}
       ]
