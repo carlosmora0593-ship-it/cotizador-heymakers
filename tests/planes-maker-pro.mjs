@@ -107,9 +107,11 @@ await assert.rejects(factura(ids.tp,'P120'),/TIMBRES_AGOTADOS/);
 await query("update fiscal_pos_facturas set creado=creado-interval '40 days' where cuenta_id=$1 and documento like 'P%'",[ids.tp]);
 await factura(ids.tp,'P120');
 // Paquetes a la venta (Productos y servicios, tipo timbres).
-const paq=(await one('select timbres_paquetes() p')).p;assert.deepEqual(paq.map(x=>[x.clave,x.cantidad,x.precio_centavos]),[['timbres_100',100,15000]]);
+const paq=(await one('select timbres_paquetes() p')).p;assert.deepEqual(paq.map(x=>[x.clave,x.cantidad,x.precio_centavos,x.base_centavos,x.iva_aparte]),[['timbres_100',100,17400,15000,true],['timbres_500',500,69600,60000,true]],'paquetes 100 por $150 + IVA y 500 por $600 + IVA');
+const conc=await query("select clave,precio_centavos,precio_incluye_iva from lab_conceptos where clave in ('imprenta_maker_v2_mes','store_pro_v2_mes','promocion_maker_v2','timbres_100','timbres_500') order by clave");
+assert.ok(conc.length===5&&conc.every(c=>c.precio_incluye_iva===false),'planes, promoción y timbres más IVA');
 // Lo ve el negocio, no un extraño.
-const est=await as(owner,()=>one('select timbres_estado($1) e',[ids.tm]));assert.equal(est.e.saldo,99);assert.equal(est.e.paquetes.length,1);
+const est=await as(owner,()=>one('select timbres_estado($1) e',[ids.tm]));assert.equal(est.e.saldo,99);assert.equal(est.e.paquetes.length,2);
 await as(otro,async()=>{await assert.rejects(query('select timbres_estado($1)',[ids.tm]),/Sin permiso/);});
 await as(otro,async()=>{await assert.rejects(query("select timbres_acredita($1,100,'x',1,'checkout:robo')",[ids.tm]));});
 const mis=await as(owner,()=>one('select mis_timbres() m'));assert.ok('restantes' in mis.m);

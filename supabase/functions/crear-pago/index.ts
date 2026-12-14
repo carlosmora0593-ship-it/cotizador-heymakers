@@ -145,11 +145,16 @@ async function stripe(ruta: string, cuerpo?: any, metodo = "POST", idempotencia?
   return d;
 }
 
-/* Promoción de apertura: los primeros 3 meses con tarjeta.
-   Maker $99 (se descuentan $100 de $199) · Pro $199 (se descuentan $300 de $499).
-   Los cupones se crean solos en Stripe con un id fijo la primera vez. */
-const PROMO_MAKER = { cupon: "nuvoor-maker-99", descuento: 10000, nombre: "Apertura Maker: $99 los primeros 3 meses" };
-const PROMO_PRO = { cupon: "nuvoor-pro-199", descuento: 30000, nombre: "Apertura Pro: $199 los primeros 3 meses" };
+/* Promoción de apertura: los primeros 3 meses con tarjeta. Los precios
+   son más IVA (16 %), así que el descuento también lo lleva:
+     Maker  $99 + IVA ($114.84) en vez de $199 + IVA ($230.84) → descuento $116.00
+     Pro   $199 + IVA ($230.84) en vez de $499 + IVA ($578.84) → descuento $348.00
+   Los cupones NO se crean desde aquí: Stripe está en modo real y cada cupón
+   lo crea Carlos en su panel. Su id se guarda en los secretos de Supabase
+   STRIPE_CUPON_MAKER y STRIPE_CUPON_PRO. Sin cupón configurado no se cobra
+   la promoción: se avisa y no se abre ningún pago. */
+const PROMO_MAKER = { secreto: "STRIPE_CUPON_MAKER", descuento: 11600, nombre: "Apertura Maker: $99 + IVA los primeros 3 meses" };
+const PROMO_PRO = { secreto: "STRIPE_CUPON_PRO", descuento: 34800, nombre: "Apertura Pro: $199 + IVA los primeros 3 meses" };
 
 /* Los precios viven AQUÍ, en el servidor, y no se leen de lo que manda el
    navegador: si el monto viniera del navegador, cualquiera contrataría el
@@ -157,17 +162,18 @@ const PROMO_PRO = { cupon: "nuvoor-pro-199", descuento: 30000, nombre: "Apertura
 
    Van en centavos porque así los pide Stripe. */
 /* Dos planes, iguales en Imprenta, Restaurant y Store (planes 2026):
-     Maker            $199 al mes, IVA incluido · 1 sucursal · 5 usuarios · 30 timbres
-     Pro Multisucursal $499 al mes, IVA incluido · hasta 4 sucursales · usuarios sin tope · 200 timbres
+     Maker            $199 + IVA al mes ($230.84) · anual $1,990 + IVA ($2,308.40) · 1 sucursal · 5 usuarios · 30 timbres
+     Pro Multisucursal $499 + IVA al mes ($578.84) · anual $4,990 + IVA ($5,788.40) · hasta 4 sucursales · usuarios sin tope · 200 timbres
+   Lo que se cobra (y lo que está aquí) es el total con IVA.
    Las claves llevan _v2 para no confundirlas con los precios anteriores en
    los recibos viejos. El anual sigue la regla de antes: diez meses. */
-const PLANES: Record<string, { nombre: string; mensual: number; anual: number; promo: { cupon: string; descuento: number; nombre: string } }> = {
-  imprenta_maker_v2:   { nombre: "Nuvoor Imprenta · Maker", mensual: 19900, anual: 199000, promo: PROMO_MAKER },
-  imprenta_pro_v2:     { nombre: "Nuvoor Imprenta · Pro Multisucursal (hasta 4 sucursales)", mensual: 49900, anual: 499000, promo: PROMO_PRO },
-  restaurant_maker_v2: { nombre: "Nuvoor Restaurant · Maker", mensual: 19900, anual: 199000, promo: PROMO_MAKER },
-  restaurant_pro_v2:   { nombre: "Nuvoor Restaurant · Pro Multisucursal (hasta 4 sucursales)", mensual: 49900, anual: 499000, promo: PROMO_PRO },
-  store_maker_v2:      { nombre: "Nuvoor Store · Maker", mensual: 19900, anual: 199000, promo: PROMO_MAKER },
-  store_pro_v2:        { nombre: "Nuvoor Store · Pro Multisucursal (hasta 4 sucursales)", mensual: 49900, anual: 499000, promo: PROMO_PRO },
+const PLANES: Record<string, { nombre: string; mensual: number; anual: number; promo: { secreto: string; descuento: number; nombre: string } }> = {
+  imprenta_maker_v2:   { nombre: "Nuvoor Imprenta · Maker", mensual: 23084, anual: 230840, promo: PROMO_MAKER },
+  imprenta_pro_v2:     { nombre: "Nuvoor Imprenta · Pro Multisucursal (hasta 4 sucursales)", mensual: 57884, anual: 578840, promo: PROMO_PRO },
+  restaurant_maker_v2: { nombre: "Nuvoor Restaurant · Maker", mensual: 23084, anual: 230840, promo: PROMO_MAKER },
+  restaurant_pro_v2:   { nombre: "Nuvoor Restaurant · Pro Multisucursal (hasta 4 sucursales)", mensual: 57884, anual: 578840, promo: PROMO_PRO },
+  store_maker_v2:      { nombre: "Nuvoor Store · Maker", mensual: 23084, anual: 230840, promo: PROMO_MAKER },
+  store_pro_v2:        { nombre: "Nuvoor Store · Pro Multisucursal (hasta 4 sucursales)", mensual: 57884, anual: 578840, promo: PROMO_PRO },
 };
 /* Lo que mandaba una pantalla vieja (todavía en caché) se lleva al plan
    nuevo que le corresponde. Estándar → Maker; Multiempresa → Pro. */
@@ -207,28 +213,14 @@ function urlVuelta(sitio: string, cuentaId: string, producto: string, app: strin
   if (app === "android") u.searchParams.set("app", "android");
   return u.toString();
 }
-async function aseguraCupon(promo: { cupon: string; descuento: number; nombre: string }) {
-  const id = promo.cupon;
-  const valida = (c: any) => {
-    if (c.amount_off !== promo.descuento || c.currency !== "mxn" || c.duration !== "repeating" || c.duration_in_months !== 3 || c.valid === false)
-      throw new Error("El cupón de apertura requiere revisión antes de cobrar.");
-    return c;
-  };
-  try { return valida(await stripe("coupons/" + id, undefined, "GET")); }
-  catch (e) {
-    if ((e as Error & {status?:number}).status !== 404) throw e;
-  }
-  try {
-    return valida(await stripe("coupons", {
-      id, amount_off: promo.descuento, currency: "mxn", duration: "repeating",
-      duration_in_months: 3, name: promo.nombre,
-    }));
-  } catch (e) {
-    /* Si dos cuentas nuevas crean el cupón al mismo tiempo, la segunda
-       vuelve a leer el id fijo en vez de fallar o crear otro descuento. */
-    try { return valida(await stripe("coupons/" + id, undefined, "GET")); }
-    catch (_) { throw e; }
-  }
+/* Lee el cupón que Carlos creó en Stripe. Nunca lo crea ni lo cambia. */
+async function leeCupon(promo: { secreto: string; descuento: number; nombre: string }) {
+  const id = (Deno.env.get(promo.secreto) || "").trim();
+  if (!id) throw new Error("La promoción de apertura todavía no está lista. Intenta más tarde o elige el pago anual.");
+  const c = await stripe("coupons/" + encodeURIComponent(id), undefined, "GET");
+  if (c.amount_off !== promo.descuento || c.currency !== "mxn" || c.duration !== "repeating" || c.duration_in_months !== 3 || c.valid === false)
+    throw new Error("El cupón de apertura requiere revisión antes de cobrar.");
+  return c;
 }
 
 /* ==================================================================
@@ -460,8 +452,8 @@ Deno.serve(async (req) => {
         !cuenta.pago_previo && !cuenta.stripe_suscripcion && !["basico", "maker", "pro", "multiempresa"].includes(cuenta.plan || "");
       let descuentos;
       if (esPromo) {
-        const cupon = await aseguraCupon(P.promo);
-        descuentos = [{ coupon: cupon.id || P.promo.cupon }];
+        const cupon = await leeCupon(P.promo);
+        descuentos = [{ coupon: cupon.id }];
       }
       const vencePrueba = cuenta.plan === "prueba" && cuenta.vence ? new Date(cuenta.vence) : null;
       const quedan = vencePrueba ? Math.floor((vencePrueba.getTime() - Date.now()) / 1000) : 0;

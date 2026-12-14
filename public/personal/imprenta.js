@@ -97,6 +97,8 @@
     botonesEquipo:()=>window.__impPermisos?.botonNueva()||'',
     accionesPersona:p=>window.__impPermisos?.boton(p)||'',
     abrirPuerta:()=>pideAcceso({bloqueo:true}),
+    /* 12 dic 2026: en un aparato nuevo el servidor pide reconocer quién eres; se abre el teclado de PIN solo. */
+    pinRequerido:()=>{if(permisoBase()&&cajaPuerta.hidden)pideAcceso({bloqueo:bloqueado});},
     capturaChecada(perfil,clave,registrar){
       checando={persona:perfil.persona,registrar};
       abreCheca(perfil.persona);
@@ -175,9 +177,10 @@
       rolPin=true;perfilEnNube=false;old.entrada(id,false);
     });
   };
-  guardaEquipo=async function(){
-    await old.equipo();
+  guardaEquipo=async function(opc){
+    const r=await old.equipo(opc);
     if(personal.activo()&&permisoBase())await personal.activar({actualizar:true});
+    return r;
   };
   guardaChecada=async function(ev){
     if(!checando||checando.persona!==ev.uid)return old.guardaChecada(ev);
@@ -231,6 +234,32 @@
       return true;
     }
   };
+  /* PIN obligatorio del dueño (12 dic 2026): ver personal/pin-dueno.js. Sin PIN de administrador no se sigue. */
+  if(window.NuvoorPinDueno){
+    const duenoPerfil=()=>{const yo=usuarioActual();return yo&&yo.rol==='admin'&&yo.activo!==false?yo:equipo.find(x=>x.rol==='admin'&&x.activo!==false);};
+    NuvoorPinDueno.montar({
+      client:()=>getSession()?.cliente,
+      necesita:()=>{
+        const auth=$('#auth');
+        if(document.body.classList.contains('sin-sesion')||(auth&&!auth.hidden))return false;
+        if(!permisoBase()||window.__cargaIncompleta||window.__cargaLista===false)return false;
+        if(!Array.isArray(equipo)||!equipo.length)return false;
+        /* El servidor no devuelve el PIN (sólo pinConfigurado): contar ese también, o se pide crear el PIN en cada recarga. */
+        return !equipo.some(u=>u.rol==='admin'&&u.activo!==false&&tienePinNube(u));
+      },
+      async guardar(pin){
+        const u=duenoPerfil();
+        if(!u)throw Error('No encontré tu perfil de administrador.');
+        if(equipo.some(x=>x.id!==u.id&&x.activo!==false&&String(x.pin||'')===pin))throw Error('Ese PIN ya lo usa otra persona. Elige otro.');
+        /* Guarda y COMPRUEBA en el servidor; si no quedó, falla con aviso y el PIN no se da por creado. */
+        await guardaPinEquipo(u.id,pin);
+        try{aplicaRol();renderClaves();}catch(e){}
+        /* Queda reconocido en este aparato de una vez, sin volver a pedirle el PIN que acaba de crear. */
+        try{if(personal.activo()){await door.autenticar(pin,u.id);rolPin=true;perfilEnNube=true;old.entrada(u.id,false);}}catch(e){}
+        toast('PIN guardado. Es el mismo para todos tus aparatos.');
+      }
+    });
+  }
   window.__nombrePerfilPersonal=()=>personal.activo()&&rolPin&&usuarioActual().nombre||'';
   window.__aplicaPerfilPersonal=()=>{if(rolPin||personal.activo())aplicaRol();};
 })();

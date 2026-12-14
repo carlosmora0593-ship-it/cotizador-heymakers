@@ -108,3 +108,21 @@ html[data-theme="dark"]{--nb-fondo:rgba(21,30,49,.94);--nb-solido:#151e31;--nb-l
 }
 @media(prefers-reduced-motion:reduce){.nbAbajo .nbIco{transition:none}}
 @media print{.nbAbajo{display:none!important}}
+
+/* El menú del botón de en medio: Cotizar, Vender, Facturar. */
+@media(max-width:760px){
+  #nbNuevo{position:fixed;left:50%;bottom:calc(var(--nbAlto) + env(safe-area-inset-bottom,0px) + 16px);transform:translateX(-50%);z-index:59;
+    width:min(300px,calc(100vw - 24px));background:var(--nb-solido);border:1px solid var(--nb-linea);border-radius:18px;
+    box-shadow:0 20px 50px -18px rgba(0,0,0,.5);padding:6px;display:flex;flex-direction:column;gap:2px;font-family:"DM Sans",system-ui,sans-serif}
+  #nbNuevo[hidden]{display:none}
+  #nbNuevo button{appearance:none;-webkit-appearance:none;display:flex;align-items:center;gap:12px;border:0;background:transparent;border-radius:12px;padding:10px 12px;
+    text-align:left;color:var(--nb-activo);min-height:52px;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  #nbNuevo button:hover,#nbNuevo button:focus-visible{background:var(--nb-activo-suave);outline:0}
+  #nbNuevo .nbnIc{width:36px;height:36px;border-radius:11px;background:var(--nb-activo-suave);color:var(--nb-acento);display:grid;place-items:center;flex:none}
+  #nbNuevo .nbnIc svg{width:22px;height:22px}
+  #nbNuevo b{display:block;font-size:15px}
+  #nbNuevo small{display:block;font-size:12.5px;color:var(--nb-tinta);font-weight:500}
+  .nbAbajo button.nbCentro[aria-expanded="true"] svg{transform:rotate(45deg)}
+  .nbAbajo button.nbCentro svg{transition:transform .2s}
+}
+@media(min-width:761px){#nbNuevo{display:none!important}}

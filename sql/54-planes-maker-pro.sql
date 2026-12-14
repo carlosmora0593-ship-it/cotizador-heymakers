@@ -476,15 +476,20 @@ grant execute on function public.timbres_acredita(uuid,int,text,bigint,text,bool
 
 -- Los paquetes que se venden: los conceptos activos de tipo «timbres».
 -- La cantidad sale de la clave (timbres_100) o del texto («100 timbres»).
+-- precio_centavos es lo que se cobra (con IVA); base_centavos e iva_aparte sirven
+-- para enseñar «$150 + IVA» en pantalla.
 create or replace function public.timbres_paquetes()
 returns jsonb language sql stable security definer set search_path = public as $$
   select coalesce(jsonb_agg(jsonb_build_object('clave', clave, 'cantidad', cantidad,
-           'precio_centavos', precio_centavos, 'concepto', concepto) order by cantidad, precio_centavos), '[]'::jsonb)
-    from (select clave, concepto, precio_centavos,
+           'precio_centavos', total, 'base_centavos', precio_centavos, 'iva_aparte', not precio_incluye_iva,
+           'concepto', concepto) order by cantidad, total), '[]'::jsonb)
+    from (select clave, concepto, precio_centavos, precio_incluye_iva,
+                 case when precio_incluye_iva then precio_centavos
+                      else round(precio_centavos * (1 + iva))::bigint end as total,
                  coalesce(substring(clave from '^timbres_([0-9]{1,6})$'),
                           substring(concepto from '([0-9]{1,6}) timbres'))::int as cantidad
             from public.lab_conceptos
-           where tipo = 'timbres' and activo and precio_centavos > 0 and precio_incluye_iva) x
+           where tipo = 'timbres' and activo and precio_centavos > 0) x
    where cantidad > 0
 $$;
 revoke all on function public.timbres_paquetes() from public, anon;
@@ -517,16 +522,29 @@ grant execute on function public.mis_timbres(date) to authenticated;
 -- ---------- 8. Conceptos de factura de los planes nuevos ----------
 --  Mismo formato y claves SAT que los aprobados (81112106 / E48 / serie N).
 --  Los de antes se quedan para los pagos viejos.
+--  Precios 2026 MÁS IVA (decisión de Carlos, 14 dic 2026): $199 + IVA y $499 + IVA al
+--  mes, promoción $99 + IVA y $199 + IVA, paquetes de timbres 100 por $150 + IVA y
+--  500 por $600 + IVA. precio_incluye_iva = false: el IVA se suma al precio.
 insert into public.lab_conceptos (clave, tipo, concepto, clave_sat, unidad_sat, precio_centavos, precio_incluye_iva, serie, orden, nota) values
- ('imprenta_maker_v2_mes',   'suscripcion', 'Suscripción mensual Nuvoor Imprenta - Plan Maker',                                  '81112106','E48', 19900, true, 'N', 11, 'Planes 2026: 1 sucursal, 5 usuarios, 30 timbres.'),
- ('imprenta_pro_v2_mes',     'suscripcion', 'Suscripción mensual Nuvoor Imprenta - Plan Pro Multisucursal, hasta 4 sucursales',  '81112106','E48', 49900, true, 'N', 12, 'Planes 2026: hasta 4 sucursales, 200 timbres.'),
- ('restaurant_maker_v2_mes', 'suscripcion', 'Suscripción mensual Nuvoor Restaurant - Plan Maker',                                '81112106','E48', 19900, true, 'N', 13, 'Planes 2026.'),
- ('restaurant_pro_v2_mes',   'suscripcion', 'Suscripción mensual Nuvoor Restaurant - Plan Pro Multisucursal, hasta 4 sucursales','81112106','E48', 49900, true, 'N', 14, 'Planes 2026.'),
- ('store_maker_v2_mes',      'suscripcion', 'Suscripción mensual Nuvoor Store - Plan Maker',                                     '81112106','E48', 19900, true, 'N', 15, 'Planes 2026.'),
- ('store_pro_v2_mes',        'suscripcion', 'Suscripción mensual Nuvoor Store - Plan Pro Multisucursal, hasta 4 sucursales',     '81112106','E48', 49900, true, 'N', 16, 'Planes 2026.'),
- ('promocion_maker_v2',      'promocion',   'Promoción de apertura Plan Maker, meses 1 a 3',                                     '81112106','E48',  9900, true, 'N', 81, 'Se factura como el plan de $199 con descuento hasta $99.'),
- ('promocion_pro_v2',        'promocion',   'Promoción de apertura Plan Pro Multisucursal, meses 1 a 3',                         '81112106','E48', 19900, true, 'N', 82, 'Se factura como el plan de $499 con descuento hasta $199.')
+ ('imprenta_maker_v2_mes',   'suscripcion', 'Suscripción mensual Nuvoor Imprenta - Plan Maker',                                  '81112106','E48', 19900, false, 'N', 11, 'Planes 2026: 1 sucursal, 5 usuarios, 30 timbres. Más IVA.'),
+ ('imprenta_pro_v2_mes',     'suscripcion', 'Suscripción mensual Nuvoor Imprenta - Plan Pro Multisucursal, hasta 4 sucursales',  '81112106','E48', 49900, false, 'N', 12, 'Planes 2026: hasta 4 sucursales, 200 timbres. Más IVA.'),
+ ('restaurant_maker_v2_mes', 'suscripcion', 'Suscripción mensual Nuvoor Restaurant - Plan Maker',                                '81112106','E48', 19900, false, 'N', 13, 'Planes 2026. Más IVA.'),
+ ('restaurant_pro_v2_mes',   'suscripcion', 'Suscripción mensual Nuvoor Restaurant - Plan Pro Multisucursal, hasta 4 sucursales','81112106','E48', 49900, false, 'N', 14, 'Planes 2026. Más IVA.'),
+ ('store_maker_v2_mes',      'suscripcion', 'Suscripción mensual Nuvoor Store - Plan Maker',                                     '81112106','E48', 19900, false, 'N', 15, 'Planes 2026. Más IVA.'),
+ ('store_pro_v2_mes',        'suscripcion', 'Suscripción mensual Nuvoor Store - Plan Pro Multisucursal, hasta 4 sucursales',     '81112106','E48', 49900, false, 'N', 16, 'Planes 2026. Más IVA.'),
+ ('promocion_maker_v2',      'promocion',   'Promoción de apertura Plan Maker, meses 1 a 3',                                     '81112106','E48',  9900, false, 'N', 81, 'Se factura como el plan de $199 + IVA con descuento hasta $99 + IVA.'),
+ ('promocion_pro_v2',        'promocion',   'Promoción de apertura Plan Pro Multisucursal, meses 1 a 3',                         '81112106','E48', 19900, false, 'N', 82, 'Se factura como el plan de $499 + IVA con descuento hasta $199 + IVA.'),
+ ('timbres_500',             'timbres',     'Paquete de 500 timbres adicionales de facturación electrónica Nuvoor',              '84111506','E48', 60000, false, 'T', 91, 'Más IVA.')
 on conflict (clave) do nothing;
+-- Si una corrida anterior de este SQL ya los dejó con IVA incluido, se pasan a más IVA.
+-- Sólo se tocan los renglones que siguen con el precio original: lo editado a mano en el Lab se respeta.
+update public.lab_conceptos set precio_incluye_iva = false, actualizado = now()
+ where precio_incluye_iva
+   and ((clave in ('imprenta_maker_v2_mes','restaurant_maker_v2_mes','store_maker_v2_mes') and precio_centavos = 19900)
+     or (clave in ('imprenta_pro_v2_mes','restaurant_pro_v2_mes','store_pro_v2_mes') and precio_centavos = 49900)
+     or (clave = 'promocion_maker_v2' and precio_centavos = 9900)
+     or (clave = 'promocion_pro_v2' and precio_centavos = 19900)
+     or (clave = 'timbres_100' and precio_centavos = 15000));
 
 create or replace function public.facturacion_concepto_de_plan(p_plan text, p_producto text)
 returns text language sql immutable set search_path = public as $$

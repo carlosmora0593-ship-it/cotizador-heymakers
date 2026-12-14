@@ -93,6 +93,15 @@ function pintaQuienSoy(){
     " · " + (SOY.rol === "dueno" ? "Dueño" : SOY.rol === "ventas" ? "Ventas" : "Soporte");
   const v = q("#labVersion");
   if(v) v.textContent = "Versión " + VERSION_LAB;
+  /* Presentar demo: sólo el super administrador (rol «dueno» confirmado por la base). */
+  const d = q("#labDemo");
+  if(d){
+    d.hidden = SOY.rol !== "dueno";
+    d.onclick = () => {
+      try{ sessionStorage.setItem("nuvoor_demo_ok", String(Date.now())); sessionStorage.setItem("nuvoor_demo","1"); }catch(e){}
+      location.href = "demo.html?demo=1";
+    };
+  }
 }
 
 function portazo(titulo, texto, conSalida){

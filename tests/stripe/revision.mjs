@@ -18,7 +18,7 @@ for(const file of ['18-stripe.sql','22-stripe-planes.sql','23-stripe-seguro.sql'
 console.log('SQL real PostgreSQL embebido: 18 → 22 → 23; 23 repetido: OK');
 const USER=randomUUID(), API='https://fake.supabase.test';
 let current, handler, faults={}, seq=0, calls=[], sessions=new Map(), subscriptions=new Map(), invoices=new Map(), fiscal=new Map(), idem=new Map(), coupons=new Map(), recargas=new Map();
-const env={SUPABASE_URL:API,SUPABASE_SERVICE_ROLE_KEY:'service-falso',STRIPE_LLAVE:'stripe-falso',STRIPE_WEBHOOK_SECRETO:'firma-falsa',SITIO_URL:'https://app.nuvoor.mx',DATOS_BANCO:'Banco de prueba'};
+const env={SUPABASE_URL:API,SUPABASE_SERVICE_ROLE_KEY:'service-falso',STRIPE_LLAVE:'stripe-falso',STRIPE_WEBHOOK_SECRETO:'firma-falsa',SITIO_URL:'https://app.nuvoor.mx',DATOS_BANCO:'Banco de prueba',STRIPE_CUPON_MAKER:'cupon_maker_carlos',STRIPE_CUPON_PRO:'cupon_pro_carlos'};
 globalThis.Deno={env:{get:k=>env[k]},serve:fn=>handler=fn};
 const json=(x,status=200)=>new Response(status===204?null:JSON.stringify(x),{status,headers:{'Content-Type':'application/json'}});
 const query=async(sql,params=[]) => (await db.query(sql,params)).rows;
@@ -43,7 +43,7 @@ globalThis.fetch=async(input,opts={})=>{
   if(u.pathname.includes('/rpc/')){
    const b=JSON.parse(opts.body),args=Object.values(b);
    if(table==='registra_pago_suscripcion'){if(faults.fiscal){faults.fiscal=false;return json({error:'fiscal temporal'},503);}fiscal.set(b.p_referencia,b);return json(b.p_referencia);}
-   if(table==='timbres_paquetes')return json([{clave:'timbres_100',cantidad:100,precio_centavos:15000,concepto:'Paquete de 100 timbres'}]);
+   if(table==='timbres_paquetes')return json([{clave:'timbres_100',cantidad:100,precio_centavos:17400,base_centavos:15000,iva_aparte:true,concepto:'Paquete de 100 timbres'},{clave:'timbres_500',cantidad:500,precio_centavos:69600,base_centavos:60000,iva_aparte:true,concepto:'Paquete de 500 timbres'}]);
    if(table==='timbres_acredita'){const prev=recargas.get(b.p_referencia);if(prev&&(prev.p_cuenta!==b.p_cuenta||prev.p_cantidad!==b.p_cantidad))return json({message:'La referencia ya corresponde a otro paquete'},400);recargas.set(b.p_referencia,b);return json({saldo:b.p_cantidad});}
    if(!['stripe_toma','stripe_suelta','stripe_aplica','stripe_intento'].includes(table))throw Error('RPC inesperada '+table);
    try {const row=await query('select '+table+'('+Object.keys(b).map((k,i)=>k+'=> $'+(i+1)).join(',')+') as result',args.map(x=>typeof x==='object'&&x!==null?JSON.stringify(x):x));return json(row[0].result);}
@@ -88,14 +88,17 @@ async function event(type,o,{id='evt_'+randomUUID(),timestamp=Math.floor(Date.no
  const b=JSON.stringify({id,type,created:timestamp,data:{object:o}}),sig=createHmac('sha256',env.STRIPE_WEBHOOK_SECRETO).update(timestamp+'.'+b).digest('hex');
  return webhook(new Request(API+'/webhook',{method:'POST',headers:{'stripe-signature':'t='+timestamp+',v1='+(bad?'0'.repeat(64):sig)},body:b}));
 }
-// Planes 2026: Maker $199 (promo $99 x3) y Pro Multisucursal $499 (promo $199 x3). Las claves viejas llegan al plan nuevo.
-const MK=['nuvoor-maker-99',10000],PR=['nuvoor-pro-199',30000];
-const plans=[['taller','imprenta_maker_v2','imprenta_maker_v2',19900,199000,MK],['taller','imprenta_pro_v2','imprenta_pro_v2',49900,499000,PR],
- ['restaurant','restaurant_maker_v2','restaurant_maker_v2',19900,199000,MK],['restaurant','restaurant_pro_v2','restaurant_pro_v2',49900,499000,PR],
- ['tiendita','store_maker_v2','store_maker_v2',19900,199000,MK],['tiendita','store_pro_v2','store_pro_v2',49900,499000,PR],
- ['taller','basico','imprenta_maker_v2',19900,199000,MK],['taller','imprenta_pro','imprenta_pro_v2',49900,499000,PR],
- ['restaurant','restaurant_multi','restaurant_pro_v2',49900,499000,PR],['restaurant','multiempresa','restaurant_pro_v2',49900,499000,PR],
- ['restaurant','maker','restaurant_maker_v2',19900,199000,MK],['tiendita','store_estandar','store_maker_v2',19900,199000,MK],['tiendita','pro','store_pro_v2',49900,499000,PR]];
+// Planes 2026 MÁS IVA: Maker $199 + IVA = $230.84 (promo $99 + IVA x3) y Pro Multisucursal $499 + IVA = $578.84
+// (promo $199 + IVA x3). Las claves viejas llegan al plan nuevo. Los cupones los crea Carlos en Stripe; aquí ya existen.
+const MK=['cupon_maker_carlos',11600],PR=['cupon_pro_carlos',34800];
+const cuponCarlos=(id,off)=>coupons.set(id,{id,amount_off:off,currency:'mxn',duration:'repeating',duration_in_months:3,valid:true});
+cuponCarlos(...MK);cuponCarlos(...PR);
+const plans=[['taller','imprenta_maker_v2','imprenta_maker_v2',23084,230840,MK],['taller','imprenta_pro_v2','imprenta_pro_v2',57884,578840,PR],
+ ['restaurant','restaurant_maker_v2','restaurant_maker_v2',23084,230840,MK],['restaurant','restaurant_pro_v2','restaurant_pro_v2',57884,578840,PR],
+ ['tiendita','store_maker_v2','store_maker_v2',23084,230840,MK],['tiendita','store_pro_v2','store_pro_v2',57884,578840,PR],
+ ['taller','basico','imprenta_maker_v2',23084,230840,MK],['taller','imprenta_pro','imprenta_pro_v2',57884,578840,PR],
+ ['restaurant','restaurant_multi','restaurant_pro_v2',57884,578840,PR],['restaurant','multiempresa','restaurant_pro_v2',57884,578840,PR],
+ ['restaurant','maker','restaurant_maker_v2',23084,230840,MK],['tiendita','store_estandar','store_maker_v2',23084,230840,MK],['tiendita','pro','store_pro_v2',57884,578840,PR]];
 for(const [prod,plan,clave,m,a,[cupon,desc]] of plans)for(const ciclo of ['mensual','anual']){
  await seed(prod);const r=await pay({plan,ciclo,monto:1});assert.equal(r.status,200,await r.clone().text());
  const c=calls.filter(c=>c.path==='checkout/sessions').at(-1);assert.equal(+c.p.get('line_items[0][price_data][unit_amount]'),ciclo==='mensual'?m:a,plan);
@@ -104,11 +107,14 @@ for(const [prod,plan,clave,m,a,[cupon,desc]] of plans)for(const ciclo of ['mensu
  if(c.p.has('discounts[0][coupon]')){assert.equal(c.p.get('discounts[0][coupon]'),cupon);assert.equal(coupons.get(cupon).amount_off,desc);}
  assert.ok(+c.p.get('subscription_data[trial_end]')>Date.now()/1000+48*3600);
 }
-assert.equal(calls.filter(c=>c.path==='coupons').length,2);assert.ok([...coupons.values()].every(c=>c.duration_in_months===3));
-console.log('26 precios en servidor (Maker y Pro en 3 sistemas, claves viejas), dos cupones de apertura y prueba restante: OK');
+assert.equal(calls.filter(c=>c.path==='coupons'&&c.method!=='GET').length,0,'nunca crea cupones');assert.equal(coupons.size,2);
+console.log('26 precios más IVA en servidor (Maker y Pro en 3 sistemas, claves viejas), cupones de Carlos sin crear nada y prueba restante: OK');
 await seed('restaurant',{plan:'maker'});await pay({plan:'pro'});assert.equal(calls.filter(c=>c.path==='checkout/sessions').at(-1).p.has('discounts[0][coupon]'),false,'quien ya tuvo plan no repite promoción');
-await seed();coupons.get('nuvoor-maker-99').amount_off=1;
-assert.equal((await pay()).status,500,'cupón incorrecto se bloquea');coupons.get('nuvoor-maker-99').amount_off=10000;
+await seed();coupons.get('cupon_maker_carlos').amount_off=1;
+assert.equal((await pay()).status,500,'cupón incorrecto se bloquea');coupons.get('cupon_maker_carlos').amount_off=11600;
+await seed();delete env.STRIPE_CUPON_MAKER;let sinCupon=calls.length;assert.equal((await pay()).status,500,'sin cupón configurado no cobra');
+assert.equal(calls.slice(sinCupon).filter(c=>c.path==='checkout/sessions'||c.path==='coupons').length,0,'sin cupón no abre cobro ni crea cupón');env.STRIPE_CUPON_MAKER='cupon_maker_carlos';
+await seed();coupons.delete('cupon_pro_carlos');assert.equal((await pay({plan:'pro'})).status,500,'cupón borrado en Stripe no se vuelve a crear');assert.equal(coupons.has('cupon_pro_carlos'),false);cuponCarlos(...PR);
 for(const [producto,alias] of [['taller','taller_basico'],['restaurant','rest_normal'],['tiendita','tienda_normal']]){await seed(producto);assert.equal((await pay({plan:alias,forma:'oxxo'})).status,200);}
 await seed('restaurant',{pago_previo:true,plan:'prueba'});await pay();assert.equal(calls.filter(c=>c.path==='checkout/sessions').at(-1).p.has('discounts[0][coupon]'),false);
 await seed('tiendita',{vence:new Date(Date.now()+86400000).toISOString()});await pay();assert.equal(calls.filter(c=>c.path==='checkout/sessions').at(-1).p.has('subscription_data[trial_end]'),false);
@@ -120,7 +126,7 @@ await seed();faults.saveCustomer=true;r=await pay();assert.equal(r.status,500);f
 assert.equal((await account()).stripe_cliente,null,'no guardó cliente y no abre cobro');
 await seed();const token=randomUUID();await db.query('select stripe_toma($1,$2)',[current,token]);r=await pay();assert.equal(r.status,409);await db.query('select stripe_suelta($1,$2)',[current,token]);
 console.log('Checkout: Android, reuso, cambio de intento, respuesta perdida, guardado fallido, turno ocupado: OK');
-await seed();r=await pay({forma:'transferencia',ciclo:'mensual'});assert.equal(r.status,200);body=await r.json();assert.equal(body.monto,1990);
+await seed();r=await pay({forma:'transferencia',ciclo:'mensual'});assert.equal(r.status,200);body=await r.json();assert.equal(body.monto,2308.4);
 const p=(await query('select id from pagos_pendientes where cuenta_id=$1',[current]))[0];await db.query('select aplica_pago($1)',[p.id]);assert.equal((await account()).pago_previo,true);
 const vencida=(await account()).vence;await assert.rejects(db.query('select aplica_pago($1)',[p.id]));assert.equal((await account()).vence,vencida);
 console.log('Transferencia anual real SQL, marcador de pago y doble aplicación rechazada: OK');
@@ -188,9 +194,10 @@ console.log('Portal Android y rol ventas rechazado: OK');
 // Paquetes de timbres: pago suelto, precio de la base, abono único.
 await seed('taller',{plan:'maker',vence:new Date(Date.now()+20*86400000).toISOString()});
 r=await pay({tipo:'timbres',paquete:'timbres_100'});assert.equal(r.status,200,await r.clone().text());body=await r.json();cs=sessions.get(body.id);
-let ck=calls.filter(c=>c.path==='checkout/sessions').at(-1);assert.equal(ck.p.get('mode'),'payment');assert.equal(+ck.p.get('line_items[0][price_data][unit_amount]'),15000);
+let ck=calls.filter(c=>c.path==='checkout/sessions').at(-1);assert.equal(ck.p.get('mode'),'payment');assert.equal(+ck.p.get('line_items[0][price_data][unit_amount]'),17400,'100 timbres: $150 + IVA');
 assert.equal(ck.p.get('metadata[tipo]'),'timbres');assert.equal(ck.p.get('payment_method_types[0]'),'card');
 assert.equal((await pay({tipo:'timbres',paquete:'timbres_1'})).status,400,'paquete inventado');
+let r500=await pay({tipo:'timbres',paquete:'timbres_500'});assert.equal(r500.status,200);assert.equal(+calls.filter(c=>c.path==='checkout/sessions').at(-1).p.get('line_items[0][price_data][unit_amount]'),69600,'500 timbres: $600 + IVA');
 cs.status='complete';cs.payment_status='paid';const planAntes=(await account()).plan,venceAntes=(await account()).vence;
 assert.equal((await event('checkout.session.completed',cs)).status,200);assert.equal((await event('checkout.session.completed',cs)).status,200);
 assert.equal(recargas.get('checkout:'+cs.id).p_cantidad,100);assert.equal(recargas.size,1);assert.ok(fiscal.has('checkout:'+cs.id));

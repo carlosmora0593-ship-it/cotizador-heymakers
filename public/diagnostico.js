@@ -83,7 +83,7 @@ function diagTermina(){
   const precio = (planes[r.plan] || {}).mensual;
 
   diagQ("#diagSello").textContent = "Te recomendamos";
-  diagQ("#diagTitulo").textContent = "Plan " + nombre + (precio ? " · $" + precio + "/mes" : "");
+  diagQ("#diagTitulo").textContent = "Plan " + nombre + (precio ? " · $" + precio + " + IVA al mes" : "");
   diagQ("#diagPorque").textContent = "Porque " + diagFrase(r.razones) +
     " Si crees que te queda mejor el otro, está a un clic.";
 

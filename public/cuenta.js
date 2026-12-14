@@ -143,6 +143,9 @@ const PLANES_NUVOOR = {
     incluye:["Hasta 4 sucursales con el mismo RFC","Usuarios sin límite","200 timbres CFDI al mes","Reportes consolidados","Sin anuncios externos"]}
 };
 window.__planesNuvoor = PLANES_NUVOOR;
+/* Planes 2026: los precios son MÁS IVA (16 %). conIva da el total que se cobra. */
+const conIva = n => Math.round(Number(n||0)*116)/100;
+const pesosIva = n => "$"+conIva(n).toLocaleString("es-MX",{minimumFractionDigits:2,maximumFractionDigits:2});
 const nivelPlan = () => NIVEL[plan()] || 0;
 const planVigenteClave = () => PLAN_NUEVO[plan()] || plan();
 const esPro   = () => vigente() && nivelPlan() >= 3;   // caja, ventas, utilidad
@@ -1221,7 +1224,7 @@ async function pintaTimbres(){
     (Number(t.saldo)>0?' Además tienes <b>'+Number(t.saldo)+'</b> timbres comprados que no caducan.':'')+
     (Number(t.disponibles)<=0?' <b>Ya no te quedan timbres:</b> para seguir facturando compra un paquete.':'')+
     (paquetes.length&&admin?'<span style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">'+paquetes.map(p=>
-      '<button class="btn sm" type="button" data-timbres="'+escTxt(p.clave)+'">'+Number(p.cantidad)+' timbres · '+pesos(p.precio_centavos)+'</button>').join("")+'</span>':'')+
+      '<button class="btn sm" type="button" data-timbres="'+escTxt(p.clave)+'">'+Number(p.cantidad)+' timbres · '+(p.iva_aparte?pesos(p.base_centavos)+' + IVA':pesos(p.precio_centavos))+'</button>').join("")+'</span>':'')+
     (paquetes.length&&!admin&&vigente()?' Pídele al dueño del negocio que compre un paquete.':'')+
     '</div><p class="suscFila" id="suscTimbresMsg" role="status" hidden></p>';
   caja.querySelectorAll("[data-timbres]").forEach(b=>b.addEventListener("click",()=>compraTimbres(b.dataset.timbres,b)));
@@ -1264,22 +1267,22 @@ function abrePagoStripe(planElegido,ciclo){
   pagoStripeElegido={plan:planElegido,ciclo,cuenta_id:CUENTA.id};agregaModalStripe();
   const p=PLANES_NUVOOR[planElegido],promo=ciclo==="mensual"&&promoDisponible();
   q("#nuvoorStripeTitulo").textContent="Contratar "+p.nombre;
-  q("#nuvoorStripePrecio").textContent=promo?"$"+p.promo+" MXN al mes los primeros 3 meses con tarjeta; después $"+p.mensual+" al mes. IVA incluido.":"$"+(ciclo==="anual"?p.anual:p.mensual).toLocaleString("es-MX")+" MXN / "+(ciclo==="anual"?"año":"mes")+", IVA incluido.";
+  q("#nuvoorStripePrecio").textContent=promo?"$"+p.promo+" + IVA ("+pesosIva(p.promo)+") al mes los primeros 3 meses con tarjeta; después $"+p.mensual+" + IVA ("+pesosIva(p.mensual)+") al mes.":"$"+(ciclo==="anual"?p.anual:p.mensual).toLocaleString("es-MX")+" + IVA MXN / "+(ciclo==="anual"?"año":"mes")+" ("+pesosIva(ciclo==="anual"?p.anual:p.mensual)+" en total).";
   q("#nuvoorStripeOpciones").hidden=false;q("#nuvoorStripeTransfer").hidden=true;q("#nuvoorStripeAviso").hidden=true;q("#nuvoorStripeAviso").textContent="";q("#modalPagoStripe").hidden=false;
 }
 async function iniciaPagoStripe(forma){
   if(!pagoStripeElegido||!puedeGestionarPlan())return;
   const nota=q("#nuvoorStripeAviso"),opciones=[...q("#nuvoorStripeOpciones").querySelectorAll("button")];opciones.forEach(b=>b.disabled=true);nota.hidden=false;nota.textContent="Preparando el pago…";
   const precioPlan=PLANES_NUVOOR[pagoStripeElegido.plan];
-  if(forma==="oxxo")q("#nuvoorStripePrecio").textContent="$"+precioPlan.mensual.toLocaleString("es-MX")+" MXN / mes con OXXO. La promoción es sólo para tarjeta.";
-  else if(forma==="transferencia")q("#nuvoorStripePrecio").textContent="$"+precioPlan.anual.toLocaleString("es-MX")+" MXN / año por transferencia.";
+  if(forma==="oxxo")q("#nuvoorStripePrecio").textContent=pesosIva(precioPlan.mensual)+" MXN / mes con OXXO, IVA incluido. La promoción es sólo para tarjeta.";
+  else if(forma==="transferencia")q("#nuvoorStripePrecio").textContent=pesosIva(precioPlan.anual)+" MXN / año por transferencia, IVA incluido.";
   try{
     const r=await fetch(FUNCIONES+"crear-pago",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+SESION.access_token,"apikey":CONFIG.SUPABASE_ANON_KEY},body:JSON.stringify({plan:pagoStripeElegido.plan,ciclo:forma==="transferencia"?"anual":forma==="oxxo"?"mensual":pagoStripeElegido.ciclo,forma,producto:"taller",cuenta_id:pagoStripeElegido.cuenta_id,app:new URLSearchParams(location.search).get("app")||""})});
     const data=await leeJson(r);if(!r.ok)throw new Error(data.error||"No se pudo preparar el pago.");
     if(typeof window.__diagEligio==="function"){try{await window.__diagEligio(pagoStripeElegido.plan);}catch(_){}}
     if(forma==="transferencia"){
       q("#nuvoorStripeOpciones").hidden=true;nota.textContent=data.aviso||"Haz la transferencia y espera la confirmación del Lab.";
-      q("#nuvoorStripeBanco").textContent=data.banco||"Los datos bancarios aparecerán aquí cuando estén configurados.";q("#nuvoorStripeReferencia").textContent=data.referencia||"—";q("#nuvoorStripeMonto").textContent="$"+Number(data.monto||0).toLocaleString("es-MX")+" MXN";q("#nuvoorStripeTransfer").hidden=false;return;
+      q("#nuvoorStripeBanco").textContent=data.banco||"Los datos bancarios aparecerán aquí cuando estén configurados.";q("#nuvoorStripeReferencia").textContent=data.referencia||"—";q("#nuvoorStripeMonto").textContent="$"+Number(data.monto||0).toLocaleString("es-MX",{minimumFractionDigits:2,maximumFractionDigits:2})+" MXN, IVA incluido";q("#nuvoorStripeTransfer").hidden=false;return;
     }
     if(!data.url)throw new Error("Stripe no devolvió el enlace de pago.");location.assign(data.url);
   }catch(err){nota.textContent=err.message||"No se pudo iniciar el pago.";}
@@ -1297,8 +1300,8 @@ function abrePlanes(){
     const p=PLANES_NUVOOR[k],precio=ciclo==="anual"?p.anual:p.mensual,actual=planVigenteClave()===k&&vigente()&&!esPrueba();
     return '<div class="planCard'+(k==="pro"?" destacado":"")+'" data-plan="'+k+'">'+
       '<h3>'+p.nombre+'</h3><p class="para">'+p.para+'</p>'+
-      (promo?'<div class="precio">$'+p.promo+'<span> MXN / mes los primeros 3 meses</span></div><p class="para">Después $'+p.mensual+' al mes, IVA incluido.</p>'
-            :'<div class="precio">$'+precio.toLocaleString("es-MX")+'<span> MXN / '+(ciclo==="anual"?"año":"mes")+'</span></div><p class="para">IVA incluido.</p>')+
+      (promo?'<div class="precio">$'+p.promo+'<span> + IVA / mes los primeros 3 meses</span></div><p class="para">Después $'+p.mensual+' + IVA al mes ('+pesosIva(p.mensual)+' en total).</p>'
+            :'<div class="precio">$'+precio.toLocaleString("es-MX")+'<span> + IVA / '+(ciclo==="anual"?"año":"mes")+'</span></div><p class="para">'+pesosIva(precio)+' MXN en total.</p>')+
       '<ul>'+p.incluye.map(i=>"<li>"+i+"</li>").join("")+'</ul>'+
       '<button class="btn '+(k==="pro"?"primary":"")+'" data-contratar="'+k+'"'+(actual||!admin?" disabled":"")+'>'+
       (actual?"Es tu plan actual":admin?"Elegir forma de pago":"Pídele al dueño del negocio que contrate")+'</button></div>';

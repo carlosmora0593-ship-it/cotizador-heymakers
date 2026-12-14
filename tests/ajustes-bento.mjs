@@ -7,7 +7,7 @@ const q=await abre(dir),{page}=q,app=code=>page.evaluate(code=>__qaAjustes.eval(
 try{
  await page.addInitScript(()=>{window.__rpc=[]});
  await page.goto(q.url+'/ajustes.html?producto=taller');await page.waitForFunction(()=>window.__qaAjustes&&typeof CUENTA!=='undefined'&&CUENTA);
- await page.evaluate(()=>{Object.assign(CUENTA,{plan:'pro',estado:'activa',vence:new Date(Date.now()+86400000*20).toISOString()});Object.assign(PERFIL,{rol:'admin'});pintaCuenta();aplicaPlan();});
+ await page.evaluate(()=>{Object.assign(CUENTA,{plan:'pro',estado:'activa',vence:new Date(Date.now()+86400000*20).toISOString()});Object.assign(PERFIL,{rol:'admin'});if(typeof equipo!=='undefined')equipo.forEach(u=>{if(u.rol==='admin')u.pin='4821';});/* con PIN de dueño no sale la pantalla obligatoria */pintaCuenta();aplicaPlan();});
  await app(`aplicaRol();P.empresa.nombre='Imprenta Ejemplo';P.empresa.tel='4431112233';P.empresa.calle='Morelos';P.empresa.rfc='XAXX010101000';`);
  // datos vivos simulados (lo que devolverían fiscal_emisor_ficha y timbres_estado)
  await app(`(()=>{SB.rpc=async n=>n==='fiscal_emisor_ficha'?{data:{conectado:true,rfc:'EKU9003173C9',csd_vigencia_hasta:new Date(Date.now()+86400000*12).toISOString()}}:n==='timbres_estado'?{data:{restantes:27,incluye:30}}    :{error:{message:'x'}}})()`);

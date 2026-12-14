@@ -24,6 +24,15 @@
       TABS.forEach(k=>$('#personalPanel_'+k).hidden=k!==tab);
       if(focus)$('#personalTab_'+tab).focus();
       if(manager())pintar(tab);
+      if(tab==='asistencias')qrAdmin();
+    }
+    /* 12 dic 2026 (SQL 61): el dueño activa el QR, fija el local y marca quién trabaja desde casa. */
+    function qrAdmin(){
+      try{
+        const d=api.disputas&&api.disputas(),box=$('#personalPanel_asistencias');
+        if(!manager()||!d||!d.client||!d.cuenta||!(api.hayNube&&api.hayNube())||!window.NuvoorCheckin||!box||box.querySelector('.qrAdm'))return;
+        NuvoorCheckin.admin(box.querySelector('.personalBlock')||box,{client:d.client,cuenta:d.cuenta,negocio:api.nombre&&api.nombre(),equipo:()=>(api.equipo()||[]).map(u=>({id:u.id,nombre:u.nombre,activo:u.activo!==false})),abrirPuerta:()=>{},mensaje:api.mensaje});
+      }catch(e){console.warn('Check-in:',e&&e.message);}
     }
     function aplicaRol(){
       const admin=manager(),u=api.usuario(),key=String(u.id)+'/'+u.rol+'/'+api.contexto();
@@ -60,6 +69,7 @@
       return {total,minutos,abiertas,sinSueldo,registros,filas,pendiente:abiertas>0||sinSueldo>0};
     }
     function resumen(){
+      try{const d=api.disputas&&api.disputas();if(d&&d.client&&d.cuenta&&api.hayNube&&api.hayNube()&&window.NuvoorDisputas)NuvoorDisputas.dueno($('#personalPanel_resumen'),{client:d.client,cuenta:d.cuenta,activo:manager(),mensaje:api.mensaje,despues:()=>pintar('resumen')});}catch(e){console.warn('Disputas:',e&&e.message);}
       if(!manager())return;
       const r=dates();if(!r.ok){$('#personalResumenStats').innerHTML='<p class="personalInlineEmpty">Revisa el rango de fechas.</p>';$('#personalCostoComparado').replaceChildren();return;}
       const ventas=api.ventas(r.desde,r.hasta),l=labor(r.desde,r.hasta),sinAsistencias=ventas.venta>0&&!l.registros,pendiente=l.pendiente||sinAsistencias;
@@ -97,7 +107,12 @@
       if(!manager())return;
       $('#personalSucursalActual').innerHTML='<h3>'+esc(api.nombre())+'</h3><p class="hint">'+esc(api.contexto()?'Punto móvil: '+api.contexto():'Restaurante principal')+'</p><p>Los datos de esta tarjeta corresponden únicamente a este negocio y al contexto seleccionado.</p><p class="note">La comparación consolidada estará disponible cuando las sucursales estén vinculadas a la misma licencia. Los negocios independientes conservan su información separada.</p>';
     }
-    function pintar(tab){if(tab==='resumen')resumen();if(tab==='horarios')semana();if(tab==='prenomina')prenomina();if(tab==='sucursales')sucursales()}
+    function guias(){
+      try{const G=window.NuvoorPersonalGuias;if(!G)return;const eq=api.equipo().filter(u=>u.activo!==false);
+        const d=(typeof pfDatos!=='undefined'&&pfDatos)||null,pub=d?.semana?.publicado||[];
+        G.estado({producto:'restaurant',personas:eq.length,sinPin:eq.some(u=>!u.pin&&!u.pinHash),turnos:pub.length||eq.filter(u=>Object.values(api.horario(u)||{}).some(h=>h&&!h.libre&&h.e&&h.s)).length,checadas:eq.filter(u=>api.dentro(u.id)).length,terminal:null,cobertura:d?G.cobertura(pub,new Date().toLocaleDateString('en-CA',{timeZone:'America/Mexico_City'})):null});}catch(e){console.warn('Guías de Personal:',e&&e.message);}
+    }
+    function pintar(tab){guias();if(tab==='resumen')resumen();if(tab==='horarios')semana();if(tab==='prenomina')prenomina();if(tab==='sucursales')sucursales()}
     function render(){aplicaRol()}
     function cancelTouch(){if(!touch)return;clearTimeout(touch.timer);touch.ghost?.remove();touch.element?.classList.remove('moving');touch=null;$$('.personalDay.over').forEach(n=>n.classList.remove('over'))}
     root.addEventListener('click',e=>{

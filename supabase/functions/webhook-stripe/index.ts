@@ -102,12 +102,13 @@ async function stripe(ruta: string, cuerpo?: any, metodo = "POST") {
    Van en centavos porque así los pide Stripe. */
 const PLANES: Record<string, { nombre: string; mensual: number; anual: number }> = {
   // Planes 2026: Maker y Pro Multisucursal.
-  imprenta_maker_v2: { nombre: "Nuvoor Imprenta · Maker", mensual: 19900, anual: 199000 },
-  imprenta_pro_v2: { nombre: "Nuvoor Imprenta · Pro Multisucursal", mensual: 49900, anual: 499000 },
-  restaurant_maker_v2: { nombre: "Nuvoor Restaurant · Maker", mensual: 19900, anual: 199000 },
-  restaurant_pro_v2: { nombre: "Nuvoor Restaurant · Pro Multisucursal", mensual: 49900, anual: 499000 },
-  store_maker_v2: { nombre: "Nuvoor Store · Maker", mensual: 19900, anual: 199000 },
-  store_pro_v2: { nombre: "Nuvoor Store · Pro Multisucursal", mensual: 49900, anual: 499000 },
+  // Planes 2026: precios más IVA; aquí va el total cobrado ($199/$499 + 16 %).
+  imprenta_maker_v2: { nombre: "Nuvoor Imprenta · Maker", mensual: 23084, anual: 230840 },
+  imprenta_pro_v2: { nombre: "Nuvoor Imprenta · Pro Multisucursal", mensual: 57884, anual: 578840 },
+  restaurant_maker_v2: { nombre: "Nuvoor Restaurant · Maker", mensual: 23084, anual: 230840 },
+  restaurant_pro_v2: { nombre: "Nuvoor Restaurant · Pro Multisucursal", mensual: 57884, anual: 578840 },
+  store_maker_v2: { nombre: "Nuvoor Store · Maker", mensual: 23084, anual: 230840 },
+  store_pro_v2: { nombre: "Nuvoor Store · Pro Multisucursal", mensual: 57884, anual: 578840 },
   // Precios de antes: un ticket de OXXO que se generó antes del cambio se
   // sigue reconociendo con el importe que tenía.
   imprenta_basico: { nombre: "Nuvoor Imprenta · Básico", mensual: 19900, anual: 199000 },

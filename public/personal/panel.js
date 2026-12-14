@@ -27,7 +27,7 @@
     const root=api.root;
     const config=NuvoorSemana.producto(api.producto);
     let token=null,controller=null,activacion=null,capacidad=null,schedule=null,activity=null,editor=null,lastLoad=0,lastState=null,timer=null,epoch=0,currentTab='resumen';
-    let status,invitation,buttons,panels,gerenteServidor=false;
+    let status,invitation,buttons,panels,gerenteServidor=false;let pinPedido=false;
     const namespace=()=>[api.usuario(),api.cuenta()].join('_');
     const scope=()=>!!(token&&api.cuenta()&&api.usuario()&&token.llave===namespace());
     const current=()=>scope()?capacidad:null;
@@ -40,8 +40,11 @@
     }
     async function call(client,name,args){
       let r;
-      try{r=await client.rpc(name,args);}
-      catch(error){error.sinConexion=error instanceof TypeError;throw error;}
+      try{
+        /* 12 dic 2026: en el celular «Cargando Personal…» se quedaba para siempre si la respuesta nunca llegaba. */
+        r=await Promise.race([client.rpc(name,args),new Promise((_,no)=>setTimeout(()=>{const e=Error('La conexión tardó demasiado.');e.sinConexion=true;no(e);},25000))]);
+      }
+      catch(error){error.sinConexion=error.sinConexion||error instanceof TypeError;throw error;}
       if(r.error){
         const e=Error(r.error.message||'No se pudo conectar con Personal.');
         e.missing=permMissing(r.error);
@@ -91,6 +94,8 @@
           const preparado=(api.puedeChecar||api.admin)()?await call(client,'nuvoor_personal_preparar',{p_cuenta:cuenta,p_aparato:use.aparato}):{ok:true};
           if(token!==use||!scope()||preparado?.ok!==true)return false;
           use.comprobado=true;
+          /* 12 dic 2026 (SQL 61): si el negocio usa el QR y hoy no has marcado entrada, se abre el escáner. Sin el SQL no hace nada. */
+          try{if(window.NuvoorCheckin)NuvoorCheckin.guardia({client,cuenta,aparato:use.aparato,mensaje:api.notifica});}catch(_){}
           capacidad=preparado;
           root.hidden=false;
           api.alternar?.(true);
@@ -122,7 +127,19 @@
       activity=NuvoorActividades.crear(actions);
       schedule=NuvoorSemanaUI.crear({
         root:root.querySelector('#np-horarios'),producto:api.producto,hoy,gerente:admin,
-        mensaje:notify,rpc,cambio:paint,extra:(_s,el)=>activity.mount(el)
+        mensaje:notify,rpc,cambio:paint,extra:(_s,el)=>activity.mount(el),
+        falla(e){if(lastState||!status)return;status.innerHTML='';const t=document.createElement('span');
+          if(/Confirma tu PIN/i.test(e.message||'')){
+            /* 12 dic 2026: con PIN en el equipo, cada aparato nuevo pide el PIN; sin uno propio el administrador quedaba atorado sin explicación. */
+            t.textContent='Este aparato todavía no sabe quién eres. Escribe tu mismo PIN de siempre (no hay que crear otro); se pide una sola vez por aparato. ';
+            status.append(t);
+            if(!pinPedido){pinPedido=true;try{api.pinRequerido?.();}catch(x){}}
+            if(api.abrirPuerta){const o=document.createElement('button');o.type='button';o.className='btn primary';o.dataset.np='abrirPuerta';o.textContent='Poner mi PIN';status.append(o);}
+            const r=document.createElement('button');r.type='button';r.className='btn';r.dataset.np='actualizar';r.textContent='Reintentar';status.append(r);
+            if(window.NuvoorPinDueno&&window.NuvoorPinDueno.recuperar){const o=document.createElement('button');o.type='button';o.className='btn';o.textContent='Olvidé mi PIN';o.addEventListener('click',()=>window.NuvoorPinDueno.recuperar());status.append(o);}
+            return;
+          }
+          t.textContent=(e.sinConexion?'Sin conexión con Personal. ':'No se pudo cargar Personal: '+(e.message||'error')+'. ');const b=document.createElement('button');b.type='button';b.className='btn';b.dataset.np='actualizar';b.textContent='Reintentar';status.append(t,b);}
       });
       root.addEventListener('click',click,{signal:signals.signal});
       root.addEventListener('keydown',key,{signal:signals.signal});
@@ -150,7 +167,7 @@
     }
     function paint(state){
       if(!scope()||!controller||!state?.ok)return;
-      lastState=state;
+      lastState=state;pinPedido=false;
       status.textContent='';
       for(const b of buttons)b.hidden=b.dataset.npTab==='equipo'&&!admin();
       if(currentTab==='equipo'&&!admin())select('resumen');
@@ -158,28 +175,42 @@
       door.hidden=!(api.abrirPuerta&&(api.puedeChecar||api.admin)()&&state.terminal);
       api.mostrarLegado?.(currentTab,admin());
       const people=state.equipo||[],attendance=state.checadas||[],period=schedule.args().semana;
+      try{const G=window.NuvoorPersonalGuias;if(G)G.estado({producto:api.producto,personas:people.filter(p=>p.activo).length,sinPin:capacidad?capacidad.sinPin:null,turnos:(state.semana?.publicado||[]).length,checadas:attendance.length,terminal:!!state.terminal,cobertura:G.cobertura(state.semana?.publicado,hoy())});}catch(e){console.warn('Guías de Personal:',e&&e.message);}
       const time=date({day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
       const name=id=>safe(people.find(p=>p.id===id)?.nombre||'Perfil anterior');
       const role=p=>safe(config.puestos[config.rolPuesto(p.rol)]||p.rol);
       const present=new Map(attendance.map(x=>[x.persona,x.tipo]));
       const pending=(state.solicitudes||[]).filter(x=>['Pendiente','Esperando al compañero'].includes(x.estado)).length;
-      const metrics=[['Personas activas',people.filter(p=>p.activo).length],['En turno',[...present.values()].filter(x=>x==='entrada').length],['Turnos publicados',state.semana.publicado.length],['Solicitudes',pending]];
+      const sinPin=people.some(p=>typeof p.tienePin==='boolean')?people.filter(p=>p.activo&&p.tienePin===false).length:null;
+      const metrics=[['Personas activas',people.filter(p=>p.activo).length],['En turno',[...present.values()].filter(x=>x==='entrada').length],['Turnos publicados',state.semana.publicado.length],['Solicitudes',pending]].concat(sinPin===null?[]:[['Sin PIN',sinPin]]);
       root.querySelector('#np-resumen > [data-np-content]').innerHTML='<div class="personalHubStats">'+metrics.map(([label,n])=>'<div class="personalHubMetric"><small>'+label+'</small><strong>'+n+'</strong></div>').join('')+'</div><section class="npBlock"><h2>Turnos y cobertura</h2><p class="npHint">Versión publicada '+state.semana.version+' · Semana del '+safe(period.split('-').slice(1).reverse().join('/'))+'</p><div class="npPosts">'+Object.entries(config.puestos).map(([id,label])=>'<div><strong>'+safe(label)+'</strong><small>Mínimo de referencia por día: '+safe(config.minimos[id]??1)+'</small></div>').join('')+'</div></section>';
+      try{if(admin()&&window.NuvoorDisputas)NuvoorDisputas.dueno(root.querySelector('#np-resumen > [data-np-content]'),{client:api.client(),cuenta:token.cuenta,activo:true,mensaje:notify,despues:()=>mostrar({forzar:true})});}catch(e){console.warn('Disputas:',e&&e.message);}
       const equipo=root.querySelector('#np-equipo > [data-np-content]');
       if(admin()){
         const currentInvite=invitation;
         equipo.innerHTML='<div class="npBar"><div><h2>Equipo y acceso</h2><p class="npHint">Perfiles, PIN y acceso desde el celular.</p></div><div class="pfBotones">'+(api.producto==='tiendita'?btn('persona','Agregar persona'):(api.botonesEquipo?.()||'')+btn('legado',api.textoLegado||'Administrar PIN y permisos'))+'</div></div>'+
-          records(['Persona','Puesto','Horas por semana','Acciones'],people.map(p=>[safe(p.nombre)+(p.activo?'':' · Inactivo'),role(p),safe(p.horasSemana)+' h',btn('expediente','Expediente',p.id)+(api.accionesPersona?.(p)||'')+(api.producto==='tiendita'&&p.activo?btn('pin','Cambiar PIN',p.id):'')]))+
+          records(['Persona','Puesto','Horas por semana','Acciones'],people.map(p=>[safe(p.nombre)+(p.activo?'':' · Inactivo')+(p.activo&&p.tienePin===false?' <span class="npSinPin">Sin PIN</span>':''),role(p),safe(p.horasSemana)+' h',btn('expediente','Expediente',p.id)+(api.accionesPersona?.(p)||'')+(api.producto==='tiendita'&&p.activo?btn('pin','Cambiar PIN',p.id):'')]))+
           '<section class="npBlock"><h2>Acceso por correo</h2><div data-np-invitations></div></section>';
         invitation=equipo.querySelector('[data-np-invitations]');
         if(currentInvite?.hasChildNodes()){invitation.replaceWith(currentInvite);invitation=currentInvite;}
         if(currentTab==='equipo'&&!invitation.childElementCount)loadInvitations();
       }else{equipo.replaceChildren();invitation=null;}
       root.querySelector('#np-asistencias > [data-np-content]').innerHTML='<div class="npBar"><div><h2>Asistencias</h2><p class="npHint">'+(admin()?'Entradas y salidas del negocio.':'Tus entradas y salidas.')+'</p></div><div class="pfBotones">'+btn('actualizar','Actualizar')+((api.puedeChecar||api.admin)()&&admin()?btn('terminal',state.terminal?'Quitar checador de este aparato':'Usar este aparato como checador'):'')+(api.historial&&admin()?btn('historial','Traer historial anterior'):'')+'</div></div>'+
-        records(['Persona','Movimiento','Fecha y hora'],attendance.filter(a=>!a.anulada_por).slice().reverse().slice(0,200).map(a=>[name(a.persona),safe(a.tipo),safe(time.format(new Date(a.instante)))]));
-      root.querySelector('#np-prenomina > [data-np-content]').innerHTML='<h2>Prenómina de la semana</h2><p class="npHint">Estimación a partir de las checadas y el sueldo guardado.</p>'+
+        records(['Persona','Movimiento','Fecha y hora'],attendance.filter(a=>!a.anulada_por).slice().reverse().slice(0,200).map(a=>[name(a.persona),safe(a.tipo)+({comida_salida:' (a comer)',comida_regreso:' (regreso de comer)'}[a.momento]||'')+(a.origen==='qr-selfie'?' <span class="npSinPin">Selfie sin GPS</span>':''),safe(time.format(new Date(a.instante)))]));
+      /* 12 dic 2026 (SQL 61): reloj con QR que cambia cada 20 segundos; sólo la administración lo ve. */
+      try{if(admin()&&window.NuvoorCheckin)NuvoorCheckin.admin(root.querySelector('#np-asistencias > [data-np-content]'),{client:api.client(),cuenta:token.cuenta,negocio:api.negocio?.(),equipo:()=>lastState?.equipo||[],abrirPuerta:(api.abrirPuerta&&state.terminal)?api.abrirPuerta:null,mensaje:notify});}catch(_){}
+      root.querySelector('#np-prenomina > [data-np-content]').innerHTML='<div class="npBar"><h2>Prenómina de la semana</h2>'+(admin()?'<div class="pfBotones">'+btn('csv','Exportar CSV (Excel)')+'</div>':'')+'</div><p class="npHint">Estimación a partir de las checadas y el sueldo guardado.</p>'+
         records(['Persona','Horas','Días asistidos','Estimado'],(state.prenomina||[]).map(p=>[name(p.persona),safe(p.horas),safe(p.dias),currency.format(p.importe||0)+(p.pendiente?' · Pendiente':'')]));
       root.querySelector('#np-sucursales > [data-np-content]').innerHTML='<h2>Negocio actual</h2><div class="npPosts"><div><strong>'+safe(api.negocio?.()||'Mi negocio')+'</strong><small>Los datos de Personal pertenecen a esta cuenta.</small></div></div>';
+    }
+    function exportaCsv(){
+      const filas=lastState?.prenomina||[],gente=lastState?.equipo||[];
+      const celda=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
+      const nombre=id=>gente.find(p=>p.id===id)?.nombre||'Perfil anterior';
+      const csv=['Persona,Horas,Días asistidos,Estimado,Estado'].concat(filas.map(p=>[nombre(p.persona),p.horas,p.dias,Number(p.importe||0).toFixed(2),p.pendiente?'Pendiente':'Listo'].map(celda).join(','))).join('\r\n');
+      const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));
+      const a=document.createElement('a');a.href=url;a.download='prenomina-'+hoy()+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);
+      notify('Prenómina descargada.');
     }
     function loadInvitations(){
       if(!admin()||!invitation||!window.NuvoorPersonalAdmin)return;
@@ -245,6 +276,7 @@
       const action=b.dataset.np;
       if(action==='actualizar'){mostrar({forzar:true});return;}
       if(action==='abrirPuerta'){api.abrirPuerta?.();return;}
+      if(action==='csv'){exportaCsv();return;}
       manage(action,b.dataset.npPersona).catch(e=>notify(e.message));
     }
     function key(e){
@@ -270,6 +302,16 @@
       const text=check.textContent,auto=pin.autocomplete,max=pin.maxLength,mode=pin.inputMode;
       let running=false,enabled=false,waiting=Promise.resolve();
       const confirmation=document.createElement('div');confirmation.hidden=true;confirmation.className='npConfirm';state.after(confirmation);
+      /* 12 dic 2026: «Es mi aparato» deja al gerente reconocido 30 días; sin marcar, 12 horas (aparato compartido). */
+      const mio=document.createElement('label');mio.className='npMio';
+      const mioCaja=document.createElement('input');mioCaja.type='checkbox';mioCaja.checked=localStorage.getItem('nuvoor_personal_mio')!=='0';
+      mioCaja.addEventListener('change',()=>{try{localStorage.setItem('nuvoor_personal_mio',mioCaja.checked?'1':'0');}catch(e){}});
+      mio.append(mioCaja,document.createTextNode(' Es mi aparato: recordarme 30 días (quítalo si es compartido)'));
+      pin.after(mio);
+      const olvide=document.createElement('button');olvide.type='button';olvide.className='pfLink npOlvide';olvide.textContent='Olvidé mi PIN';
+      olvide.hidden=!(window.NuvoorPinDueno&&window.NuvoorPinDueno.recuperar&&(api.puedeChecar||api.admin)());
+      olvide.addEventListener('click',()=>window.NuvoorPinDueno.recuperar());
+      mio.after(olvide);
       const note=message=>{error.hidden=!message;error.textContent=message;};
       function abrir(){
         if(!active()||!(api.puedeChecar||api.admin)())return false;
@@ -287,7 +329,7 @@
       }
       async function autenticar(code,persona){
         await waiting;
-        const r=await rpc('identificar',{pin:code,persona});
+        const r=await rpc('identificar',{pin:code,persona,recordar:mioCaja.checked});
         if(!r.ok)throw Error(r.error||'PIN incorrecto.');
         return r;
       }
@@ -351,7 +393,16 @@
       return {abrir,cerrar,autenticar};
     }
     const seleccionar=id=>{if(buttons&&controller&&Object.hasOwn(tabs,id))select(id);};
-    return {activar,mostrar,seleccionar,reiniciar:reset,activo:active,sinPin:()=>current()?.sinPin===true,compatibilidad:()=>current()?.compatibilidad,puerta};
+    const duenoPerfil=()=>{const eq=lastState?.equipo||[];return eq.find(x=>x.id===api.usuario()&&x.activo&&x.rol==='gerente')||eq.find(x=>x.activo&&x.rol==='gerente');};
+    /* PIN obligatorio del dueño: ver pin-dueno.js. tienePin llega con el SQL 57; antes de él sólo se sabe si nadie tiene PIN. */
+    const duenoSinPin=()=>{if(!lastState||!admin())return false;const yo=duenoPerfil();return capacidad?.sinPin===true||(!!yo&&yo.tienePin===false);};
+    async function asignaPinDueno(pin){
+      if(!lastState)await mostrar({forzar:true});
+      const yo=duenoPerfil();if(!yo)throw Error('No encontré tu perfil de administración.');
+      await rpc('guardar_pin',{persona:yo.id,pin,recordar:true});
+      await mostrar({forzar:true});
+    }
+    return {activar,mostrar,seleccionar,reiniciar:reset,activo:active,duenoSinPin,asignaPinDueno,sinPin:()=>current()?.sinPin===true,compatibilidad:()=>current()?.compatibilidad,puerta};
   }
   window.NuvoorPersonalPanel={crear};
 })();

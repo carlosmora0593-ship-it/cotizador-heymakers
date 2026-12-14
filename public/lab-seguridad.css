@@ -41,3 +41,8 @@
 .lsAyuda ul{margin:8px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
 .lsSeg .chip{display:inline-block;padding:2px 8px;font-size:11px;line-height:1.4;vertical-align:1px}
 @media(max-width:640px){.lsSeg>header{gap:8px}.lsSeg .lsEspacio{display:none}.lsTiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.lsPlazo{border-top:1px solid var(--line,#d9e1ef);margin-top:8px;padding-bottom:14px}
+.lsPlazo p{margin:6px 0}
+.lsPlazoFila{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.lsPlazoFila label{font-weight:700;font-size:13px}
+.lsPlazoFila input[type=date]{font:inherit;padding:7px 10px;border:1px solid var(--line,#d9e1ef);border-radius:10px;background:var(--surface,#fff);color:inherit}

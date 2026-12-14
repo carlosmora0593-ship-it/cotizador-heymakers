@@ -221,6 +221,8 @@ const PLANES_ACCESO=[
 const planNuevo=p=>p==="basico"?"maker":p==="multiempresa"?"pro":p;
 function etiquetaPlan(plan,producto){const k=planNuevo(plan);return (producto==="taller"?"imprenta":producto==="restaurant"?"restaurant":"store")+"_"+k+"_v2";}
 function formatoPrecio(n){return "$"+Number(n||0).toLocaleString("es-MX");}
+/* Planes 2026: precios MÁS IVA (16 %); conIva es el total que se cobra. */
+function conIva(n){return "$"+(Math.round(Number(n||0)*116)/100).toLocaleString("es-MX",{minimumFractionDigits:2,maximumFractionDigits:2});}
 function pintaLicencias(){
   if(cuenta?.personal){$("#licensePanel").hidden=true;return;}
   if(!cuenta){$("#licensePanel").hidden=true;return;}
@@ -232,7 +234,7 @@ function pintaLicencias(){
   const planes=PLANES_ACCESO,actual=vigencia(cuenta)&&!cuenta.es_prueba?planNuevo(cuenta.plan):"";
   $("#licenseIntro").textContent="Los dos planes traen todos los módulos de "+P[producto].name+". Pro Multisucursal es para hasta 4 sucursales con el mismo RFC.";
   const admin=puedeContratar();
-  cards.innerHTML=planes.map(x=>'<article class="licCard"><b>'+x.name+'</b><strong>'+formatoPrecio(ciclo==="anual"?x.annual:x.monthly)+' <small>MXN / '+(ciclo==="anual"?"año":"mes")+' · IVA incluido</small></strong><small>'+x.description+'</small><small>'+(ciclo==="mensual"?"Primera contratación con tarjeta: $"+x.promo+" al mes los primeros 3 meses; después $"+x.monthly+". OXXO no lleva promoción.":"Equivale a 10 meses. El pago anual no lleva promoción.")+'</small><button type="button" '+(admin&&actual!==x.id?'data-plan="'+x.id+'"':'disabled')+'>'+(actual===x.id?"Es tu plan actual":admin?"Contratar":"Pídele al dueño del negocio que contrate")+'</button></article>').join("");
+  cards.innerHTML=planes.map(x=>'<article class="licCard"><b>'+x.name+'</b><strong>'+formatoPrecio(ciclo==="anual"?x.annual:x.monthly)+' <small>+ IVA / '+(ciclo==="anual"?"año":"mes")+' · '+conIva(ciclo==="anual"?x.annual:x.monthly)+' en total</small></strong><small>'+x.description+'</small><small>'+(ciclo==="mensual"?"Primera contratación con tarjeta: $"+x.promo+" + IVA al mes los primeros 3 meses; después $"+x.monthly+" + IVA. OXXO no lleva promoción.":"Equivale a 10 meses. El pago anual no lleva promoción.")+'</small><button type="button" '+(admin&&actual!==x.id?'data-plan="'+x.id+'"':'disabled')+'>'+(actual===x.id?"Es tu plan actual":admin?"Contratar":"Pídele al dueño del negocio que contrate")+'</button></article>').join("");
   cards.querySelectorAll("[data-plan]").forEach(b=>b.addEventListener("click",()=>abrePagoAcceso(b.dataset.plan,producto,ciclo)));
   $("#licenseCycle").onchange=()=>pintaLicencias();
   const manage=$("#stripeManage");if(manage)manage.onclick=()=>administraStripeAcceso();
@@ -245,7 +247,7 @@ function abrePagoAcceso(plan,producto,ciclo){
   const data={plan,producto,ciclo,cuenta:cuenta.id};pagoSeleccionado=data;
   const x=PLANES_ACCESO.find(p=>p.id===planNuevo(plan))||PLANES_ACCESO[0],mensual=ciclo==="mensual";
   $("#paymentTitle").textContent="Contratar "+P[producto].name+" · "+x.name;
-  $("#paymentPrice").textContent=mensual?"$"+x.promo+" MXN al mes los primeros 3 meses con tarjeta si es tu primera contratación; después "+formatoPrecio(x.monthly)+" al mes. IVA incluido.":formatoPrecio(x.annual)+" MXN / año, IVA incluido.";
+  $("#paymentPrice").textContent=mensual?"$"+x.promo+" + IVA ("+conIva(x.promo)+") al mes los primeros 3 meses con tarjeta si es tu primera contratación; después "+formatoPrecio(x.monthly)+" + IVA ("+conIva(x.monthly)+") al mes.":formatoPrecio(x.annual)+" + IVA MXN / año ("+conIva(x.annual)+" en total).";
   $("#paymentChoices").hidden=false;$("#paymentTransfer").hidden=true;$("#paymentModalNote").hidden=true;$("#paymentModalNote").textContent="";
   $("#paymentModal").hidden=false;$("#paymentModal").setAttribute("aria-hidden","false");
 }
@@ -254,10 +256,10 @@ async function iniciarPagoAcceso(forma){
   const note=$("#paymentModalNote"),buttons=$$("#paymentChoices button");buttons.forEach(b=>b.disabled=true);note.hidden=false;note.textContent="Preparando el pago…";
   if(forma==="oxxo"){
     const mensual=(PLANES_ACCESO.find(p=>p.id===planNuevo(pagoSeleccionado.plan))||PLANES_ACCESO[0]).monthly;
-    $("#paymentPrice").textContent=formatoPrecio(mensual)+" MXN / mes con OXXO. La promoción es sólo para tarjeta.";
+    $("#paymentPrice").textContent=conIva(mensual)+" MXN / mes con OXXO, IVA incluido. La promoción es sólo para tarjeta.";
   }else if(forma==="transferencia"){
     const anual=(PLANES_ACCESO.find(p=>p.id===planNuevo(pagoSeleccionado.plan))||PLANES_ACCESO[0]).annual;
-    $("#paymentPrice").textContent=formatoPrecio(anual)+" MXN / año por transferencia.";
+    $("#paymentPrice").textContent=conIva(anual)+" MXN / año por transferencia, IVA incluido.";
   }
   try{
     const {data}=await sb.auth.getSession();if(!data.session)throw new Error("Tu sesión terminó. Vuelve a entrar.");
@@ -266,7 +268,7 @@ async function iniciarPagoAcceso(forma){
     const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"No se pudo preparar el pago.");
     if(forma==="transferencia"){
       $("#paymentChoices").hidden=true;$("#paymentModalNote").textContent=d.aviso||"Haz la transferencia para activar el año de servicio.";
-      $("#paymentBank").textContent=d.banco||"Los datos bancarios aparecerán aquí cuando estén configurados.";$("#paymentReference").textContent=d.referencia||"—";$("#paymentAmount").textContent=formatoPrecio(d.monto)+" MXN";$("#paymentTransfer").hidden=false;return;
+      $("#paymentBank").textContent=d.banco||"Los datos bancarios aparecerán aquí cuando estén configurados.";$("#paymentReference").textContent=d.referencia||"—";$("#paymentAmount").textContent="$"+Number(d.monto||0).toLocaleString("es-MX",{minimumFractionDigits:2,maximumFractionDigits:2})+" MXN, IVA incluido";$("#paymentTransfer").hidden=false;return;
     }
     if(!d.url)throw new Error("Stripe no devolvió el enlace de pago.");location.assign(d.url);
   }catch(e){note.textContent=e.message||"No se pudo iniciar el pago.";}

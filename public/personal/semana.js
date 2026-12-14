@@ -12,9 +12,9 @@
   const hours=t=>{const [a,b]=interval(t);return (b-a)/60;};
   const overlap=(a,b)=>{const x=interval(a),y=interval(b);return x[0]<y[1]&&y[0]<x[1];};
   const productos={
-    restaurant:{puestos:{gerencia:'Gerencia y caja',servicio:'Servicio',cocina:'Cocina'},servicio:['mesero'],produccion:['cocina']},
-    taller:{puestos:{gerencia:'Gerencia y caja',servicio:'Ventas y atención',cocina:'Producción'},servicio:['mesero','ventas'],produccion:['cocina','diseno','produccion']},
-    tiendita:{puestos:{gerencia:'Gerencia y caja',servicio:'Piso de venta',cocina:'Inventario'},servicio:['mesero','vendedor','ventas','miembro'],produccion:['cocina','inventario']}
+    restaurant:{puestos:{gerencia:'Gerencia y caja',servicio:'Salón y servicio',cocina:'Cocina y barra'},servicio:['mesero'],produccion:['cocina']},
+    taller:{puestos:{gerencia:'Gerencia y caja',servicio:'Ventas y mostrador',cocina:'Diseño y producción'},servicio:['mesero','ventas'],produccion:['cocina','diseno','produccion']},
+    tiendita:{puestos:{gerencia:'Gerencia y caja',servicio:'Piso de venta',cocina:'Almacén'},servicio:['mesero','vendedor','ventas','miembro'],produccion:['cocina','inventario']}
   };
   const minimos=Object.freeze({gerencia:1,servicio:1,cocina:1});
   function producto(clave='restaurant'){
