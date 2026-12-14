@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./acceso.css?v=20261201-1700">
+<link rel="stylesheet" href="./acceso.css?v=20261214-1900">
 <link rel="stylesheet" href="nuvoor-letra.css?v=20261207-1400">
 </head>
 <body>
@@ -135,6 +135,7 @@
     <span class="eyebrow">FORMA DE PAGO</span>
     <h2 id="paymentTitle">Elige cómo pagar</h2>
     <p id="paymentPrice" class="paymentPrice"></p>
+    <div class="paymentCode"><button type="button" class="paymentCodeOpen" id="paymentCodeOpen">¿Tienes un código de descuento?</button><div class="paymentCodeBox" id="paymentCodeBox" hidden><input id="paymentCodeInput" maxlength="24" autocomplete="off" spellcheck="false" aria-label="Código de descuento" placeholder="Código"><button type="button" id="paymentCodeApply">Aplicar</button></div><p class="paymentCodeResult" id="paymentCodeResult" role="status" hidden></p></div>
     <div class="paymentChoices" id="paymentChoices">
       <button type="button" data-paymethod="tarjeta"><b>Tarjeta <span>Recomendada</span></b><small>Se cobra sola cada mes. Cancelas cuando quieras.</small></button>
       <button type="button" data-paymethod="oxxo"><b>Efectivo en OXXO</b><small>Pagas un mes a la vez en cualquier OXXO.</small></button>
@@ -263,6 +264,6 @@
 </script>
 <script defer src="./config.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
-<script defer src="./acceso.js?v=20261201-1700"></script>
+<script defer src="./acceso.js?v=20261214-1900"></script>
 </body>
 </html>
