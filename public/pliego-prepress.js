@@ -60,7 +60,7 @@
     if (!row || !X() || !X().P().pliegoSilueta) { toast('El armado por pliegos no está prendido en este negocio.'); return; }
     cierra(true);
     const cajonAbierto = typeof root.armadoAbierto === 'function' && root.armadoAbierto(); if (cajonAbierto) root.abreArmado(false);
-    S = { cajon: cajonAbierto, orden: !!row._g, row, desde: opts.desde || 'cotizar', onGuardar: opts.onGuardar || null, undo: [], redo: [], zoom: 1, modo: modo === 'hoja' ? 'hoja' : 'rollo', hi: 0, hoja: hojaDe(row), geom: null, h: null, masc: new Map() };
+    S = { cajon: cajonAbierto, orden: !!row._g && !row._hoja, row, desde: opts.desde || 'cotizar', onGuardar: opts.onGuardar || null, undo: [], redo: [], zoom: 1, modo: modo === 'hoja' ? 'hoja' : 'rollo', hi: 0, hoja: hojaDe(row), geom: null, h: null, masc: new Map() };
     ov = document.createElement('div'); ov.id = 'plPP'; ov.className = 'pp2 pl'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Nuvoor Pre-Press · Armado de material por pliegos');
     ov.innerHTML = '<div class="pp2Marco"></div>';
     document.body.appendChild(ov); document.body.style.overflow = 'hidden';
@@ -127,7 +127,7 @@
     const tieneArte = !!(a && a.art);
     return '<div class="pp2Dis" data-pp-dis="' + esc(p.id) + '"><canvas width="56" height="56" data-ppthumb="' + esc(a ? a.id : '') + '" aria-hidden="true"></canvas>' +
       '<div class="pp2DisT"><b>' + esc(nom) + '</b><span>' + fmt(num(p.ancho), 1) + ' × ' + fmt(num(p.alto), 1) + ' cm · ×' + fmt(num(p.cant)) + '</span><span data-ppnit="' + esc(p.id) + '"></span></div>' +
-      (a && !S.orden ? '<div class="pp2DisA"><button type="button" class="plBtn" data-ppsube="' + esc(a.id) + '">' + (tieneArte ? 'Reemplazar' : 'Subir diseño') + '</button>' +
+      (a && !S.orden && !S.row._hoja ? '<div class="pp2DisA"><button type="button" class="plBtn" data-ppsube="' + esc(a.id) + '">' + (tieneArte ? 'Reemplazar' : 'Subir diseño') + '</button>' +
         (tieneArte ? '<button type="button" class="plBtn" data-ppquita="' + esc(a.id) + '" title="Quitar el diseño: se acomoda como rectángulo">Quitar</button>' : '') + '</div>' : '') + '</div>';
   }
 
