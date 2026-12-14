@@ -59,32 +59,43 @@ try {
   const vista = () => page.evaluate(() => { const s = [...document.querySelectorAll('.wrap > section[id^="tab-"]')].find((x) => !x.hidden && x.offsetParent !== null); return s ? s.id : '?'; });
   const marca = () => page.evaluate(() => { window.__m = cot; return 1; });
   const cambio = () => page.evaluate(() => cot !== window.__m);
-  const toca = async () => { await page.tap('.nbAbajo .nbCentro'); await page.waitForTimeout(600); };
+  const menuAbierto = () => page.evaluate(() => { const m = document.querySelector('#nbNuevo'); return !!m && !m.hidden && getComputedStyle(m).display !== 'none'; });
+  const items = () => page.evaluate(() => [...document.querySelectorAll('#nbNuevo [role=menuitem]')].map((b) => b.innerText.replace(/\s+/g, ' ').trim()));
+  const toca = async () => { await page.tap('.nbAbajo .nbCentro'); await page.waitForTimeout(350); };
   let dialogos = [], aceptar = true; page.on('dialog', async (d) => { dialogos.push(d.message()); await (aceptar ? d.accept() : d.dismiss()); });
+  const temasM = async (nombre) => { if (!CAPT) return; for (const [tema, n] of [['papel', 'claro'], ['tecno', 'oscuro']]) { await page.evaluate((tema) => { TEMA.preset = tema; aplicaTema(); }, tema); await page.waitForTimeout(500); await page.screenshot({ path: path.join(CAPT, nombre + '-' + n + '.png') }); } await page.evaluate(() => { TEMA.preset = 'papel'; aplicaTema(); }); };
 
-  await t('desde Inicio, «+ Cotizar» lleva a Cotizar', async () => {
-    await page.evaluate(() => vaATab('inicio')); await page.waitForTimeout(400); assert.equal(await vista(), 'tab-inicio');
-    await toca(); assert.equal(await vista(), 'tab-cot');
+  await t('tocar el botón central abre el menú desplegable: Cotizar, Vender y Facturar', async () => {
+    await page.evaluate(() => vaATab('inicio')); await page.waitForTimeout(400); assert.equal(await menuAbierto(), false);
+    await toca(); assert.equal(await menuAbierto(), true); assert.equal(await page.getAttribute('.nbCentro', 'aria-expanded'), 'true');
+    const x = await items(); assert.equal(x.length, 3); assert.match(x[0], /^Cotizar Armar una cotización o pedido/); assert.match(x[1], /^Vender Cobrar en mostrador/); assert.match(x[2], /^Facturar Pedidos por facturar/);
+    assert.equal(await vista(), 'tab-inicio', 'tocar el botón sólo abre el menú');
+    await temasM('menu-inicio');
   });
-  await t('ya en Cotizar y sin cambios: empieza una cotización nueva (vuelve arriba y avisa)', async () => {
-    await marca(); await page.evaluate(() => window.scrollTo(0, 900)); dialogos = [];
-    await toca(); await page.waitForTimeout(400);
-    assert.equal(await cambio(), true, 'cotización nueva'); assert.equal(dialogos.length, 0, 'sin preguntar'); assert.equal(await vista(), 'tab-cot');
-    assert.ok(await page.evaluate(() => scrollY < 50), 'vuelve arriba');
-    assert.match(await page.evaluate(() => document.body.innerText), /Cotización nueva/);
+  await t('el menú no queda tapado ni sale de la pantalla', async () => {
+    const r = await page.evaluate(() => { const m = document.querySelector('#nbNuevo').getBoundingClientRect(), n = document.querySelector('#nbAbajo').getBoundingClientRect(); const b = document.querySelector('#nbNuevo button'), q = b.getBoundingClientRect(), el = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2); return { dentro: m.left >= 0 && m.right <= innerWidth && m.top >= 0, sobreBarra: m.bottom <= n.top, toca: b.contains(el) }; });
+    assert.deepEqual(r, { dentro: true, sobreBarra: true, toca: true });
   });
-  await t('con cliente capturado y sin guardar: pregunta; «Cancelar» conserva todo', async () => {
-    await page.evaluate(() => { cot.cliente = 'Cliente de prueba'; }); await marca(); aceptar = false; dialogos = [];
-    await toca(); assert.equal(dialogos.length, 1); assert.match(dialogos[0], /sin guardar/); assert.equal(await cambio(), false); assert.equal(await page.evaluate(() => cot.cliente), 'Cliente de prueba');
+  await t('«Cotizar» lleva a Cotizar y cierra el menú', async () => {
+    await page.tap('#nbNuevo [data-nbn="0"]'); await page.waitForTimeout(500); assert.equal(await vista(), 'tab-cot'); assert.equal(await menuAbierto(), false); assert.equal(await page.getAttribute('.nbCentro', 'aria-expanded'), 'false');
   });
-  await t('con cliente capturado y sin guardar: «Aceptar» empieza la nueva y en blanco', async () => {
-    aceptar = true; dialogos = []; await toca();
-    assert.equal(dialogos.length, 1); assert.equal(await cambio(), true); assert.equal(await page.evaluate(() => String(cot.cliente || '')), '');
+  await t('«Vender» y «Facturar» llevan a su pantalla', async () => {
+    await toca(); await page.tap('#nbNuevo [data-nbn="1"]'); await page.waitForTimeout(500); assert.equal(await vista(), 'tab-mos');
+    await toca(); await page.tap('#nbNuevo [data-nbn="2"]'); await page.waitForTimeout(500); assert.equal(await vista(), 'tab-sav');
   });
-  await t('una cotización guardada y sin tocar no pregunta', async () => {
-    await page.evaluate(async () => { await guardaCot(); }); await page.waitForTimeout(500);
-    assert.equal(await page.evaluate(() => (guardadas || []).some((x) => x.folio === cot.folio)), true, 'quedó guardada');
-    dialogos = []; await marca(); await toca(); assert.equal(dialogos.length, 0); assert.equal(await cambio(), true);
+  await t('tocar fuera o Escape cierran el menú', async () => {
+    await toca(); assert.equal(await menuAbierto(), true); await page.tap('h1, .mcBar, body', { position: { x: 20, y: 30 } }).catch(() => {}); await page.waitForTimeout(300); assert.equal(await menuAbierto(), false);
+    await toca(); assert.equal(await menuAbierto(), true); await page.keyboard.press('Escape'); await page.waitForTimeout(200); assert.equal(await menuAbierto(), false);
+    await toca(); await toca(); assert.equal(await menuAbierto(), false, 'tocar otra vez el botón también lo cierra');
+  });
+  await t('ya en Cotizar, el menú ofrece «Empezar una cotización nueva»: sin cambios la empieza; con cliente sin guardar pregunta', async () => {
+    await page.evaluate(() => vaATab('cot')); await page.waitForTimeout(500); await marca(); dialogos = [];
+    await toca(); assert.match((await items())[0], /^Cotizar Empezar una cotización nueva/); await temasM('menu-cotizar');
+    await page.tap('#nbNuevo [data-nbn="0"]'); await page.waitForTimeout(600); assert.equal(await cambio(), true); assert.equal(dialogos.length, 0);
+    await page.evaluate(() => { cot.cliente = 'Cliente de prueba'; }); await marca(); aceptar = false;
+    await toca(); await page.tap('#nbNuevo [data-nbn="0"]'); await page.waitForTimeout(500);
+    assert.equal(dialogos.length, 1); assert.match(dialogos[0], /sin guardar/); assert.equal(await cambio(), false); assert.equal(await page.evaluate(() => cot.cliente), 'Cliente de prueba');
+    aceptar = true; await toca(); await page.tap('#nbNuevo [data-nbn="0"]'); await page.waitForTimeout(500); assert.equal(await cambio(), true); assert.equal(await page.evaluate(() => String(cot.cliente || '')), '');
   });
   assert.deepEqual(errores, []);
 } finally { if (browser) await browser.close(); server.close(); }

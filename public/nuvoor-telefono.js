@@ -43,10 +43,20 @@ const CONF = {
       vista(){ const s = [...document.querySelectorAll('.wrap > section[id^="tab-"]')].find(x=>!x.hidden && x.offsetParent !== null); return s ? s.id.slice(4) : "inicio"; },
       bloqueada(){ const a = $("#acceso"); return document.body.classList.contains("sin-sesion") || document.body.classList.contains("sin-acceso") || (!!a && !a.hidden); },
       mas(){ if(window.NuvoorMenuCajon) window.NuvoorMenuCajon.abre(); else clic("#mcMenuBtn"); },
+      /* El botón de en medio abre este menú: Cotizar, Vender o Facturar. */
+      nuevo(v){
+        const enCot = v === "cot";
+        return [
+          {t:"Cotizar", s:enCot ? "Empezar una cotización nueva" : "Armar una cotización o pedido", i:"mas", ve:()=>puede("cot"),
+            ir:()=>{ if(enCot && window.cotizarDesdeBarra) window.cotizarDesdeBarra(); else ir("cot"); }},
+          {t:"Vender", s:"Cobrar en mostrador", i:"carrito", ve:()=>puede("mos"), ir:()=>ir("mos")},
+          {t:"Facturar", s:"Pedidos por facturar", i:"recibo", ve:()=>puede("sav"), ir:()=>ir("sav")}
+        ];
+      },
       botones:[
         {k:"inicio", t:"Inicio",  i:"casa",    ir:()=>ir("inicio"), es:v=>v==="inicio"},
         {k:"mos",    t:"Vender",  i:"carrito", ir:()=>ir("mos"),    es:v=>v==="mos", ve:()=>puede("mos")},
-        {k:"cot",    t:"Cotizar", i:"mas",     ir:()=>{ if(window.cotizarDesdeBarra && $('.wrap > section#tab-cot') && !$('.wrap > section#tab-cot').hidden) window.cotizarDesdeBarra(); else ir("cot"); }, es:v=>v==="cot", ve:()=>puede("cot"), centro:true},
+        {k:"cot",    t:"Cotizar", i:"mas",     menu:true, ir:()=>ir("cot"), es:v=>v==="cot", ve:()=>puede("cot"), centro:true},
         {k:"sav",    t:"Pedidos", i:"lista",   ir:()=>ir("sav"),    es:v=>v==="sav" || v==="pro" || v==="dis", ve:()=>puede("sav")},
         {k:"mas",    t:"Más",     i:"mosaico", mas:true}
       ]
@@ -98,18 +108,47 @@ function tecladoAbierto(){
   if(h > altoMax) altoMax = h;
   return campo(document.activeElement) && altoMax - h > 140;
 }
+/* El menú del botón de en medio (Cotizar, Vender, Facturar). */
+let menuNuevo = null;
+function cierraNuevo(){
+  if(!menuNuevo || menuNuevo.hidden) return;
+  menuNuevo.hidden = true;
+  const bt = nav && nav.querySelector(".nbCentro"); if(bt) bt.setAttribute("aria-expanded","false");
+}
+function alternaNuevo(bt){
+  if(!menuNuevo){
+    menuNuevo = document.createElement("div"); menuNuevo.id = "nbNuevo"; menuNuevo.setAttribute("role","menu"); menuNuevo.setAttribute("aria-label","¿Qué quieres hacer?"); menuNuevo.hidden = true;
+    menuNuevo.addEventListener("click", e=>{
+      const it = e.target.closest("[data-nbn]"); if(!it) return;
+      const x = menuNuevo._items[Number(it.dataset.nbn)]; cierraNuevo(); if(x) x.ir(); pide();
+    });
+    document.body.appendChild(menuNuevo);
+    document.addEventListener("click", e=>{ if(menuNuevo.hidden) return; if(e.target.closest("#nbNuevo") || e.target.closest(".nbCentro")) return; cierraNuevo(); });
+    document.addEventListener("keydown", e=>{ if(e.key === "Escape" && !menuNuevo.hidden){ cierraNuevo(); const c = nav && nav.querySelector(".nbCentro"); if(c) c.focus(); } });
+  }
+  if(!menuNuevo.hidden){ cierraNuevo(); return; }
+  let v = "inicio"; try{ v = C.vista(); }catch(_){}
+  const items = C.nuevo(v).filter(x=>{ try{ return !x.ve || x.ve(); }catch(_){ return true; } });
+  if(!items.length) return;
+  menuNuevo._items = items;
+  menuNuevo.innerHTML = items.map((x,i)=>'<button type="button" role="menuitem" data-nbn="'+i+'"><span class="nbnIc">'+SVG(ICO[x.i])+'</span><span><b>'+x.t+'</b><small>'+x.s+'</small></span></button>').join("");
+  menuNuevo.hidden = false; bt.setAttribute("aria-expanded","true");
+  const p = menuNuevo.querySelector("button"); if(p) p.focus();
+}
 function monta(){
   const s = sistema(); if(!s) return false;
   SIS = s; C = CONF[s]();
   document.body.classList.add("nbOn");
   nav = document.createElement("nav");
   nav.className = "nbAbajo"; nav.id = "nbAbajo"; nav.setAttribute("aria-label","Accesos rápidos");
-  nav.innerHTML = C.botones.map(b=>'<button type="button" data-nb="'+b.k+'"'+(b.centro?' class="nbCentro"':'')+'>'+
+  nav.innerHTML = C.botones.map(b=>'<button type="button" data-nb="'+b.k+'"'+(b.centro?' class="nbCentro"':'')+(b.menu?' aria-haspopup="menu" aria-expanded="false" aria-controls="nbNuevo"':'')+'>'+
     '<span class="nbIco">'+SVG(ICO[b.i])+'</span><span>'+b.t+'</span></button>').join("");
   document.body.appendChild(nav);
   nav.addEventListener("click", e=>{
     const el = e.target.closest("[data-nb]"); if(!el) return;
     const b = C.botones.find(x=>x.k === el.dataset.nb); if(!b) return;
+    if(b.menu && C.nuevo){ alternaNuevo(el); return; }
+    cierraNuevo();
     if(b.mas) C.mas(); else b.ir();
     pide();
   });
@@ -172,6 +211,7 @@ function pinta(){
   let oculta = tecladoAbierto();
   try{ oculta = oculta || C.bloqueada(); }catch(_){}
   if(document.body.classList.contains("nbOculta") !== oculta) document.body.classList.toggle("nbOculta", oculta);
+  if(oculta) cierraNuevo();
   C.botones.forEach(b=>{
     const el = nav.querySelector('[data-nb="'+b.k+'"]'); if(!el) return;
     let ve = true; try{ ve = !b.ve || b.ve(); }catch(_){}
