@@ -3392,6 +3392,25 @@ body.rol-produccion #btnPrint{display:none!important}
 .caElegido>span{flex:1;min-width:0}.caElegido b,.caElegido small{display:block}.caElegido small{color:var(--ink-3);font-size:12px;margin-top:3px}
 .caModelo{display:flex;align-items:center;gap:8px;width:100%;min-width:0}.caModelo>span:last-child{min-width:0;overflow-wrap:anywhere}.caModelo .artMini{width:42px;height:42px;flex:none;object-fit:contain;border-radius:8px}
 .caModelo .artMini svg{width:34px;height:34px}
+
+/* ===== Artículos personalizados: pasos desplegables ===== */
+.caAcc{border:1px solid var(--line);border-radius:14px;background:var(--surface);margin:0 0 10px;overflow:hidden}
+.caAcc.abierto{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.caAccH{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:10px 14px;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.caAccH:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.caAccN{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);font:700 13px/1 inherit}
+.caAcc.hecho .caAccN{background:var(--accent);color:var(--accent-ink,#fff)}
+.caAccT{font-weight:700;flex:none}
+.caAccR{flex:1;min-width:0;text-align:right;color:var(--ink-3);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.caAcc.abierto .caAccR{visibility:hidden}
+.caAccC{flex:none;width:9px;height:9px;border-right:2px solid var(--ink-3);border-bottom:2px solid var(--ink-3);transform:rotate(45deg);transition:transform .2s;margin:-4px 2px 0 4px}
+.caAcc.abierto .caAccC{transform:rotate(-135deg);margin-top:4px}
+.caAccB{padding:4px 14px 14px}
+.caAccB[hidden]{display:none}
+.caAccB>.svGrp{margin:0}
+.caListo{margin-top:12px;display:flex;justify-content:flex-end}
+.caTecnicas .svChip .svIco{width:46px;height:46px;fill:initial;stroke:none}
+@media(max-width:520px){.caAccT{font-size:14px}.caAccR{font-size:12px}}
 .caTecnicas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .caTecnicas .svChip{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;min-width:0;white-space:normal;padding:12px 8px}
 .caTecnicas svg{width:34px;height:34px;fill:none;stroke:var(--accent);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
@@ -13042,6 +13061,76 @@ function caPintaModelos(){
 function caTecnicasHTML(){
   return '<section class="svGrp"><h3>¿Qué tipo de impresión llevará?</h3><div class="caTecnicas">'+(cat.tecnicas||[]).map(t=>'<button type="button" class="svChip" data-catecnica="'+esc(t.id)+'" aria-pressed="'+(SVV.app.tecnicaId===t.id)+'"'+(tpTecPausada(t.id) && SVV.app.tecnicaId!==t.id ? ' disabled title="Suspendido"' : '')+'><svg viewBox="0 0 24 24" aria-hidden="true">'+azDibujoTec(t)+'</svg><span>'+esc(t.nombre)+'</span></button>').join("")+'</div></section>';
 }
+
+/* ---------- Artículos personalizados · la ventana del artículo como pasos desplegables ----------
+   Tallas y colores › Tipo de impresión › Dónde va › Medida › Ancho de material › Armado.
+   Se abre el paso al que se llega y se cierra al elegir. Sólo vive en la ventana del artículo (SVV.artSelector). */
+const CA_PASOS = ["tallas","tipo","donde","medida","material","armado"];
+const CA_TIT = {tallas:"Tallas y colores", tipo:"Tipo de impresión", donde:"¿Dónde va?", medida:"Medida", material:"Ancho de material", armado:"Armado del material"};
+function caIcoTec(t){ try{ return svIco(tecTipo(t)); }catch(_){ return svIco("gran"); } }
+function caResumenPaso(k, a, t){
+  try{
+    if(k === "tallas"){ const f = nvVarBorrador(); const n = f.reduce((s,v)=>s+num(v.cant),0); return n + " pieza(s)" + (f.length > 1 ? " · " + f.length + " combinaciones" : ""); }
+    if(k === "tipo") return t ? t.nombre : "";
+    if(k === "donde") return a.ubic || "";
+    if(k === "medida"){ if(t && t.modo === "tintas") return Math.max(1,num(a.tintas,1)) + " tinta(s)"; if(t && t.modo === "tiempo") return num(a.minutos) + " min"; if(t && t.modo === "puntadas") return num(a.puntadas).toLocaleString("es-MX") + " puntadas"; const s = (cat.tamanos||[]).find(x=>x.id === a.tamanoId); return (s ? s.nombre + " · " : "") + num(a.ancho) + " × " + num(a.alto) + " cm"; }
+    if(k === "material"){ const sel = (typeof svcDeApp === "function" ? svcDeApp(a) : null); return sel ? sel.nombre : ""; }
+    if(k === "armado") return a.sinArmado ? "No entra al armado" : "";
+  }catch(_){}
+  return "";
+}
+function caAcordeon(hGrupos, t, a){
+  const tpl = document.createElement("template"); tpl.innerHTML = hGrupos;
+  const sec = [...tpl.content.children], tit = s => ((s.querySelector("h3")||{}).textContent||"");
+  const quitaH3 = html => html.replace(/<h3>[\s\S]*?<\/h3>/, "");
+  const P = {};
+  const usa = NuvoorVariantes.usa(nvVarModelo());
+  if(usa) P.tallas = nvVarCotHTML().replace(/<h3>[\s\S]*?<\/h3>/, "") + '<div class="caListo"><button type="button" class="btn primary" data-caacc-listo="tallas">Listo, siguiente</button></div>';
+  P.tipo = '<div class="caTecnicas">'+(cat.tecnicas||[]).map(x=>'<button type="button" class="svChip" data-catecnica="'+esc(x.id)+'" aria-pressed="'+(a.tecnicaId===x.id)+'"'+(tpTecPausada(x.id) && a.tecnicaId!==x.id ? ' disabled title="Suspendido"' : '')+'>'+caIcoTec(x)+'<span>'+esc(x.nombre)+'</span></button>').join("")+'</div>';
+  let armado = "";
+  sec.forEach(s=>{
+    const n = tit(s);
+    if(/^¿Dónde va/.test(n)) P.donde = quitaH3(s.outerHTML);
+    else if(/^Material y ancho/.test(n)){
+      const lab = s.querySelector("label.sw"), pl = s.querySelector("#apPlano");
+      armado = (lab ? lab.outerHTML : "") + (pl ? pl.outerHTML : "");
+      if(lab) lab.remove(); if(pl) pl.remove();
+      P.material = quitaH3(s.outerHTML);
+    } else P.medida = (P.medida || "") + (/^Medida/.test(n) ? quitaH3(s.outerHTML) : s.outerHTML);
+  });
+  if(armado) P.armado = armado;
+  const orden = CA_PASOS.filter(k=>P[k]);
+  if(SVV.caAbierto === undefined) SVV.caAbierto = orden[0];
+  if(SVV.caAbierto && !P[SVV.caAbierto]){ const i = CA_PASOS.indexOf(SVV.caAbierto); SVV.caAbierto = orden.find(k=>CA_PASOS.indexOf(k) > i) || null; }
+  SVV.caHecho = SVV.caHecho || {};
+  const html = orden.map((k,i)=>{
+    const abierto = SVV.caAbierto === k, hecho = !!SVV.caHecho[k] && !abierto, res = caResumenPaso(k, a, t);
+    return '<section class="caAcc'+(abierto?' abierto':'')+(hecho?' hecho':'')+'" data-caacc="'+k+'">' +
+      '<button type="button" class="caAccH" data-caacc-h="'+k+'" aria-expanded="'+abierto+'"><span class="caAccN">'+(hecho?'✓':(i+1))+'</span><span class="caAccT">'+CA_TIT[k]+'</span><span class="caAccR">'+esc(res)+'</span><span class="caAccC" aria-hidden="true"></span></button>' +
+      '<div class="caAccB"'+(abierto?'':' hidden')+'>'+P[k]+'</div></section>';
+  }).join("");
+  return html;
+}
+function caSiguiente(k){ const i = CA_PASOS.indexOf(k); return CA_PASOS[i+1] || null; }
+function caAvanza(k){
+  if(!SVV || !SVV.artSelector) return;
+  SVV.caHecho = SVV.caHecho || {}; SVV.caHecho[k] = true; SVV.caAbierto = caSiguiente(k);
+}
+document.addEventListener("click", e=>{
+  if(!SVV || !SVV.artSelector) return;
+  const h = e.target.closest("[data-caacc-h]");
+  if(h){ const k = h.dataset.caaccH; SVV.caAbierto = SVV.caAbierto === k ? null : k; cv2PintaFormApp(); return; }
+  const l = e.target.closest("[data-caacc-listo]");
+  if(l){ const m = nvVarModelo(), err = m ? NuvoorVariantes.valida(m, nvVarBorrador()) : ""; if(err){ toast(err); return; } caAvanza(l.dataset.caaccListo); cv2PintaFormApp(); return; }
+  /* elegir cierra el paso y abre el que sigue (antes de que la ventana se repinte). «A la medida» deja abierto para escribir. */
+  const b = e.target.closest("[data-catecnica],[data-apubi],[data-aptam],[data-aprollo]"); if(!b || b.disabled) return;
+  if(b.hasAttribute("data-catecnica")) caAvanza("tipo");
+  else if(b.hasAttribute("data-apubi")) caAvanza("donde");
+  else if(b.hasAttribute("data-aptam")){ if(!b.dataset.aptam) return; caAvanza("medida"); }
+  else if(b.hasAttribute("data-aprollo")) caAvanza("material");
+  /* si elegir lo mismo que ya estaba no repinta la ventana, se repinta aquí para que el paso cambie */
+  setTimeout(()=>{ if(SVV && SVV.artSelector && SVV.caAbierto && !document.querySelector('.caAcc[data-caacc="'+SVV.caAbierto+'"].abierto')) cv2PintaFormApp(); }, 0);
+}, true);
 function caSinTecnicas(){
   $("#svVForm").innerHTML = nvVarCotHTML()+'<p class="svAviso">Todavía no tienes técnicas de impresión en tu catálogo. Puedes elegir el artículo y agregar la impresión después.</p>';
   $("#svVTotal").textContent = "—"; $("#svVPorPieza").textContent = ""; $("#svVUtil").textContent = ""; $("#svVAgregar").disabled = false;
@@ -26945,10 +27034,11 @@ function cv2PintaFormAppBase(){
       '<button type="button" class="svChip" data-appunt="'+n+'" aria-pressed="'+(num(a.puntadas)===n)+'"><span>'+n.toLocaleString("es-MX")+'</span></button>').join("") +
       '</div><div class="svFila" style="margin-top:8px"><input id="apPunt" type="number" min="0" step="500" value="'+num(a.puntadas)+'" style="width:140px" aria-label="Puntadas"></div></section>';
   }
+  const hGrupos = h; h = "";
   h += svRefHTML(a.art, "Diseño o imagen de referencia");
   h += '<section class="svDesg"><h3>De dónde sale el precio</h3><ol id="svRen"></ol><div id="svAvisos"></div></section>';
   const f = $("#svVForm"), y = f.scrollTop;
-  f.innerHTML = (SVV.artSelector ? nvVarCotHTML()+caTecnicasHTML() : '') + h; f.scrollTop = y;
+  f.innerHTML = (SVV.artSelector ? (NuvoorVariantes.usa(nvVarModelo()) ? "" : nvVarCotHTML()) + caAcordeon(hGrupos, t, a) : hGrupos) + h; f.scrollTop = y;
   f.classList.remove("editando");
   cv2RefrescaApp();
 }
