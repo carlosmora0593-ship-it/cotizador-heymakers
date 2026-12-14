@@ -308,20 +308,51 @@
   }
   function cambioDeFondo(host, row) { hechos.delete(row.id); X.alCambiar && X.alCambiar(); refresca(host, row); pintaTarjeta(); }
 
+  /* ---------- lo que Cotizar (Artículos personalizados) muestra del armado: tarjeta, botón flotante, resumen y «Después de confirmar» ---------- */
+  function resumenCot() {
+    if (!activo()) return null;
+    const filas = filasConPliego(); if (!filas.length) return null;
+    const row = filas[0], A = X.armadoDe(row); if (!A || A.error) return null;
+    const antes = X.armadoDe(Object.assign({}, row, { pliego: null })), real = !!A.armadoReal;
+    const ahorraM = (real && antes && !antes.error) ? Math.max(0, antes.largoPagadoCm - A.largoPagadoCm) / 100 : 0;
+    return { row, A, real, largoM: A.largoPagadoCm / 100, uso: Math.round(A.usoPct), modo: row.pliegoModo === 'rect' ? 'por rectángulos' : 'por silueta', ahorraM, nombre: A.s.nombre };
+  }
+  function pintaSigue() {
+    const ref = document.getElementById('rPedido'); if (!ref) return;
+    let h = document.getElementById('plSigue');
+    if (!h) { h = document.createElement('div'); h.id = 'plSigue'; h.className = 'plSigue'; ref.after(h);
+      h.addEventListener('click', (e) => { if (!e.target.closest('[data-plver]')) return; const r = resumenCot(); if (r && root.NuvoorPliego.abrePrePress) root.NuvoorPliego.abrePrePress('rollo', r.row, { desde: 'cotizar' }); }); }
+    const r = (typeof cot === 'object' && cot && cot.modo === 'articulo') ? resumenCot() : null;
+    if (!r) { h.hidden = true; h.innerHTML = ''; return; }
+    h.hidden = false;
+    h.innerHTML = '<small class="plK">Después de confirmar</small><div class="plRuta"><span class="cur">Cotizar</span><i>›</i><span>Diseño</span><i>›</i><span class="pp">Pre-Press</span><i>›</i><span>Producción</span></div>' +
+      '<button type="button" class="plLiga" data-plver="1">Ver este armado en Pre-Press ↗</button>';
+  }
   /* ---------- la tarjeta de Cotizar ---------- */
   function pintaTarjeta() {
+    try { if (typeof pintaTabArmado === 'function') pintaTabArmado(); pintaSigue(); } catch (e) { /* nunca estorba a Cotizar */ }
     const host = document.getElementById('plTarjeta'); if (!host) return;
     const filas = activo() ? filasConPliego() : [];
     if (!filas.length) { host.innerHTML = ''; return; }
     const row = filas[0], h = hechos.get(row.id), A = X.armadoDe(row);
     if (!A || A.error) { host.innerHTML = ''; return; }
-    const largo = A.largoPagadoCm / 100, real = !!A.armadoReal;
+    const largo = A.largoPagadoCm / 100, real = !!A.armadoReal, rs = resumenCot();
     host.innerHTML = '<div class="plTarjeta"><canvas width="84" height="96" data-pltmini aria-hidden="true"></canvas><div class="plTxt"><b>Armado · ' + fmt(largo, 2) + ' m</b>' +
-      '<span>' + esc(A.s.nombre) + (real ? ' · Armado real (pliego)' : '') + '</span><span class="plEtiq" style="margin-top:4px">Nuvoor Pre-Press</span></div>' +
+      '<span>' + esc(A.s.nombre) + (real ? ' · Armado real (pliego)' : '') + '</span>' +
+      (rs && real ? '<span class="plDet">' + rs.uso + ' % aprovechado · ' + rs.modo + (rs.ahorraM > 0 ? ' · ahorra ' + fmt(rs.ahorraM, 2) + ' m' : '') + '</span>' : '') + '<span class="plEtiq" style="margin-top:4px">Nuvoor Pre-Press</span></div>' +
       '<div class="plAcc"><button type="button" class="plBtn" data-plabre="1">Ajustar aquí</button><button type="button" class="plBtn" data-plprefuera="1">Abrir en Pre-Press ↗</button></div></div>';
     host.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.plabre) X.abreCajon(); else if (b.dataset.plprefuera && root.NuvoorPliego.abrePrePress) root.NuvoorPliego.abrePrePress('rollo', row, { desde: 'cotizar' }); };
+    tapaFlotante(host);
     const mini = $('[data-pltmini]', host);
     if (h && !h.Lv.sinPliego && mini) dibujaMini(mini, h);
+  }
+  /* El botón flotante «Armado · X m» se aparta mientras la tarjeta está a la vista: así no tapa «Ajustar aquí». */
+  let vigiaTarjeta = null;
+  function tapaFlotante(host) {
+    if (!root.IntersectionObserver) return;
+    if (vigiaTarjeta) vigiaTarjeta.disconnect();
+    vigiaTarjeta = new IntersectionObserver((es) => { const t = document.getElementById('armadoTab'); if (t) t.classList.toggle('plApartado', es.some((e) => e.isIntersecting)); }, { threshold: 0 });
+    vigiaTarjeta.observe(host);
   }
   function dibujaMini(cv, h) {
     const Lv = h.Lv, mat = h.mat, g = cv.getContext('2d'), W = cv.width, H = cv.height, largo = Math.max(30, Lv.buyCm || Lv.usedCm || 30);
@@ -330,8 +361,11 @@
     g.clearRect(0, 0, W, H);
     (Lv.placed || []).forEach((p) => {
       const r = p.r % 4, rw = (r % 2 ? p.hcm : p.wcm), rh = (r % 2 ? p.wcm : p.hcm);
-      g.fillStyle = as; g.strokeStyle = ac; g.lineWidth = .6; g.beginPath();
-      g.rect(ox + (mat.orilla + (p.x + p.k) * M.CELL) * k, oy + (mat.orilla + (p.y + p.k) * M.CELL) * k, Math.max(1, rw * k), Math.max(1, rh * k)); g.fill(); g.stroke();
+      const q = M.posCm(mat, p), uid = String(p.key).split(':')[0], info = h.info && h.info[uid], x = ox + q.x * k, y = oy + q.y * k;
+      if (info && info.canvas) {   // la silueta real del diseño, girada como quedó en el pliego (igual que en Diseño y Producción)
+        const tr = [[0, 0], [rw, 0], [rw, rh], [0, rh]][r];
+        g.save(); g.translate(x + tr[0] * k, y + tr[1] * k); g.rotate(r * Math.PI / 2); g.drawImage(info.canvas, 0, 0, Math.max(1, p.wcm * k), Math.max(1, p.hcm * k)); g.restore();
+      } else { g.fillStyle = as; g.strokeStyle = ac; g.lineWidth = .6; g.beginPath(); g.rect(x, y, Math.max(1, rw * k), Math.max(1, rh * k)); g.fill(); g.stroke(); }
     });
   }
 
@@ -349,6 +383,6 @@
     const b = e.target.closest && e.target.closest('[data-acch]'); if (!b) return;
     const s = b.parentElement, open = !s.classList.contains('abierto'); s.classList.toggle('abierto', open); b.setAttribute('aria-expanded', String(open)); abiertos[b.dataset.acch] = open;
   });
-  root.NuvoorPliego = { config, vigila, acc, filasDe: filasConPliego, pinta, pintaTarjeta, activo, _hechos: hechos, _calcula: calcula, _claveDe: claveDe, _corre: corre,
+  root.NuvoorPliego = { config, vigila, acc, resumenCot, filasDe: filasConPliego, pinta, pintaTarjeta, activo, _hechos: hechos, _calcula: calcula, _claveDe: claveDe, _corre: corre,
     _int: { get X() { return X; }, M, cotDe, avisa, arteSig, hechos, calcula, claveDe, corre, armaEntrada, alfaDe, dibujaPlano, filasConPliego, esc, num, fmt, pinsSig, refrescaCajon: () => { pintaTarjeta(); } } };
 })(typeof self !== 'undefined' ? self : this);
