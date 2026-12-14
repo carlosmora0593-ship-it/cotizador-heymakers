@@ -6822,7 +6822,6 @@ async function initStore(){
       if(c.exists && c.data().cat) cat = Object.assign({historial:[]}, c.data().cat);
       const p = lee("ajustes", await DB.doc("config/parametros").get());
       if(p.exists && p.data().P) P = Object.assign(defaultParams(), p.data().P);
-      else if(!p.error && !p.exists) P.pliegoSilueta = true;   /* negocio nuevo: arma por silueta; los que ya existen siguen como hoy */
       cfgNubeBase(c, p);   /* 5 dic 2026: lo que se leyó es la base para no pisar lo de otro aparato */
       estrenaGuiado();
       const eq = lee("equipo", await DB.doc("config/equipo").get());
@@ -28636,10 +28635,10 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 
 </script>
 
-<script>window.BUILD="20261212-2115";</script>
+<script>window.BUILD="20261214-0223";</script>
 <script>
 (function(){
-  var mio = "20261212-2115";
+  var mio = "20261214-0223";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }

@@ -98,9 +98,12 @@ for (const archivo of ['index.html', 'taller.html']) {
 t('los dos HTML: interruptor y huella presentes, y el sello de versión NO se tocó (va hasta publicar)', () => {
   const s = (f) => fs.readFileSync('public/' + f, 'utf8');
   for (const f of ['index.html', 'taller.html']) {
-    for (const x of ['pliegoSilueta:false', 'P.pliegoSilueta = true', 'function pliegoHuella(', 'row.pliego.huella===pliegoHuella(row, s)', 'jamás cobra más que el armado de siempre', '!(num(row.pliego.sinLugar)>0)']) assert.ok(s(f).includes(x), f + ' ' + x);
+    for (const x of ['pliegoSilueta:false', 'function pliegoHuella(', 'row.pliego.huella===pliegoHuella(row, s)', 'jamás cobra más que el armado de siempre', '!(num(row.pliego.sinLugar)>0)']) assert.ok(s(f).includes(x), f + ' ' + x);
+    assert.ok(!/!p\.exists\)\s*P\.pliegoSilueta\s*=\s*true/.test(s(f)), f + ': un negocio nuevo NO debe nacer con el armado prendido');
     assert.equal((s(f).match(/function pliegoHuella\(/g) || []).length, 1);
   }
-  assert.equal(execSync('git diff --name-only -- public/version.json').toString().trim(), '');
+  // sello de versión: el mismo en version.json y en las dos páginas (se subió al publicar)
+  const v = JSON.parse(s('version.json')).cotizador;
+  for (const f of ['index.html', 'taller.html']) { assert.ok(s(f).includes('window.BUILD="' + v + '"'), f + ' BUILD'); assert.ok(s(f).includes('var mio = "' + v + '"'), f + ' mio'); }
 });
 console.log(`\n${ok} pruebas OK`);
