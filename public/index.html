@@ -897,8 +897,8 @@ body.sin-acceso .wrap,body.sin-acceso header.top{display:none}
 .cambiado{background:var(--cyan-soft);color:var(--cyan);font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px}
 /* Pre-Prensa & Photo IA · Próximamente (solo aviso: no guarda nada ni toca la orden) */
 #tab-dis>.card>header{flex-wrap:wrap;row-gap:8px}
-#tab-dis .ppProxBtn{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:8px;background:#f8fafc;color:#0f172a;
-  border:1px solid #cbd5e1;border-radius:999px;font-weight:700;box-shadow:0 1px 2px rgba(15,23,42,.06);
+#tab-dis .ppProxBtn{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:8px;background:var(--surface-2,#f8fafc);color:var(--ink,#0f172a);
+  border:1px solid var(--line,#cbd5e1);border-radius:999px;font-weight:700;box-shadow:0 1px 2px rgba(15,23,42,.06);
   transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
 #tab-dis .ppProxBtn:hover{transform:translateY(-1px);border-color:#2563eb;box-shadow:0 6px 16px rgba(37,99,235,.18)}
 #tab-dis .ppProxBtn:active{transform:none}
@@ -3861,6 +3861,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <link rel="stylesheet" href="clientes-selector.css?v=20261104-1712">
 <link rel="stylesheet" href="tablero.css?v=20261104-1712">
 <link rel="stylesheet" href="bloqueo.css?v=20261104-1712">
+<link rel="stylesheet" href="pliego.css?v=armador1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="bloqueo-pin.css?v=20261121-2100">
 <style id="mvEstilo">
@@ -4187,7 +4188,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
       </div></div></div>
 
       <div class="card plegable" data-paso="apps">
-        <header><span class="step">4</span><h2>Aplicaciones, técnicas y archivos</h2><button class="btn sm ghost" data-abrearmado="1" style="margin-left:auto">Armado del material</button><button class="btn sm ghost" id="addApp">+ Agregar ubicación</button><span class="resumenPaso" data-res="apps"></span><span class="chev">▾</span></header><div class="plegado"><div><div class="body"><div id="apps"></div></div>
+        <header><span class="step">4</span><h2>Aplicaciones, técnicas y archivos</h2><button class="btn sm ghost" data-abrearmado="1" style="margin-left:auto">Armado del material</button><button class="btn sm ghost" id="addApp">+ Agregar ubicación</button><span class="resumenPaso" data-res="apps"></span><span class="chev">▾</span></header><div class="plegado"><div><div class="body"><div id="apps"></div><div id="plTarjeta"></div></div>
       </div></div></div>
 
       <div class="card plegable" data-paso="tallas">
@@ -6180,6 +6181,11 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <script src="conteo.js?v=20261104-1712"></script>
 <script src="config-nube.js?v=20261205-2330"></script>
 <script src="tablero.js?v=20261104-1712"></script>
+<script src="pliego-motor.js?v=armador1"></script>
+<script src="pliego.js?v=armador1"></script>
+<script src="pliego-prepress.js?v=armador1"></script>
+<script src="pliego-diseno.js?v=armador1"></script>
+<script src="pliego-prod.js?v=armador1"></script>
 <script>
 "use strict";
 const $ = s => document.querySelector(s);
@@ -6575,7 +6581,7 @@ function estrenaGuiado(){
   if(!P)return;
   P.guiado=true;P.guiadoElegido=true;P.giro="taller";
 }
-function defaultParams(){ return {giro:"taller", guiado:true, guiadoElegido:true, plazoCobro:15,origen:"utilidad",margen:60,modo:"markup",merma:5,manoObra:6,iva:16,ivaOn:true,redondeo:1,vigencia:15,
+function defaultParams(){ return {giro:"taller", pliegoSilueta:false, guiado:true, guiadoElegido:true, plazoCobro:15,origen:"utilidad",margen:60,modo:"markup",merma:5,manoObra:6,iva:16,ivaOn:true,redondeo:1,vigencia:15,
   tarifaKwh:4, bloqueoMin:10,
   folios:{letras:"", extra:"", digitos:6, desde:{cot:1, op:1, req:1}},
   compras:{tope:2000, siempre:false},
@@ -6816,6 +6822,7 @@ async function initStore(){
       if(c.exists && c.data().cat) cat = Object.assign({historial:[]}, c.data().cat);
       const p = lee("ajustes", await DB.doc("config/parametros").get());
       if(p.exists && p.data().P) P = Object.assign(defaultParams(), p.data().P);
+      else if(!p.error && !p.exists) P.pliegoSilueta = true;   /* negocio nuevo: arma por silueta; los que ya existen siguen como hoy */
       cfgNubeBase(c, p);   /* 5 dic 2026: lo que se leyó es la base para no pisar lo de otro aparato */
       estrenaGuiado();
       const eq = lee("equipo", await DB.doc("config/equipo").get());
@@ -7236,6 +7243,13 @@ function acomodaTodo(s, lista, giro){
           anidadas: grupos.reduce((t,gr)=>t+gr.anidadas, 0)};
 }
 
+/* Huella del renglón: material (id, ancho, orilla, separación), giro y medida y cantidad de cada pieza. Se guarda junto con el
+   pliego y armadoDe la recalcula con sus propios datos: si algo cambió (cantidad, medida, material…) el pliego viejo se ignora. */
+function pliegoHuella(row, s){
+  return JSON.stringify([s.id, row.giro||"auto", num(s.ancho), num(s.orilla), num(s.separacion),
+    piezasDe(row).filter(p=>num(p.ancho)>0 && num(p.alto)>0 && num(p.cant)>0).map(p=>[num(p.ancho), num(p.alto), num(p.cant)])]);
+}
+
 function armadoDe(row){
   const s = svcDe(row.servicioId);
   if(!s) return {error:"Elige el material o servicio."};
@@ -7251,7 +7265,12 @@ function armadoDe(row){
   grupos.forEach(gr=>{ gr.areaM2 = gr.n * (num(gr.src.ancho)*num(gr.src.alto))/10000; });
 
   const n = grupos.reduce((t,gr)=>t+gr.n, 0);
-  const largoCm = plan.largoCm;
+  /* Armado real (pliego): con el interruptor «pliegoSilueta» prendido y un pliego vigente en el renglón, el largo sale del
+     pliego armado por silueta. La compra (mínimo y escalón) y el precio siguen el mismo camino de siempre. Apagado = como antes. */
+  const armadoReal = (P.pliegoSilueta && row.pliego && row.pliego.desactualizado!==true && !(num(row.pliego.sinLugar)>0)
+                      && num(row.pliego.usadoCm)>0 && row.pliego.huella===pliegoHuella(row, s)
+                      && num(row.pliego.usadoCm) <= plan.largoCm + 1e-9) ? row.pliego : null;   /* jamás cobra más que el armado de siempre */
+  const largoCm = armadoReal ? red2(num(row.pliego.usadoCm)) : plan.largoCm;
 
   const esM2   = s.unidad === "m2";
   const anchoM = num(s.ancho)/100;
@@ -7266,7 +7285,9 @@ function armadoDe(row){
 
   const areaPiezasM2   = grupos.reduce((t,gr)=>t+gr.areaM2, 0);
   const areaCompradaM2 = esM2 ? compradas : compradas*anchoM;
-  const usadas = esM2 ? areaPiezasM2 : areaPiezasM2/(anchoM||1);
+  /* con pliego, «lo usado» es la tinta real del acomodo por silueta (nunca más de lo comprado) */
+  const areaUsadaM2 = (armadoReal && num(armadoReal.areaCm2)>0) ? Math.min(num(armadoReal.areaCm2)/10000, areaCompradaM2) : areaPiezasM2;
+  const usadas = esM2 ? areaUsadaM2 : areaUsadaM2/(anchoM||1);
 
   const cobraMerma = row.cobraMerma !== false;
   const unidades = cobraMerma ? compradas : usadas;
@@ -7289,7 +7310,7 @@ function armadoDe(row){
   const unaSola = grupos.length === 1;
   const llenaFilas = unaSola ? grupos[0].filas*grupos[0].porFila : n;
 
-  const mermaM2  = Math.max(0, areaCompradaM2 - areaPiezasM2);
+  const mermaM2  = Math.max(0, areaCompradaM2 - areaUsadaM2);   /* igual que antes cuando no hay pliego: areaUsadaM2 == areaPiezasM2 */
   const mermaPct = areaCompradaM2>0 ? mermaM2/areaCompradaM2*100 : 0;
   const usoPct   = Math.max(0, Math.min(100, 100 - mermaPct));
   const peso     = num(s.gramaje)>0 ? areaCompradaM2*num(s.gramaje)/1000 : 0;
@@ -7301,7 +7322,7 @@ function armadoDe(row){
   const solasCompra = Math.max(num(s.minimo), techoA(solasReales, paso));
   const ahorroUnidades = Math.max(0, solasCompra - compradas);
 
-  return {s, n, error:null, giro, grupos, unaSola, sobraCm, mayor,
+  return {s, n, error:null, armadoReal, giro, grupos, unaSola, sobraCm, mayor,
           anidadas: plan.anidadas, largoSolo, ahorroCm, ahorroUnidades, solasCompra,
           porFila:mayor.porFila, filas:grupos.reduce((t,gr)=>t+gr.filas,0),
           rot:mayor.rot, pieza:mayor.pieza,
@@ -7337,6 +7358,7 @@ function sincronizaArmado(){
     r.appId = (r.piezas.find(p=>p.appId)||{}).appId || "";
   });
   cot.armado = (cot.armado||[]).filter(r=> !r.auto || r.piezas.some(p=>p.appId));
+  if(window.NuvoorPliego) NuvoorPliego.vigila();   /* armador de pliegos: recalcula en segundo plano los pliegos vencidos */
 }
 
 /* El renglón que manda cuando el pedido ES el servicio. */
@@ -7706,7 +7728,7 @@ function renderArmado(){
          alcanza. Estaban en Catálogo, a tres pantallas de aquí, así que
          nadie los movía. Cambiarlos cambia EL MATERIAL, no esta cotización
          nada más, y por eso se dice abajo. */
-      (svcDeArmado(row)
+      (svcDeArmado(row) && !pliegoRollo(row)
         ? '<div class="armCampos armSepOri">'+
             '<label class="armCampo"><span>Separación (cm)</span>'+
               '<input type="number" min="0" step="0.1" data-arksvc="separacion" value="'+num(svcDeArmado(row).separacion)+'"></label>'+
@@ -7717,6 +7739,8 @@ function renderArmado(){
             '<span class="armSepNota">Esto le cambia el material a <b>'+esc(svcDeArmado(row).nombre)+'</b> en tu catálogo, no sólo a esta cotización.</span>'+
           '</div>'
         : '')+
+      (pliegoRollo(row) ? '<div class="pliegoHost" data-plhost="'+row.id+'"></div>' : '')+
+      (pliegoRollo(row) ? '' : 
       '<div class="armMedTit"><span>Medidas (cm)</span>'+
         (fijo? "" : '<button class="btn sm ghost" data-addmed="'+row.id+'">+ Medida</button>')+'</div>'+
       '<div class="armMedidas"><div class="armMedCab"><span></span><span>Ancho</span><span></span><span>Largo</span><span>Piezas</span><span></span></div>'+medidas+'</div>'+
@@ -7726,10 +7750,35 @@ function renderArmado(){
         bot("v","Vertical","Las piezas giradas 90°")+
         '<button class="btn sm ghost" data-armreset="'+row.id+'" title="Volver a empezar este renglón">Reset</button>'+
       '</div>'+
-      '<div data-armbody="'+row.id+'">'+cuerpoArmado(row, A)+'</div>'+
+      '<div data-armbody="'+row.id+'">'+cuerpoArmado(row, A)+'</div>')+
     '</div>';
   }).join("");
+  /* armador de pliegos: la mini herramienta sustituye al contenido de abajo cuando el negocio la tiene prendida */
+  if(window.NuvoorPliego) cot.armado.forEach(row=>{ if(pliegoRollo(row)){ const h = w.querySelector('[data-plhost="'+row.id+'"]'); if(h) NuvoorPliego.pinta(h, row); } });
+  if(window.NuvoorPliego) NuvoorPliego.pintaTarjeta();
 }
+
+/* ¿Este renglón se arma con la mini herramienta de pliegos? Sólo rollo de artículos personalizados y con el interruptor prendido. */
+function pliegoRollo(row){ return !!(window.NuvoorPliego && P.pliegoSilueta && cot.modo==="articulo" && row && !row.principal); }
+if(window.NuvoorPliego) NuvoorPliego.config({
+  cot:()=>cot, P:()=>P, svc:id=>svcDe(id), piezas:r=>piezasDe(r), huella:(r,s)=>pliegoHuella(r,s), armadoDe:r=>armadoDe(r),
+  veCostos:()=>veCostos(), mx:n=>mx(n), abrev:u=>abrevUnidad(u),
+  alCambiar:()=>{ renderResumen(); pintaTabArmado(); },
+  abreCajon:()=>abreArmado(true),
+  servicios:()=>cat.servicios||[],
+  tamanosHoja:()=>P.tamanosHoja||[],   /* lista de tamaños de hoja del negocio (vacía hasta que Carlos la dé) */
+  veDinero:()=>{ const r = rolActual(); return r!=="diseno" && r!=="produccion" && veCostos(); },   /* Diseño y Producción nunca ven costos ni precios */
+  sube:(appId, fin)=>{ const i = document.createElement("input"); i.type="file"; i.accept="image/png,image/jpeg,image/webp"; i.onchange = async ()=>{ if(i.files && i.files[0]){ await subirArchivo(appId, i.files[0]); if(fin) fin(); } }; i.click(); },
+  quita:appId=>{ const a = cot.apps.find(a=>a.id===appId); if(a){ a.art = null; renderApps(); } }
+});
+/* Mesa de diseño con el armado de pliegos (sólo con el interruptor prendido y una orden con rollo; si no, la Mesa de siempre) */
+if(window.NuvoorPliegoDis) NuvoorPliegoDis.config({
+  guardadas:()=>guardadas, guardaOrden:f=>guardaOrden(f), renderDiseno:()=>renderDiseno(), renderProduccion:()=>renderProduccion(),
+  estadoDiseno:g=>estadoDiseno(g), chipDiseno:g=>chipDiseno(g), chipFalta:g=>chipFalta(g), claseEstatus:e=>claseEstatus(e), bitacora:g=>bitacora(g),
+  tecnica:id=>cat.tecnicas.find(t=>t.id===id), medidaApp:(a,t)=>medidaApp(a,t), versionArt:a=>versionArt(a),
+  marcaRevisado:(f,id,ok)=>marcaRevisado(f,id,ok), liberaDiseno:f=>liberaDiseno(f),
+  usuario:()=>usuarioActual().nombre||"", rol:()=>rolActual(), hoyISO:()=>hoyISO(), horaAhora:()=>horaAhora(), uid:()=>uid()
+});
 
 const svcDeArmado = row => (cat.servicios||[]).find(s=>s.id === (row && row.servicioId)) || null;
 
@@ -18458,6 +18507,8 @@ async function liberaDiseno(folio){
     await guardaOrden(folio); renderDiseno(); toast("Liberación retirada");
     return;
   }
+  if(window.NuvoorPliegoDis && !(await NuvoorPliegoDis.puedeLiberar(g))) return;   /* sin pliego vigente pregunta antes de liberar */
+  if(estadoDiseno(g) === "liberado") return;   /* un doble clic (o dos llamadas) no libera ni anota dos veces */
   g.op.diseno = {liberado: hoyISO(), hora: horaAhora(), por: usuarioActual().nombre||""};
   g.op.bitacora = g.op.bitacora || [];
   g.op.bitacora.push({texto:"Diseño liberado a producción. Los archivos ya se pueden imprimir.",
@@ -21002,6 +21053,8 @@ function renderDiseno(){
 
   $("#disLista").innerHTML = ops.length ? ops.map(o=>{
     const falta = (o.apps||[]).some(a=>!a.art);
+    const nuevaMesa = window.NuvoorPliegoDis ? NuvoorPliegoDis.tarjeta(o) : "";   /* armado de pliegos: pasos, botón único y pliego de la orden */
+    if(nuevaMesa) return nuevaMesa;
     return '<div class="disCard'+(falta?" sinArchivo":"")+'">'+
       '<div class="disTop"><span class="folio">'+esc(o.op.folio)+'</span>'+
         '<span style="color:var(--ink-2);font-size:13px">'+esc(o.cliente||"Sin cliente")+(o.ref? " · "+esc(o.ref):"")+'</span>'+
@@ -21040,6 +21093,7 @@ function renderDiseno(){
       }).join("") +'</div>'+
       '<div style="width:100%">'+ bitacora(o) +'</div></div>';
   }).join("") : '<div class="empty">No hay órdenes que atender con este filtro.</div>';
+  if(window.NuvoorPliegoDis) NuvoorPliegoDis.despues($("#disLista"));
 }
 $("#disFiltro").addEventListener("click", e=>{
   const b = e.target.closest("[data-dfil]"); if(!b) return;
@@ -21163,6 +21217,8 @@ function ordenesConfirmadas(){
       return (a.entrega||"9999") < (b.entrega||"9999") ? -1 : 1;
     });
 }
+/* Pasos desplegables en celular (sólo con el armado por pliegos prendido; en escritorio todo se ve igual) */
+function accP(o, id, titulo, resumen, html){ return (window.NuvoorPliego && NuvoorPliego.acc) ? NuvoorPliego.acc(o.folio, id, titulo, resumen, html) : html; }
 function renderProduccion(){
   const soloMira = rolActual() === "ventas";
   const f = ($("#proBuscar").value||"").toLowerCase();
@@ -21235,6 +21291,7 @@ function renderProduccion(){
           '</div>' : '')+
       '</div>'+
       '<div class="opCuerpo"><div>'+
+        accP(o,"pedido","Pedido y artes",(o.apps||[]).length+" ubicaci"+((o.apps||[]).length===1?"ón":"ones"),
         '<div class="opSpec">'+ specPorArticulo(o) +
         (o.notas? '<div style="margin-top:6px;color:var(--ink-2)"><b>Notas:</b> '+esc(o.notas)+'</div>':'')+
         (o.resp? '<div style="color:var(--ink-3)">Responsable: '+esc(o.resp)+'</div>':'')+
@@ -21242,20 +21299,25 @@ function renderProduccion(){
         (files? '<div class="opFiles" style="margin-top:12px">'+files+
           '<button data-ver-todos="'+esc(o.folio)+'" title="Ver todos los diseños" style="border-style:dashed">'+
           '<span class="sin">VER<br>TODOS</span><span>'+ (o.apps||[]).filter(a=>a.art).length +' archivo(s)</span></button>'+
-          '</div>':'')+
+          '</div>':''))+
         barraDisenoProd(o)+
+        (window.NuvoorPliegoProd ? NuvoorPliegoProd.bloque(o) : '')+   /* armado de pliegos: «Material a ocupar» */
         (hist? '<div class="opHist">Último movimiento: '+esc(hist.estatus)+' · '+esc(hist.fecha)+' '+esc(hist.hora)+'</div>':'')+
       '</div>'+
+      accP(o,"check","Checklist",CHECKS.filter((c,i)=>o.checklist&&o.checklist[i]).length+" de "+CHECKS.length,
       '<div class="opChk">'+CHECKS.map((c,i)=>'<label><input type="checkbox" data-opchk="'+esc(o.folio)+'|'+i+'"'+
-        (o.checklist&&o.checklist[i]?" checked":"")+(soloMira?" disabled":"")+'> '+esc(c)+'</label>').join("")+'</div>'+
+        (o.checklist&&o.checklist[i]?" checked":"")+(soloMira?" disabled":"")+'> '+esc(c)+'</label>').join("")+'</div>')+
       '</div>'+
       (a.alerta ? '<div class="alerta">⚠<span>'+esc(a.alerta)+
         '<small>Marcado por '+esc(a.alertaPor||"Administración")+(a.alertaFecha? " · "+esc(a.alertaFecha):"")+'</small></span></div>' : '')+
       (a.revisada && rolActual()!=="admin" ? '<div class="opHist revisada">Revisada por '+esc(a.revisada.por)+' · '+esc(a.revisada.fecha)+' '+esc(a.revisada.hora)+'</div>' : '')+
-      bloqueAdmin(o) + docsPedido(o) + bitacora(o) +'</div>';
+      accP(o,"seg","Seguimiento de administración","Prioridad "+(a.prioridad||"normal"),bloqueAdmin(o)) +
+      accP(o,"docs","Documentos del pedido",(((o.op&&o.op.docs)||[]).length)+" adjunto(s)",docsPedido(o)) +
+      accP(o,"bita","Bitácora",(((o.op&&o.op.bitacora)||[]).length)+" nota(s)",bitacora(o)) +'</div>';
   }).join("") : '<div class="empty">'+(ordenesConfirmadas().length
       ? 'Ninguna orden coincide con el filtro.'
       : 'Todavía no hay órdenes. Confirma un pedido desde la cotización y aparece aquí.')+'</div>';
+  if(window.NuvoorPliegoProd) NuvoorPliegoProd.despues($("#proLista"));
 }
 
 
