@@ -7806,14 +7806,17 @@ function pintaTabArmado(){
   // Ayuda. El botón de verdad está en el encabezado de Aplicaciones, que es
   // donde uno está trabajando cuando quiere ver el armado.
   const t = $("#armadoTab");
+  const rs = (hay && window.NuvoorPliego && NuvoorPliego.resumenCot) ? NuvoorPliego.resumenCot() : null;   /* armado por pliegos: los metros reales */
+  const dato = rs ? rs.largoM.toFixed(2)+" m" : m+"% merma";
   if(t){
     t.hidden = !hay;
-    t.querySelector("b").textContent = hay ? m+"% merma" : "";
-    t.classList.toggle("alto", hay && m >= 50);
+    t.querySelector("span").textContent = rs ? "Armado ·" : "Armado";
+    t.querySelector("b").textContent = hay ? dato : "";
+    t.classList.toggle("alto", hay && !rs && m >= 50);
   }
-  const b = document.querySelector('[data-abrearmado="1"]');
+  const b = document.querySelector('[data-paso="apps"] [data-abrearmado="1"]') || document.querySelector('[data-abrearmado="1"]');
   if(b) b.innerHTML = hay
-    ? 'Armado del material <b class="btnDato'+(m>=50?" alto":"")+'">'+m+'% merma</b>'
+    ? 'Armado del material <b class="btnDato'+(!rs && m>=50?" alto":"")+'">'+dato+'</b>'
     : 'Armado del material';
 }
 
@@ -8788,6 +8791,11 @@ function renderResumen(){
     L.push(["Aplicaciones ("+r.detalle.length+")",
             (veCostos() ? mx(apCosto)+" → " : "")+mx(apPrecio)+" por pieza", true]);
   if(cot.modo!=="servicio"){
+    const rsPl = (window.NuvoorPliego && NuvoorPliego.resumenCot) ? NuvoorPliego.resumenCot() : null;   /* armado por pliegos */
+    if(rsPl && rsPl.real){
+      L.push(["Película que se cobra", rsPl.largoM.toFixed(2)+" m ("+(rsPl.row.cobraMerma!==false ? "lo que compras" : "lo que usas")+")", true]);
+      if(rsPl.ahorraM > 0) L.push(["Por silueta", "−"+rsPl.ahorraM.toFixed(2)+" m vs el armado de siempre", true]);
+    }
     const montoMerma = r.costoDirecto - (r.costoArt + r.costoApps);
     if(montoMerma > 0.005 && veCostos())
       L.push(["Merma "+num(P.merma)+"% · lo que se echa a perder", "+"+mx(montoMerma)+" por pieza", true]);
@@ -16206,7 +16214,7 @@ function renderPedido(){
         mats.map(m=>'<div class="rpFila"><span>'+esc(m.nombre)+'</span>'+
           '<span class="rpCant">'+unidadTxt(m.unidad, m.unidades)+'</span>'+
           '<span class="rpMx">'+mx(m.costo)+'</span></div>').join("")+
-        '<p class="rpNota">Lo que hay que comprar, a tu costo. Ya va cobrado dentro de las piezas.</p>'
+        '<p class="rpNota">'+((window.NuvoorPliego && NuvoorPliego.resumenCot && (x=>x&&x.real)(NuvoorPliego.resumenCot())) ? 'Armado '+NuvoorPliego.resumenCot().modo+'. ' : '')+'Lo que hay que comprar, a tu costo. Ya va cobrado dentro de las piezas.</p>'
       : '')+
     '<div class="rpUtil"><span>Utilidad del pedido</span>'+
       '<b class="'+(r.utilidad < 0 ? "mal" : "")+'">'+mx(r.utilidad)+
@@ -19613,7 +19621,7 @@ function sbEstado(){
     r.hechos[5] = est === "Entregada";
   }
   if(sucia){ r.a = {k:"guardar", t:"Guardar cambios", s:"Tiene cambios sin guardar", b:"btnSave", paso:0}; return r; }
-  if(!conf){ r.a = {k:"confirmar", t:"Confirmar pedido", s:"Con anticipo · ahí nace la orden", b:"btnConfirmar", paso:1}; return r; }
+  if(!conf){ r.a = {k:"confirmar", t:"Confirmar pedido", s:((window.NuvoorPliego && NuvoorPliego.resumenCot && NuvoorPliego.resumenCot()) ? "Pasa a Diseño con este armado de referencia" : "Con anticipo · ahí nace la orden"), b:"btnConfirmar", paso:1}; return r; }
   if(est === "Pendiente" && !BTI.ordenes[op.folio]){
     r.a = {k:"produccion", t:"Mandar a producción", s:"Imprime la orden " + op.folio, b:"btnOrden", paso:2}; return r;
   }
