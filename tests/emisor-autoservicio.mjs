@@ -132,6 +132,7 @@ d=await jr(await configurar(form({},{...buenos,cer:fiel})));assert.equal(d.s,422
 d=await jr(await configurar(form({},{...buenos,cer:ajeno})));assert.equal(d.s,422);assert.match(d.error,/RFC ZZZ101010111/);
 // ---------- 4b. Aviso de Privacidad y Carta de Responsabilidad CSD (SQL 56) ----------
 d=await jr(await accion('estado'));assert.equal(d.s,200);assert.equal(d.aviso.version,AVISO_VERSION);assert.equal(d.aviso.listo,true);assert.match(d.aviso.hash,/^[0-9a-f]{64}$/);assert.ok(d.aviso.secciones.length>=2);
+{const txt=d.aviso.secciones.flatMap(x=>[x.titulo,...x.parrafos]).join('\n');assert.equal(d.aviso.borrador,false,'el aviso ya no es borrador');assert.doesNotMatch(AVISO_VERSION,/BORRADOR/);assert.doesNotMatch(txt,/\[|\]|null|undefined/,'sin corchetes ni null en el aviso');assert.match(txt,/Nuvoor, que opera la plataforma/);assert.equal((txt.match(/info@nuvoor\.mx/g)||[]).length,2);assert.doesNotMatch(txt,/con domicilio en/,'sin domicilio mientras esté pendiente');}
 assert.ok(!('timbres' in d),'sin SQL 54 el cupo de timbres no aparece (ni como null)');assert.ok(!JSON.stringify(d).includes('null,"aviso"'));
 d=await jr(await configurar(form({},buenos)));assert.equal(d.s,422,'sin aviso aceptado no se cargan sellos');assert.match(d.error,/Acepta el Aviso de Privacidad/);
 d=await acepta({hash:'0'.repeat(64)});assert.equal(d.s,409);assert.match(d.error,/aviso se actualizó/);

@@ -21,7 +21,7 @@ function inserta(cont,c){
  if(!cont||!c)return;
  s.c=c;s.filas=null;s.error='';
  const b=d.createElement('div');b.className='bloque leBloque';b.id='leBloque';
- b.innerHTML='<h3>Expediente · Documentos legales</h3><p class="sitio">Constancias que el negocio aceptó al conectar sus sellos digitales. Son borradores en modo pruebas hasta que el abogado revise el texto.</p><div id="leLista"><p class="sitio">Cargando el expediente…</p></div>';
+ b.innerHTML='<h3>Expediente · Documentos legales</h3><p class="sitio">Constancias que el negocio aceptó al conectar sus sellos digitales. Las marcadas «Borrador» se aceptaron antes de que el abogado revisara el texto.</p><div id="leLista"><p class="sitio">Cargando el expediente…</p></div>';
  cont.prepend(b);
  carga();
 }
