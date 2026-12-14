@@ -13123,12 +13123,12 @@ function caAcordeon(hGrupos, t, a){
 function caSiguiente(k){ const i = CA_PASOS.indexOf(k); return CA_PASOS[i+1] || null; }
 function caAvanza(k){
   if(!SVV || !SVV.artSelector) return;
-  SVV.caHecho = SVV.caHecho || {}; SVV.caHecho[k] = true; SVV.caAbierto = caSiguiente(k);
+  SVV.caHecho = SVV.caHecho || {}; SVV.caHecho[k] = true; SVV.caAbierto = caSiguiente(k); SVV.caScroll = !!SVV.caAbierto;
 }
 document.addEventListener("click", e=>{
   if(!SVV || !SVV.artSelector) return;
   const h = e.target.closest("[data-caacc-h]");
-  if(h){ const k = h.dataset.caaccH; SVV.caAbierto = SVV.caAbierto === k ? null : k; cv2PintaFormApp(); return; }
+  if(h){ const k = h.dataset.caaccH; SVV.caAbierto = SVV.caAbierto === k ? null : k; SVV.caScroll = !!SVV.caAbierto; cv2PintaFormApp(); return; }
   const l = e.target.closest("[data-caacc-listo]");
   if(l){ const m = nvVarModelo(), err = m ? NuvoorVariantes.valida(m, nvVarBorrador()) : ""; if(err){ toast(err); return; } caAvanza(l.dataset.caaccListo); cv2PintaFormApp(); return; }
   /* elegir cierra el paso y abre el que sigue (antes de que la ventana se repinte). «A la medida» deja abierto para escribir. */
@@ -27068,6 +27068,8 @@ function cv2PintaFormAppBase(){
   h += '<section class="svDesg"><h3>De dónde sale el precio</h3><ol id="svRen"></ol><div id="svAvisos"></div></section>';
   const f = $("#svVForm"), y = f.scrollTop;
   f.innerHTML = (SVV.artSelector ? (NuvoorVariantes.usa(nvVarModelo()) ? "" : nvVarCotHTML()) + caAcordeon(hGrupos, t, a) : hGrupos) + h; f.scrollTop = y;
+  /* el paso recién abierto se pone a la vista solo (celular: se desplaza la ventana; escritorio: el formulario) */
+  if(SVV.artSelector && SVV.caScroll){ SVV.caScroll = false; requestAnimationFrame(()=>{ const ab = document.querySelector(".caAcc.abierto"); if(ab) ab.scrollIntoView({block:"start", behavior:"smooth"}); }); }
   f.classList.remove("editando");
   cv2RefrescaApp();
 }

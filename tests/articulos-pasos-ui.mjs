@@ -55,6 +55,7 @@ try {
   const listo = async () => { await esc(undefined); await espera(); await abierto(); await page.waitForTimeout(500); };
 
 
+  const visible = () => page.evaluate(async () => { await new Promise((r) => setTimeout(r, 900)); const ab = document.querySelector('.caAcc.abierto'), r = ab.getBoundingClientRect(), pie = document.querySelector('.svVPie').getBoundingClientRect(), cab = document.querySelector('.svVCab').getBoundingClientRect(); return { top: Math.round(r.top - cab.bottom), cabeza: r.top >= cab.bottom - 2 && r.top < pie.top - 40 }; });
   const abiertos = () => page.evaluate(() => [...document.querySelectorAll('.caAcc')].map((s) => s.dataset.caacc + (s.classList.contains('abierto') ? '+' : '-') + (s.classList.contains('hecho') ? 'v' : '')).join(' '));
   const inicia = async () => {
     await page.evaluate(() => { document.querySelectorAll('.modal').forEach((m) => { m.hidden = true; }); try { svCierra(); } catch (e) {} cot.cantidad = 2; cot.tallas = []; delete cot.armado; cot.apps = []; document.querySelector('[data-tab="cot"]').click(); renderCot(); caAbre('playeras'); NuvoorVariantes.valida = () => ''; });
@@ -81,23 +82,27 @@ try {
   await t('elegir DTF Textil cierra Tipo y abre ¿Dónde va?', async () => {
     await page.click('[data-catecnica]:has-text("DTF Textil")'); await page.waitForTimeout(300);
     assert.equal(await abiertos(), 'tallas-v tipo-v donde+ medida- material- armado-'); assert.match(await page.textContent('.caAcc[data-caacc="tipo"] .caAccR'), /DTF Textil/);
+    { const v = await visible(); assert.ok(v.cabeza, 'el paso recién abierto queda a la vista: ' + JSON.stringify(v)); }
     await temas('03-donde');
   });
   await t('elegir Frente cierra ¿Dónde va? y abre Medida', async () => {
     await page.click('[data-apubi="Frente"]'); await page.waitForTimeout(300);
-    assert.equal(await abiertos(), 'tallas-v tipo-v donde-v medida+ material- armado-'); await temas('04-medida');
+    assert.equal(await abiertos(), 'tallas-v tipo-v donde-v medida+ material- armado-'); { const v = await visible(); assert.ok(v.cabeza, 'el paso recién abierto queda a la vista: ' + JSON.stringify(v)); }
+    await temas('04-medida');
   });
   await t('«A la medida» deja Medida abierta para escribir; elegir Mediano la cierra y abre Ancho de material', async () => {
     await page.click('[data-aptam=""]'); await page.waitForTimeout(300); assert.match(await abiertos(), /medida\+/);
     await page.click('.caAcc[data-caacc="medida"] [data-aptam]:has-text("Mediano")'); await page.waitForTimeout(300);
-    assert.equal(await abiertos(), 'tallas-v tipo-v donde-v medida-v material+ armado-'); assert.match(await page.textContent('.caAcc[data-caacc="medida"] .caAccR'), /Mediano · 25 × 20 cm/); await temas('05-material');
+    assert.equal(await abiertos(), 'tallas-v tipo-v donde-v medida-v material+ armado-'); assert.match(await page.textContent('.caAcc[data-caacc="medida"] .caAccR'), /Mediano · 25 × 20 cm/); { const v = await visible(); assert.ok(v.cabeza, 'el paso recién abierto queda a la vista: ' + JSON.stringify(v)); }
+    await temas('05-material');
   });
   await t('elegir el ancho cierra Material y abre Armado, el mismo de ahora (tarjeta con Ajustar aquí y Pre-Press)', async () => {
     await page.click('[data-aprollo]:has-text("60 cm")'); await page.waitForTimeout(300);
     assert.equal(await abiertos(), 'tallas-v tipo-v donde-v medida-v material-v armado+');
     await page.waitForFunction(() => { const p = document.querySelector('#apPlano'); return p && p.querySelector('.plTarjeta') && !/Calculando/.test(p.innerText); }, null, { timeout: 15000 });
     const x = await page.innerText('#apPlano'); assert.match(x, /Armado · \d+\.\d\d m/); assert.match(x, /Ajustar aquí/); assert.match(x, /Abrir en Pre-Press/);
-    assert.equal(await page.evaluate(() => document.querySelector('#apArmado').checked), true); await temas('06-armado');
+    assert.equal(await page.evaluate(() => document.querySelector('#apArmado').checked), true); { const v = await visible(); assert.ok(v.cabeza, 'el paso recién abierto queda a la vista: ' + JSON.stringify(v)); }
+    await temas('06-armado');
   });
   await t('un paso cerrado se vuelve a abrir tocando su encabezado, y sólo hay uno abierto', async () => {
     await page.click('[data-caacc-h="donde"]'); assert.equal(await abiertos(), 'tallas-v tipo-v donde+ medida-v material-v armado-');
@@ -109,7 +114,7 @@ try {
     assert.equal(await page.evaluate(() => cot.apps[0].ubic + '|' + cot.apps[0].ancho + 'x' + cot.apps[0].alto), 'Frente|25x20');
   });
   await t('en escritorio también (capturas)', async () => {
-    await page.setViewportSize({ width: 1280, height: 800 }); await inicia(); await page.click('[data-caacc-listo="tallas"]'); await cap('07-escritorio-tipo');
+    await page.setViewportSize({ width: 1280, height: 800 }); await inicia(); await page.click('[data-caacc-listo="tallas"]'); { const v = await visible(); assert.ok(v.cabeza, 'escritorio: el paso abierto queda a la vista ' + JSON.stringify(v)); } await cap('07-escritorio-tipo');
     const ap = await page.evaluate(() => [...document.querySelectorAll('.caAcc')].map((e) => Math.round(e.getBoundingClientRect().height)));
     assert.ok(ap.every((h) => h >= 50), 'ningún paso se aplasta: ' + ap.join(',')); assert.ok(ap[1] > 150, 'el paso abierto muestra sus opciones: ' + ap[1]);
     for (const [tema, n] of [['tecno', 'oscuro']]) { await page.evaluate((tema) => { TEMA.preset = tema; aplicaTema(); }, tema); await cap('07-escritorio-tipo-' + n); }
