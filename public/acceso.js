@@ -249,6 +249,7 @@ function abrePagoAcceso(plan,producto,ciclo){
   $("#paymentTitle").textContent="Contratar "+P[producto].name+" · "+x.name;
   $("#paymentPrice").textContent=mensual?"$"+x.promo+" + IVA ("+conIva(x.promo)+") al mes los primeros 3 meses con tarjeta si es tu primera contratación; después "+formatoPrecio(x.monthly)+" + IVA ("+conIva(x.monthly)+") al mes.":formatoPrecio(x.annual)+" + IVA MXN / año ("+conIva(x.annual)+" en total).";
   $("#paymentChoices").hidden=false;$("#paymentTransfer").hidden=true;$("#paymentModalNote").hidden=true;$("#paymentModalNote").textContent="";
+  $("#paymentCodeOpen").hidden=false;$("#paymentCodeBox").hidden=true;$("#paymentCodeInput").value="";$("#paymentCodeResult").hidden=true;
   $("#paymentModal").hidden=false;$("#paymentModal").setAttribute("aria-hidden","false");
 }
 async function iniciarPagoAcceso(forma){
@@ -263,7 +264,7 @@ async function iniciarPagoAcceso(forma){
   }
   try{
     const {data}=await sb.auth.getSession();if(!data.session)throw new Error("Tu sesión terminó. Vuelve a entrar.");
-    const body={plan:pagoSeleccionado.plan,ciclo:forma==="transferencia"?"anual":forma==="oxxo"?"mensual":pagoSeleccionado.ciclo,forma,producto:pagoSeleccionado.producto,cuenta_id:pagoSeleccionado.cuenta,app:params.get("app")||""};
+    const body={plan:pagoSeleccionado.plan,ciclo:forma==="transferencia"?"anual":forma==="oxxo"?"mensual":pagoSeleccionado.ciclo,forma,producto:pagoSeleccionado.producto,cuenta_id:pagoSeleccionado.cuenta,codigo:pagoSeleccionado.codigo||undefined,app:params.get("app")||""};
     const url=String(CONFIG.SUPABASE_URL).replace(/\/+$/,""),r=await fetch(url+"/functions/v1/crear-pago",{method:"POST",headers:{"Content-Type":"application/json","apikey":CONFIG.SUPABASE_ANON_KEY,"Authorization":"Bearer "+data.session.access_token},body:JSON.stringify(body)});
     const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"No se pudo preparar el pago.");
     if(forma==="transferencia"){
@@ -273,6 +274,27 @@ async function iniciarPagoAcceso(forma){
     if(!d.url)throw new Error("Stripe no devolvió el enlace de pago.");location.assign(d.url);
   }catch(e){note.textContent=e.message||"No se pudo iniciar el pago.";}
   finally{buttons.forEach(b=>b.disabled=false);}
+}
+/* El código lo revisa crear-pago en la base; aquí sólo se muestra su respuesta. El cobro real lo vuelve a revisar el servidor. */
+const pesosCodigo=n=>"$"+Number(n||0).toLocaleString("es-MX",{minimumFractionDigits:Number(n)%1?2:0,maximumFractionDigits:2});
+const escCodigo=t=>String(t==null?"":t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function revisaCodigoAcceso(){
+  if(!pagoSeleccionado||!cuenta)return;
+  const txt=$("#paymentCodeInput"),res=$("#paymentCodeResult"),b=$("#paymentCodeApply");
+  const codigo=String(txt.value||"").trim().toUpperCase();pagoSeleccionado.codigo="";
+  if(!codigo){txt.focus();return;}
+  b.disabled=true;b.textContent="Revisando…";res.hidden=true;
+  try{
+    const {data}=await sb.auth.getSession();if(!data.session)throw new Error("Tu sesión terminó. Vuelve a entrar.");
+    const url=String(CONFIG.SUPABASE_URL).replace(/\/+$/,""),r=await fetch(url+"/functions/v1/crear-pago",{method:"POST",headers:{"Content-Type":"application/json","apikey":CONFIG.SUPABASE_ANON_KEY,"Authorization":"Bearer "+data.session.access_token},body:JSON.stringify({plan:pagoSeleccionado.plan,ciclo:pagoSeleccionado.ciclo,forma:"tarjeta",producto:pagoSeleccionado.producto,cuenta_id:pagoSeleccionado.cuenta,codigo,revisar_codigo:true})});
+    const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"No se pudo revisar el código.");
+    res.hidden=false;
+    if(!d.ok){res.className="paymentCodeResult bad";res.textContent=d.motivo||"Ese código no aplica.";return;}
+    pagoSeleccionado.codigo=d.codigo;res.className="paymentCodeResult ok";
+    const cuando=d.duracion==="meses"?" durante "+d.meses+" "+(d.ciclo==="anual"?"cobros":"meses"):d.duracion==="siempre"?" en cada cobro":" en el primer cobro";
+    res.innerHTML="<b>"+escCodigo(d.codigo)+"</b> aplicado: pagas <b>"+pesosCodigo(d.total)+"</b> en lugar de <s>"+pesosCodigo(d.original)+"</s>"+cuando+". Stripe te muestra el descuento antes de pagar.";
+  }catch(e){res.hidden=false;res.className="paymentCodeResult bad";res.textContent=e.message||"No se pudo revisar el código.";}
+  finally{b.disabled=false;b.textContent="Aplicar";}
 }
 async function administraStripeAcceso(){
   try{const {data}=await sb.auth.getSession();if(!data.session)throw new Error("Tu sesión terminó. Vuelve a entrar.");
@@ -300,6 +322,10 @@ function conectaPagoAcceso(){
   $("#paymentClose").addEventListener("click",()=>{$("#paymentModal").hidden=true;$("#paymentModal").setAttribute("aria-hidden","true");});
   $("#paymentModal").addEventListener("click",e=>{if(e.target===$("#paymentModal"))$("#paymentClose").click();});
   $("#paymentChoices").addEventListener("click",e=>{const b=e.target.closest("[data-paymethod]");if(b)iniciarPagoAcceso(b.dataset.paymethod);});
+  $("#paymentCodeOpen").addEventListener("click",()=>{$("#paymentCodeBox").hidden=false;$("#paymentCodeOpen").hidden=true;$("#paymentCodeInput").focus();});
+  $("#paymentCodeInput").addEventListener("input",()=>{if(pagoSeleccionado)pagoSeleccionado.codigo="";$("#paymentCodeResult").hidden=true;});
+  $("#paymentCodeInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();revisaCodigoAcceso();}});
+  $("#paymentCodeApply").addEventListener("click",revisaCodigoAcceso);
   $("#copyPaymentReference").addEventListener("click",async()=>{const ref=$("#paymentReference").textContent;try{await navigator.clipboard.writeText(ref);}catch(_){const t=document.createElement("textarea");t.value=ref;document.body.appendChild(t);t.select();document.execCommand("copy");t.remove();}$("#copyPaymentReference").textContent="Referencia copiada";});
 }
 conectaPagoAcceso();

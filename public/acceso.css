@@ -143,6 +143,10 @@ main{width:100%;flex:1;display:grid;place-items:center;padding:30px 22px 22px}
 .paymentTransfer code{overflow-wrap:anywhere;padding:8px 10px;border-radius:9px;background:var(--card);font:600 13px "IBM Plex Mono",monospace}
 .paymentTransfer strong{font-size:19px}
 .paymentTransfer button{margin-top:4px}
+.paymentCode{margin:0 0 14px}.paymentCodeOpen{padding:0;border:0;background:none;color:var(--focus);font:inherit;font-size:13px;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.paymentCodeBox{display:flex;gap:8px;margin-top:8px}.paymentCodeBox input{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--field-border);border-radius:11px;background:var(--field);color:var(--ink);font:inherit;font-family:ui-monospace,monospace;text-transform:uppercase;letter-spacing:.04em}
+.paymentCodeBox button{padding:10px 15px;border:1px solid var(--focus);border-radius:11px;background:var(--focus);color:#fff;font:inherit;font-weight:600;cursor:pointer}.paymentCodeBox button:disabled{opacity:.6;cursor:wait}
+.paymentCodeResult{margin:8px 0 0;padding:10px 12px;border-radius:10px;background:var(--open-bg);color:var(--ink);font-size:12.5px;line-height:1.5}.paymentCodeResult.ok{border-left:3px solid #1f9d62}.paymentCodeResult.bad{border-left:3px solid #d14343}.paymentCodeResult s{opacity:.65}
 @media(max-width:520px){.paymentDialog{padding:25px 19px 20px;border-radius:21px}.paymentDialog h2{font-size:23px}.paymentChoices button{padding:12px}}
 /* Altas con código de invitación (10 nov 2026): con las altas cerradas, sólo
    quien trae un código vigente ve el formulario para crear su cuenta. */

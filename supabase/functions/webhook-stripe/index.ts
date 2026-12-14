@@ -278,7 +278,13 @@ Deno.serve(async (req) => {
       if (!PLANES[p] && !PLANES[alias[p]]) throw new Error("Plan del pago sin precio conocido");
       const precio = PLANES[p] || PLANES[alias[p]];
       const monto = actual.metadata.ciclo === "anual" ? precio.anual : precio.mensual;
-      if (actual.currency !== "mxn" || actual.amount_total !== monto) throw new Error("Importe de OXXO inesperado");
+      /* Con código de descuento (SQL 62) el total lo fijó crear-pago: el subtotal es el
+         precio del plan y el total es exactamente el que se calculó en la base. */
+      const codigoPago = actual.metadata?.codigo;
+      const importeBueno = codigoPago
+        ? actual.amount_subtotal === monto && actual.amount_total === Number(actual.metadata?.total_codigo)
+        : actual.amount_total === monto;
+      if (actual.currency !== "mxn" || !importeBueno) throw new Error("Importe de OXXO inesperado");
       cambios = { plan: PLAN_INTERNO[p], ciclo: actual.metadata.ciclo, estado: "activa", forma_pago: "oxxo", pago_previo: true, cobro_fallido: null };
       sumar = actual.metadata.ciclo; sesion = actual.id;
       pagoFiscal = {p_cuenta:cuentaId,p_referencia:"checkout:"+actual.id,p_centavos:actual.amount_total,p_moneda:actual.currency,
@@ -327,6 +333,10 @@ Deno.serve(async (req) => {
     // También al reintentar un evento ya aplicado: repara un fallo entre licencia y archivo fiscal.
     // La referencia única evita dos pagos o dos pendientes de factura para la misma operación.
     if (pagoFiscal) await rpc("registra_pago_suscripcion", pagoFiscal);
+    // Uso del código de descuento: se cuenta cuando el pago entra. Repetible por sesión.
+    if (checkout && o.id && m.codigo)
+      await rpc("nuvoor_descuento_confirma", { p_sesion: o.id, p_codigo: m.codigo, p_cuenta: cuentaId,
+        p_original: Number(m.original) || null, p_total: Number(m.total_codigo) || 0 });
     return ok(aplicado ? "licencia actualizada" : "pago ya aplicado");
   } catch (e) {
     console.error("aviso Stripe pendiente de reintento", (e as Error).message);

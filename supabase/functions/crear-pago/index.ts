@@ -223,6 +223,57 @@ async function leeCupon(promo: { secreto: string; descuento: number; nombre: str
   return c;
 }
 
+/* ---------- Códigos de descuento (SQL 62, se crean en el Lab) ----------
+   El navegador sólo manda el texto del código. Si sirve, cuánto descuenta y
+   si el total se puede cobrar lo decide la base (nuvoor_descuento_revisa).
+   Aquí sólo se crea en Stripe el cupón con ese monto exacto, para que su
+   pantalla de pago enseñe el descuento y la factura lo traiga. */
+function nivelDe(clave: string) {
+  if (/_pro(_v2)?$|_multi$/.test(clave)) return "pro";
+  if (/_maker(_v2)?$/.test(clave)) return "maker";
+  return "basico";
+}
+function limpiaCodigo(v: unknown) {
+  const c = String(v ?? "").trim().toUpperCase();
+  return /^[A-Z0-9][A-Z0-9-]{2,23}$/.test(c) ? c : c ? "?" : "";
+}
+async function revisaCodigo(codigo: string, cuentaId: string, producto: string, clave: string,
+                            periodo: string, metodo: string, monto: number, reservar: boolean) {
+  if (codigo === "?") return { ok: false, motivo: "Ese código no existe o ya no está disponible." };
+  const r = await pide("rpc/nuvoor_descuento_revisa", { method: "POST", body: JSON.stringify({
+    p_codigo: codigo, p_cuenta: cuentaId, p_producto: producto, p_nivel: nivelDe(clave), p_plan: clave,
+    p_ciclo: periodo, p_forma: metodo, p_centavos: monto, p_reservar: reservar,
+  }) });
+  if (r.status === 404) return { ok: false, motivo: "Los códigos de descuento todavía no están activos." };
+  if (!r.ok) throw new Error("No se pudo revisar el código de descuento.");
+  return await r.json();
+}
+async function aseguraCuponCodigo(d: any, recurrente: boolean) {
+  const descuento = Number(d.descuento);
+  if (!Number.isInteger(descuento) || descuento <= 0) throw new Error("Descuento inválido");
+  const duracion = !recurrente || d.duracion === "una_vez" ? "once" : d.duracion === "meses" ? "repeating" : "forever";
+  const meses = duracion === "repeating" ? Number(d.meses) : undefined;
+  const id = ("nvd-" + d.codigo + "-" + descuento + "-" + duracion + (meses ? meses : "")).toLowerCase().replace(/[^a-z0-9-]/g, "");
+  const valida = (c: any) => {
+    if (c.amount_off !== descuento || c.currency !== "mxn" || c.duration !== duracion ||
+        (meses ? c.duration_in_months !== meses : false) || c.valid === false)
+      throw new Error("El cupón del código requiere revisión antes de cobrar.");
+    return c;
+  };
+  try { return valida(await stripe("coupons/" + id, undefined, "GET")); }
+  catch (e) { if ((e as Error & {status?:number}).status !== 404) throw e; }
+  const nombre = d.tipo === "porcentaje" ? "Código " + d.codigo + " (" + Number(d.valor) + "%)" : "Código " + d.codigo;
+  try {
+    return valida(await stripe("coupons", {
+      id, amount_off: descuento, currency: "mxn", duration: duracion,
+      duration_in_months: meses, name: nombre.slice(0, 40),
+    }));
+  } catch (e) {
+    try { return valida(await stripe("coupons/" + id, undefined, "GET")); }
+    catch (_) { throw e; }
+  }
+}
+
 /* ==================================================================
    crear-pago
    Devuelve la dirección de la página de cobro de Stripe. Tres formas:
@@ -301,6 +352,8 @@ Deno.serve(async (req) => {
     let datos: any = {};
     try { datos = await req.json(); } catch { datos = {}; }
     const { plan: planSolicitado, ciclo, forma, producto: productoSolicitado, cuenta_id: cuentaSolicitada, app } = datos;
+    const codigo = limpiaCodigo(datos.codigo);
+    const soloRevisar = datos.revisar_codigo === true;
     const metodo = ["tarjeta", "oxxo", "transferencia"].includes(forma) ? forma : "tarjeta";
 
     const user = await quienEres(token);
@@ -342,6 +395,17 @@ Deno.serve(async (req) => {
       metodo === "oxxo" ? "mensual" : (ciclo === "anual" ? "anual" : "mensual");
     const monto = periodo === "anual" ? P.anual : P.mensual;
 
+    if (codigo && metodo === "transferencia")
+      return resp(400, { error: "Los códigos de descuento aplican con tarjeta u OXXO." });
+    /* Sólo enseñar cuánto quedaría, sin abrir Stripe ni apartar el código. */
+    if (soloRevisar) {
+      if (!codigo) return resp(400, { error: "Escribe el código." });
+      const d = await revisaCodigo(codigo, cuentaId, productoCuenta, clave, periodo, metodo, monto, false);
+      if (!d.ok) return resp(200, { ok: false, motivo: d.motivo });
+      return resp(200, { ok: true, codigo: d.codigo, original: monto / 100, descuento: d.descuento / 100, total: d.total / 100,
+        duracion: metodo === "oxxo" ? "una_vez" : d.duracion, meses: d.meses, ciclo: periodo });
+    }
+
     // Incluso si el webhook tarda, Stripe impide contratar otra suscripción.
     if (cuenta.stripe_cliente) {
       const subs = await stripe("subscriptions?customer=" + esc(cuenta.stripe_cliente) + "&status=all&limit=100", undefined, "GET");
@@ -351,7 +415,7 @@ Deno.serve(async (req) => {
     }
 
     const control = await una("stripe_control?select=intento&cuenta_id=eq." + esc(cuentaId));
-    const huella = [clave, periodo, metodo, app === "android" ? "android" : "web"].join(":");
+    const huella = [clave, periodo, metodo, app === "android" ? "android" : "web", codigo].join(":");
     let intento = control && control.intento;
     if (intento) {
       // Recuperar la respuesta perdida con el mismo cuerpo y clave antes de permitir otro intento.
@@ -415,13 +479,21 @@ Deno.serve(async (req) => {
       if (guardado.error) throw new Error("No se pudo guardar el cliente de Stripe. No se abrió ningún cobro.");
     }
 
+    /* El código se revisa otra vez y se aparta justo antes de abrir Stripe. */
+    let conCodigo: any = null;
+    if (codigo) {
+      conCodigo = await revisaCodigo(codigo, cuentaId, productoCuenta, clave, periodo, metodo, monto, true);
+      if (!conCodigo.ok) return resp(400, { error: conCodigo.motivo || "Ese código no se puede usar." });
+    }
+    const metaCodigo = conCodigo ? { codigo: conCodigo.codigo, original: String(monto), total_codigo: String(conCodigo.total) } : {};
+
     const comun = {
       customer: cliente,
       locale: "es-419",
       success_url: urlVuelta(sitio, cuentaId, productoCuenta, app || "", "ok").replace(/(#|$)/, "&sesion={CHECKOUT_SESSION_ID}$1"),
       cancel_url: urlVuelta(sitio, cuentaId, productoCuenta, app || "", "cancelado"),
       client_reference_id: cuentaId,
-      metadata: { cuenta_id: cuentaId, plan: clave, ciclo: periodo },
+      metadata: { cuenta_id: cuentaId, plan: clave, ciclo: periodo, ...metaCodigo },
     };
 
     let cuerpo: any;
@@ -440,24 +512,29 @@ Deno.serve(async (req) => {
             product_data: { name: P.nombre + " · " + (periodo === "anual" ? "un año" : "un mes") },
           },
         }],
-        payment_intent_data: { metadata: { cuenta_id: cuentaId, plan: clave, ciclo: periodo, suelto: "si" } },
+        payment_intent_data: { metadata: { cuenta_id: cuentaId, plan: clave, ciclo: periodo, suelto: "si", ...metaCodigo } },
       };
+      if (conCodigo) cuerpo.discounts = [{ coupon: (await aseguraCuponCodigo(conCodigo, false)).id }];
     } else {
       const suscripcion: Record<string, unknown> = {
-        metadata: { cuenta_id: cuentaId, plan: clave, ciclo: periodo },
+        metadata: { cuenta_id: cuentaId, plan: clave, ciclo: periodo, ...(conCodigo ? { codigo: conCodigo.codigo } : {}) },
       };
       /* Sólo la primera vez que el negocio paga: si ya pagó antes o ya tuvo
          un plan de paga, no vuelve a tocarle la promoción. */
       const esPromo = periodo === "mensual" &&
         !cuenta.pago_previo && !cuenta.stripe_suscripcion && !["basico", "maker", "pro", "multiempresa"].includes(cuenta.plan || "");
       let descuentos;
-      if (esPromo) {
+      /* Stripe acepta un solo cupón: si el cliente trae código, ése sustituye a la promoción. */
+      if (conCodigo) descuentos = [{ coupon: (await aseguraCuponCodigo(conCodigo, true)).id }];
+      else if (esPromo) {
         const cupon = await leeCupon(P.promo);
         descuentos = [{ coupon: cupon.id }];
       }
       const vencePrueba = cuenta.plan === "prueba" && cuenta.vence ? new Date(cuenta.vence) : null;
       const quedan = vencePrueba ? Math.floor((vencePrueba.getTime() - Date.now()) / 1000) : 0;
-      if (quedan >= 48 * 60 * 60 + 120) suscripcion.trial_end = Math.floor(vencePrueba!.getTime() / 1000);
+      /* Con código se cobra hoy: un cupón «sólo el primer cobro» se gastaría en la
+         factura de $0 de la prueba. */
+      if (!conCodigo && quedan >= 48 * 60 * 60 + 120) suscripcion.trial_end = Math.floor(vencePrueba!.getTime() / 1000);
       cuerpo = {
         ...comun,
         mode: "subscription",
@@ -483,6 +560,10 @@ Deno.serve(async (req) => {
     const sesion = await stripe("checkout/sessions", cuerpo, "POST", intento.clave);
     intento.sesion = sesion.id;
     await rpc("stripe_intento", { ...turno, p_intento: intento });
+    if (conCodigo && conCodigo.reserva) {
+      try { await rpc("nuvoor_descuento_liga", { p_reserva: conCodigo.reserva, p_sesion: sesion.id }); }
+      catch (e) { console.error("no se ligó el código a la sesión", (e as Error).message); }
+    }
 
     return resp(200, { forma: metodo, url: sesion.url, id: sesion.id });
   } catch (e) {
