@@ -3861,7 +3861,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <link rel="stylesheet" href="clientes-selector.css?v=20261104-1712">
 <link rel="stylesheet" href="tablero.css?v=20261104-1712">
 <link rel="stylesheet" href="bloqueo.css?v=20261104-1712">
-<link rel="stylesheet" href="pliego.css?v=20261214-0330">
+<link rel="stylesheet" href="pliego.css?v=20261214-0340">
 <style id="mvEstilo">
 .mvSeccionTitulo{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:20px 0 14px}.mvSeccionTitulo h2{font-size:17px;margin:0}.mvSeccionTitulo span{font-size:11px;color:var(--ink-3)}
 #mosRejilla.mvCategorias{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.mvCategoria{min-height:152px;padding:20px 10px 17px!important;gap:8px!important}.mvCategoria .svIco{width:62px;height:62px}.mvCategoria b{font-size:15px}.mvCategoria small{font-size:12px;color:var(--ink-3)}
@@ -3886,7 +3886,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <script src="caja-concilia.js"></script><link rel="stylesheet" href="caja-concilia.css">
 <link rel="stylesheet" href="personal/panel.css?v=20261125-1552"><link rel="stylesheet" href="personal/guias.css?v=20261212-1400">
 <script src="emisor-cfdi.js?v=20261212-0130"></script>
-<script src="ajustes-bento.js?v=20261214-0330"></script>
+<script src="ajustes-bento.js?v=20261214-0340"></script>
 <link rel="stylesheet" href="personal/imprenta-permisos.css?v=20261201-1230">
 <link rel="stylesheet" href="menu-cajon.css?v=20261212-0100">
 <link rel="stylesheet" href="nuvoor-telefono.css?v=20261205-2200">
@@ -6175,11 +6175,11 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <script src="conteo.js?v=20261104-1712"></script>
 <script src="config-nube.js?v=20261205-2330"></script>
 <script src="tablero.js?v=20261104-1712"></script>
-<script src="pliego-motor.js?v=armador1"></script>
-<script src="pliego.js?v=armador1"></script>
-<script src="pliego-prepress.js?v=armador1"></script>
-<script src="pliego-diseno.js?v=armador1"></script>
-<script src="pliego-prod.js?v=armador1"></script>
+<script src="pliego-motor.js?v=20261214-0340"></script>
+<script src="pliego.js?v=20261214-0340"></script>
+<script src="pliego-prepress.js?v=20261214-0340"></script>
+<script src="pliego-diseno.js?v=20261214-0340"></script>
+<script src="pliego-prod.js?v=20261214-0340"></script>
 <script>
 "use strict";
 const $ = s => document.querySelector(s);
@@ -13058,7 +13058,10 @@ function caGuarda(){
     const app = JSON.parse(JSON.stringify(SVV.app));
     const i = q.apps.findIndex(x=>x.id === app.id); if(i<0) q.apps.push(app); else q.apps[i] = app;
   }
-  cot = q; guardaItemActivo(cot); svCierra(); sincronizaArmado(); renderCot(); azArticulos();
+  const ajustesPl = SVV.ajustes || null;
+  cot = q; guardaItemActivo(cot); svCierra(); sincronizaArmado();
+  if(ajustesPl) (cot.armado||[]).forEach(r=>{ const aj = !r.principal && ajustesPl[r.servicioId]; if(aj) ["pliegoModo","giro","cobraMerma","pliegoPins"].forEach(k=>{ if(aj[k] !== undefined) r[k] = JSON.parse(JSON.stringify(aj[k])); }); });
+  renderCot(); azArticulos();
   if(typeof guiaRevisa === "function") guiaRevisa();
   const cambiar = document.querySelector("#azArt .caElegido button"); if(cambiar) cambiar.focus();
   toast("Artículo e impresión en la cotización");
@@ -26891,11 +26894,14 @@ function cv2Previa(app){
   cot = q;
   try{
     sincronizaArmado();
+    /* armado por pliegos en la hoja del artículo: si ya estaba calculado, el precio de la hoja ya lo trae */
+    if(window.NuvoorPliego && SVV && SVV.artSelector) NuvoorPliego.filasDe(q).forEach(f=>NuvoorPliego.hojaPrepara(f, q, SVV));
     const r = calc();
     const d = (r.detalle||[]).find(x=>x.id === app.id) || null;
     const arm = (r.armado||[]).filter(x=>(x.grupos||[]).some(g=>g.appId === app.id));
     const planos = arm.map(x=> (typeof planoDeFila === "function") ? planoDeFila(q, x.id) : "").filter(Boolean);
-    return {r, d, arm, planos, qty:r.qty};
+    const filasPl = (window.NuvoorPliego && SVV && SVV.artSelector) ? NuvoorPliego.filasDe(q).filter(f=>arm.some(x=>x.id === f.id)) : [];
+    return {r, d, arm, planos, qty:r.qty, filasPl, q};
   }catch(err){ return {r:null, d:null, arm:[], planos:[], qty:qtyPedido()}; }
   finally{ cot = prev; }
 }
@@ -26968,9 +26974,15 @@ function cv2RefrescaAppBase(){
   $("#svAvisos").innerHTML = av.map(x=>'<p class="svAviso">'+esc(x)+'</p>').join("") +
     '<p class="svNotaPie">El precio final de la pieza, con el artículo y el descuento por volumen, sale en el resumen de la derecha.</p>';
   const pl = $("#apPlano");
-  if(pl) pl.innerHTML = P2.planos.length ? P2.planos.join("") +
+  if(pl){
+    const viejo = P2.planos.length ? P2.planos.join("") +
       P2.arm.map(x=>'<p>'+esc(x.nombre)+' · <b>'+unidadTxt(x.unidad, x.compradas)+'</b> para todo el pedido · merma '+num(x.mermaPct).toFixed(0)+'%</p>').join("")
     : (a.sinArmado ? '<p>El material de esta ubicación no entra al armado: se cobra por centímetro cuadrado.</p>' : '');
+    if(P2.filasPl && P2.filasPl.length && !a.sinArmado && window.NuvoorPliego && NuvoorPliego.activo()){
+      /* armado por pliegos: la misma miniatura de siluetas, metros reales y % aprovechado que en Cotizar */
+      clearTimeout(SVV.plT); SVV.plT = setTimeout(()=>{ if(SVV && SVV.artSelector && pl.isConnected) NuvoorPliego.hojaArmado(pl, P2.filasPl[0], SVV, viejo, ()=>{ if(SVV && SVV.artSelector) cv2RefrescaApp(); }); }, 120);
+    } else pl.innerHTML = viejo;
+  }
   $("#svVTotal").textContent = mx(total);
   $("#svVPorPieza").textContent = d ? mx(porPieza) + " por pieza" : "";
   $("#svVUtil").textContent = (d && svVer()) ? "costo " + mx(num(d.costoConMaterial != null ? d.costoConMaterial : d.costo)) + " por pieza" : "";
@@ -28516,10 +28528,10 @@ async function accionAyuda(e) {
 }
 </script>
 
-<script>window.BUILD="20261214-0330";</script>
+<script>window.BUILD="20261214-0340";</script>
 <script>
 (function(){
-  var mio = "20261214-0330";
+  var mio = "20261214-0340";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }

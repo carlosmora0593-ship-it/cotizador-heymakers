@@ -308,6 +308,50 @@
   }
   function cambioDeFondo(host, row) { hechos.delete(row.id); X.alCambiar && X.alCambiar(); refresca(host, row); pintaTarjeta(); }
 
+  /* ---------- la hoja del artículo (Artículos personalizados › Playeras…): el mismo armado por silueta, antes de «Usar este artículo» ----------
+     Las filas son de una copia temporal de la cotización (row._g). Lo que se ajusta aquí se guarda en SVV.ajustes y, ya calculado, en SVV.plCache. */
+  const AJ = ['pliegoModo', 'giro', 'cobraMerma', 'pliegoPins'];
+  let hojaN = 0;
+  function hojaPrepara(row, q, S) {   // antes de cotizar la copia: ids propios, ajustes de la hoja y, si ya estaba calculado, el pliego
+    Object.defineProperty(row, '_g', { value: q, enumerable: false, configurable: true }); Object.defineProperty(row, '_hoja', { value: true, enumerable: false, configurable: true });
+    const aj = (S.ajustes || {})[row.servicioId]; if (aj) AJ.forEach((k) => { if (aj[k] !== undefined) row[k] = JSON.parse(JSON.stringify(aj[k])); });
+    const c = (S.plCache || {})[row.servicioId], key = claveDe(row);
+    if (c && c.key === key) { row.pliego = JSON.parse(JSON.stringify(c.pliego)); return true; }
+    return false;
+  }
+  function hojaGuardaAjustes(row, S) { S.ajustes = S.ajustes || {}; const aj = S.ajustes[row.servicioId] = S.ajustes[row.servicioId] || {}; AJ.forEach((k) => { if (row[k] !== undefined) aj[k] = JSON.parse(JSON.stringify(row[k])); else delete aj[k]; }); }
+  async function hojaArmado(host, row, S, viejo, onCambio) {
+    if (!host) return;
+    const tk = host.__tk = ++hojaN, abierto = !!host.__panel;
+    if (host.__antes) { hechos.delete(host.__antes); }
+    row.id = 'hoja-' + row.servicioId + '-' + tk; host.__antes = row.id;
+    const key = claveDe(row), c = (S.plCache || {})[row.servicioId];
+    let h = c && c.key === key ? c.h : null;
+    if (h) hechos.set(row.id, h);
+    else {
+      host.innerHTML = '<div class="plCalc">Calculando el armado…</div>';
+      try { h = await calcula(row); } catch (e) { h = null; }
+      if (host.__tk !== tk) return;
+      if (h && !h.Lv.sinPliego && row.pliego) { S.plCache = S.plCache || {}; S.plCache[row.servicioId] = { key, h, pliego: JSON.parse(JSON.stringify(row.pliego)) }; if (onCambio) onCambio(); return; }   // ya con el pliego, la hoja se repinta con el precio real
+    }
+    const A = h && !h.Lv.sinPliego ? X.armadoDe(row) : null;
+    if (!A || A.error) { host.innerHTML = viejo || ''; return; }
+    const real = !!A.armadoReal, antes = X.armadoDe(Object.assign({}, row, { pliego: null })), ahorra = (real && antes && !antes.error) ? Math.max(0, antes.largoPagadoCm - A.largoPagadoCm) / 100 : 0;
+    const conArte = X.piezas(row).some((p) => { const a = p.appId && cotDe(row).apps.find((x) => x.id === p.appId); return a && a.art; });
+    host.innerHTML = '<div class="plTarjeta plHojaT"><canvas width="84" height="96" data-pltmini aria-hidden="true"></canvas><div class="plTxt"><b>Armado · ' + fmt(A.largoPagadoCm / 100, 2) + ' m</b>' +
+      '<span>' + esc(A.s.nombre) + '</span>' + (real ? '<span class="plDet">' + Math.round(A.usoPct) + ' % aprovechado · ' + (row.pliegoModo === 'rect' ? 'por rectángulos' : 'por silueta') + (ahorra > 0 ? ' · ahorra ' + fmt(ahorra, 2) + ' m' : '') + '</span>' : (row.pliegoModo === 'rect' ? '<span class="plDet">Acomodo por rectángulos</span>' : '')) +
+      (conArte ? '' : '<span class="plDet">Sin diseño subido se acomoda como rectángulo. Con el diseño se arma por silueta.</span>') + '<span class="plEtiq" style="margin-top:4px">Nuvoor Pre-Press</span></div>' +
+      '<div class="plAcc"><button type="button" class="plBtn" data-plhabre="1" aria-expanded="' + abierto + '">Ajustar aquí</button><button type="button" class="plBtn" data-plhpp="1">Abrir en Pre-Press ↗</button></div></div><div data-plhpanel' + (abierto ? '' : ' hidden') + '></div>';
+    const mini = $('[data-pltmini]', host); if (mini && !h.Lv.sinPliego) dibujaMini(mini, h);
+    const panel = $('[data-plhpanel]', host), guarda = () => { hojaGuardaAjustes(row, S); host.__panel = !panel.hidden; if (onCambio) onCambio(); };
+    if (abierto) { pinta(panel, row); ['click', 'change'].forEach((ev) => panel.addEventListener(ev, () => setTimeout(guarda, 60))); }
+    host.onclick = (e) => {
+      const b = e.target.closest('button'); if (!b || panel.contains(b)) return;
+      if (b.dataset.plhabre) { host.__panel = panel.hidden; panel.hidden = !panel.hidden; b.setAttribute('aria-expanded', String(!panel.hidden)); if (!panel.hidden) { pinta(panel, row); ['click', 'change'].forEach((ev) => panel.addEventListener(ev, () => setTimeout(guarda, 60))); } }
+      else if (b.dataset.plhpp && root.NuvoorPliego.abrePrePress) root.NuvoorPliego.abrePrePress('rollo', row, { desde: 'hoja', onGuardar: () => { hojaGuardaAjustes(row, S); if (onCambio) onCambio(); } });
+    };
+  }
+
   /* ---------- lo que Cotizar (Artículos personalizados) muestra del armado: tarjeta, botón flotante, resumen y «Después de confirmar» ---------- */
   function resumenCot() {
     if (!activo()) return null;
@@ -383,6 +427,6 @@
     const b = e.target.closest && e.target.closest('[data-acch]'); if (!b) return;
     const s = b.parentElement, open = !s.classList.contains('abierto'); s.classList.toggle('abierto', open); b.setAttribute('aria-expanded', String(open)); abiertos[b.dataset.acch] = open;
   });
-  root.NuvoorPliego = { config, vigila, acc, resumenCot, filasDe: filasConPliego, pinta, pintaTarjeta, activo, _hechos: hechos, _calcula: calcula, _claveDe: claveDe, _corre: corre,
+  root.NuvoorPliego = { config, vigila, acc, resumenCot, hojaPrepara, hojaArmado, filasDe: filasConPliego, pinta, pintaTarjeta, activo, _hechos: hechos, _calcula: calcula, _claveDe: claveDe, _corre: corre,
     _int: { get X() { return X; }, M, cotDe, avisa, arteSig, hechos, calcula, claveDe, corre, armaEntrada, alfaDe, dibujaPlano, filasConPliego, esc, num, fmt, pinsSig, refrescaCajon: () => { pintaTarjeta(); } } };
 })(typeof self !== 'undefined' ? self : this);

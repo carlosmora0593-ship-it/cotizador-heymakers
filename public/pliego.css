@@ -185,3 +185,7 @@
 .plSigue[hidden]{display:none}
 
 #armadoTab.plApartado{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .15s,visibility 0s .15s}
+
+.plHojaT{margin-top:6px}
+[data-plhpanel]{margin-top:8px}
+[data-plhpanel][hidden]{display:none}
