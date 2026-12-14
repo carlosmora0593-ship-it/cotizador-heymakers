@@ -177,9 +177,10 @@
       rolPin=true;perfilEnNube=false;old.entrada(id,false);
     });
   };
-  guardaEquipo=async function(){
-    await old.equipo();
+  guardaEquipo=async function(opc){
+    const r=await old.equipo(opc);
     if(personal.activo()&&permisoBase())await personal.activar({actualizar:true});
+    return r;
   };
   guardaChecada=async function(ev){
     if(!checando||checando.persona!==ev.uid)return old.guardaChecada(ev);
@@ -243,15 +244,15 @@
         if(document.body.classList.contains('sin-sesion')||(auth&&!auth.hidden))return false;
         if(!permisoBase()||window.__cargaIncompleta||window.__cargaLista===false)return false;
         if(!Array.isArray(equipo)||!equipo.length)return false;
-        return !equipo.some(u=>u.rol==='admin'&&u.activo!==false&&tieneClave(u));
+        /* El servidor no devuelve el PIN (sólo pinConfigurado): contar ese también, o se pide crear el PIN en cada recarga. */
+        return !equipo.some(u=>u.rol==='admin'&&u.activo!==false&&tienePinNube(u));
       },
       async guardar(pin){
         const u=duenoPerfil();
         if(!u)throw Error('No encontré tu perfil de administrador.');
         if(equipo.some(x=>x.id!==u.id&&x.activo!==false&&String(x.pin||'')===pin))throw Error('Ese PIN ya lo usa otra persona. Elige otro.');
-        u.pin=pin;
-        await guardaEquipo();
-        if(window.__cargaIncompleta)throw Error('Todavía no termina de cargar tu negocio. Inténtalo en un momento.');
+        /* Guarda y COMPRUEBA en el servidor; si no quedó, falla con aviso y el PIN no se da por creado. */
+        await guardaPinEquipo(u.id,pin);
         try{aplicaRol();renderClaves();}catch(e){}
         /* Queda reconocido en este aparato de una vez, sin volver a pedirle el PIN que acaba de crear. */
         try{if(personal.activo()){await door.autenticar(pin,u.id);rolPin=true;perfilEnNube=true;old.entrada(u.id,false);}}catch(e){}
