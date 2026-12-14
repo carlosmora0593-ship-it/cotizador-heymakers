@@ -3861,7 +3861,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <link rel="stylesheet" href="clientes-selector.css?v=20261104-1712">
 <link rel="stylesheet" href="tablero.css?v=20261104-1712">
 <link rel="stylesheet" href="bloqueo.css?v=20261104-1712">
-<link rel="stylesheet" href="pliego.css?v=armador2">
+<link rel="stylesheet" href="pliego.css?v=20261214-0254">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="bloqueo-pin.css?v=20261121-2100">
 <style id="mvEstilo">
@@ -3888,7 +3888,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <script src="caja-concilia.js"></script><link rel="stylesheet" href="caja-concilia.css">
 <link rel="stylesheet" href="personal/panel.css?v=20261125-1552"><link rel="stylesheet" href="personal/guias.css?v=20261212-1400">
 <script src="emisor-cfdi.js?v=20261212-0130"></script>
-<script src="ajustes-bento.js?v=20261214-0241"></script>
+<script src="ajustes-bento.js?v=20261214-0254"></script>
 <link rel="stylesheet" href="personal/imprenta-permisos.css?v=20261201-1230">
 <link rel="stylesheet" href="menu-cajon.css?v=20261212-0100">
 <link rel="stylesheet" href="nuvoor-telefono.css?v=20261205-2200">
@@ -5261,14 +5261,6 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
       </div>
     </div>
   </div>
-  <div class="card secOculta" data-set="pliegos" data-solo-admin>
-    <header><h2>Armado por pliegos</h2><span class="hint">acomoda tus diseños en el rollo</span></header>
-    <div class="body">
-      <p class="note" style="margin:0 0 14px">Con el armado <b>prendido</b>, Cotizar acomoda las piezas por su silueta en el rollo y Diseño, Pre-Press y Producción trabajan con ese pliego (largo a comprar, «Material a ocupar» y PNG a 300 dpi). <b>Apagado</b>, Imprenta funciona exactamente como siempre. Puedes cambiarlo cuando quieras: lo que ya cotizaste no se altera.</p>
-      <button type="button" class="pliTog" id="pliSw" data-pli-sw role="switch" aria-checked="false"><i aria-hidden="true"></i><span id="pliTxt">Apagado</span></button>
-      <p class="hint" id="pliQuien" style="margin:10px 0 0"></p>
-    </div>
-  </div>
   <div class="card secOculta" data-set="tema">
     <header><h2>Apariencia</h2><span class="hint">se guarda en este navegador, para ti</span></header>
     <div class="body">
@@ -6589,7 +6581,9 @@ function estrenaGuiado(){
   if(!P)return;
   P.guiado=true;P.guiadoElegido=true;P.giro="taller";
 }
-function defaultParams(){ return {giro:"taller", pliegoSilueta:false, guiado:true, guiadoElegido:true, plazoCobro:15,origen:"utilidad",margen:60,modo:"markup",merma:5,manoObra:6,iva:16,ivaOn:true,redondeo:1,vigencia:15,
+/* Armado por pliegos: SIEMPRE prendido para todos (decisión de Carlos, 14 dic 2026). Ya no hay interruptor; un false guardado antes se ignora. */
+function pliegoNorm(p){ if(p) p.pliegoSilueta = true; return p; }
+function defaultParams(){ return {giro:"taller", pliegoSilueta:true, guiado:true, guiadoElegido:true, plazoCobro:15,origen:"utilidad",margen:60,modo:"markup",merma:5,manoObra:6,iva:16,ivaOn:true,redondeo:1,vigencia:15,
   tarifaKwh:4, bloqueoMin:10,
   folios:{letras:"", extra:"", digitos:6, desde:{cot:1, op:1, req:1}},
   compras:{tope:2000, siempre:false},
@@ -6829,7 +6823,7 @@ async function initStore(){
       window.__catalogoEnNube = !!c.exists;
       if(c.exists && c.data().cat) cat = Object.assign({historial:[]}, c.data().cat);
       const p = lee("ajustes", await DB.doc("config/parametros").get());
-      if(p.exists && p.data().P) P = Object.assign(defaultParams(), p.data().P);
+      if(p.exists && p.data().P) P = pliegoNorm(Object.assign(defaultParams(), p.data().P));
       cfgNubeBase(c, p);   /* 5 dic 2026: lo que se leyó es la base para no pisar lo de otro aparato */
       estrenaGuiado();
       const eq = lee("equipo", await DB.doc("config/equipo").get());
@@ -6853,7 +6847,7 @@ async function initStore(){
     window.__cargaLista = !fallasCarga.length;
   } else {
     window.__cargaLista = true;
-    cat = Object.assign({historial:[]}, lsGet("cat", cat)); P = Object.assign(defaultParams(), lsGet("P", P));
+    cat = Object.assign({historial:[]}, lsGet("cat", cat)); P = pliegoNorm(Object.assign(defaultParams(), lsGet("P", P)));
     estrenaGuiado();
     guardadas = lsGet("cots", []); ventas = lsGet("ventas", []);
     clientes = lsGet("clientes", []); cajas = lsGet("cajas", {});
@@ -6879,7 +6873,7 @@ function cfgNube(){
   if(!CFG_NUBE || CFG_NUBE.db !== DB) CFG_NUBE = NuvoorConfigNube.crea({
     db: DB,
     docs: [{path:"config/catalogo", campo:"cat", lee:()=>cat, pon:v=>{ cat = v; }},
-           {path:"config/parametros", campo:"P", lee:()=>P, pon:v=>{ P = v; }}],
+           {path:"config/parametros", campo:"P", lee:()=>P, pon:v=>{ P = pliegoNorm(v); }}],
     listo: ()=> !window.__cargaIncompleta && window.__cargaLista !== false,
     /* Ventas, producción y diseño no pueden cambiar config en la nube (02-roles.sql): ni lo intentan. */
     puedeGuardar: ()=>{ try{ const s = window.__personalSesionImprenta && window.__personalSesionImprenta(); return !s || !!s.admin; }catch(e){ return true; } },
@@ -11650,9 +11644,6 @@ registraLanzador("set", [
   {id:"folios", nombre:"Folios", sub:"las letras de tus documentos", color:"#B26A00", soloAdmin:true,
    icono:'<path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h4"/>',
    card:'[data-set="folios"]'},
-  {id:"pliegos", nombre:"Armado por pliegos", sub:"acomoda tus diseños en el rollo", color:"#0F766E", soloAdmin:true,
-   icono:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>',
-   card:'[data-set="pliegos"]'},
   {id:"altas", visible:()=>!personalLlevaEquipo(), nombre:"Quién entra a la cuenta", sub:"da de alta a tu gente", color:"#D2541F", soloAdmin:true,
    icono:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M16 11h6"/>',
    card:'[data-set="altas"]'},
@@ -12517,7 +12508,7 @@ function renderSet(){
   $("#p_iva").value=P.iva; $("#p_ivaOn").checked=!!P.ivaOn; $("#p_redondeo").value=String(P.redondeo); $("#p_vigencia").value=P.vigencia; $("#p_plazoCobro").value=num(P.plazoCobro,15);
   const pcb = $("#p_comisionBase"); if(pcb) pcb.value = baseComision();
   const pbl = $("#p_bloqueo"); if(pbl) pbl.value = String(num(P.bloqueoMin, MIN_BLOQUEO));
-  pintaNotaBloqueo(); renderClaves(); renderFolios(); renderPliegos();
+  pintaNotaBloqueo(); renderClaves(); renderFolios();
   P.compras = P.compras || {tope:2000, siempre:false};
   $("#p_compraTope").value = num(P.compras.tope); $("#p_compraSiempre").checked = !!P.compras.siempre;
   $("#p_origen").value = P.origen==="lista" ? "lista" : "utilidad";
@@ -19543,7 +19534,7 @@ $("#btnExport").addEventListener("click", ()=>{
 $("#btnImport").addEventListener("click", ()=> $("#fileIn").click());
 $("#fileIn").addEventListener("change", e=>{
   const f=e.target.files[0]; if(!f) return; const rd=new FileReader();
-  rd.onload=()=>{ try{ const o=JSON.parse(rd.result); if(o.cat) cat=o.cat; if(o.P) P=Object.assign(defaultParams(),o.P); estrenaGuiado(); persist(); renderCatalogo(); renderSet(); renderCot(); toast("Catálogo importado"); }catch(err){ toast("Archivo no válido"); } };
+  rd.onload=()=>{ try{ const o=JSON.parse(rd.result); if(o.cat) cat=o.cat; if(o.P) P=pliegoNorm(Object.assign(defaultParams(),o.P)); estrenaGuiado(); persist(); renderCatalogo(); renderSet(); renderCot(); toast("Catálogo importado"); }catch(err){ toast("Archivo no válido"); } };
   rd.readAsText(f);
 });
 
@@ -21468,47 +21459,6 @@ function bloqueaPantalla(aMano){
 let clvAbierto = {};
 function clvOn(u){ return tieneClave(u) || !!clvAbierto[u.id]; }
 function clvFila(id, sel){ return $('#clvLista [data-clv="'+id+'"] '+sel); }
-
-/* Interruptor del armado por pliegos (P.pliegoSilueta) en Ajustes. Sólo el dueño o un administrador lo cambia; nace apagado. */
-function pliegosPuede(){
-  try{
-    if(typeof rolActual === "function" && rolActual() !== "admin") return false;
-    const s = window.__personalSesionImprenta && window.__personalSesionImprenta();
-    return !s || s.admin === true;
-  }catch(e){ return true; }
-}
-function pliegosCambia(on){
-  if(!pliegosPuede()){ toast("Sólo el dueño o un administrador puede cambiar el armado por pliegos."); renderPliegos(); return false; }
-  P.pliegoSilueta = !!on;
-  persist();
-  renderPliegos();
-  try{ if(typeof window.pintaLanzadorSec === "function") window.pintaLanzadorSec("set"); }catch(e){}
-  try{ if(typeof renderCot === "function") renderCot(); }catch(e){}
-  try{ if(typeof renderDiseno === "function") renderDiseno(); }catch(e){}
-  try{ if(typeof renderProduccion === "function") renderProduccion(); }catch(e){}
-  toast(on ? "Armado por pliegos prendido." : "Armado por pliegos apagado: Imprenta queda como siempre.");
-  return true;
-}
-function renderPliegos(){
-  const on = !!(P && P.pliegoSilueta), puede = pliegosPuede();
-  document.querySelectorAll("[data-pli-sw]").forEach(b=>{
-    b.setAttribute("aria-checked", String(on));
-    if(b.id === "pliSw") b.disabled = !puede;
-    const t = b.querySelector("span"); if(t && b.id === "pliSw") t.textContent = on ? "Prendido" : "Apagado";
-  });
-  const q = $("#pliQuien"); if(q) q.textContent = puede ? "Sólo el dueño o un administrador puede cambiarlo." : "Sólo el dueño o un administrador puede cambiarlo; tu rol sólo lo consulta.";
-}
-document.addEventListener("click", e=>{
-  const b = e.target.closest && e.target.closest("[data-pli-sw]"); if(!b) return;
-  e.preventDefault(); e.stopPropagation();
-  pliegosCambia(b.getAttribute("aria-checked") !== "true");
-}, true);
-document.addEventListener("keydown", e=>{
-  if((e.key !== "Enter" && e.key !== " ") || !e.target.closest) return;
-  const b = e.target.closest("[data-pli-sw]"); if(!b) return;
-  e.preventDefault(); e.stopPropagation();
-  pliegosCambia(b.getAttribute("aria-checked") !== "true");
-}, true);
 
 function renderFolios(){
   const m = $("#folMuestra"); if(!m) return;
@@ -28712,10 +28662,10 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 
 </script>
 
-<script>window.BUILD="20261214-0241";</script>
+<script>window.BUILD="20261214-0254";</script>
 <script>
 (function(){
-  var mio = "20261214-0241";
+  var mio = "20261214-0254";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }

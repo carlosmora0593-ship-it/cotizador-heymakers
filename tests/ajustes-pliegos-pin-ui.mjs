@@ -36,62 +36,26 @@ try {
     await ctx.addInitScript(() => { if (!sessionStorage.getItem('yaInicio')) { localStorage.clear(); sessionStorage.setItem('yaInicio', '1'); } localStorage.setItem('cotizador_tour', '1'); });
     const page = await ctx.newPage(), errores = []; page.setDefaultTimeout(15000);
     page.on('pageerror', (e) => errores.push(e.message)); page.on('console', (m) => { if (m.type() === 'error' && !/404|Failed to load resource/.test(m.text())) errores.push(m.text()); });
-    await page.goto('http://127.0.0.1:4197/vista-' + archivo); await page.waitForFunction(() => typeof pliegosCambia === 'function' && typeof cot === 'object');
+    await page.goto('http://127.0.0.1:4197/vista-' + archivo); await page.waitForFunction(() => typeof guardaPinEquipo === 'function' && typeof cot === 'object');
     await page.addStyleTag({ content: '#arranque,.modal-fondo{display:none!important}' }).catch(() => {});
     const abre = async (tema) => { await page.addStyleTag({ content: '#arranque{display:none!important}' }); await page.evaluate((tema) => { document.querySelectorAll('.modal').forEach((m) => { m.hidden = true; }); window.__rolServidor = null; TEMA.preset = tema; aplicaTema(); document.querySelector('[data-tab="set"]').click(); }, tema); await page.waitForSelector('#lz_set .bnt'); };
     const foto = async (sel, nombre) => { if (!CAPT) return; await page.evaluate(() => { document.querySelectorAll('body *').forEach((e) => { if (getComputedStyle(e).position === 'fixed') e.style.visibility = 'hidden'; }); }); await page.locator(sel).first().screenshot({ path: path.join(CAPT, nombre + '.png') }); await page.evaluate(() => { document.querySelectorAll('body *').forEach((e) => { if (e.style.visibility === 'hidden') e.style.visibility = ''; }); }); };
     const vis = (sel) => page.locator(sel).first().isVisible();
 
-    await t(archivo + ': nace apagado y el interruptor se ve en Ajustes, con el celular claro', async () => {
-      assert.equal(await page.evaluate(() => P.pliegoSilueta), false);
-      await abre('papel');
-      const sw = page.locator('#lz_set [data-pli-sw]'); assert.equal(await sw.count(), 1);
-      assert.equal(await sw.getAttribute('aria-checked'), 'false'); assert.match(await sw.innerText(), /Apagado/);
-      const caja = await sw.boundingBox(); assert.ok(caja.height >= 44 && caja.x >= 0 && caja.x + caja.width <= 390, JSON.stringify(caja));
-      await foto('#lz_set', 'real-11-ajustes-390-claro-apagado'); await foto('#lz_set [data-bnt="pliegos"]', 'real-11-azulejo-390-claro-apagado');
-    });
-    await t(archivo + ': prender y apagar desde el celular se guarda, se recuerda y no abre otra tarjeta', async () => {
-      await page.locator('#lz_set [data-pli-sw]').click();
+    await t(archivo + ': el armado por pliegos viene siempre prendido y Ajustes ya no tiene interruptor (azulejo ni tarjeta) en celular claro y oscuro', async () => {
       assert.equal(await page.evaluate(() => P.pliegoSilueta), true);
-      assert.equal(await page.locator('#lz_set [data-pli-sw]').getAttribute('aria-checked'), 'true'); assert.match(await page.locator('#lz_set [data-pli-sw]').innerText(), /Prendido/);
-      assert.equal(await vis('[data-set="pliegos"]'), false, 'el interruptor del azulejo no abre la tarjeta');
-      await page.waitForTimeout(700);
-      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem(LS + '_P')).pliegoSilueta), true, 'quedó guardado en el aparato');
-      await foto('#lz_set [data-bnt="pliegos"]', 'real-11-azulejo-390-claro-prendido');
-      await page.reload(); await page.waitForFunction(() => typeof pliegosCambia === 'function' && typeof P === 'object');
-      assert.equal(await page.evaluate(() => P.pliegoSilueta), true, 'sigue prendido después de recargar');
-      await abre('papel'); await page.locator('#lz_set [data-pli-sw]').click(); await page.waitForTimeout(700);
-      assert.equal(await page.evaluate(() => P.pliegoSilueta), false);
-      await page.reload(); await page.waitForFunction(() => typeof P === 'object'); assert.equal(await page.evaluate(() => P.pliegoSilueta), false, 'apagado también se recuerda');
-    });
-    await t(archivo + ': la tarjeta completa también lo cambia y Cotizar lo respeta (apagado = como siempre)', async () => {
-      await abre('papel'); await page.locator('#lz_set [data-seclz="set|pliegos"] .bntCab').click(); await page.waitForSelector('[data-set="pliegos"]:not([hidden])');
-      assert.equal(await vis('#pliSw'), true); await page.locator('#pliSw').click();
-      assert.equal(await page.evaluate(() => P.pliegoSilueta), true); assert.match(await page.locator('#pliTxt').innerText(), /Prendido/);
-      assert.equal(await page.evaluate(() => !!(window.NuvoorPliego && NuvoorPliego.activo())), true);
-      await foto('[data-set="pliegos"]', 'real-11-tarjeta-390-claro-prendido');
-      await page.locator('#pliSw').click(); assert.equal(await page.evaluate(() => P.pliegoSilueta), false);
-      assert.equal(await page.evaluate(() => !!(window.NuvoorPliego && NuvoorPliego.activo())), false);
-    });
-    await t(archivo + ': sólo el dueño o administrador lo cambia (los demás roles ni lo ven ni pueden)', async () => {
-      await abre('papel');
-      for (const rol of ['ventas', 'diseno', 'produccion']) {
-        await page.evaluate((rol) => { window.__rolServidor = () => rol; pintaLanzadorSec('set'); }, rol);
-        assert.equal(await page.locator('#lz_set [data-pli-sw]').count(), 0, rol + ' no ve el azulejo');
-        const r = await page.evaluate(() => pliegosCambia(true)); assert.equal(r, false, rol + ' no puede cambiarlo'); assert.equal(await page.evaluate(() => P.pliegoSilueta), false);
+      for (const tema of ['papel', 'tecno']) {
+        await abre(tema);
+        assert.equal(await page.locator('#lz_set [data-pli-sw], #lz_set [data-bnt="pliegos"], #lz_set [data-seclz="set|pliegos"]').count(), 0, 'sin azulejo');
+        assert.equal(await page.locator('[data-set="pliegos"], [data-pli-sw]').count(), 0, 'sin tarjeta');
+        assert.equal(await page.evaluate(() => typeof pliegosCambia + typeof renderPliegos), 'undefinedundefined');
+        assert.doesNotMatch(await page.locator('#lz_set').innerText(), /Armado por pliegos/);
       }
-      await page.evaluate(() => { window.__rolServidor = () => 'admin'; window.__personalSesionImprenta = () => ({ admin: false }); });
-      assert.equal(await page.evaluate(() => pliegosCambia(true)), false, 'un perfil sin permiso de administración en el servidor tampoco');
-      await page.evaluate(() => { window.__personalSesionImprenta = () => ({ admin: true }); });
-      assert.equal(await page.evaluate(() => pliegosCambia(true)), true, 'administrador sí'); await page.evaluate(() => pliegosCambia(false));
-      await page.evaluate(() => { window.__rolServidor = null; window.__personalSesionImprenta = null; });
-    });
-    await t(archivo + ': el interruptor en oscuro, y el azulejo no se sale de la pantalla', async () => {
-      await abre('tecno'); assert.equal(await page.locator('#lz_set [data-pli-sw]').count(), 1);
-      await foto('#lz_set [data-bnt="pliegos"]', 'real-11-azulejo-390-oscuro-apagado');
-      await page.locator('#lz_set [data-pli-sw]').click(); await page.waitForTimeout(500); await foto('#lz_set [data-bnt="pliegos"]', 'real-11-azulejo-390-oscuro-prendido');
       const w = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth })); assert.ok(w.sw <= w.cw + 1, JSON.stringify(w));
-      await page.locator('#lz_set [data-pli-sw]').click(); assert.equal(await page.evaluate(() => P.pliegoSilueta), false);
+    });
+    await t(archivo + ': aunque alguien lo hubiera apagado o guardado en false, al leer los ajustes vuelve a true', async () => {
+      const r = await page.evaluate(() => [pliegoNorm({ pliegoSilueta: false }).pliegoSilueta, pliegoNorm({ pliegoSilueta: false, pliegoElegido: true }).pliegoSilueta, pliegoNorm({}).pliegoSilueta, defaultParams().pliegoSilueta]);
+      assert.deepEqual(r, [true, true, true, true]);
     });
 
     /* ---------- el PIN del dueño ---------- */
