@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./acceso.css?v=20261214-1900">
+<link rel="stylesheet" href="./acceso.css?v=20261215-0325">
 <link rel="stylesheet" href="nuvoor-letra.css?v=20261207-1400">
 </head>
 <body>
@@ -64,6 +64,7 @@
               </div>
               <p class="help" id="multiHint">Cada negocio es una cuenta independiente; sus datos no se mezclan.</p>
             </div>
+            <label class="privacyCheck" for="privacyAccept"><input type="checkbox" id="privacyAccept"><span>Leí y acepto el <a href="./aviso-de-privacidad.html" target="_blank" rel="noopener" id="privacyLink">Aviso de Privacidad</a> de Nuvoor.</span></label>
           </div>
           <div class="field">
             <label for="email">Correo electrónico</label>
@@ -113,6 +114,28 @@
         <section class="addBusiness" id="addBusinessPanel" hidden><h3>Agregar un negocio</h3><p>Elige su sistema y asígnale un nombre. Tendrá su propia cuenta y sus propios datos.</p><form id="addBusinessForm"><div class="field"><label for="newBusinessProduct">Sistema</label><select id="newBusinessProduct"><option value="taller">Nuvoor Imprenta</option><option value="restaurant">Nuvoor Restaurant</option><option value="tiendita">Nuvoor Store</option></select></div><div class="field"><label for="newBusinessName">Nombre del negocio</label><input id="newBusinessName" maxlength="100" required placeholder="Mi nuevo negocio"></div><button class="btn" id="createBusiness" type="submit">Crear negocio</button><p class="msg" id="newBusinessMessage" role="status" aria-live="polite"></p></form></section>
         <section class="license" id="licensePanel" hidden><h3>Licencias del negocio</h3><p id="licenseIntro">Cada licencia cubre un sistema.</p><label class="licenseCycleLabel" for="licenseCycle">Periodo de pago</label><select id="licenseCycle"><option value="mensual">Mensual</option><option value="anual">Anual · paga 10 meses</option></select><div class="licProducts" id="licenseProducts"></div><div class="licGrid" id="licenseCards"></div><div class="notice" id="paymentNotice" hidden></div></section>
         <a class="backLink" href="https://nuvoor.mx">Ver todos los productos de Nuvoor</a>
+      </section>
+      <section class="pane accountPane completePane" id="completePanel" hidden>
+        <div class="accountTop"><div><span class="eyebrow">UN PASO MÁS</span><h2>Termina el registro de tu negocio</h2><p class="sub" id="completeEmail"></p></div><button class="logout" id="completeLogout" type="button">Cerrar sesión</button></div>
+        <p class="sub completeIntro">Con estos datos abrimos tu prueba de 15 días. Los usamos para darte soporte y para tu cuenta; no los compartimos para publicidad.</p>
+        <form id="completeForm" autocomplete="on" novalidate>
+          <div class="two">
+            <div class="field"><label for="completeBusiness">Nombre del negocio</label><input id="completeBusiness" autocomplete="organization" maxlength="100" required placeholder="Como lo conocen tus clientes"></div>
+            <div class="field"><label for="completePerson">Persona responsable</label><input id="completePerson" autocomplete="name" maxlength="100" required placeholder="Nombre completo"></div>
+          </div>
+          <div class="two">
+            <div class="field"><label for="completePhone">Teléfono o WhatsApp</label><input id="completePhone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="16" required placeholder="10 números"></div>
+            <div class="field"><label for="completeTrade">Giro <span class="optional">(opcional)</span></label><input id="completeTrade" maxlength="80" placeholder="Ej. serigrafía, taquería, papelería"></div>
+          </div>
+          <div class="two">
+            <div class="field"><label for="completeCity">Ciudad</label><input id="completeCity" autocomplete="address-level2" maxlength="80" required placeholder="Ciudad o municipio"></div>
+            <div class="field"><label for="completeState">Estado</label><select id="completeState" required><option value="">Elige el estado</option></select></div>
+          </div>
+          <label class="privacyCheck" for="completePrivacy" id="completePrivacyRow" hidden><input type="checkbox" id="completePrivacy"><span>Leí y acepto el <a href="./aviso-de-privacidad.html" target="_blank" rel="noopener" id="completePrivacyLink">Aviso de Privacidad</a> de Nuvoor.</span></label>
+          <p class="msg" id="completeMsg" role="status" aria-live="polite"></p>
+          <button class="btn" id="completeSubmit" type="submit">Guardar y abrir mi prueba <span aria-hidden="true">→</span></button>
+          <p class="footnote" id="completeNote">La prueba no incluye timbres de factura. Se activan cuando contratas un plan.</p>
+        </form>
       </section>
       <noscript><div class="sinJs" role="alert"><b>Activa JavaScript para entrar</b><span>Nuvoor necesita JavaScript. Actívalo en tu navegador y vuelve a cargar esta página.</span></div></noscript>
       <section class="loadingPane" id="loadingPanel" aria-label="Acceso a Nuvoor">
@@ -264,10 +287,6 @@
 </script>
 <script defer src="./config.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
-<<<<<<< HEAD
-<script defer src="./acceso.js?v=20261214-2300"></script>
-=======
-<script defer src="./acceso.js?v=20261214-2300"></script>
->>>>>>> origin/main
+<script defer src="./acceso.js?v=20261215-0815"></script>
 </body>
 </html>
