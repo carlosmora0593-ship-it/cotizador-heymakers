@@ -176,3 +176,14 @@ main{width:100%;flex:1;display:grid;place-items:center;padding:30px 22px 22px}
   .accessCard[data-screen="signup"] #authForm > .field{grid-column:auto}
   .accessCard[data-screen="signup"] #msg:empty{display:none}
 }
+/* 15 dic 2026 · Alta segura: aviso de privacidad y registro del negocio. */
+.privacyCheck{display:flex;align-items:flex-start;gap:9px;margin:2px 0 14px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--business);color:var(--muted);font-size:11px;line-height:1.45;cursor:pointer}
+.privacyCheck input{flex:0 0 auto;width:17px;height:17px;margin:1px 0 0;accent-color:var(--focus)}
+.privacyCheck a{color:var(--link);font-weight:700}
+.privacyCheck.falta{border-color:var(--danger);box-shadow:0 0 0 3px color-mix(in srgb,var(--danger) 16%,transparent)}
+.completePane .completeIntro{margin:-4px 0 14px}
+.completePane .field>select{width:100%;height:47px;padding:0 11px;border:1px solid var(--field-border);border-radius:12px;background:var(--field);color:var(--ink);outline:0}
+.completePane .field>select:focus{border-color:var(--focus);box-shadow:0 0 0 4px color-mix(in srgb,var(--focus) 18%,transparent)}
+.completePane .field .optional{text-transform:none;letter-spacing:0;font-weight:500;color:var(--quiet)}
+.completePane .field>input[aria-invalid="true"],.completePane .field>select[aria-invalid="true"]{border-color:var(--danger)}
+.completePane .btn{width:100%}

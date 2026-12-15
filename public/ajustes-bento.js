@@ -201,7 +201,7 @@
   const C=G('CUENTA')||{},ia=C.creditos_ia!=null?C.creditos_ia:(C.ia_creditos!=null?C.ia_creditos:null);
   const pct=inc?Math.max(0,Math.min(100,Math.round(rest/inc*100))):0;
   b.innerHTML='<h3>Tus timbres y créditos</h3><div class="bntPlanG"><div><span>Timbres CFDI de este mes</span><b>'+(inc?rest+' <small>de '+inc+'</small>':'—')+'</b>'+
-   (inc?'<div class="bntBar"><i style="width:'+pct+'%"></i></div><p>'+usados+' usados · se renuevan cada mes</p>':'<p>Se muestran cuando tu plan trae timbres incluidos.</p>')+'</div>'+
+   (inc?'<div class="bntBar"><i style="width:'+pct+'%"></i></div><p>'+usados+' usados · se renuevan cada mes</p>':'<p>'+(String(C.plan||'')==='prueba'?'La prueba gratis no incluye timbres. Se activan cuando contratas un plan.':'Se muestran cuando tu plan trae timbres incluidos.')+'</p>')+'</div>'+
    '<div><span>Créditos de IA</span><b>'+(ia!=null?esc(ia):'Próximamente')+'</b><p>Para Pre-Prensa y Photo IA.</p></div></div>';
   if(refresca!==false){VIVO.t=0;carga().then(()=>{if(document.getElementById('bntPlanExtra')&&VIVO.timbres)planExtra(false)})}
  }
