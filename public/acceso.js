@@ -49,6 +49,12 @@ let ALTAS_ABIERTAS=false;
    abre el formulario de cuenta nueva sólo para quien lo trae. El código se
    canjea en cuanto hay sesión: así entra con su plan sin pagar. */
 let invitacion=null;const LS_INVITA="nuvoor_invitacion_pendiente";
+/* 15 dic 2026 · Alta segura (SQL 63). Crear cuenta exige el aviso de privacidad
+   vigente y, antes de abrir un sistema, los datos mínimos del negocio. Esto sólo
+   guía a la persona: la base vuelve a revisar todo y no guarda nada sin registro. */
+const AVISO={version:"2026-12-15",url:"./aviso-de-privacidad.html"};
+const ESTADOS_MX=["Aguascalientes","Baja California","Baja California Sur","Campeche","Chiapas","Chihuahua","Ciudad de México","Coahuila","Colima","Durango","Estado de México","Guanajuato","Guerrero","Hidalgo","Jalisco","Michoacán","Morelos","Nayarit","Nuevo León","Oaxaca","Puebla","Querétaro","Quintana Roo","San Luis Potosí","Sinaloa","Sonora","Tabasco","Tamaulipas","Tlaxcala","Veracruz","Yucatán","Zacatecas"];
+let completarDestino=null,completarPideAviso=false;
 const nombrePlan=p=>p==="pro"?"Pro":p==="basico"?"Básico":"Maker";
 const textoAlta=()=>invitacion?"Crear cuenta · "+invitacion.dias+" días gratis":"Crear cuenta";
 let sb=null,sesion=null,negocios=[],cuenta=null,productos=[],modo="entrar",requested=[],negociosDisponible=false,skipAutoOpenOnce=false,accessMode="login",accessTransition=0,firstAccessReveal=true,launchTimer=null;
@@ -56,7 +62,7 @@ function esc(s){return String(s||"").replace(/[&<>\"]/g,c=>({"&":"&amp;","<":"&l
 function lista(xs){return [...new Set((Array.isArray(xs)?xs:[]).filter(x=>validos.includes(x)))];}
 /* 1 dic 2026 · A quien acaba de crear su cuenta no se le dice «Hola de nuevo». */
 function recienCreada(){try{const c=sessionStorage.getItem("nuvoor_recien_creada");return !!c&&c===String(sesion&&sesion.user&&sesion.user.email||"").toLowerCase();}catch(_){return false;}}
-function panelCopy(screen){const title=$("#panelTitle"),sub=$("#panelSubtitle");if(!title||!sub)return;if(screen==="signup"){title.textContent="Bienvenido a Nuvoor";sub.textContent=invitacion?invitacion.dias+" días gratis con tu código, sin tarjeta.":"15 días gratis, sin tarjeta.";}else if(screen==="business"){title.textContent=recienCreada()?"Tu cuenta está lista":"Hola de nuevo";sub.textContent=sesion&&sesion.user&&sesion.user.email||"Elige con qué negocio quieres trabajar.";}else{title.textContent="¡Qué gusto verte!";sub.textContent="Entra y sigue vendiendo.";}}
+function panelCopy(screen){const title=$("#panelTitle"),sub=$("#panelSubtitle");if(!title||!sub)return;if(screen==="signup"){title.textContent="Bienvenido a Nuvoor";sub.textContent=invitacion?invitacion.dias+" días gratis con tu código, sin tarjeta.":"15 días gratis, sin tarjeta.";}else if(screen==="business"&&$("#completePanel")&&!$("#completePanel").hidden){title.textContent="Un paso más";sub.textContent="Cuéntanos de tu negocio y abrimos tu prueba.";}else if(screen==="business"){title.textContent=recienCreada()?"Tu cuenta está lista":"Hola de nuevo";sub.textContent=sesion&&sesion.user&&sesion.user.email||"Elige con qué negocio quieres trabajar.";}else{title.textContent="¡Qué gusto verte!";sub.textContent="Entra y sigue vendiendo.";}}
 function cambiaVista(screen,inicial=false){
   const card=$("#accessCard");if(!card)return;const serial=++accessTransition,reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches,entrada=inicial||firstAccessReveal;firstAccessReveal=false;accessMode=screen;
   card.dataset.formReady="false";card.classList.add("is-entering");
@@ -65,11 +71,11 @@ function cambiaVista(screen,inicial=false){
   else{card.dataset.phase="cover";card.dataset.screen="cover";setTimeout(destino,reduced?0:450);}
 }
 function show(id){
-  ["#authPanel","#accountPanel","#loadingPanel"].forEach(s=>$(s).hidden=s!==id);
+  ["#authPanel","#accountPanel","#completePanel","#loadingPanel"].forEach(s=>{const el=$(s);if(el)el.hidden=s!==id;});
   if(id==="#loadingPanel")window.NuvoorCargaAcceso?.inicia();
   else window.NuvoorCargaAcceso?.termina();
   if(id==="#authPanel")cambiaVista(accessMode,firstAccessReveal);
-  else if(id==="#accountPanel")cambiaVista("business",firstAccessReveal);
+  else if(id==="#accountPanel"||id==="#completePanel")cambiaVista("business",firstAccessReveal);
 }
 function fallaInicio(texto){
   if(window.NuvoorCargaAcceso){
@@ -160,6 +166,7 @@ function animarApertura(k,n){
 }
 async function abreNegocio(k,n){
   if(!P[k]||!n)return;
+  if(n.alta_completa===false&&!n.personal){muestraCompletar(k,n);return;}
   if(n.personal&&k!=="restaurant"){location.assign("restaurante/jornada.html?cuenta="+encodeURIComponent(n.id));return;}
   if(k==="taller"&&!n.activa){
     const {error}=await sb.rpc("cambiar_empresa",{destino:n.id});
@@ -180,6 +187,7 @@ function pintaCuenta(){
   const preventDirect=skipAutoOpenOnce||(android&&params.get("version")==="1");skipAutoOpenOnce=false;
   show("#accountPanel");$("#accountTitle").textContent=negocios.length>1?"Tus negocios":(negocios[0].nombre||"Tu cuenta Nuvoor");$("#accountEmail").textContent=sesion.user.email||"";
   const requestedProduct=params.get("producto"),targetId=params.get("cuenta");
+  if(params.has("completar")){const n=negocios.find(x=>x.id===targetId)||negocios.find(x=>x.alta_completa===false&&!x.personal);if(n&&n.alta_completa===false&&!n.personal){muestraCompletar(n.productos.includes(requestedProduct)?requestedProduct:n.productos[0],n);return;}}
   const matching=negocios.flatMap(n=>n.productos.filter(k=>(!requestedProduct||k===requestedProduct)&&(!targetId||n.id===targetId)).map(k=>({n,k})));
   if(!preventDirect&&requestedProduct&&P[requestedProduct]&&matching.length===1&&matching[0].n.plan!=="ninguno"&&!params.has("gestion")&&!params.has("planes")&&!params.has("pago")){abreNegocio(matching[0].k,matching[0].n);return;}
   const singleLegacy=negocios.length===1&&negocios[0].productos.length===1;
@@ -410,10 +418,72 @@ async function entra(session){
     $("#accountErrorDetail").hidden=true;$("#productOptions").innerHTML="";
   }
 }
-async function envia(e){e.preventDefault();const alta=modo==="alta",email=$("#email").value.trim(),password=$("#password").value;if(alta){actualizaSeleccion();if(!requested.length){message("Selecciona el POS que quieres probar.","error");return;}}
+async function envia(e){e.preventDefault();const alta=modo==="alta",email=$("#email").value.trim(),password=$("#password").value;if(alta){actualizaSeleccion();if(!requested.length){message("Selecciona el POS que quieres probar.","error");return;}
+    if($("#personName").value.trim().length<3){message("Escribe tu nombre completo.","error");$("#personName").focus();return;}
+    if($("#businessName").value.trim().length<2){message("Escribe el nombre de tu negocio.","error");$("#businessName").focus();return;}
+    const ok=$("#privacyAccept").checked;$(".privacyCheck").classList.toggle("falta",!ok);if(!ok){message("Para crear tu cuenta necesitas aceptar el Aviso de Privacidad.","error");$("#privacyAccept").focus();return;}}
   const b=$("#submit");b.disabled=true;b.textContent=alta?"Creando tu cuenta…":"Entrando…";message("");
-  try{let data,error;if(alta&&invitacion&&!(await revisaInvitacion(invitacion.codigo))){message("Ese código ya no sirve. Pide uno nuevo a quien te invitó.","error");b.disabled=false;b.textContent=textoAlta();return;}if(alta){({data,error}=await sb.auth.signUp({email,password,options:{data:{nombre:$("#personName").value.trim(),negocio:$("#businessName").value.trim()||P[requested[0]].name,producto:requested[0],productos:requested}}}));}else{({data,error}=await sb.auth.signInWithPassword({email,password}));}if(error)throw error;if(alta){try{sessionStorage.setItem("nuvoor_recien_creada",email.toLowerCase());}catch(_){}}if(alta&&invitacion)guardaInvitacionPendiente(invitacion.codigo,email);if(!data.session){message("Te mandamos un correo para confirmar tu cuenta. Después vuelve aquí e inicia sesión para abrir tu POS.","good");setMode("entrar");$("#email").value=email;$("#password").value="";b.disabled=false;b.textContent="Iniciar sesión";return;}await entra(data.session);}
-  catch(e){message(/signups? not allowed|signup_disabled/i.test(String(e&&(e.code||e.message)||""))?"Las cuentas nuevas todavía están cerradas. Avísale a quien te dio el código.":(e.message||"No se pudo abrir la cuenta."),"error");b.disabled=false;b.textContent=alta?textoAlta():"Iniciar sesión";}}
+  try{let data,error;if(alta&&invitacion&&!(await revisaInvitacion(invitacion.codigo))){message("Ese código ya no sirve. Pide uno nuevo a quien te invitó.","error");b.disabled=false;b.textContent=textoAlta();return;}if(alta){({data,error}=await sb.auth.signUp({email,password,options:{data:Object.assign({nombre:$("#personName").value.trim(),negocio:$("#businessName").value.trim(),producto:requested[0],productos:requested,aviso_privacidad:AVISO.version},invitacion?{codigo:invitacion.codigo}:{})}}));}else{({data,error}=await sb.auth.signInWithPassword({email,password}));}if(error)throw error;if(alta){try{sessionStorage.setItem("nuvoor_recien_creada",email.toLowerCase());}catch(_){}}if(alta&&invitacion)guardaInvitacionPendiente(invitacion.codigo,email);if(!data.session){message("Te mandamos un correo para confirmar tu cuenta. Después vuelve aquí e inicia sesión para abrir tu POS.","good");setMode("entrar");$("#email").value=email;$("#password").value="";b.disabled=false;b.textContent="Iniciar sesión";return;}await entra(data.session);}
+  catch(e){const t=String(e&&(e.code||"")+" "+(e.message||"")||"");message(/signups? not allowed|signup_disabled/i.test(t)?"Las cuentas nuevas todavía están cerradas. Avísale a quien te dio el código.":/database error saving new user|unexpected_failure/i.test(t)?"No pudimos crear tu cuenta. Revisa que aceptaste el Aviso de Privacidad; si las cuentas nuevas están cerradas, necesitas un código de invitación.":(e.message||"No se pudo abrir la cuenta."),"error");b.disabled=false;b.textContent=alta?textoAlta():"Iniciar sesión";}}
+/* ---------- Terminar el registro del negocio (SQL 63) ---------- */
+async function muestraCompletar(k,n){
+  if(n.rol&&n.rol!=="admin"){
+    const note=$("#businessNotice");
+    if(note){note.hidden=false;note.textContent="Quien abrió "+(n.nombre||"este negocio")+" debe terminar su registro antes de que el equipo pueda entrar.";}
+    return;
+  }
+  completarDestino={k,id:n.id};
+  let est=null;
+  try{const r=await sb.rpc("alta_estado",{p_cuenta:n.id});if(!r.error)est=r.data;}catch(_){}
+  if(est&&est.pendiente===false){n.alta_completa=true;abreNegocio(k,n);return;}
+  if(est&&est.aviso_version)AVISO.version=est.aviso_version;
+  const sel=$("#completeState");
+  if(sel.options.length<=1){const lista=Array.isArray(est&&est.estados)&&est.estados.length?est.estados:ESTADOS_MX;lista.forEach(x=>sel.add(new Option(x,x)));}
+  $("#completeEmail").textContent=sesion&&sesion.user&&sesion.user.email||"";
+  $("#completeBusiness").value=n.nombre&&n.nombre!=="Mi negocio"?n.nombre:"";
+  if(!$("#completePerson").value)$("#completePerson").value=String(sesion&&sesion.user&&sesion.user.user_metadata&&sesion.user.user_metadata.nombre||"").trim();
+  completarPideAviso=!(est&&est.aviso_aceptado);
+  $("#completePrivacyRow").hidden=!completarPideAviso;$("#completePrivacy").checked=false;$("#completePrivacyRow").classList.remove("falta");
+  $$("#completeForm [aria-invalid]").forEach(x=>x.removeAttribute("aria-invalid"));
+  const m=$("#completeMsg");m.textContent="";m.className="msg";
+  show("#completePanel");
+}
+function datosCompletar(){
+  const v=id=>$(id).value.trim();
+  let tel=v("#completePhone").replace(/\D/g,"");if(tel.length===12&&tel.startsWith("52"))tel=tel.slice(2);
+  const d={negocio:v("#completeBusiness"),responsable:v("#completePerson"),telefono:tel,ciudad:v("#completeCity"),estado:$("#completeState").value,giro:v("#completeTrade")};
+  const fallas=[];
+  if(d.negocio.length<2)fallas.push(["#completeBusiness","Escribe el nombre del negocio."]);
+  if(d.responsable.length<3)fallas.push(["#completePerson","Escribe el nombre de la persona responsable."]);
+  if(!/^[1-9][0-9]{9}$/.test(d.telefono))fallas.push(["#completePhone","El teléfono debe tener 10 números."]);
+  if(d.ciudad.length<2)fallas.push(["#completeCity","Escribe la ciudad del negocio."]);
+  if(!d.estado)fallas.push(["#completeState","Elige el estado del negocio."]);
+  return {d,fallas};
+}
+async function enviaCompletar(e){
+  e.preventDefault();
+  if(!completarDestino)return;
+  const m=$("#completeMsg"),b=$("#completeSubmit"),{d,fallas}=datosCompletar();
+  $$("#completeForm [aria-invalid]").forEach(x=>x.removeAttribute("aria-invalid"));
+  if(fallas.length){fallas.forEach(([id])=>$(id).setAttribute("aria-invalid","true"));m.textContent=fallas[0][1];m.className="msg error";$(fallas[0][0]).focus();return;}
+  if(completarPideAviso){const ok=$("#completePrivacy").checked;$("#completePrivacyRow").classList.toggle("falta",!ok);if(!ok){m.textContent="Para continuar necesitas aceptar el Aviso de Privacidad.";m.className="msg error";return;}d.aviso_privacidad=AVISO.version;}
+  b.disabled=true;b.textContent="Guardando…";m.textContent="";m.className="msg";
+  try{
+    const r=await sb.rpc("completar_alta",{p_cuenta:completarDestino.id,p_datos:d});
+    if(r.error)throw r.error;
+    await leerEmpresas();
+    const n=negocios.find(x=>x.id===completarDestino.id);
+    if(!n||n.alta_completa===false)throw new Error("No pudimos confirmar el registro. Intenta de nuevo.");
+    const k=n.productos.includes(completarDestino.k)?completarDestino.k:n.productos[0];
+    completarDestino=null;abreNegocio(k,n);
+  }catch(err){m.textContent=String(err&&err.message||"No se pudo guardar. Revisa tu conexión e intenta de nuevo.").replace(/^ALTA_\w+:?\s*/,"");m.className="msg error";}
+  finally{b.disabled=false;b.innerHTML='Guardar y abrir mi prueba <span aria-hidden="true">→</span>';}
+}
+async function leeAvisoVigente(){
+  try{const r=await consultaConLimite(sb.from("legal_versiones").select("version,url").eq("documento","aviso_privacidad").maybeSingle(),2500);
+    if(!r.error&&r.data&&r.data.version){AVISO.version=r.data.version;}
+  }catch(_){}
+}
 let correoCodigo="",ultimoEnvioCodigo=0,codigoOcupado=false;
 function mensajeCodigo(texto,clase=""){
   const n=$("#emailCodeMessage");n.textContent=texto;n.className="msg"+(clase?" "+clase:"");
@@ -507,6 +577,11 @@ async function init(){
   if(hint)hint.textContent="Cada negocio es una cuenta independiente; sus datos no se mezclan.";
   $$('[data-mode]').forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.mode)));
   $("#authForm").addEventListener("submit",envia);
+  $("#completeForm").addEventListener("submit",enviaCompletar);
+  $("#completeLogout").addEventListener("click",()=>$("#logout").click());
+  $("#privacyAccept").addEventListener("change",()=>$(".privacyCheck").classList.remove("falta"));
+  $("#completePrivacy").addEventListener("change",()=>$("#completePrivacyRow").classList.remove("falta"));
+  leeAvisoVigente();
   const bi=$("#inviteCheck");
   if(bi)bi.addEventListener("click",usaInvitacion);
   const ic=$("#inviteCode");
