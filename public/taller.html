@@ -11652,6 +11652,11 @@ registraLanzador("nom", [
 function personalLlevaEquipo(){
   try{ return !!(window.__personalImprentaActivo && window.__personalImprentaActivo()); }catch(e){ return false; }
 }
+/* 15 dic 2026: dónde se ponen las claves, para decirlo bien en los avisos. */
+function dondeClaves(){
+  try{ if(window.__personalImprenta && window.__personalImprenta.clavesAqui()) return "Personal → Equipo y acceso"; }catch(e){}
+  return "Ajustes del negocio → Claves y bloqueo";
+}
 function sinClaveCuenta(){
   try{ return equipo.filter(u=>u.activo !== false && !tienePinNube(u)).length; }
   catch(e){ return 0; }
@@ -11672,7 +11677,9 @@ registraLanzador("set", [
   {id:"permisos", visible:()=>false, nombre:"Permisos y costos", sub:"qué ve cada rol", color:"#8B5CF6", soloAdmin:true,
    icono:'<path d="M12 3l7 3v6c0 4.2-2.8 7.6-7 9-4.2-1.4-7-4.8-7-9V6Z"/><path d="M9 12l2 2 4-4"/>',
    card:'[data-set="permisos"]'},
-  {id:"claves", nombre:"Claves y bloqueo", sub:"el PIN para checar y entrar", color:"#D6127F", soloAdmin:true,
+  /* 15 dic 2026: con Personal activo, el PIN y el bloqueo se manejan en Personal › Equipo y acceso. */
+  {id:"claves", visible:()=>!(window.__personalImprenta && window.__personalImprenta.clavesAqui()) &&
+     (typeof rolActual !== "function" || rolActual() === "admin"), nombre:"Claves y bloqueo", sub:"el PIN para checar y entrar", color:"#D6127F", soloAdmin:true,
    icono:'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.3"/>',
    card:'[data-set="claves"]', cuenta:sinClaveCuenta},
   {id:"empresa", nombre:"Datos de tu empresa", sub:"lo que sale impreso", color:"#64748B",
@@ -11751,7 +11758,10 @@ registraLanzador("arc", [
    icono:'<path d="M6 6h15l-1.6 9H7.6Z"/><path d="M6 6 5 3H2"/><circle cx="9" cy="19.5" r="1.4"/><circle cx="17.5" cy="19.5" r="1.4"/>',
    card:'[data-arc="compras"]',
    alAbrir:()=>{ if(typeof renderCompArchivo === "function") renderCompArchivo(); }},
-  {id:"exp", nombre:"Expedientes", sub:"papeles del personal", color:"#8B5CF6", soloAdmin:true,
+  /* 15 dic 2026: con Personal activo, los expedientes tienen su pestaña en Personal. */
+  {id:"exp", visible:()=>!(window.__personalImprenta && window.__personalImprenta.expedientesAqui()) &&
+     (typeof rolActual !== "function" || rolActual() === "admin"),
+   nombre:"Expedientes", sub:"papeles del personal", color:"#8B5CF6", soloAdmin:true,
    icono:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 4V2.5M16 4V2.5"/><circle cx="12" cy="11" r="2.4"/><path d="M8 18a4 4 0 0 1 8 0"/>',
    card:'[data-arc="exp"]',
    alAbrir:()=>{ if(typeof renderExpedientes === "function") renderExpedientes(); }}
@@ -16792,7 +16802,7 @@ async function guardaFotoCheca(dataUrl){
 function abreCheca(id){
   const u = equipo.find(x=>x.id===id); if(!u) return;
   if(!String(u.pin||"").trim()){
-    toast("A " + (u.nombre||"esta persona") + " le falta su clave. Se la pone el administrador en Ajustes → Equipo.");
+    toast("A " + (u.nombre||"esta persona") + " le falta su clave. Se la pone el administrador en " + dondeClaves() + ".");
     return;
   }
   chQuien = u; chBlob = null; chTecleado = "";
@@ -18214,7 +18224,8 @@ const HUBS = window.HUBS = {
       {t:"asi",  ico:"horas",     d:"horas",    et:"Horas del periodo",      det:"Cuánto trabajó cada quien, día por día"},
       {t:"nom",  ico:"nom",       d:"nompend",  et:"Nómina del periodo",     det:"Lo que se le paga a cada quien, con sus horas extra"},
       {t:"nom",  ico:"historial", d:"nomcerr",  et:"Nóminas cerradas",       det:"Las ya congeladas, pagadas y por pagar", foco:"#nmCerradas"},
-      {t:"arc",  ico:"expediente",d:"exped",    et:"Expedientes",            det:"Contratos, identificaciones y papeles de cada persona", foco:"#cardExp"},
+      {t:"arc",  ico:"expediente",d:"exped",    et:"Expedientes",            det:"Contratos, identificaciones y papeles de cada persona", foco:"#cardExp",
+       ir:()=>!!(window.__personalImprenta && window.__personalImprenta.abreExpedientes())},
       {t:"set",  ico:"gente",     d:"equipo",   et:"Equipo y permisos",      det:"Quién entra, qué ve, quién cotiza y quién comisiona", foco:"#equipoCaja",
        ir:()=>!!(window.__personalImprenta && window.__personalImprenta.abreEquipo())}
     ]
@@ -19597,9 +19608,6 @@ $("#tab-set").addEventListener("change", e=>{
   if(t.id==="p_origen"){ P.origen=t.value; renderSet(); renderApps(); }
   if(t.id==="p_redondeo") P.redondeo=num(t.value);
   if(t.id==="p_comisionBase"){ P.comisionBase = t.value; if(!$("#tab-ven").hidden) renderVentas(); }
-  if(t.id==="p_bloqueo"){ P.bloqueoMin = num(t.value); reiniciaInactividad(); pintaNotaBloqueo();
-    toast(num(t.value) ? "Se bloqueará a los " + num(t.value) + " min sin usarlo"
-                       : "Ya no se bloquea solo"); }
   if(t.id==="p_ivaOn") P.ivaOn=t.checked;
   if(t.id==="e_regimen"){ empresaFiscal(); P.empresa.regimen=t.value; }
   if(t.id==="e_pac"){ empresaFiscal(); P.empresa.pac=t.value; notaPac(); }
@@ -19608,10 +19616,17 @@ $("#tab-set").addEventListener("change", e=>{
 });
 $("#tab-set").addEventListener("click", e=>{
   if(e.target.closest("#csfEmpresa")) $("#csfEmpresaFile").click();
-  if(e.target.closest("#bloqueoProbar")){
-    bloqueaPantalla(true);
-  }
 });
+/* 15 dic 2026: «Claves y bloqueo» puede vivir en Personal (fuera de #tab-set), así que sus
+   controles escuchan en la propia tarjeta y no en la pestaña de Ajustes. */
+$("#p_bloqueo").addEventListener("change", e=>{
+  const t = e.target;
+  P.bloqueoMin = num(t.value); reiniciaInactividad(); pintaNotaBloqueo();
+  toast(num(t.value) ? "Se bloqueará a los " + num(t.value) + " min sin usarlo"
+                     : "Ya no se bloquea solo");
+  persist(); renderResumen();
+});
+$("#bloqueoProbar").addEventListener("click", ()=>bloqueaPantalla(true));
 $("#tab-set").addEventListener("change", async e=>{
   if(e.target.id !== "csfEmpresaFile") return;
   const f = e.target.files[0]; e.target.value = ""; if(!f) return;
@@ -21784,7 +21799,7 @@ function pideAcceso(opc){
     if(at)  at.textContent  = conClave ? "Inserta tu código o PIN" : "Pantalla bloqueada";
     if(sub) sub.textContent = conClave
       ? "Se bloqueó solo por inactividad. Escribe tu clave para seguir donde te quedaste."
-      : "Se bloqueó solo por inactividad. Elige tu perfil para seguir. Si quieres que pida clave, ponle una a tu usuario en Ajustes → Equipo.";
+      : "Se bloqueó solo por inactividad. Elige tu perfil para seguir. Si quieres que pida clave, ponle una a tu usuario en " + dondeClaves() + ".";
     $("#accesoPerfiles").hidden = conClave;
     if(conClave){
       perfilPendiente = yo.id;
@@ -28635,10 +28650,10 @@ async function accionAyuda(e) {
 }
 </script>
 
-<script>window.BUILD="20261215-1031";</script>
+<script>window.BUILD="20261215-1150";</script>
 <script>
 (function(){
-  var mio = "20261215-1031";
+  var mio = "20261215-1150";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
@@ -28671,8 +28686,8 @@ async function accionAyuda(e) {
 <script src="personal/semana-ui.js?v=20261212-1400"></script>
 <script src="personal/actividades.js?v=20261125-1552"></script>
 <script src="personal/admin.js?v=20261125-1552"></script>
-<script src="personal/disputas.js?v=20261212-1400"></script><script src="personal/checkin.js?v=20261215-1031"></script><script src="personal/panel.js?v=20261212-1400"></script><script src="personal/guias.js?v=20261212-1400"></script>
-<script src="personal/pin-dueno.js?v=20261212-1400"></script><script src="personal/imprenta.js?v=20261214-0241"></script>
+<script src="personal/disputas.js?v=20261212-1400"></script><script src="personal/checkin.js?v=20261215-1031"></script><script src="personal/panel.js?v=20261215-1150"></script><script src="personal/guias.js?v=20261212-1400"></script>
+<script src="personal/pin-dueno.js?v=20261212-1400"></script><script src="personal/imprenta.js?v=20261215-1150"></script>
 <script src="personal/imprenta-permisos.js?v=20261201-1400"></script>
 <script src="cuenta.js?v=20261214-1900"></script>
 <script src="menu-cajon.js?v=20261127-1900"></script>
