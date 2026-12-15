@@ -1,11 +1,11 @@
-const CACHE_NAME = "nuvoor-store-v32-demo";
+const CACHE_NAME = "nuvoor-store-v33-checador-seguro";
 const APP_SCOPE = new URL(self.registration.scope);
 const APP_ASSETS = [
   new URL("../personal/panel.css?v=20261125-1552", APP_SCOPE).href,
   new URL("../personal/guias.css?v=20261212-1400", APP_SCOPE).href,
   new URL("../personal/pin-dueno.js?v=20261212-1400", APP_SCOPE).href,
   new URL("../personal/disputas.js?v=20261212-1400", APP_SCOPE).href,
-  new URL("../personal/checkin.js?v=20261212-1400", APP_SCOPE).href,
+  new URL("../personal/checkin.js?v=20261215-1031", APP_SCOPE).href,
   new URL("../personal/guias.js?v=20261212-1400", APP_SCOPE).href,
   new URL("../ajustes-bento.js?v=20261212-1400", APP_SCOPE).href,
   new URL("../personal/semana.js?v=20261212-1400", APP_SCOPE).href,
