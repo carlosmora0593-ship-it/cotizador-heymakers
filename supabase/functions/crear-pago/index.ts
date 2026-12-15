@@ -145,34 +145,55 @@ async function stripe(ruta: string, cuerpo?: any, metodo = "POST", idempotencia?
   return d;
 }
 
+/* Promoción de apertura: los primeros 3 meses con tarjeta. Los precios
+   son más IVA (16 %), así que el descuento también lo lleva:
+     Maker  $99 + IVA ($114.84) en vez de $199 + IVA ($230.84) → descuento $116.00
+     Pro   $199 + IVA ($230.84) en vez de $499 + IVA ($578.84) → descuento $348.00
+   Los cupones NO se crean desde aquí: Stripe está en modo real y cada cupón
+   lo crea Carlos en su panel. Su id se guarda en los secretos de Supabase
+   STRIPE_CUPON_MAKER y STRIPE_CUPON_PRO. Sin cupón configurado no se cobra
+   la promoción: se avisa y no se abre ningún pago. */
+const PROMO_MAKER = { secreto: "STRIPE_CUPON_MAKER", descuento: 11600, nombre: "Apertura Maker: $99 + IVA los primeros 3 meses" };
+const PROMO_PRO = { secreto: "STRIPE_CUPON_PRO", descuento: 34800, nombre: "Apertura Pro: $199 + IVA los primeros 3 meses" };
+
 /* Los precios viven AQUÍ, en el servidor, y no se leen de lo que manda el
    navegador: si el monto viniera del navegador, cualquiera contrataría el
    plan Pro por un peso.
 
    Van en centavos porque así los pide Stripe. */
-const PLANES: Record<string, { nombre: string; mensual: number; anual: number }> = {
-  imprenta_basico:     { nombre: "Nuvoor Imprenta · Básico", mensual: 19900, anual: 199000 },
-  imprenta_maker:      { nombre: "Nuvoor Imprenta · Maker", mensual: 44900, anual: 449000 },
-  imprenta_pro:        { nombre: "Nuvoor Imprenta · Pro (hasta 4 sucursales)", mensual: 89900, anual: 899000 },
-  restaurant_estandar: { nombre: "Nuvoor Restaurant", mensual: 19900, anual: 199000 },
-  restaurant_multi:    { nombre: "Nuvoor Restaurant · Multiempresa (hasta 4 sucursales)", mensual: 89900, anual: 899000 },
-  store_estandar:      { nombre: "Nuvoor Store", mensual: 19900, anual: 199000 },
-  store_multi:         { nombre: "Nuvoor Store · Multiempresa (hasta 4 sucursales)", mensual: 89900, anual: 899000 },
+/* Dos planes, iguales en Imprenta, Restaurant y Store (planes 2026):
+     Maker            $199 + IVA al mes ($230.84) · anual $1,990 + IVA ($2,308.40) · 1 sucursal · 5 usuarios · 30 timbres
+     Pro Multisucursal $499 + IVA al mes ($578.84) · anual $4,990 + IVA ($5,788.40) · hasta 4 sucursales · usuarios sin tope · 200 timbres
+   Lo que se cobra (y lo que está aquí) es el total con IVA.
+   Las claves llevan _v2 para no confundirlas con los precios anteriores en
+   los recibos viejos. El anual sigue la regla de antes: diez meses. */
+const PLANES: Record<string, { nombre: string; mensual: number; anual: number; promo: { secreto: string; descuento: number; nombre: string } }> = {
+  imprenta_maker_v2:   { nombre: "Nuvoor Imprenta · Maker", mensual: 23084, anual: 230840, promo: PROMO_MAKER },
+  imprenta_pro_v2:     { nombre: "Nuvoor Imprenta · Pro Multisucursal (hasta 4 sucursales)", mensual: 57884, anual: 578840, promo: PROMO_PRO },
+  restaurant_maker_v2: { nombre: "Nuvoor Restaurant · Maker", mensual: 23084, anual: 230840, promo: PROMO_MAKER },
+  restaurant_pro_v2:   { nombre: "Nuvoor Restaurant · Pro Multisucursal (hasta 4 sucursales)", mensual: 57884, anual: 578840, promo: PROMO_PRO },
+  store_maker_v2:      { nombre: "Nuvoor Store · Maker", mensual: 23084, anual: 230840, promo: PROMO_MAKER },
+  store_pro_v2:        { nombre: "Nuvoor Store · Pro Multisucursal (hasta 4 sucursales)", mensual: 57884, anual: 578840, promo: PROMO_PRO },
 };
+/* Lo que mandaba una pantalla vieja (todavía en caché) se lleva al plan
+   nuevo que le corresponde. Estándar → Maker; Multiempresa → Pro. */
 const ALIAS_PLAN: Record<string, string> = {
-  taller_basico: "imprenta_basico", taller_maker: "imprenta_maker", taller_pro: "imprenta_pro",
-  rest_normal: "restaurant_estandar", rest_multi: "restaurant_multi",
-  tienda_normal: "store_estandar", tienda_multi: "store_multi",
+  imprenta_basico: "imprenta_maker_v2", imprenta_maker: "imprenta_maker_v2", imprenta_pro: "imprenta_pro_v2",
+  taller_basico: "imprenta_maker_v2", taller_maker: "imprenta_maker_v2", taller_pro: "imprenta_pro_v2",
+  restaurant_estandar: "restaurant_maker_v2", restaurant_multi: "restaurant_pro_v2",
+  rest_normal: "restaurant_maker_v2", rest_multi: "restaurant_pro_v2",
+  store_estandar: "store_maker_v2", store_multi: "store_pro_v2",
+  tienda_normal: "store_maker_v2", tienda_multi: "store_pro_v2",
 };
 const PLAN_PRODUCTO: Record<string, Record<string, string>> = {
-  taller: { basico: "imprenta_basico", maker: "imprenta_maker", pro: "imprenta_pro" },
-  restaurant: { basico: "restaurant_estandar", maker: "restaurant_multi", multiempresa: "restaurant_multi" },
-  tiendita: { basico: "store_estandar", maker: "store_multi", multiempresa: "store_multi" },
+  taller: { maker: "imprenta_maker_v2", pro: "imprenta_pro_v2", basico: "imprenta_maker_v2" },
+  restaurant: { maker: "restaurant_maker_v2", pro: "restaurant_pro_v2", basico: "restaurant_maker_v2", multiempresa: "restaurant_pro_v2" },
+  tiendita: { maker: "store_maker_v2", pro: "store_pro_v2", basico: "store_maker_v2", multiempresa: "store_pro_v2" },
 };
 const PRODUCTO_PLAN: Record<string, string> = {
-  imprenta_basico: "taller", imprenta_maker: "taller", imprenta_pro: "taller",
-  restaurant_estandar: "restaurant", restaurant_multi: "restaurant",
-  store_estandar: "tiendita", store_multi: "tiendita",
+  imprenta_maker_v2: "taller", imprenta_pro_v2: "taller",
+  restaurant_maker_v2: "restaurant", restaurant_pro_v2: "restaurant",
+  store_maker_v2: "tiendita", store_pro_v2: "tiendita",
 };
 function productoCanonico(v: string) {
   const x = String(v || "").toLowerCase();
@@ -192,28 +213,14 @@ function urlVuelta(sitio: string, cuentaId: string, producto: string, app: strin
   if (app === "android") u.searchParams.set("app", "android");
   return u.toString();
 }
-async function aseguraCuponApertura() {
-  const id = "nuvoor-apertura-98";
-  const valida = (c: any) => {
-    if (c.amount_off !== 10100 || c.currency !== "mxn" || c.duration !== "repeating" || c.duration_in_months !== 3 || c.valid === false)
-      throw new Error("El cupón de apertura requiere revisión antes de cobrar.");
-    return c;
-  };
-  try { return valida(await stripe("coupons/" + id, undefined, "GET")); }
-  catch (e) {
-    if ((e as Error & {status?:number}).status !== 404) throw e;
-  }
-  try {
-    return valida(await stripe("coupons", {
-      id, amount_off: 10100, currency: "mxn", duration: "repeating",
-      duration_in_months: 3, name: "Promoción de apertura",
-    }));
-  } catch (e) {
-    /* Si dos cuentas nuevas crean el cupón al mismo tiempo, la segunda
-       vuelve a leer el id fijo en vez de fallar o crear otro descuento. */
-    try { return valida(await stripe("coupons/" + id, undefined, "GET")); }
-    catch (_) { throw e; }
-  }
+/* Lee el cupón que Carlos creó en Stripe. Nunca lo crea ni lo cambia. */
+async function leeCupon(promo: { secreto: string; descuento: number; nombre: string }) {
+  const id = (Deno.env.get(promo.secreto) || "").trim();
+  if (!id) throw new Error("La promoción de apertura todavía no está lista. Intenta más tarde o elige el pago anual.");
+  const c = await stripe("coupons/" + encodeURIComponent(id), undefined, "GET");
+  if (c.amount_off !== promo.descuento || c.currency !== "mxn" || c.duration !== "repeating" || c.duration_in_months !== 3 || c.valid === false)
+    throw new Error("El cupón de apertura requiere revisión antes de cobrar.");
+  return c;
 }
 
 /* ---------- Códigos de descuento (SQL 62, se crean en el Lab) ----------
@@ -285,6 +292,54 @@ async function rpc(nombre: string, datos: any) {
   return r.status === 204 ? null : await r.json();
 }
 
+
+/* ==================================================================
+   Paquetes de timbres
+   El precio y la cantidad salen de la base (Productos y servicios del
+   Lab, tipo «timbres»), nunca del navegador. Se cobra una vez; el aviso
+   de Stripe (webhook-stripe) abona el saldo, que no caduca.
+   ================================================================== */
+async function vendeTimbres(cuentaId: string, clave: string, metodo: "tarjeta" | "oxxo", productoSolicitado: string, app: string) {
+  const cuenta = await una("cuentas?select=producto,plan,estado,vence,stripe_cliente&id=eq." + esc(cuentaId));
+  if (!cuenta) return resp(404, { error: "No se encontró el negocio elegido" });
+  if (cuenta.estado !== "activa" || !cuenta.plan || cuenta.plan === "ninguno" || (cuenta.vence && new Date(cuenta.vence) <= new Date()))
+    return resp(409, { error: "Tu plan necesita estar activo para comprar timbres." });
+  const productoCuenta = productoCanonico(cuenta.producto || "taller");
+  if (productoSolicitado && productoCanonico(productoSolicitado) !== productoCuenta)
+    return resp(400, { error: "El producto elegido no corresponde a este negocio" });
+  const paquetes = await rpc("timbres_paquetes", {});
+  const paq = (Array.isArray(paquetes) ? paquetes : []).find((x: any) => x && x.clave === clave);
+  if (!paq || !(paq.cantidad > 0) || !(paq.precio_centavos > 0)) return resp(400, { error: "Ese paquete de timbres no está disponible." });
+
+  const sitio = (Deno.env.get("SITIO_URL") || "https://app.nuvoor.mx").replace(/\/+$/, "");
+  if (sitio !== "https://app.nuvoor.mx") return resp(500, { error: "SITIO_URL debe ser https://app.nuvoor.mx" });
+  let cliente = cuenta.stripe_cliente;
+  if (!cliente) {
+    const c = await stripe("customers", { metadata: { cuenta_id: cuentaId } }, "POST", "nuvoor-cliente-" + cuentaId);
+    cliente = c.id;
+    const guardado = await graba("cuentas?id=eq." + esc(cuentaId), "PATCH", { stripe_cliente: cliente });
+    if (guardado.error) throw new Error("No se pudo guardar el cliente de Stripe. No se abrió ningún cobro.");
+  }
+  const meta = { cuenta_id: cuentaId, tipo: "timbres", paquete: paq.clave, cantidad: String(paq.cantidad), centavos: String(paq.precio_centavos) };
+  const sesion = await stripe("checkout/sessions", {
+    customer: cliente,
+    locale: "es-419",
+    mode: "payment",
+    payment_method_types: [metodo === "oxxo" ? "oxxo" : "card"],
+    success_url: urlVuelta(sitio, cuentaId, productoCuenta, app, "timbres").replace(/(#|$)/, "&sesion={CHECKOUT_SESSION_ID}$1"),
+    cancel_url: urlVuelta(sitio, cuentaId, productoCuenta, app, "cancelado"),
+    client_reference_id: cuentaId,
+    metadata: meta,
+    payment_intent_data: { metadata: meta },
+    line_items: [{
+      quantity: 1,
+      price_data: { currency: "mxn", unit_amount: paq.precio_centavos, product_data: { name: "Nuvoor · " + paq.cantidad + " timbres adicionales" } },
+    }],
+    expires_at: Math.floor(Date.now() / 1000) + 3600,
+  }, "POST", "nuvoor-timbres-" + crypto.randomUUID());
+  return resp(200, { forma: metodo, url: sesion.url, id: sesion.id });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return resp(405, { error: "Método no permitido" });
@@ -317,6 +372,9 @@ Deno.serve(async (req) => {
     if (miRol !== "admin" && miRol !== "dueno") {
       return resp(403, { error: "Solo un administrador puede contratar o cambiar el plan" });
     }
+
+    /* ---- Paquete de timbres: un pago suelto, no una suscripción ---- */
+    if (datos.tipo === "timbres") return await vendeTimbres(cuentaId, String(datos.paquete || ""), forma === "oxxo" ? "oxxo" : "tarjeta", productoSolicitado, app || "");
 
     const llaveTurno = { p_cuenta: cuentaId, p_token: crypto.randomUUID() };
     if (!await rpc("stripe_toma", llaveTurno)) return resp(409, { error: "Hay un cobro en proceso. Espera unos segundos e intenta de nuevo." });
@@ -461,14 +519,16 @@ Deno.serve(async (req) => {
       const suscripcion: Record<string, unknown> = {
         metadata: { cuenta_id: cuentaId, plan: clave, ciclo: periodo, ...(conCodigo ? { codigo: conCodigo.codigo } : {}) },
       };
-      const esPromo = periodo === "mensual" && monto === 19900 &&
-        !cuenta.pago_previo && !cuenta.stripe_suscripcion && !["basico", "maker", "pro"].includes(cuenta.plan || "");
+      /* Sólo la primera vez que el negocio paga: si ya pagó antes o ya tuvo
+         un plan de paga, no vuelve a tocarle la promoción. */
+      const esPromo = periodo === "mensual" &&
+        !cuenta.pago_previo && !cuenta.stripe_suscripcion && !["basico", "maker", "pro", "multiempresa"].includes(cuenta.plan || "");
       let descuentos;
       /* Stripe acepta un solo cupón: si el cliente trae código, ése sustituye a la promoción. */
       if (conCodigo) descuentos = [{ coupon: (await aseguraCuponCodigo(conCodigo, true)).id }];
       else if (esPromo) {
-        const cupon = await aseguraCuponApertura();
-        descuentos = [{ coupon: cupon.id || "nuvoor-apertura-98" }];
+        const cupon = await leeCupon(P.promo);
+        descuentos = [{ coupon: cupon.id }];
       }
       const vencePrueba = cuenta.plan === "prueba" && cuenta.vence ? new Date(cuenta.vence) : null;
       const quedan = vencePrueba ? Math.floor((vencePrueba.getTime() - Date.now()) / 1000) : 0;
