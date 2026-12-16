@@ -2504,7 +2504,7 @@ nav.tabs .barraGrupo.conPortada:focus-visible::after{opacity:.75}
   padding:15px 17px;border:1px solid var(--line);border-radius:var(--radio-sm,13px);
   background:var(--surface);margin-bottom:10px;position:relative;
   transition:border-color .16s,box-shadow .16s}
-.cotFicha:hover{border-color:var(--accent);box-shadow:var(--shadow)}
+@media (hover:hover){.cotFicha:hover{border-color:var(--accent);box-shadow:var(--shadow)}}
 .cotQue{min-width:0}
 .cotQue b{display:block;font-family:"Fredoka",system-ui,sans-serif;font-weight:500;font-size:15px;
   line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -2528,11 +2528,13 @@ nav.tabs .barraGrupo.conPortada:focus-visible::after{opacity:.75}
   background:var(--surface);color:var(--ink-2);cursor:pointer;font-size:17px;line-height:1;
   display:grid;place-items:center}
 .cotMasBtn:hover{border-color:var(--accent);color:var(--accent)}
-.cotMenu{position:absolute;right:0;top:40px;z-index:40;min-width:186px;padding:6px;
-  border:1px solid var(--line);border-radius:13px;background:var(--surface);
+/* El menú ⋯ flota encima de todo (fixed): dentro de la tarjeta se recortaba.
+   La forma, los íconos y la hoja del teléfono están en nuvoor-2027.css. */
+.cotMenu{position:fixed;z-index:120;min-width:220px;padding:6px;
+  border:1px solid var(--line);border-radius:14px;background:var(--surface);
   box-shadow:0 18px 40px -20px rgba(0,0,0,.45)}
-.cotMenu button{display:flex;align-items:center;gap:9px;width:100%;text-align:left;border:0;
-  background:transparent;color:inherit;font:inherit;font-size:13px;padding:9px 11px;
+.cotMenu button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;
+  background:transparent;color:inherit;font:inherit;font-size:13.5px;padding:9px 11px;
   border-radius:9px;cursor:pointer}
 .cotMenu button:hover{background:var(--surface-2)}
 .cotMenu button.mal{color:var(--guinda-2)}
@@ -3914,6 +3916,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <link rel="stylesheet" href="nuvoor-telefono.css?v=20261214-1735">
 <link rel="stylesheet" href="nuvoor-letra.css?v=20261207-1400">
 <link rel="stylesheet" href="factura-imprenta.css?v=20261215-1948">
+<link rel="stylesheet" href="nuvoor-2027.css?v=20261216-0817">
 </head>
 <body class="sin-sesion">
 <header class="top">
@@ -12516,8 +12519,8 @@ function renderSaved(){
         (g.nexusPricingStatus==="pending"?'<button class="btn sm" data-nexus-cot-review="'+esc(g.folio)+'">Revisar importe guardado</button>':'') +
         '<button class="btn sm" data-load="'+esc(g.folio)+'">Abrir</button>' +
         '<button class="btn sm primary" '+a.attr+(a.ti?' title="'+esc(a.ti)+'"':'')+'>'+esc(a.et)+'</button>' +
-        '<span class="cotMas"><button class="cotMasBtn" data-cotmas="'+esc(g.folio)+'" ' +
-          'aria-label="Más opciones">&#8943;</button></span>' +
+        '<span class="cotMas"><button type="button" class="cotMasBtn" data-cotmas="'+esc(g.folio)+'" ' +
+          'aria-label="Más opciones" aria-haspopup="menu" aria-expanded="false">&#8943;</button></span>' +
       '</div></div>';
   }).join("");
 }
@@ -12526,28 +12529,82 @@ function renderSaved(){
   if(so) so.addEventListener("change", ()=>{ savOrden = so.value; lsSet("savOrden", savOrden); renderSaved(); }); }
 
 /* El menú de los tres puntos. Se arma al abrirlo y no antes: así nunca
-   ofrece «Ver orden» de un pedido que todavía no existe. */
-function cierraMenusCot(){ document.querySelectorAll(".cotMenu").forEach(m=>m.remove()); }
+   ofrece «Ver orden» de un pedido que todavía no existe.
+   Diseño 2027 (16 dic 2026): antes vivía dentro de la tarjeta y la tarjeta lo recortaba
+   (en el celular se veía cortado o casi no se veía). Ahora flota encima de todo: en la
+   computadora, junto al botón y hacia arriba si abajo no cabe; en el teléfono, como hoja
+   que sube desde abajo. Sigue dentro de #tab-sav para que cada opción use los mismos
+   eventos de siempre. */
+const COT_MENU_ICO = {
+  ver:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  enviar:'<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/>',
+  facturar:'<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/><path d="M9 13h7M9 17h5"/>',
+  cobrar:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v4M18 10v4"/>',
+  avisar:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+  borrar:'<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/>'
+};
+function cotMenuOp(attr, ico, txt, cls){
+  return '<button type="button" role="menuitem"'+(cls?' class="'+cls+'"':'')+' '+attr+'>' +
+    '<svg viewBox="0 0 24 24" aria-hidden="true">'+COT_MENU_ICO[ico]+'</svg><span>'+txt+'</span></button>';
+}
+function cierraMenusCot(){
+  document.querySelectorAll(".cotMenu,.cotMenuFondo").forEach(m=>m.remove());
+  document.querySelectorAll('[data-cotmas][aria-expanded="true"]').forEach(x=>x.setAttribute("aria-expanded","false"));
+}
+function colocaMenuCot(m, b){
+  const r = b.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight, M = 8;
+  let top = r.bottom + 6;
+  if(top + h > innerHeight - M && r.top - 6 - h >= M) top = r.top - 6 - h;   // abajo no cabe: se abre hacia arriba
+  top = Math.max(M, Math.min(top, innerHeight - h - M));
+  const left = Math.max(M, Math.min(r.right - w, innerWidth - w - M));
+  m.style.top = Math.round(top) + "px"; m.style.left = Math.round(left) + "px";
+}
 document.addEventListener("click", e=>{
   const b = e.target.closest("[data-cotmas]");
-  if(!b){ if(!e.target.closest(".cotMenu")) cierraMenusCot(); return; }
+  if(!b){
+    /* Fuera del menú, o en «Cerrar», se cierra. En una opción también, pero después:
+       #tab-sav ya la atendió, porque su evento corre antes que éste. */
+    if(!e.target.closest(".cotMenu") || e.target.closest(".cotMenu button")) cierraMenusCot();
+    return;
+  }
   const folio = b.dataset.cotmas;
-  const abierto = b.parentElement.querySelector(".cotMenu");
+  const abierto = b.getAttribute("aria-expanded") === "true";
   cierraMenusCot();
   if(abierto) return;
   const g = guardadas.find(x=>x.folio === folio); if(!g) return;
   const e2 = estadoCot(g);
+  const hoja = window.matchMedia && matchMedia("(max-width:760px)").matches;
   const m = document.createElement("div");
-  m.className = "cotMenu";
+  m.className = "cotMenu" + (hoja ? " hoja" : "");
+  m.setAttribute("role", "menu");
+  m.setAttribute("aria-label", "Opciones de " + folio);
   m.innerHTML =
-    (e2.esPedido ? '<button data-verdoc-op="'+esc(folio)+'">Ver la orden</button>' : '') +
-    '<button data-enviar="'+esc(folio)+'">Enviar al cliente</button>' +
-    (puedeFacturarCFDI() ? '<button data-facturar="'+esc(folio)+'">Facturar / Gestionar CFDI</button>' : '') +
-    '<button data-cobrar="'+esc(folio)+'">Cobrar</button>' +
-    (e2.esPedido ? '<button data-avisar="'+esc(folio)+'|entrega">Avisar que está lista</button>' : '') +
-    '<hr><button class="mal" data-delcot="'+esc(folio)+'">Borrar</button>';
-  b.parentElement.appendChild(m);
+    (hoja ? '<div class="cotMenuCab"><span class="cotMenuAsa" aria-hidden="true"></span>' +
+      '<b>'+esc(g.cliente||"Sin cliente")+'</b><small>'+esc(folio)+'</small></div>' : '') +
+    (e2.esPedido ? cotMenuOp('data-verdoc-op="'+esc(folio)+'"', "ver", "Ver la orden") : '') +
+    cotMenuOp('data-enviar="'+esc(folio)+'"', "enviar", "Enviar al cliente") +
+    (puedeFacturarCFDI() ? cotMenuOp('data-facturar="'+esc(folio)+'"', "facturar", "Facturar / Gestionar CFDI") : '') +
+    cotMenuOp('data-cobrar="'+esc(folio)+'"', "cobrar", "Cobrar") +
+    (e2.esPedido ? cotMenuOp('data-avisar="'+esc(folio)+'|entrega"', "avisar", "Avisar que está lista") : '') +
+    '<hr>' + cotMenuOp('data-delcot="'+esc(folio)+'"', "borrar", "Borrar", "mal") +
+    (hoja ? '<button type="button" class="cotMenuCerrar">Cerrar</button>' : '');
+  const casa = b.closest("section[id^='tab-']") || document.body;
+  if(hoja){ const f = document.createElement("div"); f.className = "cotMenuFondo"; casa.appendChild(f); }
+  casa.appendChild(m);
+  b.setAttribute("aria-expanded", "true");
+  if(!hoja) colocaMenuCot(m, b);
+  if(e.detail === 0){ const p = m.querySelector('[role="menuitem"]'); if(p) p.focus(); }   // abierto con teclado
 });
+document.addEventListener("keydown", e=>{
+  if(e.key !== "Escape" || !document.querySelector(".cotMenu")) return;
+  const b = document.querySelector('[data-cotmas][aria-expanded="true"]');
+  cierraMenusCot(); if(b) b.focus();
+});
+window.addEventListener("resize", ()=>{ if(document.querySelector(".cotMenu:not(.hoja)")) cierraMenusCot(); });
+document.addEventListener("scroll", e=>{
+  const m = document.querySelector(".cotMenu:not(.hoja)");
+  if(m && !m.contains(e.target)) cierraMenusCot();
+}, true);
 
 /* ---------- ajustes ---------- */
 function renderSet(){
@@ -28820,10 +28877,10 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 
 </script>
 
-<script>window.BUILD="20261215-1948";</script>
+<script>window.BUILD="20261216-0817";</script>
 <script>
 (function(){
-  var mio = "20261215-1948";
+  var mio = "20261216-0817";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }

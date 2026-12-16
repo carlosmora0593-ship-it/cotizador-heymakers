@@ -1,0 +1,142 @@
+/* Nuvoor Imprenta · diseño 2027 (16 dic 2026).
+   Carlos: «los botones se ven tipo 2008, hagámoslos actuales».
+   Lo que se ve viejo es el brillo de gel: media capa blanca arriba, filo blanco por dentro,
+   resplandor del color y vidrio borroso en cada botón. Aquí se cambia por un estilo plano:
+   colores sólidos, una sombra apenas, la misma altura para todos los botones de un renglón,
+   un anillo claro al usar el teclado y nada que se quede «encendido» después de tocar en el celular.
+   · Va al final de la página: gana a las reglas viejas sin tocarlas. Para regresar al estilo
+     anterior basta con quitar el <link> de este archivo.
+   · Respeta el color de acento y las esquinas que cada negocio escogió en Ajustes (--accent, --radio-sm)
+     y los modos Día y Oscuro.
+   · No toca la hoja del cliente (#docPaper) ni lo impreso. */
+@media screen{
+:root{
+  --n27-alto:40px; --n27-alto-sm:34px;
+  --n27-neutro:color-mix(in srgb,var(--ink,#0c1220) 6%,var(--surface,#fff));
+  --n27-neutro-2:color-mix(in srgb,var(--ink,#0c1220) 11%,var(--surface,#fff));
+  --n27-tonal:color-mix(in srgb,var(--accent) 13%,var(--surface,#fff));
+  --n27-tonal-2:color-mix(in srgb,var(--accent) 21%,var(--surface,#fff));
+  --n27-tonal-tinta:color-mix(in srgb,var(--accent) 82%,var(--ink,#0c1220));
+  --n27-peligro:#b42318; --n27-peligro-suave:#fdeceb;
+  --n27-sombra:0 1px 2px rgba(12,18,32,.10);
+  --n27-sombra-menu:0 1px 3px rgba(12,18,32,.08),0 24px 48px -16px rgba(12,18,32,.32);
+  --n27-anillo:0 0 0 2px var(--surface,#fff),0 0 0 4px var(--accent);
+}
+:root[data-theme="dark"]{
+  --n27-tonal-tinta:color-mix(in srgb,var(--accent) 70%,#fff);
+  --n27-peligro:#ff8f86; --n27-peligro-suave:#3a1714;
+  --n27-sombra:0 1px 2px rgba(0,0,0,.4);
+  --n27-sombra-menu:0 1px 3px rgba(0,0,0,.4),0 28px 56px -18px rgba(0,0,0,.9);
+}
+
+/* ---------- Botones ---------- */
+.btn{
+  min-height:var(--n27-alto);padding:0 16px;justify-content:center;
+  border-radius:var(--radio-pill,999px);border:1px solid transparent;
+  background:var(--n27-neutro);background-image:none;color:var(--ink);
+  -webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;
+  font-weight:600;letter-spacing:-.005em;line-height:1.1;
+  transition:background-color .15s,color .15s,box-shadow .15s,transform .1s,border-color .15s;
+  -webkit-tap-highlight-color:transparent;
+}
+.btn:hover{transform:none;border-color:transparent;box-shadow:none;background:var(--n27-neutro-2);filter:none}
+.btn:active{transform:scale(.97)}
+.btn:focus-visible{outline:none;box-shadow:var(--n27-anillo)}
+.btn.sm{min-height:var(--n27-alto-sm);padding:0 12px;font-size:12.5px}
+/* Principal: color sólido, sin brillo ni resplandor. */
+.btn.primary{
+  background:var(--accent);background-image:none;color:var(--accent-ink);
+  border-color:transparent;box-shadow:var(--n27-sombra);
+}
+.btn.primary:hover{background:color-mix(in srgb,var(--accent) 88%,#000);box-shadow:var(--n27-sombra);filter:none}
+:root[data-theme="dark"] .btn.primary:hover{background:color-mix(in srgb,var(--accent) 86%,#fff)}
+.btn.primary:focus-visible{box-shadow:var(--n27-anillo)}
+/* Secundario de bajo peso: sin borde punteado (eso también se veía viejo). */
+.btn.ghost{background:transparent;border:1px solid var(--line);border-style:solid;color:var(--ink-2)}
+.btn.ghost:hover{background:var(--n27-neutro);color:var(--ink)}
+.btn.icon{min-width:var(--n27-alto-sm);padding:0 10px;color:var(--ink-2)}
+.btn.icon:hover{color:var(--accent);background:var(--n27-tonal)}
+.btn:disabled,.btn[disabled],.btn[aria-disabled="true"]{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+.btn.primary:disabled{background:var(--n27-neutro-2);color:var(--ink-3)}
+
+/* ---------- Botón inteligente de Cotizar: se queda el degradado de la marca, se va el brillo ---------- */
+.sb{box-shadow:0 10px 24px -14px rgba(68,88,164,.8)}
+.sb::before{display:none}
+.sb.brilla::after{animation:none}
+
+/* ---------- Controles segmentados, pasos y menú lateral ---------- */
+.modoSwitch{background:var(--n27-neutro);border:0;-webkit-backdrop-filter:none;backdrop-filter:none;padding:3px}
+.modoSwitch button[aria-selected="true"]{
+  background:var(--surface);background-image:none;color:var(--ink);
+  box-shadow:0 1px 2px rgba(12,18,32,.12),0 1px 6px -2px rgba(12,18,32,.12)}
+:root[data-theme="dark"] .modoSwitch button[aria-selected="true"]{background:var(--n27-neutro-2);box-shadow:0 1px 2px rgba(0,0,0,.5)}
+.step{background-image:none;box-shadow:none}
+body.conBarra nav.tabs button[aria-selected="true"]{
+  background:var(--n27-tonal);background-image:none;box-shadow:none}
+body.conBarra nav.tabs button[aria-selected="true"] b{color:var(--n27-tonal-tinta);font-weight:650}
+body.conBarra nav.tabs button:not([aria-selected="true"]):hover{background:var(--n27-neutro)}
+.menuBtn{background:var(--n27-neutro);border-color:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+
+/* ---------- Campos ---------- */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),select,textarea{box-shadow:none}
+input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px var(--accent-soft)}
+
+/* ---------- «Volver» y migas ---------- */
+.secVolver{min-height:36px;border-color:transparent;background:var(--n27-neutro);box-shadow:none;font-weight:600}
+.secVolver:hover{border-color:transparent;background:var(--n27-neutro-2);color:var(--ink)}
+
+/* ---------- Etiquetas de estado: suaves, como las de las fichas (antes unas eran de color lleno y otras suaves) ---------- */
+.pill{font-weight:650;letter-spacing:0;padding:3px 9px}
+.pill.good{background:var(--good-soft);color:var(--good)}
+.pill.warn,.pill.pend{background:var(--warn-soft);color:var(--warn)}
+.pill.part{background:var(--cyan-soft);color:var(--cyan)}
+
+/* ---------- Fichas de cotizaciones, pedidos y facturas ---------- */
+.cotFicha{border-color:var(--line);box-shadow:none}
+.cotChip{font-weight:650;padding:3px 9px}
+.cotAcc{gap:8px}
+.cotAcc .btn.sm{min-height:38px;padding:0 16px;font-size:13.5px}
+.cotMasBtn{width:38px;height:38px;border-radius:50%;border:0;background:var(--n27-neutro);color:var(--ink-2);
+  font-size:18px;transition:background-color .15s,color .15s;-webkit-tap-highlight-color:transparent}
+.cotMasBtn:hover,.cotMasBtn[aria-expanded="true"]{background:var(--n27-tonal);color:var(--n27-tonal-tinta);border-color:transparent}
+.cotMasBtn:focus-visible{outline:none;box-shadow:var(--n27-anillo)}
+
+/* ---------- El menú ⋯ ---------- */
+.cotMenu{border-color:var(--line);border-radius:16px;box-shadow:var(--n27-sombra-menu);padding:6px;
+  animation:n27Menu .14s cubic-bezier(.2,.8,.25,1)}
+.cotMenu button{min-height:40px;font-size:14px;font-weight:550;color:var(--ink);border-radius:10px}
+.cotMenu button svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;
+  stroke-linecap:round;stroke-linejoin:round;color:var(--ink-3)}
+.cotMenu button:hover,.cotMenu button:focus-visible{background:var(--n27-neutro);outline:none}
+.cotMenu button.mal,.cotMenu button.mal svg{color:var(--n27-peligro)}
+.cotMenu button.mal:hover{background:var(--n27-peligro-suave)}
+.cotMenu hr{margin:5px 8px}
+.cotMenuFondo{display:none}
+@keyframes n27Menu{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
+
+@media (max-width:760px){
+  /* Las tres acciones de la ficha en un renglón: el principal se lleva lo que sobra. */
+  .cotAcc{display:grid;grid-template-columns:auto minmax(0,1fr) auto;justify-content:stretch}
+  .cotAcc .btn.sm{min-height:44px}
+  .cotAcc .btn.primary{width:100%}
+  .cotAcc>.btn:not(.primary):not([data-load]){grid-column:1/-1}
+  .cotMasBtn{width:44px;height:44px}
+
+  /* En el teléfono el menú sube desde abajo como hoja, por encima de la barra de abajo. */
+  .cotMenuFondo{display:block;position:fixed;inset:0;z-index:119;background:rgba(12,18,32,.38);
+    -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);animation:n27Fondo .18s ease-out}
+  .cotMenu.hoja{left:0!important;right:0;top:auto!important;bottom:0;min-width:0;width:100%;box-sizing:border-box;
+    border-radius:22px 22px 0 0;border-bottom:0;padding:6px 10px calc(10px + env(safe-area-inset-bottom,0px));
+    max-height:85vh;overflow:auto;animation:n27Hoja .24s cubic-bezier(.2,.8,.25,1)}
+  .cotMenu.hoja .cotMenuCab{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 8px 10px;text-align:center}
+  .cotMenu.hoja .cotMenuAsa{width:38px;height:5px;border-radius:3px;background:var(--n27-neutro-2);margin:4px 0 10px}
+  .cotMenu.hoja .cotMenuCab b{font-size:16px;font-weight:700;color:var(--ink)}
+  .cotMenu.hoja .cotMenuCab small{font-size:12.5px;color:var(--ink-3)}
+  .cotMenu.hoja button{min-height:52px;font-size:16px;padding:0 14px;gap:14px}
+  .cotMenu.hoja button svg{width:21px;height:21px}
+  .cotMenu.hoja .cotMenuCerrar{justify-content:center;margin-top:8px;background:var(--n27-neutro);font-weight:650;color:var(--ink)}
+  @keyframes n27Hoja{from{transform:translateY(100%)}to{transform:none}}
+  @keyframes n27Fondo{from{opacity:0}to{opacity:1}}
+}
+@media (prefers-reduced-motion:reduce){.cotMenu,.cotMenu.hoja,.cotMenuFondo{animation:none}}
+}
