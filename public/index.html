@@ -3904,15 +3904,16 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 @media(max-width:600px){.fclBasicos{grid-template-columns:1fr;gap:14px}.fclAncho{grid-column:auto}.fclBody .azRej{grid-template-columns:repeat(2,minmax(0,1fr))}.fclFiscal>summary{padding:13px 12px;gap:9px}.fclFiscal summary small{font-size:10px}.fclBadge{font-size:9px;padding:4px 6px}.fclFiscalCampos{padding:15px 12px}.fclPie{align-items:stretch;flex-direction:column;gap:12px}.fclPie .btn{justify-content:center;width:100%;min-height:42px}.fclResumenFilas{grid-template-columns:1fr}.fclResumenFilas .ancho{grid-column:auto}#fclLectura{padding:18px}}
 
 </style>
-<script src="facturacion-cfdi.js?v=20261211-1815"></script>
+<script src="facturacion-cfdi.js?v=20261215-1948"></script><script src="factura-imprenta.js?v=20261215-1948"></script>
 <script src="caja-concilia.js"></script><link rel="stylesheet" href="caja-concilia.css">
 <link rel="stylesheet" href="personal/panel.css?v=20261125-1552"><link rel="stylesheet" href="personal/guias.css?v=20261212-1400">
-<script src="emisor-cfdi.js?v=20261212-0130"></script>
+<script src="emisor-cfdi.js?v=20261215-1948"></script>
 <script src="ajustes-bento.js?v=20261215-0325"></script>
 <link rel="stylesheet" href="personal/imprenta-permisos.css?v=20261201-1230">
 <link rel="stylesheet" href="menu-cajon.css?v=20261212-0100">
 <link rel="stylesheet" href="nuvoor-telefono.css?v=20261214-1735">
 <link rel="stylesheet" href="nuvoor-letra.css?v=20261207-1400">
+<link rel="stylesheet" href="factura-imprenta.css?v=20261215-1948">
 </head>
 <body class="sin-sesion">
 <header class="top">
@@ -5528,36 +5529,63 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
     </div>
   </div>
 </div>
-<div class="modal" id="modalFactura" hidden>
-  <div class="card" style="width:min(560px,100%);max-height:90vh;overflow:auto">
-    <header><h2>Generar factura</h2></header>
-    <div class="body">
-      <div id="facResumen" class="note" style="margin-bottom:14px"></div>
-      <div class="grid g2">
-        <div><label class="f" for="fa_rfc">RFC</label><input id="fa_rfc" placeholder="XAXX010101000" style="text-transform:uppercase"></div>
-        <div><label class="f" for="fa_razon">Razón social</label><input id="fa_razon"></div>
-      </div>
-      <div class="grid g3" style="margin-top:10px">
-        <div><label class="f" for="fa_cp">Código postal</label><input id="fa_cp"></div>
-        <div><label class="f" for="fa_regimen">Régimen fiscal</label><select id="fa_regimen"></select></div>
-        <div><label class="f" for="fa_uso">Uso del CFDI</label><select id="fa_uso"></select></div>
-      </div>
-      <div class="grid g2" style="margin-top:10px">
-        <div><label class="f" for="fa_pago">Forma de pago</label><select id="fa_pago">
-          <option>Efectivo</option><option>Transferencia</option><option>Tarjeta</option><option>Depósito</option><option>Otro</option></select></div>
-        <div><label class="f" for="fa_metodo">Método de pago</label><select id="fa_metodo">
-          <option value="PUE">PUE · Pago en una exhibición</option><option value="PPD">PPD · Pago en parcialidades</option></select></div>
-      </div>
-      <div class="grid g2" style="margin-top:10px">
-        <div><label class="f" for="fa_folioFiscal">Folio fiscal (UUID), si ya la timbraste</label><input id="fa_folioFiscal" placeholder="Opcional"></div>
-        <div><label class="f" for="fa_fecha">Fecha de la factura</label><input id="fa_fecha" type="date"></div>
-      </div>
-      <label class="sw" style="margin-top:12px"><input type="checkbox" id="fa_guardaCliente"> Guardar estos datos fiscales en la ficha del cliente</label>
-      <div class="row-actions" style="margin-top:16px">
-        <button class="btn" id="fa_ok">Preparar datos para mi PAC</button>
-        <button class="btn" id="fa_cancel">Cancelar</button>
-      </div>
+<div class="modal nvFac" id="modalFactura" hidden>
+  <div class="card nvFacCard" role="dialog" aria-modal="true" aria-labelledby="nvFacTitulo">
+    <header class="nvFacHead">
+      <div><h2 id="nvFacTitulo">Facturar venta</h2><p id="facResumen" class="nvFacSub"></p></div>
+      <span class="nvFacModo" id="nvFacModo" role="status">Revisando…</span>
+      <button type="button" class="nvFacX" id="fa_x" aria-label="Cerrar">×</button>
+    </header>
+    <ol class="nvFacPasos" id="nvFacPasos" aria-label="Pasos para facturar">
+      <li data-paso="1" class="actual"><span>Cliente</span></li><li data-paso="2"><span>Pago</span></li><li data-paso="3"><span>Revisar y timbrar</span></li>
+    </ol>
+    <div class="body nvFacBody">
+      <section class="nvFacPaso" data-paso="1" aria-labelledby="nvFacPaso1Titulo">
+        <h3 id="nvFacPaso1Titulo" class="sr-only">Datos fiscales del cliente</h3>
+        <div class="nvFacGrid">
+          <div class="nvFacCampo c3" data-campo="rfc"><label class="f" for="fa_rfc">RFC <span class="nvFacTipo" id="nvFacTipo" hidden></span></label><input id="fa_rfc" maxlength="13" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ej. ABC010203XY1"><small class="nvFacAyuda" aria-live="polite"></small></div>
+          <div class="nvFacCampo c3" data-campo="cp"><label class="f" for="fa_cp">Código postal fiscal</label><input id="fa_cp" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="5 números"><small class="nvFacAyuda" aria-live="polite"></small></div>
+          <div class="nvFacCampo c6" data-campo="razon"><label class="f" for="fa_razon">Nombre o razón social</label><input id="fa_razon" autocomplete="off" placeholder="Como viene en su Constancia de Situación Fiscal"><small class="nvFacAyuda" aria-live="polite"></small></div>
+          <div class="nvFacCampo c3" data-campo="regimen"><label class="f" for="fa_regimen">Régimen fiscal</label><select id="fa_regimen"></select><small class="nvFacAyuda" aria-live="polite"></small></div>
+          <div class="nvFacCampo c3" data-campo="uso"><label class="f" for="fa_uso">Uso del CFDI</label><select id="fa_uso"></select><small class="nvFacAyuda" aria-live="polite"></small></div>
+        </div>
+        <label class="nvFacCheck"><input type="checkbox" id="fa_guardaCliente"> <span>Guardar estos datos en la ficha del cliente</span></label>
+      </section>
+      <section class="nvFacPaso" data-paso="2" hidden aria-labelledby="nvFacPaso2Titulo">
+        <h3 id="nvFacPaso2Titulo" class="sr-only" tabindex="-1">Pago de la venta</h3>
+        <div class="nvFacCobro" id="nvFacCobro"></div>
+        <div class="nvFacGrid">
+          <div class="nvFacCampo c3" data-campo="pago"><label class="f" for="fa_pago">Forma de pago</label><select id="fa_pago">
+            <option>Efectivo</option><option>Transferencia</option><option>Tarjeta</option><option>Depósito</option><option>Otro</option></select><small class="nvFacAyuda">La misma con la que se cobró.</small></div>
+          <div class="nvFacCampo c3" data-campo="metodo"><label class="f" for="fa_metodo">Método de pago</label><select id="fa_metodo">
+            <option value="PUE">PUE · Pago en una sola exhibición</option><option value="PPD">PPD · Pago en parcialidades</option></select><small class="nvFacAyuda">Por ahora, PUE.</small></div>
+        </div>
+        <ul class="nvFacListo" id="nvFacListo" aria-label="Revisión de la venta"></ul>
+      </section>
+      <section class="nvFacPaso" data-paso="3" hidden aria-labelledby="nvFacPaso3Titulo">
+        <h3 id="nvFacPaso3Titulo" class="sr-only" tabindex="-1">Revisar y timbrar</h3>
+        <div class="nvFacAviso" id="nvFacAvisoModo" hidden></div>
+        <div class="nvFacRev" id="nvFacRev"></div>
+        <div id="nvFacConceptos"></div>
+        <div class="nvFacConfirma" id="nvFacConfirma" hidden><label class="nvFacCheck"><input type="checkbox" id="fa_confirmaReal"> <span>Revisé los datos. Quiero timbrar esta factura ante el SAT, con validez fiscal.</span></label></div>
+        <div id="fa_timbrado"></div>
+        <details class="nvFacOtro" id="nvFacOtro">
+          <summary>¿La timbras en otro sistema?</summary>
+          <p>Guarda los datos de la factura en la venta. Si ya la timbraste fuera de Nuvoor, escribe su folio fiscal (UUID) para no generar otra.</p>
+          <div class="nvFacGrid">
+            <div class="nvFacCampo c3"><label class="f" for="fa_folioFiscal">Folio fiscal (UUID)</label><input id="fa_folioFiscal" placeholder="Opcional" autocomplete="off" spellcheck="false"></div>
+            <div class="nvFacCampo c3"><label class="f" for="fa_fecha">Fecha de la factura</label><input id="fa_fecha" type="date"></div>
+          </div>
+          <div class="row-actions" style="margin-top:12px"><button class="btn" id="fa_ok">Guardar datos en la venta</button></div>
+        </details>
+      </section>
     </div>
+    <footer class="nvFacPie">
+      <button type="button" class="btn" id="fa_cancel">Cancelar</button>
+      <span class="esp"></span>
+      <button type="button" class="btn" id="fa_atras" hidden>Atrás</button>
+      <button type="button" class="btn primary" id="fa_sig">Continuar</button>
+    </footer>
   </div>
 </div>
 
@@ -24876,7 +24904,7 @@ function facturaDe(g){
 }
 let facturando = null;
 
-/* BEGIN FACTURACION POS · mismos formularios, sólo pruebas */
+/* BEGIN FACTURACION POS · mismos formularios; pruebas o real según el negocio (SQL 65) */
 function nvFiscalCotSnapshot(q,v){
  try{
   const r=calcDe(q),iva=P.ivaOn?String(num(P.iva)):'pendiente';
@@ -24889,7 +24917,10 @@ function nvFiscalCotSnapshot(q,v){
 }
 function nvFiscalAbreImprenta(){
  if(!window.NuvoorFiscal)return;
- NuvoorFiscal.montar($('#modalFactura .body'),{
+ NuvoorFiscal.montar($('#fa_timbrado')||$('#modalFactura .body'),{
+  sinMarco:true,
+  puedeEmitir:real=>window.NuvoorFacturaUI?NuvoorFacturaUI.puedeEmitir(real):'',
+  alCambiar:info=>{if(window.NuvoorFacturaUI)NuvoorFacturaUI.alCambiar(info);},
   context:()=>({cliente:typeof SB!=='undefined'?SB:null,cuenta:typeof CUENTA!=='undefined'&&CUENTA?CUENTA.id:null,sistema:'taller',documento:facturando}),
   receptor:()=>({rfc:$('#fa_rfc').value,razon:$('#fa_razon').value,cp:$('#fa_cp').value,regimen:$('#fa_regimen').value,uso:$('#fa_uso').value,metodo:$('#fa_metodo').value,forma:FORMAS_SAT[$('#fa_pago').value]||'99'}),
   preparar:async()=>{
@@ -24947,9 +24978,8 @@ function abreGeneraFactura(folio){
   const v = ventas.find(v=>v.folio===folio);
   const cli = clientes.find(c=>c.id===g.clienteId);
   const f = facturaDe(g) || {};
-  $("#facResumen").innerHTML = '<b>'+esc(g.folio)+'</b> · '+esc(g.cliente||"sin cliente")+'<br>'+
-    r.qty+' pieza(s) · '+esc(g.desc||"Artículos personalizados")+' · Total <b>'+mx(r.total)+'</b>'+
-    (v? '' : '<br><span style="color:var(--warn)">Esta cotización todavía no se ha cobrado. La factura queda registrada de todos modos.</span>');
+  $("#facResumen").innerHTML = '<b>'+esc(g.folio)+'</b> · '+esc(g.cliente||"Sin cliente")+' · '+
+    r.qty+' pieza(s) · Total <b>'+mx(v? num(v.total) : r.total)+'</b>';
   $("#fa_regimen").innerHTML = opcionesSelect(REGIMENES, f.regimen || (cli? cli.regimen : "612"));
   $("#fa_uso").innerHTML = opcionesSelect(USOS_CFDI, f.uso || (cli? cli.uso : "G03"));
   $("#fa_rfc").value = f.rfc || (cli? cli.rfc : "");
@@ -24961,6 +24991,7 @@ function abreGeneraFactura(folio){
   $("#fa_fecha").value = f.fecha || hoyISO();
   $("#fa_guardaCliente").checked = false;
   $("#modalFactura").hidden = false;
+  if(window.NuvoorFacturaUI) NuvoorFacturaUI.abre({folio, venta:v||null, regimenes:REGIMENES, usos:USOS_CFDI});
   nvFiscalAbreImprenta();
 }
 $("#fa_cancel").addEventListener("click", ()=>{ $("#modalFactura").hidden = true; facturando = null; });
@@ -28789,10 +28820,10 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 
 </script>
 
-<script>window.BUILD="20261215-1031";</script>
+<script>window.BUILD="20261215-1948";</script>
 <script>
 (function(){
-  var mio = "20261215-1031";
+  var mio = "20261215-1948";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }

@@ -1,5 +1,6 @@
-/* Facturación de prueba dentro de los formularios existentes. Sin llaves PAC,
-   certificados, correos automáticos ni navegación a una sección nueva. */
+/* Facturación CFDI dentro de los formularios existentes. Sin llaves PAC,
+   certificados, correos automáticos ni navegación a una sección nueva.
+   El modo (pruebas o real) lo decide el servidor por negocio (SQL 65); aquí sólo se muestra. */
 (()=>{'use strict';
  const cajas=new WeakMap();
  async function pedir(getContext,accion,extra={}){
@@ -9,7 +10,7 @@
   const url=String(window.CONFIG?.SUPABASE_URL||'').replace(/\/+$/,'');
   const r=await fetch(url+'/functions/v1/facturacion-ventas',{method:'POST',headers:{Authorization:'Bearer '+data.session.access_token,apikey:CONFIG.SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:JSON.stringify({accion,cuenta:c.cuenta,sistema:c.sistema,documento:c.documento||'',...extra}),signal:AbortSignal.timeout(90000)});
   if(getContext()?.cuenta!==c.cuenta)throw Error('La cuenta cambió. Vuelve a abrir la venta');
-  const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'No se pudo consultar la facturación de prueba');return d;
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'No se pudo consultar la facturación');return d;
  }
  function boton(texto,action,primary,classes){const b=document.createElement('button');b.type='button';b.className=primary?classes.primary:classes.secondary;b.textContent=texto;b.dataset.fiscalAccion=action;return b;}
  const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -17,12 +18,15 @@
  const USO={G01:'G01 · Adquisición de mercancías',G03:'G03 · Gastos en general',S01:'S01 · Sin efectos fiscales',D01:'D01 · Honorarios médicos'};
  const MOTIVOS={'02':['Con errores, sin relación','La factura estaba mal y no se va a emitir otra que la sustituya.'],'03':['No se llevó a cabo la operación','La venta o el servicio no se concretó.'],'04':['Operación ligada a una factura global','Necesita el UUID de la factura global que la incluye.']};
  const EDOS=['timbrada','cancelacion_pendiente','cancelada'];
- const ACCIONES=[['Generar factura de prueba','emitir',true],['Consultar','estado',false],['Reintentar','reintentar',false],['Ver PDF','pdf',false],['Descargar XML','xml',false],
+ const ACCIONES=[['Generar factura','emitir',true],['Consultar','estado',false],['Reintentar','reintentar',false],['Ver PDF','pdf',false],['Descargar XML','xml',false],
   ['Enviar por correo','correo',false],['Compartir por WhatsApp','whatsapp',false],['Cancelar factura','cancelar',false],['Refacturar','refacturar',false],['Consultar cancelación','consultar_cancelacion',false],['Acuse PDF','acuse_pdf',false],['Acuse XML','acuse_xml',false]];
+ // 'live' sólo cuando el servidor lo dice; mientras no hay respuesta se asume prueba.
+ const esReal=box=>(box.result&&box.result.ambiente)==='live';
+ const nombreBase=(box,doc)=>(esReal(box)?'factura-':'factura-prueba-')+String(doc||'').replace(/[^a-zA-Z0-9_-]/g,'_');
  function vista(box){
   const r=box.result||{},f=r.factura,canc=r.cancelacion,ant=r.anterior_vigente,hist=r.historial||[];
   const vig=f&&f.estado!=='cancelada';
-  return {f,canc,ant,hist,emisor:r.emisor,vig,
+  return {f,canc,ant,hist,emisor:r.emisor,vig,real:esReal(box),
    puedeBajar:!!f&&EDOS.includes(f.estado),
    puedeAcuse:!!canc&&!!canc.acuse_pdf_ref,
    pendienteAnterior:!!ant&&ant.estado==='cancelacion_pendiente'};
@@ -74,14 +78,14 @@
   if(!host)return;
   let box=cajas.get(host);
   if(!box){
-   const root=document.createElement('div');root.className='nvFiscalIntegrada';root.style.cssText='border-top:1px solid var(--line-soft,var(--line,#ccd4df));margin-top:16px;padding-top:14px';
-   const label=document.createElement('p');label.className='note';label.textContent='Facturapi · Pruebas. Sin validez fiscal.';
+   const root=document.createElement('div');root.className='nvFiscalIntegrada';if(!options.sinMarco)root.style.cssText='border-top:1px solid var(--line-soft,var(--line,#ccd4df));margin-top:16px;padding-top:14px';
+   const label=document.createElement('p');label.className='note nvFiscalModo';label.textContent='Comprobando el modo de facturación…';
    const state=document.createElement('p');state.className='note';state.setAttribute('role','status');state.setAttribute('aria-live','polite');state.style.margin='10px 0';
    const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap';
    const classes=options.classes||{primary:'btn primary',secondary:'btn'};
    for(const [text,action,primary] of ACCIONES)actions.append(boton(text,action,primary,classes));
    const panelEl=document.createElement('div'),histEl=document.createElement('div');panelEl.hidden=true;histEl.hidden=true;
-   root.append(label,state,actions,panelEl,histEl);host.append(root);box={root,state,actions,panel:panelEl,hist:histEl,classes,options,busy:false,result:null,generation:0,ui:null,motivo:'',sustituto:'',correo:''};cajas.set(host,box);
+   root.append(label,state,actions,panelEl,histEl);host.append(root);box={root,label,state,actions,panel:panelEl,hist:histEl,classes,options,busy:false,result:null,generation:0,ui:null,motivo:'',sustituto:'',correo:''};cajas.set(host,box);
    const ejecuta=async(action,extra,facturaId,ok)=>{
     const opt=box.options,generation=box.generation,context=opt.context();if(!context||box.busy)return;
     box.busy=true;box.error=false;pintar(box);
@@ -110,20 +114,20 @@
      box.busy=true;box.error=false;pintar(box);
      try{
       if(action==='whatsapp'){
-       const f=box.result?.factura,pdf=await archivo(box,context,'pdf'),xml=await archivo(box,context,'xml'),nombre='factura-prueba-'+context.documento.replace(/[^a-zA-Z0-9_-]/g,'_');
+       const f=box.result?.factura,pdf=await archivo(box,context,'pdf'),xml=await archivo(box,context,'xml'),nombre=nombreBase(box,context.documento);
        const files=[new File([pdf],nombre+'.pdf',{type:'application/pdf'}),new File([xml],nombre+'.xml',{type:'application/xml'})];
-       if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,text:'Factura de prueba · UUID '+(f&&f.uuid_sat||'')});}
+       if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files,text:(esReal(box)?'Factura':'Factura de prueba (sin validez fiscal)')+' · UUID '+(f&&f.uuid_sat||'')});}
        else{window.open('https://wa.me/?text='+encodeURIComponent('Hola, te comparto tu factura. UUID '+(f&&f.uuid_sat||'')+'. Te mando el PDF y el XML por separado.'),'_blank','noopener');guarda(pdf,nombre+'.pdf');guarda(xml,nombre+'.xml');}
       }else{
        const blob=await archivo(box,context,action,facturaId);
        if(generation!==box.generation||opt.context()?.cuenta!==context.cuenta)throw Error('La cuenta cambió');
-       const base=action.startsWith('acuse_')?'acuse-':'factura-prueba-';guarda(blob,base+context.documento.replace(/[^a-zA-Z0-9_-]/g,'_')+'.'+action.replace('acuse_',''));
+       const base=action.startsWith('acuse_')?'acuse-'+String(context.documento||'').replace(/[^a-zA-Z0-9_-]/g,'_'):nombreBase(box,context.documento);guarda(blob,base+'.'+action.replace('acuse_',''));
       }
      }catch(e){if(e&&e.name==='AbortError'){}else if(generation===box.generation){box.error=true;box.state.textContent=e.message||'No se pudo completar la operación';}}
      finally{if(generation===box.generation){box.busy=false;pintar(box,box.error);}}
      return;
     }
-    if(action==='emitir'){box.busy=true;box.error=false;pintar(box);try{await opt.preparar();if(generation!==box.generation||opt.context()?.cuenta!==context.cuenta)throw Error('La venta cambió. Vuelve a abrirla');}catch(e){box.busy=false;box.error=true;box.state.textContent=e.message||'No se pudo preparar la venta';pintar(box,true);return;}box.busy=false;await ejecuta('emitir',{receptor:opt.receptor()});return;}
+    if(action==='emitir'){const falta=typeof opt.puedeEmitir==='function'?opt.puedeEmitir(esReal(box)):'';if(falta){box.error=true;box.state.textContent=falta;pintar(box,true);return;}box.busy=true;box.error=false;pintar(box);try{await opt.preparar();if(generation!==box.generation||opt.context()?.cuenta!==context.cuenta)throw Error('La venta cambió. Vuelve a abrirla');}catch(e){box.busy=false;box.error=true;box.state.textContent=e.message||'No se pudo preparar la venta';pintar(box,true);return;}box.busy=false;await ejecuta('emitir',{receptor:opt.receptor()});return;}
     await ejecuta(action,{},facturaId);
    };
    root.addEventListener('click',ev=>{const b=ev.target.closest('[data-fiscal-accion]');if(b)accion(b);});
@@ -132,13 +136,15 @@
   pedir(options.context,'estado').then(d=>{if(version!==box.generation)return;box.result=d;pintar(box);}).catch(e=>{if(version===box.generation)box.state.textContent=e.message;});
   return box;
  }
+ // Vuelve a pintar botones y textos (por ejemplo, cuando la pantalla de afuera cambia lo que falta para timbrar).
+ function refresca(host){const box=cajas.get(host);if(box&&!box.busy)pintar(box,box.error);}
  function toast(box,t){box.aviso=t;}
  function pintar(box,preservarTexto=false){
   const v=vista(box),f=v.f,emisor=v.emisor;
   if(!preservarTexto){
    const mot=v.canc?v.canc.motivo:'';
-   box.state.textContent=box.busy?'Consultando el comprobante…':box.aviso?box.aviso:!box.result?'Comprobando conexión…':!emisor?'Emisor pendiente. Revísalo en Ajustes → Facturación electrónica.':!f?'Emisor conectado en pruebas. Revisa los datos del cliente antes de generar.':
-    f.estado==='timbrada'?(v.ant?'Factura nueva vigente · UUID '+f.uuid_sat+'. La anterior sigue vigente: completa la refacturación para cancelarla.':'Factura de prueba preparada · vigente · UUID '+f.uuid_sat+' · originales PDF/XML disponibles.'+(f.relacion==='04'?' Sustituye a una factura anterior (relación 04).':''))
+   box.state.textContent=box.busy?'Consultando el comprobante…':box.aviso?box.aviso:!box.result?'Comprobando conexión…':!emisor?'Emisor pendiente. Revísalo en Ajustes → Facturación electrónica.':!f?(v.real?'Todo listo para timbrar ante el SAT.':'Emisor conectado en modo pruebas. Revisa los datos del cliente antes de generar.'):
+    f.estado==='timbrada'?(v.ant?'Factura nueva vigente · UUID '+f.uuid_sat+'. La anterior sigue vigente: completa la refacturación para cancelarla.':(v.real?'Factura timbrada ante el SAT':'Factura de prueba preparada, sin validez fiscal')+' · vigente · UUID '+f.uuid_sat+' · PDF y XML disponibles.'+(f.relacion==='04'?' Sustituye a una factura anterior (relación 04).':''))
     :f.estado==='cancelacion_pendiente'?'Cancelación en proceso (motivo '+mot+'). El cliente debe aceptarla; la factura sigue vigente hasta que responda. Usa Consultar cancelación.'
     :f.estado==='cancelada'?'Factura cancelada (motivo '+mot+').'+(v.puedeAcuse?' El acuse está disponible.':' El acuse todavía no está listo: usa Consultar cancelación.')+(v.canc&&v.canc.error?' '+v.canc.error:'')
     :f.error||'El comprobante está en proceso. Consulta antes de reintentar.';
@@ -148,14 +154,19 @@
    correo:!!f&&['timbrada','cancelacion_pendiente'].includes(f.estado),whatsapp:v.puedeBajar&&!!f&&['timbrada','cancelacion_pendiente'].includes(f.estado),
    cancelar:!!f&&f.estado==='timbrada'&&!v.ant,refacturar:(!!f&&f.estado==='timbrada')||!!v.ant,
    consultar_cancelacion:!!f&&(f.estado==='cancelacion_pendiente'||f.estado==='cancelada'&&!v.puedeAcuse),acuse_pdf:v.puedeAcuse,acuse_xml:v.puedeAcuse};
-  box.actions.querySelectorAll('button').forEach(b=>{const a=b.dataset.fiscalAccion;b.hidden=!mostrar[a];b.disabled=box.busy||a==='emitir'&&!emisor;if(a==='refacturar')b.textContent=v.ant?'Completar refacturación':'Refacturar';});
+  const falta=box.result&&emisor&&typeof box.options.puedeEmitir==='function'?box.options.puedeEmitir(v.real):'';
+  box.label.textContent=!box.result?'Comprobando el modo de facturación…':v.real?'Facturación real · la factura tendrá validez fiscal ante el SAT.':'Modo pruebas · la factura no tiene validez fiscal.';
+  box.root.dataset.ambiente=!box.result?'':v.real?'live':'test';
+  box.actions.querySelectorAll('button').forEach(b=>{const a=b.dataset.fiscalAccion;b.hidden=!mostrar[a];b.disabled=box.busy||a==='emitir'&&(!emisor||!!falta);if(a==='refacturar')b.textContent=v.ant?'Completar refacturación':'Refacturar';
+   if(a==='emitir')b.textContent=v.real?'Timbrar factura':'Generar factura de prueba';});
+  if(typeof box.options.alCambiar==='function')try{box.options.alCambiar({ambiente:!box.result?'':v.real?'live':'test',factura:f||null,emisor:emisor||null,busy:box.busy});}catch(_){}
   if(!f||!mostrar[box.ui])box.ui=null;
   panel(box);pintaHistorial(box);
  }
  function emisor(host,getContext,classes={secondary:'btn'}){
   if(!host||host.querySelector('[data-fiscal-emisor]'))return;
-  const wrap=document.createElement('div');wrap.dataset.fiscalEmisor='1';wrap.style.marginTop='14px';const p=document.createElement('p');p.className='note';p.setAttribute('role','status');p.textContent='Conexión Facturapi de prueba de este negocio.';const b=boton('Comprobar conexión de prueba','estado',false,classes);wrap.append(p,b);host.append(wrap);
-  b.addEventListener('click',async()=>{b.disabled=true;p.textContent='Consultando…';try{const d=await pedir(getContext,'estado');p.textContent=d.emisor?'Emisor: '+(d.emisor.razon||'Configurado')+(d.emisor.rfc?' · '+d.emisor.rfc:'')+' · sólo pruebas.':'Emisor sin conectar. Nuvoor debe asociar la organización de prueba de este negocio. Sus certificados se cargan directamente con el proveedor.';}catch(e){p.textContent=e.message;}finally{b.disabled=false;}});
+  const wrap=document.createElement('div');wrap.dataset.fiscalEmisor='1';wrap.style.marginTop='14px';const p=document.createElement('p');p.className='note';p.setAttribute('role','status');p.textContent='Conexión de facturación de este negocio.';const b=boton('Comprobar conexión','estado',false,classes);wrap.append(p,b);host.append(wrap);
+  b.addEventListener('click',async()=>{b.disabled=true;p.textContent='Consultando…';try{const d=await pedir(getContext,'estado');p.textContent=d.emisor?'Emisor: '+(d.emisor.razon||'Configurado')+(d.emisor.rfc?' · '+d.emisor.rfc:'')+(d.ambiente==='live'?' · facturación real.':' · modo pruebas.'):'Emisor sin conectar. Conéctalo en Ajustes → Facturación electrónica con tus sellos digitales.';}catch(e){p.textContent=e.message;}finally{b.disabled=false;}});
  }
- window.NuvoorFiscal={montar,emisor};
+ window.NuvoorFiscal={montar,emisor,refresca};
 })();

@@ -187,6 +187,10 @@
 @container nvcsd (max-width:520px){.nvCsd .nvGrid,.nvCsd .nvDrops{grid-template-columns:1fr}.nvCsd .nvStep .nvEt{display:none}.nvCsd .nvStep li.actual .nvEt{display:inline}}
 @supports not (container-type:inline-size){@media (max-width:900px){.nvCsd .nvCols{grid-template-columns:1fr}.nvCsd .nvPrev{position:static}}}
 @media (prefers-reduced-motion:reduce){.nvCsd *,.nvCsd *:before,.nvCsd *:after{animation:none!important;transition:none!important}}
+.nvCsd .nvReal h4{margin:0 0 6px;font-size:15px}
+.nvCsd .nvReal.on{border-color:color-mix(in srgb,var(--good,#16a34a) 45%,transparent)}
+.nvCsd .nvRealOk{display:flex;gap:10px;align-items:flex-start;margin:12px 0 4px;font-size:14px;line-height:1.4;cursor:pointer}
+.nvCsd .nvRealOk input{width:18px;height:18px;margin-top:1px;flex:none;accent-color:var(--accent,#4458a4)}
 [data-nv-csd-oculto]{display:none!important}`;
  function estilo(){if(document.getElementById('nvCsdCss'))return;const s=document.createElement('style');s.id='nvCsdCss';s.textContent=CSS;document.head.append(s);}
  const el=(tag,props={},...hijos)=>{const n=document.createElement(tag);for(const[k,v]of Object.entries(props)){if(v==null||v===false)continue;if(k==='class')n.className=v;else if(k==='text')n.textContent=v;else if(k==='html')n.innerHTML=v;else if(k in n&&k!=='list')n[k]=v;else n.setAttribute(k,v===true?'':v);}n.append(...hijos.filter(h=>h!=null&&h!==false));return n;};
@@ -386,6 +390,7 @@
     card.append(el('div',{class:'nvAcciones'},tim,ren),msg);
    }
    out.push(card);
+   const real=modoReal(f);if(real)out.push(real);
    const datos=el('div',{class:'nvCard',style:'margin-top:14px'},
     el('div',{class:'nvDatos'},
      dato('C.P. de expedición',f.cp),
@@ -403,6 +408,48 @@
    return out;
   }
   const dato=(t,v)=>el('div',{class:'nvDato'},el('small',{text:t}),el('b',{text:tx(v,'—')}));
+
+  // ----- Facturación real (SQL 65): pasar de facturas de prueba a facturas con validez fiscal -----
+  function modoReal(f){
+   const r=f.real||{ambiente:f.ambiente==='live'?'live':'test',disponible:false,listo:false};
+   const live=r.ambiente==='live';
+   const caja=el('div',{class:'nvCard nvReal'+(live?' on':''),style:'margin-top:14px'});
+   const msg=el('div',{'aria-live':'polite'});
+   caja.append(el('h4',{text:live?'Facturación real activa':'Facturación real'}));
+   if(live){
+    caja.append(el('p',{class:'nvSub',text:'Desde el '+(fecha(r.desde)||'día de hoy')+', las facturas nuevas de tus ventas tienen validez fiscal ante el SAT y se pueden mandar a tus clientes.'}));
+    if(f.puede_editar){
+     const volver=el('button',{type:'button',class:'nvBtn'},'Volver a modo pruebas');
+     volver.addEventListener('click',async()=>{
+      if(!window.confirm('¿Volver a modo pruebas? Las facturas nuevas saldrán sin validez fiscal. Las que ya timbraste siguen vigentes.'))return;
+      volver.disabled=true;msg.replaceChildren();
+      try{await llamar(getContext,{accion:'volver_a_pruebas'});st.flash={texto:'Listo, las facturas nuevas vuelven a salir en modo pruebas.'};await cargar(true);dibuja();}
+      catch(e){msg.replaceChildren(el('p',{class:'nvMsg error',role:'alert',text:e.message}));volver.disabled=false;}
+     });
+     caja.append(el('div',{class:'nvAcciones'},volver),msg);
+    }
+    return caja;
+   }
+   if(!f.puede_editar){caja.append(el('p',{class:'nvSub',text:'Hoy tus facturas salen en modo pruebas, sin validez fiscal. El dueño o el administrador puede activar la facturación real aquí.'}));return caja;}
+   if(!f.autoservicio){caja.append(el('p',{class:'nvSub',text:'Esta conexión la administra Nuvoor. Para facturar en real, avísale a Nuvoor.'}));return caja;}
+   if(!r.disponible){caja.append(el('p',{class:'nvSub',text:'Hoy tus facturas salen en modo pruebas, sin validez fiscal. Nuvoor está terminando de encender la facturación real; cuando esté lista, aquí podrás activarla con un clic.'}));return caja;}
+   const dias=typeof f.dias_para_vencer==='number'?f.dias_para_vencer:null;
+   if(dias!=null&&dias<0){caja.append(el('p',{class:'nvMsg error',role:'alert',text:'Renueva tus sellos digitales para poder activar la facturación real.'}));return caja;}
+   const ok=el('input',{type:'checkbox',id:'nvRealOk'});
+   const act=el('button',{type:'button',class:'nvBtn pri',disabled:true},ico('rayo'),'Activar facturación real');
+   ok.addEventListener('change',()=>{act.disabled=!ok.checked;});
+   act.addEventListener('click',async()=>{
+    if(!ok.checked)return;
+    act.disabled=ok.disabled=true;act.replaceChildren(el('span',{class:'nvGira'}),'Activando…');msg.replaceChildren();
+    try{await llamar(getContext,{accion:'activar_real',confirmo:true});st.flash={texto:'Listo, la facturación real quedó activa. Las facturas nuevas de tus ventas tendrán validez fiscal ante el SAT.'};await cargar(true);dibuja();}
+    catch(e){msg.replaceChildren(el('p',{class:'nvMsg error',role:'alert',text:e.message}));act.disabled=ok.disabled=false;ok.checked&&(act.disabled=false);act.replaceChildren(ico('rayo'),'Activar facturación real');}
+   });
+   caja.append(
+    el('p',{class:'nvSub',text:'Hoy tus facturas salen en modo pruebas, sin validez fiscal. Al activar la facturación real, cada factura nueva se timbra ante el SAT con tus sellos, usa un timbre de tu plan y sólo se puede cancelar, no borrar.'}),
+    el('label',{class:'nvRealOk',for:'nvRealOk'},ok,el('span',{text:'Entiendo que las facturas nuevas tendrán validez fiscal ante el SAT.'})),
+    el('div',{class:'nvAcciones'},act),msg);
+   return caja;
+  }
 
   // ----- Formulario en 2 columnas con vista previa en vivo -----
   function formulario(f,fija){

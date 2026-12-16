@@ -1,5 +1,5 @@
 // Emisor CFDI en autoservicio: cada negocio sube sus sellos (CSD) y Nuvoor administra su
-// organización en Facturapi con la User Key (FACTURAPI_USER_KEY). Sólo ambiente TEST.
+// organización en Facturapi con la User Key (FACTURAPI_USER_KEY). Ambiente TEST y, con el SQL 65, LIVE.
 //
 // Rutas tomadas del SDK oficial de Facturapi (paquete npm "facturapi" 6.1.0):
 //  POST /v2/organizations                         {name}
@@ -7,6 +7,7 @@
 //  PUT  /v2/organizations/{id}/legal              {name,legal_name,tax_system,address:{zip}}
 //  PUT  /v2/organizations/{id}/certificate        multipart: cer, key, password
 //  GET  /v2/organizations/{id}/apikeys/test       → "sk_test_…" (string JSON)
+//  PUT  /v2/organizations/{id}/apikeys/live       → "sk_live_…" (string JSON; crea una llave nueva, sólo se ve esa vez)
 //  GET  /v2/organizations/{id}/series-group       → [{series,next_folio,next_folio_test}]
 //  POST /v2/organizations/{id}/series-group       {series,next_folio,next_folio_test}
 //  PUT  /v2/organizations/{id}/series-group/{s}   {next_folio,next_folio_test}
@@ -35,6 +36,8 @@ const MSG={
 // Convierte la respuesta de Facturapi en un mensaje que entienda el dueño del negocio.
 export function errorFacturapi(status:number,mensaje:string,etapa:'organizacion'|'legal'|'certificado'|'serie'|'llave'|'prueba',ocultar:string[]=[]):EmisorError{
  const m=limpia(mensaje,ocultar),t=m.toLowerCase();
+ // Modo real: Facturapi sólo da llaves LIVE si la cuenta de Nuvoor tiene un plan pagado activo.
+ if(etapa==='llave'&&status>=400&&status<500&&/plan|suscrip|subscri|pago|payment|billing|factura(ci[oó]n)? (real|en vivo)|live/.test(t))return new EmisorError('Facturapi todavía no permite facturar en real con la cuenta de Nuvoor (falta su plan activo). Avísale a Nuvoor.',503);
  if(status===401||status===403)return new EmisorError('La conexión maestra de Nuvoor con Facturapi no está lista. Avísale a Nuvoor; tus sellos no se guardaron.',503);
  if(status===429)return new EmisorError('Facturapi pidió esperar un momento. Intenta de nuevo en un minuto.',503);
  if(status>=500||status===0)return new EmisorError('Facturapi no respondió. Intenta de nuevo en unos minutos; tus sellos no se guardaron.',503);
@@ -168,6 +171,9 @@ export function organizaciones(key:string){
   },
   llaveTest:async(o:string)=>{const k=await llamada(key,'GET','organizations/'+id(o)+'/apikeys/test','llave');const s=typeof k==='string'?k:String(k?.key||k?.api_key||'');
    if(!s.startsWith('sk_test_'))throw new EmisorError('Facturapi no entregó la conexión de prueba de este negocio. Intenta de nuevo.',503);return s;},
+  // Llave LIVE: Facturapi la entrega una sola vez al crearla (no se puede volver a leer). Se guarda cifrada en Vault.
+  llaveLive:async(o:string)=>{const k=await llamada(key,'PUT','organizations/'+id(o)+'/apikeys/live','llave');const s=typeof k==='string'?k:String(k?.key||k?.api_key||'');
+   if(!s.startsWith('sk_live_'))throw new EmisorError('Facturapi no entregó la conexión real de este negocio. Revisa que la cuenta de Nuvoor en Facturapi tenga un plan activo.',503);return s;},
   series:async(o:string)=>{const d=await llamada(key,'GET','organizations/'+id(o)+'/series-group','serie');return Array.isArray(d)?d:Array.isArray(d?.data)?d.data:[];},
   creaSerie:(o:string,serie:string,folio:number)=>llamada(key,'POST','organizations/'+id(o)+'/series-group','serie',{series:serie,next_folio:folio,next_folio_test:folio}),
   editaSerie:(o:string,serie:string,folio:number)=>llamada(key,'PUT','organizations/'+id(o)+'/series-group/'+encodeURIComponent(serie),'serie',{next_folio_test:folio}),
@@ -186,6 +192,10 @@ export async function ajustaSerie(api:ReturnType<typeof organizaciones>,org:stri
  await api.seriePredeterminada(org,serie);
  return folio;
 }
+
+// ---------- Interruptor general de la facturación real ----------
+// Carlos lo enciende en los secretos de las funciones: FACTURACION_REAL=activada. Apagado, nadie timbra en real.
+export const realActivada=()=>(Deno.env.get('FACTURACION_REAL')||'').trim().toLowerCase()==='activada';
 
 // ---------- Llave TEST de una organización de autoservicio (para facturacion-ventas) ----------
 // Se pide a Facturapi cada vez y se recuerda sólo unos minutos en la memoria de la función.
