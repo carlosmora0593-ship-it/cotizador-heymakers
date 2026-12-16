@@ -20625,6 +20625,25 @@ function renderEquipo(){
 /* Lo que el servidor devuelve de config/equipo NO trae el PIN (SQL 46 lo guarda como hash y deja pinConfigurado:true),
    así que «tiene PIN» es: lo tengo escrito aquí, o el servidor dice que ya hay uno. */
 function tienePinNube(u){ return !!u && (!!String(u.pin||"").trim() || u.pinConfigurado === true); }
+/* 16 dic 2026 · El PIN vive en la nube como hash (SQL 46) y el servidor nunca lo devuelve. Por eso aquí no se
+   compara contra una copia local: se le pregunta al servidor si coincide, y para crearlo o cambiarlo se usa su
+   función propia. El guardado normal del equipo NO puede pisar un PIN que ya existe (el SQL 46 lo protege), así
+   que antes un PIN nuevo se daba por guardado y en la nube seguía el anterior. */
+function nubePin(){ try{ const s = window.__personalSesionImprenta && window.__personalSesionImprenta(); return DB && s && s.cliente && s.cliente.rpc && s.cuenta ? s : null; }catch(e){ return null; } }
+function faltaFuncionNube(err){ return /PGRST202|42883|Could not find the function|does not exist/i.test(String(err && (err.code+" "+err.message) || "")); }
+async function revisaPinNube(id, pin){
+  const s = nubePin(); if(!s) throw Error("No pude revisar tu PIN sin conexión. Revisa tu internet e inténtalo otra vez.");
+  const r = await s.cliente.rpc("nuvoor_imprenta_pin", {p_cuenta:s.cuenta, p_persona:id, p_pin:String(pin||"")});
+  if(r.error) throw Error("No pude revisar tu PIN. Revisa tu internet e inténtalo otra vez.");
+  if(r.data && r.data.ok === true) return true;
+  throw Error((r.data && r.data.error) || "PIN incorrecto.");
+}
+async function quitaPinNube(id){
+  const s = nubePin(); if(!s) return false;
+  const r = await s.cliente.rpc("nuvoor_imprenta_cambia_pin", {p_cuenta:s.cuenta, p_persona:id, p_pin:null});
+  if(r.error){ if(faltaFuncionNube(r.error)) return false; throw Error(r.error.message || "No se pudo quitar la clave."); }
+  return true;
+}
 async function guardaEquipo(opc){
   const estricto = !!(opc && opc.estricto);
   if(DB && (window.__cargaIncompleta || window.__cargaLista === false)){ avisaCargaIncompleta(); if(estricto) throw Error("Todavía no termina de cargar tu negocio. Inténtalo en un momento."); return false; }
@@ -20638,6 +20657,21 @@ async function guardaEquipo(opc){
 async function guardaPinEquipo(id, pin){
   const u = equipo.find(x=>x.id === id); if(!u) throw Error("No encontré tu perfil de administrador.");
   const antes = {pin:u.pin, pc:u.pinConfigurado};
+  const s = nubePin();
+  if(s && /^[0-9]{4,12}$/.test(String(pin||""))){
+    try{
+      /* La persona tiene que existir en el equipo guardado antes de ponerle PIN. */
+      await guardaEquipo({estricto:true});
+      const r = await s.cliente.rpc("nuvoor_imprenta_cambia_pin", {p_cuenta:s.cuenta, p_persona:id, p_pin:String(pin)});
+      if(r.error && !faltaFuncionNube(r.error)) throw Error(/asignado/i.test(r.error.message||"") ? "Ese PIN ya lo usa otra persona. Elige otro." : (r.error.message || "El servidor no guardó tu PIN."));
+      if(!r.error){
+        try{ await revisaPinNube(id, pin); }
+        catch(e){ throw Error("El servidor no confirmó tu PIN nuevo. Inténtalo otra vez; si sigue igual, avisa a soporte."); }
+        u.pin = String(pin); u.pinConfigurado = true;
+        return true;
+      }
+    }catch(e){ u.pin = antes.pin; if(antes.pc === undefined) delete u.pinConfigurado; else u.pinConfigurado = antes.pc; throw e; }
+  }
   u.pin = pin;
   try{
     await guardaEquipo({estricto:true});
@@ -20683,19 +20717,19 @@ $("#t_equipo").addEventListener("click", e=>{
 
 /* cambio de usuario */
 $("#userChip").addEventListener("click", ()=>{
-  if(equipo.length > 1 || equipo.some(u=>u.pin)){ olvidaSesion(); pideAcceso(); return; }
+  if(equipo.length > 1 || equipo.some(u=>tienePinNube(u))){ olvidaSesion(); pideAcceso(); return; }
   $("#pinPide").hidden = true; pinPendiente = null;
   $("#userLista").innerHTML = equipo.filter(u=>u.activo!==false).map(u=>
     '<button data-elige="'+u.id+'"><span class="av" style="width:28px;height:28px">'+esc((u.nombre||"?").charAt(0).toUpperCase())+'</span>'+
     '<span><b>'+esc(u.nombre)+'</b><small>'+(ROLES[u.rol]||ROLES.admin).nombre+'</small></span>'+
-    '<span class="llave">'+(u.pin? "con clave" : "")+(u.id===usuarioId? " · aquí estás":"")+'</span></button>').join("");
+    '<span class="llave">'+(tienePinNube(u)? "con clave" : "")+(u.id===usuarioId? " · aquí estás":"")+'</span></button>').join("");
   $("#modalUser").hidden = false;
 });
 $("#userCerrar").addEventListener("click", ()=>{ $("#modalUser").hidden = true; });
 $("#userLista").addEventListener("click", e=>{
   const b = e.target.closest("[data-elige]"); if(!b) return;
   const u = equipo.find(u=>u.id===b.dataset.elige); if(!u) return;
-  if(u.pin){
+  if(tienePinNube(u)){
     pinPendiente = u.id;
     $("#pinQuien").textContent = u.nombre;
     $("#pinCampo").value = ""; $("#pinError").hidden = true;
@@ -20704,10 +20738,13 @@ $("#userLista").addEventListener("click", e=>{
   }
   entraComo(u.id);
 });
-$("#pinOk").addEventListener("click", ()=>{
+$("#pinOk").addEventListener("click", async ()=>{
   const u = equipo.find(u=>u.id===pinPendiente); if(!u) return;
-  if(($("#pinCampo").value||"") !== u.pin){
-    $("#pinError").textContent = "Clave incorrecta"; $("#pinError").hidden = false;
+  const tecleado = $("#pinCampo").value||"";
+  let ok = !!String(u.pin||"") && tecleado === u.pin, msg = "Clave incorrecta";
+  if(!ok && u.pinConfigurado === true && nubePin()){ try{ ok = await revisaPinNube(u.id, tecleado); }catch(e){ msg = e.message || msg; } }
+  if(!ok){
+    $("#pinError").textContent = msg; $("#pinError").hidden = false;
     $("#pinCampo").value = ""; $("#pinCampo").focus(); return;
   }
   entraComo(u.id);
@@ -21553,7 +21590,8 @@ function minutosBloqueo(){ const n = num(P && P.bloqueoMin, MIN_BLOQUEO); return
 
 /* Sin clave no hay con qué desbloquear: bloquear a alguien así sería
    dejarlo afuera de su propio taller. */
-function tieneClave(u){ return !!String((u||{}).pin||"").trim(); }
+/* 16 dic 2026: cuenta también el PIN guardado en la nube (el servidor sólo dice pinConfigurado). */
+function tieneClave(u){ return tienePinNube(u); }
 /* Regla de Nuvoor: mientras la persona no tenga PIN, su pantalla no se bloquea (ni sola ni con el candado). */
 function puedeBloquear(){ return minutosBloqueo() > 0 && tieneClave(usuarioActual()); }
 function avisaSinPin(){
@@ -21678,10 +21716,10 @@ function renderClaves(){
         '<small>'+(ROLES[u.rol]||ROLES.ventas).nombre+'</small></span>'+
       '<button class="interruptor'+(on?" si":"")+'" type="button" data-clvsw role="switch" '+
         'aria-checked="'+(on?"true":"false")+'" aria-label="Pedir clave a '+esc(u.nombre||"")+'"><i></i></button>'+
-      '<span class="clvTxt">'+(tieneClave(u) ? "Pide clave" : on ? "Escríbela" : "Sin clave")+'</span>'+
+      '<span class="clvTxt">'+(tieneClave(u) ? (String(u.pin||"").trim() || !nubePin() ? "Pide clave" : "Guardada en la nube") : on ? "Escríbela" : "Sin clave")+'</span>'+
       '<span class="clvCampo"'+(on?"":" hidden")+'>'+
         '<input data-clvpin class="pinSecreto" type="text" inputmode="numeric" maxlength="24" '+
-          'value="'+esc(u.pin||"")+'" placeholder="4 dígitos o más" autocomplete="off">'+
+          'value="'+esc(u.pin||"")+'" placeholder="'+(nubePin() ? (u.pinConfigurado === true && !String(u.pin||"") ? "Escribe uno nuevo para cambiarla" : "De 4 a 12 números") : "4 dígitos o más")+'" autocomplete="off">'+
         '<button class="btn sm ghost" type="button" data-clvver>Ver</button></span>'+
       '</div>';
   }).join("") || '<div class="empty">No hay nadie en el equipo todavía.</div>';
@@ -21696,9 +21734,12 @@ $("#clvLista").addEventListener("click", e=>{
     if(clvOn(u)){
       if(tieneClave(u) && !confirm("¿Quitarle la clave a " + (u.nombre||"esta persona") + "?\n\n" +
           "Sin clave no va a poder checar su entrada ni su salida en el reloj.")) return;
-      u.pin = ""; delete clvAbierto[u.id];
-      guardaEquipo(); renderClaves(); pintaNotaBloqueo();
-      toast((u.nombre||"Esta persona") + " ya no va a pedir clave");
+      const quita = u.pinConfigurado === true ? quitaPinNube(u.id) : Promise.resolve(false);
+      quita.then(()=>{
+        u.pin = ""; u.pinConfigurado = false; delete clvAbierto[u.id];
+        guardaEquipo(); renderClaves(); pintaNotaBloqueo();
+        toast((u.nombre||"Esta persona") + " ya no va a pedir clave");
+      }).catch(err=>toast(err.message || "No se pudo quitar la clave."));
     }else{
       clvAbierto[u.id] = true;
       renderClaves();
@@ -21729,6 +21770,22 @@ $("#clvLista").addEventListener("input", e=>{
   const txt = fila.querySelector(".clvTxt");
   if(txt) txt.textContent = tieneClave(u) ? "Pide clave" : "Escríbela";
   clearTimeout(u._tc);
+  /* 16 dic 2026: con nube, el PIN se guarda con la función del servidor y se comprueba; un campo vacío deja el que ya estaba. */
+  if(nubePin()){
+    const v = u.pin;
+    if(!v){ if(txt && u.pinConfigurado === true) txt.textContent = "Guardada en la nube"; return; }
+    if(!/^[0-9]{4,12}$/.test(v)){ if(txt) txt.textContent = "De 4 a 12 números"; return; }
+    u._tc = setTimeout(()=>{
+      if(txt) txt.textContent = "Guardando…";
+      guardaPinEquipo(u.id, v).then(()=>{
+        const t2 = clvFila(u.id, ".clvTxt"); if(t2) t2.textContent = "Guardada en la nube";
+        toast("Clave de " + (u.nombre||"esta persona") + " guardada en la nube");
+        pintaNotaBloqueo();
+        if(typeof renderTablero === "function" && !$("#tab-inicio").hidden) renderTablero();
+      }).catch(err=>{ toast(err.message || "No se guardó la clave."); renderClaves(); });
+    }, 1500);
+    return;
+  }
   u._tc = setTimeout(()=>{
     guardaEquipo(); pintaNotaBloqueo();
     if(typeof renderTablero === "function" && !$("#tab-inicio").hidden) renderTablero();
@@ -21796,7 +21853,7 @@ function pideAcceso(opc){
     '<button class="perfilBtn" data-perfil="'+u.id+'">'+
       '<span class="av av-'+esc(u.rol||"ventas")+'">'+esc((u.nombre||"?").charAt(0).toUpperCase())+'</span>'+
       '<span><b>'+esc(u.nombre||"Sin nombre")+'</b><small>'+(ROLES[u.rol]||ROLES.ventas).nombre+'</small></span>'+
-      '<span class="cand">'+(u.pin? "🔒" : "")+'</span></button>').join("");
+      '<span class="cand">'+(tienePinNube(u)? "🔒" : "")+'</span></button>').join("");
   $("#accesoClave").hidden = true; perfilPendiente = null;
   const al = $("#accesoLogo"); if(al) al.src = logoSrc() || "marca/n-192.png";
   const an = $("#accesoNegocio"); if(an) an.textContent = String(P.empresa && P.empresa.nombre || "").trim() || "Mi negocio";
@@ -21852,17 +21909,21 @@ function cierraAcceso(){
 $("#accesoPerfiles").addEventListener("click", e=>{
   const b = e.target.closest("[data-perfil]"); if(!b) return;
   const u = equipo.find(u=>u.id===b.dataset.perfil); if(!u) return;
-  if(!u.pin){ entraPerfil(u.id, $("#accesoRecordar").checked); return; }
+  if(!tienePinNube(u)){ entraPerfil(u.id, $("#accesoRecordar").checked); return; }
   perfilPendiente = u.id;
   $("#accesoQuien").textContent = u.nombre;
   $("#accesoPass").value = ""; $("#accesoError").hidden = true;
   accesoTeclado();
   $("#accesoClave").hidden = false; $("#accesoPass").focus();
 });
-$("#accesoEntrar").addEventListener("click", ()=>{
+$("#accesoEntrar").addEventListener("click", async ()=>{
   const u = equipo.find(u=>u.id===perfilPendiente); if(!u) return;
-  if(($("#accesoPass").value||"") !== u.pin){
-    $("#accesoError").textContent = "Contraseña incorrecta"; $("#accesoError").hidden = false;
+  const tecleado = $("#accesoPass").value||"";
+  let ok = !!String(u.pin||"") && tecleado === u.pin, msg = "Contraseña incorrecta";
+  /* 16 dic 2026: el PIN guardado en la nube se revisa en el servidor; aquí no hay copia. */
+  if(!ok && u.pinConfigurado === true && nubePin()){ try{ ok = await revisaPinNube(u.id, tecleado); }catch(e){ msg = e.message || msg; } }
+  if(!ok){
+    $("#accesoError").textContent = msg; $("#accesoError").hidden = false;
     $("#accesoPass").value = ""; $("#accesoPass").focus(); return;
   }
   entraPerfil(u.id, $("#accesoRecordar").checked);
@@ -27453,8 +27514,11 @@ function arrancaEquipo(){
   const rec = sesionGuardada();
   const u = equipo.find(u=>u.id===rec && u.activo!==false);
   renderEquipo();
-  if(u){ usuarioId = u.id; cierraAcceso(); aplicaRol(); }
-  else if(equipo.length===1 && !equipo[0].pin){ usuarioId = equipo[0].id; cierraAcceso(); aplicaRol(); }
+  /* 16 dic 2026: quien tiene PIN (aquí o en la nube) lo escribe cada vez que entra, como en un teléfono. */
+  if(u && tienePinNube(u)){ usuarioId = u.id; aplicaRol(); pideAcceso({bloqueo:true}); }
+  else if(u){ usuarioId = u.id; cierraAcceso(); aplicaRol(); }
+  else if(equipo.length===1 && tienePinNube(equipo[0])){ usuarioId = equipo[0].id; aplicaRol(); pideAcceso({bloqueo:true}); }
+  else if(equipo.length===1){ usuarioId = equipo[0].id; cierraAcceso(); aplicaRol(); }
   else { usuarioId = equipo[0].id; pideAcceso(); }
 }
 function start(){
@@ -28804,10 +28868,10 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 
 </script>
 
-<script>window.BUILD="20261215-1150";</script>
+<script>window.BUILD="20261215-1940";</script>
 <script>
 (function(){
-  var mio = "20261215-1150";
+  var mio = "20261215-1940";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
