@@ -139,4 +139,53 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px var(--accent-soft)}
   @keyframes n27Fondo{from{opacity:0}to{opacity:1}}
 }
 @media (prefers-reduced-motion:reduce){.cotMenu,.cotMenu.hoja,.cotMenuFondo{animation:none}}
+
+/* ---------- Avisos propios (nuvoor-2027.js): adiós a la ventanita gris del navegador ---------- */
+dialog.nAviso{position:fixed;inset:0;margin:auto;width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 48px);
+  box-sizing:border-box;overflow:auto;padding:22px 22px 18px;border:1px solid var(--line);border-radius:20px;
+  background:var(--surface,#fff);color:var(--ink);box-shadow:var(--n27-sombra-menu);
+  font:inherit;animation:n27Aviso .18s cubic-bezier(.2,.8,.25,1)}
+dialog.nAviso::backdrop{background:rgba(12,18,32,.42);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);animation:n27Fondo .18s ease-out}
+dialog.nAviso.sale{opacity:0;transform:scale(.98);transition:opacity .14s ease,transform .14s ease}
+.nAvisoTitulo{margin:0;font-size:17px;line-height:1.35;font-weight:700;letter-spacing:-.01em;color:var(--ink);white-space:pre-line}
+.nAvisoTexto{margin-top:8px;font-size:14.5px;line-height:1.5;color:var(--ink-2)}
+.nAvisoTexto p{margin:0 0 8px}
+.nAvisoTexto p:last-child{margin-bottom:0}
+.nAvisoCampo{display:block;width:100%;box-sizing:border-box;margin-top:14px;min-height:44px;padding:10px 12px;
+  border:1px solid var(--line);border-radius:12px;background:var(--surface,#fff);color:var(--ink);font:inherit;font-size:15px}
+.nAvisoCampo:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.nAvisoPie{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:20px}
+.nAvisoPie .btn{min-width:96px;justify-content:center}
+.nAvisoPie .btn.primary.peligro{background:var(--n27-peligro);border-color:var(--n27-peligro);color:#fff}
+.nAvisoPie .btn.primary.peligro:hover{background:color-mix(in srgb,var(--n27-peligro) 88%,#000)}
+@keyframes n27Aviso{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
+
+/* ---------- Las ✕ de cerrar y quitar: el mismo ícono en todas las pantallas ---------- */
+.nX{font-size:0!important;line-height:0!important;display:inline-grid;place-items:center;min-width:28px;min-height:28px;padding:0}
+.nX::before{content:"";width:14px;height:14px;background:currentColor;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E") center/contain no-repeat;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E") center/contain no-repeat}
+.btn.nX{width:36px;height:36px;min-height:36px;padding:0;border-radius:999px;justify-content:center}
+.btn.sm.nX{width:34px;height:34px;min-height:34px}
+.btn.nX::before{width:15px;height:15px}
+
+@media (max-width:760px){
+  dialog.nAviso.hoja{inset:auto 0 0 0;margin:0;width:100%;max-width:none;max-height:88vh;border-radius:22px 22px 0 0;border-bottom:0;
+    padding:8px 18px calc(16px + env(safe-area-inset-bottom,0px));animation:n27Hoja .24s cubic-bezier(.2,.8,.25,1)}
+  dialog.nAviso.hoja.sale{transform:translateY(24px)}
+  .nAvisoAsa{display:block;width:38px;height:5px;border-radius:3px;background:var(--n27-neutro-2);margin:4px auto 14px}
+  dialog.nAviso.hoja .nAvisoTitulo{font-size:18px}
+  dialog.nAviso.hoja .nAvisoTexto{font-size:15px}
+  dialog.nAviso.hoja .nAvisoPie{flex-direction:column-reverse;gap:10px;margin-top:22px}
+  dialog.nAviso.hoja .nAvisoPie .btn{width:100%;min-height:50px;font-size:16px}
+  dialog.nAviso.hoja .nAvisoCampo{font-size:16px;min-height:48px}
+
+  /* Tablas de Imprenta como tarjetas (nuvoor-telefono.js las marca): sin barra para moverse de lado. */
+  body.nbOn .tbl-wrap:has(> table.nbTarjetas){overflow:visible;border:0;background:none;box-shadow:none}
+  body.nbOn table.nbTarjetas td :is(input:not([type=checkbox]):not([type=radio]),select,textarea){width:100%;min-width:0;max-width:none;box-sizing:border-box;min-height:42px}
+  body.nbOn table.nbTarjetas tr{background:var(--surface,#fff);border-color:var(--line)}
+  body.nbOn table.nbTarjetas td.nbAcciones .btn{min-height:40px}
+  body.nbOn .nX{min-width:36px;min-height:36px}
+}
+@media (prefers-reduced-motion:reduce){dialog.nAviso,dialog.nAviso::backdrop,dialog.nAviso.hoja{animation:none}}
 }

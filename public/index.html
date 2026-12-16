@@ -3916,7 +3916,8 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <link rel="stylesheet" href="nuvoor-telefono.css?v=20261214-1735">
 <link rel="stylesheet" href="nuvoor-letra.css?v=20261207-1400">
 <link rel="stylesheet" href="factura-imprenta.css?v=20261215-1948">
-<link rel="stylesheet" href="nuvoor-2027.css?v=20261216-0852">
+<link rel="stylesheet" href="nuvoor-2027.css?v=20261216-0858">
+<script src="nuvoor-2027.js?v=20261216-0858"></script>
 </head>
 <body class="sin-sesion">
 <header class="top">
@@ -8745,7 +8746,7 @@ document.addEventListener("change", e=>{
     persist(); renderConsumos(); renderResumen();
   }
 });
-document.addEventListener("click", e=>{
+document.addEventListener("click", async e=>{
   if(e.target.closest("#insNuevo")){
     cat.insumos = (cat.insumos||[]).concat([{id:uid(), nombre:"", unidad:"ml", costo:0,
                                              existencia:0, minimo:0}]);
@@ -8757,7 +8758,7 @@ document.addEventListener("click", e=>{
   if(pt){
     const i = insumoDe(pt.dataset.inspartir); if(!i) return;
     const amarres = (cat.consumos||[]).filter(c=>c.insumoId===i.id).length;
-    if(!confirm("¿Partir «" + (i.nombre||"esta tinta") + "» en cian, magenta, " +
+    if(!await nConfirma("¿Partir «" + (i.nombre||"esta tinta") + "» en cian, magenta, " +
       "amarillo, negro y blanco?\n\nEl precio se copia igual a los cinco y lo " +
       "ajustas por color." +
       (amarres ? "\nSus " + amarres + " amarre(s) se reparten: 12% a cada color " +
@@ -8771,7 +8772,7 @@ document.addEventListener("click", e=>{
   if(d){
     const i = insumoDe(d.dataset.insdel); if(!i) return;
     const amarres = (cat.consumos||[]).filter(c=>c.insumoId===i.id).length;
-    if(!confirm("¿Quitar «" + (i.nombre||"este consumible") + "»?" +
+    if(!await nConfirma("¿Quitar «" + (i.nombre||"este consumible") + "»?" +
       (amarres ? "\n\nTambién se quitan sus " + amarres + " amarre(s)." : ""))) return;
     cat.insumos  = (cat.insumos||[]).filter(x=>x.id!==i.id);
     cat.consumos = (cat.consumos||[]).filter(c=>c.insumoId!==i.id);
@@ -9586,7 +9587,7 @@ function cpTablaDesglose(T){
 }
 
 /* ---------- los clics ---------- */
-document.addEventListener("click", e=>{
+document.addEventListener("click", async e=>{
   const via = e.target.closest("[data-cpvia]");
   if(via){ CP.via = via.dataset.cpvia; CP.precioTocado = false; cpPinta(); return; }
   const art = e.target.closest("[data-cpart]");
@@ -9625,23 +9626,25 @@ document.addEventListener("click", e=>{
     a.precio = viejo;
     const k = (s2 - s1) / 100;
     if(!(k > 0.01)){
-      alert("Este precio no depende del artículo, así que no hay nada que guardar aquí.");
+      await nAvisa("Este precio no depende del artículo, así que no hay nada que guardar aquí.");
       return;
     }
     const b0 = s1 - k*100;
     const nuevo = Math.round((num(T.precio) - b0) / k * 100) / 100;
     if(!(nuevo > 0)){
-      alert("Con ese precio el artículo saldría en cero o en negativo: la decoración y el material por sí solos " +
+      await nAvisa("Con ese precio el artículo saldría en cero o en negativo: la decoración y el material por sí solos " +
             "ya cobran " + mx(b0) + ". Sube el precio o baja lo que cobras por la impresión.");
       return;
     }
     a.precio = nuevo;
     const quedo = cpCostea();
-    if(!confirm("¿Dejar «" + a.nombre + "» en " + mx(nuevo) + " de precio público?\n\n" +
+    a.precio = viejo;   /* mientras se pregunta, el catálogo queda como estaba */
+    if(!await nConfirma("¿Dejar «" + a.nombre + "» en " + mx(nuevo) + " de precio público?\n\n" +
                 "Hoy está en " + mx(viejo) + ". Así el cotizador cobra " +
-                mx(quedo ? num(quedo.subtotal) : 0) + " por pieza.")){
-      a.precio = viejo; return;
+                mx(quedo ? num(quedo.subtotal) : 0) + " por pieza.", {si:"Guardar precio"})){
+      return;
     }
+    a.precio = nuevo;
     persist();
     if(typeof renderCatalogo === "function") renderCatalogo();
     CP.precioTocado = false; CP.precio = null;
@@ -9922,9 +9925,9 @@ function ceCierra(){
   const origen=CE.origen;CE=null;$("#ceVelo").hidden=true;document.body.style.overflow="";
   const foco=origen&&document.body.contains(origen)?origen:document.querySelector('[data-add="articulos"]');if(foco)foco.focus();
 }
-function ceCambiaModelo(a){
+async function ceCambiaModelo(a){
   if(CE.busy)return;
-  if(ceFirma(CE.draft)!==CE.base||CE.file||CE.quitaFoto||CE.stockDirty)if(!confirm("Tienes cambios sin guardar. ¿Quieres descartarlos para cambiar de modelo?"))return;
+  if(ceFirma(CE.draft)!==CE.base||CE.file||CE.quitaFoto||CE.stockDirty)if(!await nConfirma("Tienes cambios sin guardar. ¿Quieres descartarlos para cambiar de modelo?"))return;
   ceCarga(a);
 }
 function ceError(m){$("#ceError").textContent=m;$("#ceError").hidden=false;$("#ceForm").scrollTop=0;}
@@ -9942,7 +9945,7 @@ async function ceGuarda(eliminar){
   if(!ceMismaCuenta()){ceError("La cuenta cambió. Cierra esta ventana y vuelve a abrir el catálogo.");return;}
   const edit=CE,d=ceCopia(CE.draft);d.nombre=String(d.nombre||"").trim();d.cat=String(d.cat||"").trim();d.sku=limpiaSku(d.sku);d.barras=limpiaSku(d.barras);d.claveSat=String(d.claveSat||"").trim();
   let err=eliminar?"":ceValida(d,cat.articulos||[]);if(err){ceError(err);return;}
-  if(eliminar&&!confirm("¿Eliminar este artículo del catálogo? Las cotizaciones guardadas no se borran."))return;
+  if(eliminar&&!await nConfirma("¿Eliminar este artículo del catálogo? Las cotizaciones guardadas no se borran."))return;
   edit.busy=true;$("#ceGuardar").disabled=true;$("#ceCampos").disabled=true;$("#ceGuardar").textContent=eliminar?"Eliminando…":"Guardando…";
   try{
     // Leer antes de mezclar conserva otros modelos y campos que hayan cambiado.
@@ -10469,14 +10472,14 @@ function tpPintaTec(){
                'Si lo cambias ahí o en Materiales, cambia en los dos. <button type="button" class="btn sm" data-svprod="'+esc(lig[0].sv.pid)+'">Ir a '+esc(prL.nom)+'</button></p>';
   f.innerHTML = h;
 }
-document.addEventListener("click", e=>{
+document.addEventListener("click", async e=>{
   if(!SVV || !e.target.closest("#svVelo")) return;
   let b;
   if((b = e.target.closest("[data-svtec]"))){ SVV.tec = b.dataset.svtec; svPintaProds(); svPintaForm(); $("#svVForm").scrollTop = 0; return; }
   if((b = e.target.closest("[data-tpusa]"))){ const [sid, cual] = b.dataset.tpusa.split("|"); tpResuelve(sid, cual); svPintaForm(); tpRefrescaCat(); return; }
   if((b = e.target.closest("#svVForm .tecCard [data-delrow]"))){
     const box = b.closest("[data-id]"), t = (cat.tecnicas || []).find(x=>x.id === box.dataset.id); if(!t) return;
-    if(!confirm("¿Quitar «" + (t.nombre || "este tipo") + "» de los artículos? Las cotizaciones que ya lo usan pierden su precio.")) return;
+    if(!await nConfirma("¿Quitar «" + (t.nombre || "este tipo") + "» de los artículos? Las cotizaciones que ya lo usan pierden su precio.")) return;
     cat.tecnicas = cat.tecnicas.filter(x=>x.id !== t.id); persist(); tpRefrescaCat();
     const resto = tpTecnicasDe(SVV.sec);
     if(resto.length){ SVV.tec = resto[0].id; svPintaProds(); svPintaForm(); }
@@ -10593,11 +10596,11 @@ function svNuevoProdGuarda(){
   svPintaProds(); svPintaForm(); tpRefrescaCat();
   toast(nom + " quedó en " + s.nom.toLowerCase() + ". Agrégale sus opciones.");
 }
-function svQuitaProd(id){
+async function svQuitaProd(id){
   const s = svSecActual(), pr = svProd(id); if(!s || !pr) return;
   const mismos = (s.prods || []).filter(x=> svTramoDe(x) === svTramoDe(id));
   if(mismos.length <= 1){ toast("Debe quedar al menos un producto. Si no lo usas, suspende este tipo de impresión."); return; }
-  if(!confirm("¿Quitar «" + (pr.tab || pr.nom) + "» de " + s.nom + "? Ya no saldrá para cotizar. Las cotizaciones que ya lo tienen no cambian.")) return;
+  if(!await nConfirma("¿Quitar «" + (pr.tab || pr.nom) + "» de " + s.nom + "? Ya no saldrá para cotizar. Las cotizaciones que ya lo tienen no cambian.")) return;
   s.prods = s.prods.filter(x=>x !== id);
   if(pr.propio) delete svCat().productos[id];
   persist();
@@ -10627,7 +10630,7 @@ function svNuevoGrupoGuarda(){
   persist(); svPintaForm();
   toast("Listo. Agrégale sus opciones con «+ Agregar».");
 }
-document.addEventListener("click", e=>{
+document.addEventListener("click", async e=>{
   if(!SVV || !e.target.closest("#svVelo")) return;
   let b;
   if((b = e.target.closest("[data-svprodx]"))){ svQuitaProd(b.dataset.svprodx); return; }
@@ -10639,7 +10642,7 @@ document.addEventListener("click", e=>{
   if(e.target.closest("[data-svngcancela]")){ SVV.nuevoGrupo = false; svPintaForm(); return; }
   if((b = e.target.closest("[data-svgrpx]"))){
     const pr = svProd(SVV.pid), g = pr && (pr.grupos || []).find(x=>x.id === b.dataset.svgrpx); if(!g) return;
-    if(!confirm("¿Quitar el grupo «" + g.nom + "» de " + (pr.tab || pr.nom) + "?")) return;
+    if(!await nConfirma("¿Quitar el grupo «" + g.nom + "» de " + (pr.tab || pr.nom) + "?")) return;
     pr.grupos = pr.grupos.filter(x=>x.id !== g.id); delete SVV.st.sel[g.id]; if(SVV.st.num) delete SVV.st.num[g.id];
     persist(); svPintaForm(); return;
   }
@@ -11004,11 +11007,11 @@ function icLlevaGuarda(){
 }
 /* Dejar de llevar un material: se desliga de todas sus opciones (en los dos
    gemelos) y sale del inventario. Las cotizaciones no cambian. */
-function icQuitaMaterial(id){
+async function icQuitaMaterial(id){
   const i = insumoDe(id); if(!i) return;
   const msg = "¿Dejar de llevar «" + i.nombre + "» en el inventario?" + (num(i.existencia) > 0 ? " Tiene " + cantIns(i.existencia) + " " + icUni(i) + " registrados y se pierden." : "") +
     " Lo puedes volver a palomear cuando quieras.";
-  if(!confirm(msg)) return;
+  if(!await nConfirma(msg, {si:"Dejar de llevar", peligro:true})) return;
   const c = svCat();
   Object.keys(c.productos || {}).forEach(pid=>{ const pr = c.productos[pid];
     (pr.grupos || []).forEach(g=> (g.ops || []).forEach(o=>{ if(o.ins === id) delete o.ins; })); });
@@ -13710,7 +13713,7 @@ $("#tab-cot").addEventListener("change", async e=>{
       if(e.target.value === "__otro"){
         /* "Otro…" no es un color: es la petición de escribir uno que no
            está en la lista del catálogo. */
-        it.color = (prompt("¿Qué color?", it.color || "") || "").trim();
+        it.color = (await nPregunta("¿Qué color?", it.color || "") || "").trim();
         renderTallas();
       }else it.color = e.target.value;
       refrescaCostos();
@@ -14630,7 +14633,7 @@ function renderAvisoStock(){
 }
 
 /* ---------- eventos del inventario del taller ---------- */
-document.addEventListener("click", e=>{
+document.addEventListener("click", async e=>{
   const f = e.target.closest("#ivFiltro [data-ivf]");
   if(f){ ivFil = f.dataset.ivf;
     $("#ivFiltro").querySelectorAll("button").forEach(b=> b.setAttribute("aria-pressed", String(b===f)));
@@ -14649,7 +14652,7 @@ document.addEventListener("click", e=>{
   const sn = e.target.closest("[data-solno]");
   if(sn){
     const s = solicitudes().find(x=>x.folio===sn.dataset.solno); if(!s) return;
-    const porque = prompt("¿Por qué no se va a pedir? Producción lo va a ver.", "");
+    const porque = await nPregunta("¿Por qué no se va a pedir? Producción lo va a ver.", "");
     if(porque === null) return;
     s.estado = "cancelada"; s.nota = (s.nota ? s.nota+" · " : "") + "No se pide: " + (porque||"sin motivo");
     persist(); renderSolicitudesCompras(); renderInvTaller();
@@ -14911,13 +14914,13 @@ function agregaItem(){
          c.scrollIntoView({behavior:"smooth", block:"start"}); }
   toast("Artículo " + cot.items.length + " · ponle su artículo y sus aplicaciones");
 }
-function quitaItem(i){
+async function quitaItem(i){
   guardaItemActivo(cot);
   if(cot.items.length <= 1){ toast("La cotización necesita por lo menos un artículo"); return; }
   const it = cot.items[i];
   /* Un índice que no existe no debe tirar la pantalla: se avisa y ya. */
   if(!it){ toast("No encuentro ese artículo"); return; }
-  if(!confirm("¿Quitar «" + (nombreItem(it, i+1)) + "» de la cotización?")) return;
+  if(!await nConfirma("¿Quitar «" + (nombreItem(it, i+1)) + "» de la cotización?")) return;
   const veia = cot.iAct;
   cot.items.splice(i, 1);
   /* Si quitó otro, se queda viendo el mismo; si se quitó a sí mismo, cae en
@@ -15930,7 +15933,7 @@ function imprimeTicket(v){
 }
 
 /* ---------- eventos del mostrador ---------- */
-document.addEventListener("click", e=>{
+document.addEventListener("click", async e=>{
   const add = e.target.closest("[data-mosadd]");
   if(add){ mosAgrega(add.dataset.mosadd, 1); mosEnfoca(); return; }
   const ct = e.target.closest("[data-moscat]");
@@ -15965,7 +15968,7 @@ document.addEventListener("click", e=>{
     return;
   }
   if(e.target.closest("#mosVacia")){
-    if(mosTicket.lineas.length && !confirm("¿Vaciar el ticket?")) return;
+    if(mosTicket.lineas.length && !await nConfirma("¿Vaciar el ticket?")) return;
     mosTicket.lineas = []; cierraBascula(); renderMostrador(); mosEnfoca(); return;
   }
   if(e.target.closest("#mosLimpia")){ mosQ = ""; mosCat = ""; const i=$("#mosQ"); if(i) i.value="";
@@ -16508,11 +16511,11 @@ function cotizacionNueva(conEjemplo){
 
 /* El «+ Cotizar» de la barra de abajo (celular): desde otra pantalla lleva a Cotizar; estando ya en Cotizar empieza una cotización nueva.
    Si la actual tiene cambios sin guardar, primero pregunta. */
-function cotizarDesdeBarra(){
+async function cotizarDesdeBarra(){
   try{
     const guardada = (guardadas||[]).some(g=>g.folio === cot.folio);
     const sinGuardar = guardada ? sbSucia() : !!String(cot.cliente||"").trim();
-    if(sinGuardar && !confirm("Esta cotización tiene cambios sin guardar. ¿Empezar una nueva y dejarla así?")) return false;
+    if(sinGuardar && !await nConfirma("Esta cotización tiene cambios sin guardar. ¿Empezar una nueva y dejarla así?")) return false;
     cotizacionNueva(false);
     window.scrollTo({top:0, behavior:"smooth"});
     toast("Cotización nueva");
@@ -16683,7 +16686,7 @@ async function aplicaComisionAlPeriodo(){
   const porQuien = {};
   toca.forEach(t=>{ porQuien[t.quien] = (porQuien[t.quien]||0) + 1; });
   const resumen = Object.keys(porQuien).map(k=>"  · "+k+": "+porQuien[k]+" venta(s)").join("\n");
-  if(!confirm("Se le va a poner el porcentaje de hoy a "+toca.length+" venta(s) de este periodo:\n\n"+
+  if(!await nConfirma("Se le va a poner el porcentaje de hoy a "+toca.length+" venta(s) de este periodo:\n\n"+
               resumen+"\n\nEsto cambia comisiones que ya estaban guardadas en cero. Las ventas que ya "+
               "traían porcentaje no se tocan.\n\n¿Lo aplico?")) return;
 
@@ -17059,13 +17062,13 @@ function modoQuiosco(){
 }
 
 /* ---------- eventos del checador ---------- */
-$("#tab-asi").addEventListener("click", e=>{
+$("#tab-asi").addEventListener("click", async e=>{
   const p = e.target.closest("[data-checa]");
   if(p){ abreCheca(p.dataset.checa); return; }
   const d = e.target.closest("[data-delcheca]");
   if(d){
     if(rolActual() !== "admin"){ toast("Solo el administrador puede borrar una checada"); return; }
-    if(!confirm("¿Borrar este registro? No se corrige, se borra: el hueco se queda a la vista.")) return;
+    if(!await nConfirma("¿Borrar este registro? No se corrige, se borra: el hueco se queda a la vista.")) return;
     borraChecada(d.dataset.delcheca); return;
   }
   const f = e.target.closest("[data-verfoto]");
@@ -17317,7 +17320,7 @@ async function subeDocExp(file){
 async function quitaDocExp(docId){
   const e = expDe(expAbierto);
   const d = e.docs.find(x=>x.id===docId); if(!d) return;
-  if(!confirm("¿Quitar «"+d.nombre+"» del expediente?")) return;
+  if(!await nConfirma("¿Quitar «"+d.nombre+"» del expediente?")) return;
   e.docs = e.docs.filter(x=>x.id!==docId);
   if(ASSETS && d.ref){ try{ await ASSETS.delete(d.ref); }catch(err){} }
   await guardaExpediente(expAbierto);
@@ -17390,12 +17393,12 @@ $("#caLista").addEventListener("change", e=>{
   if(e.target.dataset.ck === "pide") c.pide = e.target.checked;
   guardaCarpetas();
 });
-$("#caLista").addEventListener("click", e=>{
+$("#caLista").addEventListener("click", async e=>{
   const d = e.target.closest("[data-delcarp]"); if(!d) return;
   const cs = carpetasExp(); if(cs.length < 2) return;
   const c = cs.find(c=>c.id===d.dataset.delcarp);
   const cuantos = Object.keys(expedientes).reduce((s,id)=> s + docsCarpeta(expedientes[id], c.id).length, 0);
-  if(cuantos && !confirm("Esa carpeta tiene "+cuantos+" documento(s). Si la quitas, los documentos se quedan guardados pero dejan de verse. ¿Seguir?")) return;
+  if(cuantos && !await nConfirma("Esa carpeta tiene "+cuantos+" documento(s). Si la quitas, los documentos se quedan guardados pero dejan de verse. ¿Seguir?")) return;
   P.carpetasExp = cs.filter(x=>x.id!==c.id);
   persist(); pintaCarpetasAjuste();
 });
@@ -17721,7 +17724,7 @@ function bloqueRetardos(r){
         : '<button class="btn sm" data-nmret="'+esc(r.id)+'">Descontar '+mx(f.total)+'</button>') +
     '<button class="btn sm ghost" data-nmretver="'+esc(r.id)+'">Ver los días</button></div>';
 }
-document.addEventListener("click", e=>{
+document.addEventListener("click", async e=>{
   const d = e.target.closest("[data-nmret]");
   if(d){
     const R = rangoNomina(nmPer, nmRef);
@@ -17742,7 +17745,7 @@ document.addEventListener("click", e=>{
     const txt = det.retardos.map(x=>"· "+x.fecha+": debía entrar "+x.debia+", llegó "+x.llego+
                  " ("+minutosTxt(x.min)+" tarde)").join("\n") +
       (det.faltas.length ? "\n\nFaltas:\n" + det.faltas.map(x=>"· "+x.fecha).join("\n") : "");
-    alert(txt || "Sin retardos ni faltas en el periodo.");
+    await nAvisa(txt || "Sin retardos ni faltas en el periodo.");
   }
 });
 
@@ -17854,7 +17857,7 @@ async function pagaNomina(folio){
 }
 async function reabreNomina(folio){
   const n = nominas.find(x=>x.folio===folio); if(!n) return;
-  if(n.pagada && !confirm("Esta nómina ya está marcada como pagada. ¿Reabrirla de todos modos?")) return;
+  if(n.pagada && !await nConfirma("Esta nómina ya está marcada como pagada. ¿Reabrirla de todos modos?")) return;
   nominas = nominas.filter(x=>x.folio!==folio);
   if(DB){ try{ await DB.collection("nominas").doc(folio).delete(); }catch(e){} }
   else lsSet("nominas", nominas);
@@ -18703,7 +18706,7 @@ async function liberaDiseno(folio){
   if(est === "sin"){ toast("Faltan archivos: no se puede liberar a medias"); return; }
   if(est === "revision"){ toast("Palomea «revisado» en cada ubicación antes de liberar"); return; }
   if(est === "liberado"){
-    if(!confirm("Esta orden ya está liberada. ¿Quitarle la liberación?")) return;
+    if(!await nConfirma("Esta orden ya está liberada. ¿Quitarle la liberación?")) return;
     quitaLiberacion(g, "lo quitó "+(usuarioActual().nombre||"diseño"));
     await guardaOrden(folio); renderDiseno(); toast("Liberación retirada");
     return;
@@ -18956,11 +18959,11 @@ $("#catqCat").addEventListener("change", e=>{
   catqCat = e.target.value; catqTope = CATQ_PAGINA;
   renderTabla("articulos"); catqPintaPie();
 });
-$("#catqPie").addEventListener("click", e=>{
+$("#catqPie").addEventListener("click", async e=>{
   if(e.target.id === "catqMas"){ catqTope += CATQ_PAGINA; renderTabla("articulos"); catqPintaPie(); return; }
   if(e.target.id === "catqTodos"){
     const n = catqLista().length;
-    if(n > 600 && !confirm("Son "+n.toLocaleString("es-MX")+" artículos. Pintarlos todos puede tardar unos segundos. ¿Seguir?")) return;
+    if(n > 600 && !await nConfirma("Son "+n.toLocaleString("es-MX")+" artículos. Pintarlos todos puede tardar unos segundos. ¿Seguir?")) return;
     catqTope = n; renderTabla("articulos"); catqPintaPie();
   }
 });
@@ -19124,11 +19127,11 @@ $("#maqLista").addEventListener("change", e=>{
     persist(); renderMaquinas(); renderTecnicas(); refrescaCostos();
   }
 });
-$("#maqLista").addEventListener("click", e=>{
+$("#maqLista").addEventListener("click", async e=>{
   const d = e.target.closest("[data-delmaq]"); if(!d) return;
   const m = maqDe(d.dataset.delmaq); if(!m) return;
   const usan = (cat.tecnicas||[]).filter(t=>t.maquinaId === m.id);
-  if(usan.length && !confirm("«"+(m.nombre||"Esta máquina")+"» la usan "+usan.length+" técnica(s): "+
+  if(usan.length && !await nConfirma("«"+(m.nombre||"Esta máquina")+"» la usan "+usan.length+" técnica(s): "+
       usan.map(t=>t.nombre).join(", ")+". Si la quitas, esas técnicas se quedan en cero. ¿Seguir?")) return;
   cat.maquinas = maquinas().filter(x=>x.id!==m.id);
   persist(); renderMaquinas(); renderTecnicas(); refrescaCostos();
@@ -20086,7 +20089,7 @@ $("#btnConfirmar").addEventListener("click", async ()=>{
       return;
     }
     const sal = op ? (op.salidas || salidasDeBitacora(op)) : {arts:[], ins:[]};
-    if(op && !confirm("¿Cancelar la confirmación? La orden " + op.folio + " deja de ser válida." + avisoRegreso(op, sal))) return;
+    if(op && !await nConfirma("¿Cancelar la confirmación? La orden " + op.folio + " deja de ser válida." + avisoRegreso(op, sal))) return;
     const antes = {estado:cot.estado, op:cot.op};
     cot.estado = "borrador"; cot.op = null;
     renderEstado();
@@ -20152,7 +20155,7 @@ $("#tab-sav").addEventListener("click", async e=>{
   if(ddp){
     const [folio, id] = ddp.dataset.deldocped.split("|");
     const g = guardadas.find(g=>g.folio===folio); if(!g) return;
-    if(!confirm("¿Quitar este documento del pedido?")) return;
+    if(!await nConfirma("¿Quitar este documento del pedido?")) return;
     g.op.docs = (g.op.docs||[]).filter(d=>d.id!==id);
     await guardaOrden(folio); renderProduccion();
     return;
@@ -20178,7 +20181,7 @@ $("#tab-sav").addEventListener("click", async e=>{
       const op = al.op, empezo = opEmpezada(op, al.checklist);
       if(empezo){ toast("La orden " + op.folio + " ya está en producción (" + empezo + "). Ya no se puede borrar el pedido."); return; }
       const sal = op.salidas || salidasDeBitacora(op);
-      if(!confirm("¿Borrar el pedido " + f + "? Se cancela la orden " + op.folio + "." + avisoRegreso(op, sal))) return;
+      if(!await nConfirma("¿Borrar el pedido " + f + "? Se cancela la orden " + op.folio + "." + avisoRegreso(op, sal))) return;
       guardadas = guardadas.filter(g=>g.folio!==f);
       if(DB){ try{ await DB.collection("cotizaciones").doc(f).delete(); }catch(err){} } else lsSet("cots",guardadas);
       if(cot && cot.folio === f){ cot.estado = "borrador"; cot.op = null; renderEstado(); }
@@ -21726,10 +21729,10 @@ $("#tab-set").addEventListener("change", e=>{
   foliosCfg().digitos = num(e.target.value, 6);
   persist(); renderFolios(); reexpideFolioAbierto();
 });
-$("#tab-set").addEventListener("click", e=>{
+$("#tab-set").addEventListener("click", async e=>{
   if(!e.target.closest("#folLetra")) return;
   if(!letrasFolio()){ toast("Primero escribe tus tres letras"); return; }
-  if(!confirm("¿Agregar una letra a la serie?\n\nLa serie pasa de " + serieFolio() + " a " +
+  if(!await nConfirma("¿Agregar una letra a la serie?\n\nLa serie pasa de " + serieFolio() + " a " +
       (letrasFolio() + sumaLetra(extraFolio())) + " y el consecutivo vuelve a empezar en 1.\n\n" +
       "Los folios que ya existen no se tocan: quedan en la serie anterior y siguen siendo válidos.")) return;
   creceSerie(true);
@@ -21757,14 +21760,14 @@ function renderClaves(){
   }).join("") || '<div class="empty">No hay nadie en el equipo todavía.</div>';
 }
 
-$("#clvLista").addEventListener("click", e=>{
+$("#clvLista").addEventListener("click", async e=>{
   const fila = e.target.closest("[data-clv]"); if(!fila) return;
   const u = equipo.find(x=>x.id===fila.dataset.clv); if(!u) return;
 
   if(e.target.closest("[data-clvsw]")){
     if(!clvOn(u) && clvPrimeroAdmin(u)) return;
     if(clvOn(u)){
-      if(tieneClave(u) && !confirm("¿Quitarle la clave a " + (u.nombre||"esta persona") + "?\n\n" +
+      if(tieneClave(u) && !await nConfirma("¿Quitarle la clave a " + (u.nombre||"esta persona") + "?\n\n" +
           "Sin clave no va a poder checar su entrada ni su salida en el reloj.")) return;
       u.pin = ""; delete clvAbierto[u.id];
       guardaEquipo(); renderClaves(); pintaNotaBloqueo();
@@ -21961,11 +21964,11 @@ $("#accesoVolver").addEventListener("click", ()=>{
 $("#accesoOtro").addEventListener("click", ()=>{
   bloqueado = false; olvidaSesion(); pideAcceso();
 });
-$("#accesoCheca").addEventListener("click", ()=>{
+$("#accesoCheca").addEventListener("click", async ()=>{
   const b = $("#accesoCheca"), u = equipo.find(x=>x.id===b.dataset.quien);
   if(!u) return;
   if(b.dataset.dentro){
-    if(!confirm("¿Terminar la jornada de " + (u.nombre||"") + "?\n\n" +
+    if(!await nConfirma("¿Terminar la jornada de " + (u.nombre||"") + "?\n\n" +
                 "Llevas " + horasTxt(desdeHace(u.id)) + " dentro. Se registra tu salida de las " +
                 horaAhora() + " con foto, y queda en tu asistencia.")) return;
   }
@@ -22188,7 +22191,7 @@ $("#tab-pro").addEventListener("change", async e=>{
     const DESPUES_DE_DISENO = ["En impresión","En aplicación","Control de calidad","Empacada","Lista para entregar"];
     const llevaArte = (g.apps||[]).length > 0, liberada = !!(g.op.diseno && g.op.diseno.liberado);
     if(DESPUES_DE_DISENO.includes(se.value) && llevaArte && !liberada){
-      if(!confirm("Diseño todavía no libera los archivos de "+g.op.folio+".\n\n¿Pasarla a «"+se.value+"» de todos modos?")){ renderProduccion(); return; }
+      if(!await nConfirma("Diseño todavía no libera los archivos de "+g.op.folio+".\n\n¿Pasarla a «"+se.value+"» de todos modos?")){ renderProduccion(); return; }
       g.op.bitacora = g.op.bitacora || [];
       g.op.bitacora.push({id:uid(), rol: rolActual(), autor: usuarioActual().nombre||"", fecha: hoyISO(), hora: horaAhora(),
         texto:"Se pasó a «"+se.value+"» sin diseño liberado."});
@@ -23022,7 +23025,7 @@ $("#cliFicha").addEventListener("click", async e=>{
   }
   if(e.target.closest("#csfCliente")){ $("#csfClienteFile").click(); return; }
   const del = e.target.closest("[data-delcli]");
-  if(del){ if(!confirm("¿Eliminar a "+(c.nombre||"este cliente")+" y su expediente?")) return;
+  if(del){ if(!await nConfirma("¿Eliminar a "+(c.nombre||"este cliente")+" y su expediente?")) return;
     clientes = clientes.filter(x=>x.id!==c.id); clienteSel=null;
     if(DB){ try{ await DB.collection("clientes").doc(c.id).delete(); }catch(err){} } else lsSet("clientes",clientes);
     renderClientes(); toast("Cliente eliminado"); return; }
@@ -23738,21 +23741,21 @@ function chipCredito(c){
 }
 
 /* ---------- autorizar una factura con vencido ---------- */
-function autorizaFactura(idCliente){
+async function autorizaFactura(idCliente){
   const c = clienteDe(idCliente); if(!c) return;
   const r = creditoDe(c);
   if(!r.masVieja && !r.vencido){ toast("Este cliente no tiene nada vencido"); return; }
   /* La condición de Carlos: la autorización sólo existe si ya pagó lo más
      viejo. Mientras eso siga abierto, el botón no sirve. */
   if(r.masVieja && saldoDe(r.masVieja) > 0){
-    alert("Todavía no se puede autorizar.\n\n" +
+    await nAvisa("Todavía no se puede autorizar.\n\n" +
           "Lo más viejo que debe es el folio " + (r.masVieja.folio||"—") + " del " +
           (r.masVieja.fecha||"—") + ", con " + mx(saldoDe(r.masVieja)) + " pendientes " +
           "desde hace " + r.dias + " día(s).\n\n" +
           "Regístrale ese abono en Ventas → Cuentas por cobrar y vuelve aquí.");
     return;
   }
-  const nota = prompt("¿Por qué se autoriza?\n\nQueda escrito con tu nombre y la fecha.",
+  const nota = await nPregunta("¿Por qué se autoriza?\n\nQueda escrito con tu nombre y la fecha.",
                       "Pagó lo más viejo y se le factura hoy");
   if(nota === null) return;
   c.autoriza = {dia:hoyISO(), quien:(usuarioActual().nombre || "—"),
@@ -25001,7 +25004,7 @@ if(window.NuvoorFiscal)NuvoorFiscal.emisor($('#cardTimbrado .body'),()=>({client
 /* Facturar, cancelar y refacturar: sólo Administrador y Ventas. Diseño y Producción no lo ven.
    La base y la función del servidor lo vuelven a exigir; esto sólo evita mostrar el botón. */
 function puedeFacturarCFDI(){ const r = rolActual(); return r === "admin" || r === "ventas"; }
-function abreGeneraFactura(folio){
+async function abreGeneraFactura(folio){
   if(!puedeFacturarCFDI()){ toast("Facturar lo hacen Administrador y Ventas"); return; }
   const g = guardadas.find(g=>g.folio===folio) || (cot.folio===folio ? cot : null);
   if(!g){ toast("No encuentro esa cotización"); return; }
@@ -25016,13 +25019,13 @@ function abreGeneraFactura(folio){
     if(!paso.ok){
       const r = paso.cred;
       if(paso.tipo === "vencido"){
-        alert("No se le puede facturar a " + (cliCred.nombre||"este cliente") + ".\n\n" +
+        await nAvisa("No se le puede facturar a " + (cliCred.nombre||"este cliente") + ".\n\n" +
               paso.motivo + "\n\n" +
               "Para destrabarlo: que pague lo más viejo (folio " +
               ((r.masVieja && r.masVieja.folio) || "—") + ") y después autorízalo " +
               "en Clientes → su ficha.");
       }else{
-        alert("No se le puede facturar a " + (cliCred.nombre||"este cliente") + ".\n\n" +
+        await nAvisa("No se le puede facturar a " + (cliCred.nombre||"este cliente") + ".\n\n" +
               paso.motivo + "\n\n" +
               "Esto no se autoriza: o cobra algo de lo que debe, o súbele la " +
               "línea de crédito en su ficha si así lo decidiste.");
@@ -28106,7 +28109,7 @@ document.addEventListener("click", async e=>{
   if(e.target.closest("#pvBorrar")){
     if(!pvEdit) return;
     if(compras().some(r=>r.provId===pvEdit)){ toast("No se puede quitar: tiene requisiciones"); return; }
-    if(!confirm("¿Quitar este proveedor?")) return;
+    if(!await nConfirma("¿Quitar este proveedor?")) return;
     cat.proveedores = proveedores().filter(p=>p.id!==pvEdit);
     persist(); renderProveedores(); $("#modalProv").hidden = true; toast("Proveedor quitado");
     return;
@@ -28374,7 +28377,7 @@ async function accionReq(acc, folio){
   }
   if(acc==="rechaza"){
     if(!puedeAutorizar()){ toast("Solo el administrador puede rechazar"); return; }
-    const m = prompt("¿Por qué la rechazas? (lo ve quien la pidió)"); if(m===null) return;
+    const m = await nPregunta("¿Por qué la rechazas? (lo ve quien la pidió)"); if(m===null) return;
     r.estado="rechazada"; r.autoriza = {necesita:true, estado:"rechazada", quien:yo, fecha:hoyISO()+" "+horaAhora(), motivo:(m||"").trim()};
     anota("La rechazó "+yo+(m?": "+m:"")+".");
     persist(); renderCompras(); abreDetalleReq(folio); toast("Rechazada");
@@ -28403,7 +28406,7 @@ async function accionReq(acc, folio){
   if(acc==="cancela"){
     if(r.estado==="pagada"){ toast("Esa ya se pagó: no se puede cancelar"); return; }
     const hayMat = (r.partidas||[]).some(x=> num(x.recibido) > 0);
-    const m = prompt(hayMat
+    const m = await nPregunta(hayMat
       ? "Esta requisición ya recibió material. Si la cancelas, lo que entró al inventario SE QUEDA.\n\n¿Por qué la cancelas?"
       : "¿Por qué se cancela " + r.folio + "?\n\nEl folio no cambia: queda registrado como cancelado.");
     if(m === null) return;
@@ -28422,7 +28425,7 @@ async function accionReq(acc, folio){
   if(acc==="borra"){
     if(!puedeAutorizar()){ toast("Solo el administrador puede eliminar"); return; }
     if(!puedeBorrarReq(r)){ toast("Esta ya avanzó demasiado: cancélala para que quede el acuse"); return; }
-    if(!confirm("¿Eliminar " + r.folio + " por completo?\n\nNo queda rastro ni acuse. Si ya se la mandaste a alguien o quieres constancia, mejor cancélala.")) return;
+    if(!await nConfirma("¿Eliminar " + r.folio + " por completo?\n\nNo queda rastro ni acuse. Si ya se la mandaste a alguien o quieres constancia, mejor cancélala.")) return;
     cat.compras = compras().filter(x=>x.folio !== r.folio);
     persist(); renderCompras(); $("#modalReq").hidden = true;
     toast("Eliminada. El folio " + r.folio + " no se reutiliza.");
@@ -28432,7 +28435,7 @@ async function accionReq(acc, folio){
   if(acc==="descancela"){
     if(!puedeAutorizar()){ toast("Solo el administrador puede deshacerlo"); return; }
     if(!r.cancel) return;
-    if(!confirm("¿Deshacer la cancelación de "+r.folio+"?\n\nEl acuse anterior queda en la bitácora.")) return;
+    if(!await nConfirma("¿Deshacer la cancelación de "+r.folio+"?\n\nEl acuse anterior queda en la bitácora.")) return;
     r.estado = r.cancel.estadoPrevio || "autorizada";
     anota("El administrador deshizo la cancelación. Vuelve a "+((ESTADO_REQ[r.estado]||{}).txt||r.estado)+".");
     r.cancel = null;
@@ -28495,7 +28498,7 @@ async function accionReq(acc, folio){
     const total = totalReq(r);
     const c = cajaDe(hoyISO());
     if(!c.abierta){ toast("Abre la caja del día para registrar el pago"); return; }
-    if(!confirm("¿Registrar la salida de "+mx(total)+" en la caja de hoy?")) return;
+    if(!await nConfirma("¿Registrar la salida de "+mx(total)+" en la caja de hoy?")) return;
     c.movs.push({id:uid(), hora:horaAhora(), tipo:"salida", concepto:"Compra "+r.folio+" · "+((provDe(r.provId)||{}).nombre||""), folio:r.folio, monto:total});
     r.estado="pagada"; r.pagada = hoyISO()+" "+horaAhora();
     anota("Se pagó "+mx(total)+" y salió de la caja de hoy.");
@@ -28860,7 +28863,7 @@ async function nexusCotReview(folio){
    result=calcDe(rec);
   }finally{cat=beforeCat;P=beforeParams;}
   if(!result||!Number.isFinite(result.total)||result.total<0)throw new Error('El cálculo no produjo un importe válido.');
-  if(!window.confirm('Revisar la versión GUARDADA de '+folio+' por '+mx(result.total)+'. Guarda primero cualquier cambio del editor. ¿Confirmas que revisaste artículos, técnicas, medidas y personalización? No confirma el pedido ni registra pago.'))return;
+  if(!await nConfirma('Revisar la versión GUARDADA de '+folio+' por '+mx(result.total)+'. Guarda primero cualquier cambio del editor. ¿Confirmas que revisaste artículos, técnicas, medidas y personalización? No confirma el pedido ni registra pago.'))return;
   await nexusCotVerify(c,id);
   rec.nexusPricingStatus='reviewed';rec._total=result.total;rec._unit=result.precioUnit;
   const saved=await c.from('documentos').update({cuerpo:{...row.cuerpo,cot:rec,total:result.total},total:result.total}).eq('cuenta_id',id).eq('coleccion','cotizaciones').eq('doc_id',folio).eq('actualizado',row.actualizado).select('doc_id');
@@ -28877,10 +28880,10 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 
 </script>
 
-<script>window.BUILD="20261216-0852";</script>
+<script>window.BUILD="20261216-0858";</script>
 <script>
 (function(){
-  var mio = "20261216-0852";
+  var mio = "20261216-0858";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
@@ -28918,7 +28921,7 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 <script src="personal/imprenta-permisos.js?v=20261201-1400"></script>
 <script src="cuenta.js?v=20261214-1900"></script>
 <script src="menu-cajon.js?v=20261127-1900"></script>
-<script src="nuvoor-telefono.js?v=20261214-1735"></script>
+<script src="nuvoor-telefono.js?v=20261216-0858"></script>
 <script src="diagnostico.js?v=20261026-2139"></script>
 <script src="uso.js?v=20261110-1700" data-producto="imprenta" defer></script>
 </body>

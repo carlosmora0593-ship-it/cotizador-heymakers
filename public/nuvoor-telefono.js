@@ -164,9 +164,13 @@ function monta(){
   window.NuvoorBarraAbajo = {pinta};
   return true;
 }
-/* Tablas anchas (Personal en los tres sistemas; productos, ventas y compras de Store): en el teléfono cada renglón
-   se vuelve una tarjeta, con el nombre de cada columna encima de su dato. La tabla y sus botones son los mismos. */
-const TABLAS = ".npTable table, body.mcStore .tablewrap table.dataTable";
+/* Tablas anchas (Personal en los tres sistemas; productos, ventas y compras de Store; y desde el 16 dic 2026 las
+   listas de Imprenta: catálogo, consumibles, historial, movimientos, compras, proveedores, checador, herramientas
+   y equipo): en el teléfono cada renglón se vuelve una tarjeta, con el nombre de cada columna encima de su dato.
+   La tabla y sus botones son los mismos. Inventario no entra: ya tiene su propia vista de tarjetas. */
+const TABLAS = ".npTable table, body.mcStore .tablewrap table.dataTable, " +
+  "body.mcImprenta .tbl-wrap > table:is(#t_articulos,#t_servicios,#t_tamanos,#t_volumen,#t_extras,#t_insumos," +
+  "#t_hist,#t_invMov,#t_compras,#t_proveedores,#t_asis,#t_herr,#t_equipo)";
 const telefono = window.matchMedia ? window.matchMedia("(max-width:760px)") : {matches:false};
 function tarjetas(){
   if(!telefono.matches) return;
