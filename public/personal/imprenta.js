@@ -22,12 +22,38 @@
   const altas=$('[data-set="altas"]');
   const slotAltas=document.createComment('Usuarios con cuenta propia');
   if(altas)altas.before(slotAltas);
+  /* 15 dic 2026: Carlos pidió que el PIN y los expedientes vivan en Personal, no en Ajustes ni en Archivo
+     («nos estamos yendo de un lado a otro»). Con Personal activo, «Claves y bloqueo» va dentro de
+     Equipo y acceso y los papeles del personal en su propia pestaña. Las tarjetas son las mismas de siempre:
+     sólo cambian de lugar, así que sus datos, permisos (data-solo-admin) y botones no cambian. */
+  const claves=$('[data-set="claves"]');
+  const slotClaves=document.createComment('Claves y bloqueo');
+  if(claves)claves.before(slotClaves);
+  const exped=$('#cardExp');
+  const slotExped=document.createComment('Expedientes del personal');
+  if(exped)exped.before(slotExped);
+  function regresa(nodo,slot){if(!nodo)return;slot.after(nodo);nodo.classList.add('secOculta');nodo.hidden=false;}
+  function aloja(nodo,destino,clase,titulo){
+    let details=destino.querySelector('.npLegado.'+clase);
+    if(!details){
+      details=document.createElement('details');details.className='npLegado '+clase;
+      const summary=document.createElement('summary');summary.textContent=titulo;
+      details.append(summary);destino.append(details);
+    }
+    if(nodo.parentElement!==details)details.append(nodo);
+    nodo.classList.remove('secOculta');nodo.hidden=false;
+    return details;
+  }
+  function pintaClaves(){
+    try{const pbl=$('#p_bloqueo');if(pbl)pbl.value=String(num(P.bloqueoMin,MIN_BLOQUEO));pintaNotaBloqueo();renderClaves();}catch(e){}
+  }
   const lugarDelBoton=document.createComment('Entrada Personal');
   btnAsi.before(lugarDelBoton);
   function restaurarLegado(){
     slotAsi.after(areaAsi);slotNom.after(nom);
     areaAsi.hidden=personal.activo();nom.hidden=true;
     if(altas){slotAltas.after(altas);altas.classList.add('secOculta');altas.hidden=false;}
+    regresa(claves,slotClaves);regresa(exped,slotExped);
   }
   function mostrarLegado(id,admin){
     for(const [nodo,titulo,panel,source] of [
@@ -47,8 +73,28 @@
       if(nodo===nom)renderNomina();
       else renderAsistencia();
     }
+    const enEquipo=admin&&id==='equipo'?$('#np-equipo'):null;
+    if(claves){
+      if(!enEquipo)regresa(claves,slotClaves);
+      else{
+        const d=aloja(claves,enEquipo,'impClaves','Claves, PIN y bloqueo de la pantalla');
+        /* Va antes del acceso por correo: es lo primero que se configura de cada persona. */
+        const cuentas=enEquipo.querySelector('.npLegado.impCuentas');
+        if(cuentas&&d.nextElementSibling!==cuentas)cuentas.before(d);
+        pintaClaves();
+      }
+    }
+    if(exped){
+      const enExp=admin&&id==='expedientes'?$('#np-expedientes'):null;
+      if(!enExp)regresa(exped,slotExped);
+      else{
+        if(exped.parentElement!==enExp)enExp.append(exped);
+        exped.classList.remove('secOculta');exped.hidden=false;
+        try{renderExpedientes();}catch(e){}
+      }
+    }
     if(!altas)return;
-    const destino=admin&&id==='equipo'?$('#np-equipo'):null;
+    const destino=enEquipo;
     if(!destino){slotAltas.after(altas);altas.classList.add('secOculta');altas.hidden=false;return;}
     let details=destino.querySelector('.npLegado.impCuentas');
     if(!details){
@@ -92,8 +138,14 @@
     },
     mostrarLegado,restaurarLegado,
     historial:()=>asistencias.filter(r=>!String(r.id).startsWith('personal-')),
-    legacy:()=>{if(gestor()&&vaATab('set'))abrePorAncla('#clvLista');},
-    textoLegado:'Claves de entrada (PIN)',
+    legacy:()=>{
+      if(!gestor())return;
+      const d=$('#np-equipo .npLegado.impClaves');
+      if(d&&claves&&d.contains(claves)){d.open=true;pintaClaves();d.scrollIntoView({behavior:'smooth',block:'start'});return;}
+      if(vaATab('set'))abrePorAncla('#clvLista');
+    },
+    textoLegado:'PIN y bloqueo',
+    pestanasExtra:exped?{expedientes:'Expedientes'}:null,
     botonesEquipo:()=>window.__impPermisos?.botonNueva()||'',
     accionesPersona:p=>window.__impPermisos?.boton(p)||'',
     abrirPuerta:()=>pideAcceso({bloqueo:true}),
@@ -231,6 +283,16 @@
     abreEquipo(){
       if(!personal.activo()||!gestor()||!old.navega('asi'))return false;
       personal.mostrar({forzar:true});personal.seleccionar('equipo');
+      return true;
+    },
+    /* 15 dic 2026: el PIN y los papeles se manejan en Personal cuando Personal los puede mostrar.
+       Si el servidor dice que este perfil no administra Personal, vuelven a Ajustes y a Archivo. */
+    clavesAqui:()=>!!claves&&personal.activo()&&gestor()&&(!personal.cargado()||personal.esGerente()),
+    expedientesAqui:()=>!!exped&&personal.activo()&&gestor()&&(!personal.cargado()||personal.esGerente()),
+    abreExpedientes(){
+      if(!window.__personalImprenta.expedientesAqui()||!old.navega('asi'))return false;
+      personal.seleccionar('expedientes');
+      Promise.resolve(personal.mostrar({forzar:true})).then(()=>personal.seleccionar('expedientes')).catch(()=>{});
       return true;
     }
   };

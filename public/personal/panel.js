@@ -2,7 +2,7 @@
 (function(){
   'use strict';
   const safe=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const tabs={resumen:'Resumen',equipo:'Equipo y acceso',asistencias:'Asistencias',horarios:'Horarios',prenomina:'Prenómina',sucursales:'Sucursales'};
+  const TABS={resumen:'Resumen',equipo:'Equipo y acceso',asistencias:'Asistencias',horarios:'Horarios',prenomina:'Prenómina',sucursales:'Sucursales'};
   const zone='America/Mexico_City';
   const currency=new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN'});
   const date=format=>new Intl.DateTimeFormat('es-MX',{timeZone:zone,...format});
@@ -25,6 +25,11 @@
   }
   function crear(api){
     const root=api.root;
+    /* 15 dic 2026: cada POS puede sumar pestañas propias después de «Equipo y acceso» (Imprenta: Expedientes).
+       Las de equipo y las extra sólo las ve la administración. */
+    const extra=api.pestanasExtra||{};
+    const tabs={};for(const [id,name] of Object.entries(TABS)){tabs[id]=name;if(id==='equipo')Object.assign(tabs,extra);}
+    const soloAdmin=new Set(['equipo',...Object.keys(extra)]);
     const config=NuvoorSemana.producto(api.producto);
     let token=null,controller=null,activacion=null,capacidad=null,schedule=null,activity=null,editor=null,lastLoad=0,lastState=null,timer=null,epoch=0,currentTab='resumen';
     let status,invitation,buttons,panels,gerenteServidor=false;let pinPedido=false;
@@ -153,7 +158,7 @@
       return '<button class="btn" type="button" data-np="'+action+'" data-np-persona="'+safe(id)+'">'+text+'</button>';
     }
     function select(id,focus=false){
-      if(id==='equipo'&&!admin())id='resumen';
+      if(soloAdmin.has(id)&&!admin())id='resumen';
       currentTab=id;
       for(const b of buttons){
         const on=b.dataset.npTab===id;
@@ -169,8 +174,8 @@
       if(!scope()||!controller||!state?.ok)return;
       lastState=state;pinPedido=false;
       status.textContent='';
-      for(const b of buttons)b.hidden=b.dataset.npTab==='equipo'&&!admin();
-      if(currentTab==='equipo'&&!admin())select('resumen');
+      for(const b of buttons)b.hidden=soloAdmin.has(b.dataset.npTab)&&!admin();
+      if(soloAdmin.has(currentTab)&&!admin())select('resumen');
       const door=root.querySelector('[data-np=abrirPuerta]');
       door.hidden=!(api.abrirPuerta&&(api.puedeChecar||api.admin)()&&state.terminal);
       api.mostrarLegado?.(currentTab,admin());
@@ -402,7 +407,7 @@
       await rpc('guardar_pin',{persona:yo.id,pin,recordar:true});
       await mostrar({forzar:true});
     }
-    return {activar,mostrar,seleccionar,reiniciar:reset,activo:active,duenoSinPin,asignaPinDueno,sinPin:()=>current()?.sinPin===true,compatibilidad:()=>current()?.compatibilidad,puerta};
+    return {activar,mostrar,seleccionar,reiniciar:reset,activo:active,esGerente:()=>active()&&admin(),cargado:()=>!!lastState,duenoSinPin,asignaPinDueno,sinPin:()=>current()?.sinPin===true,compatibilidad:()=>current()?.compatibilidad,puerta};
   }
   window.NuvoorPersonalPanel={crear};
 })();
