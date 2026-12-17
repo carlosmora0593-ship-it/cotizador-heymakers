@@ -4447,6 +4447,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <section id="tab-cat" hidden>
   <div class="secBarra" id="bar_cat" hidden><button class="secVolver" data-secvolver="cat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Volver</button><span class="secMigas">Catálogo</span></div>
   <div class="lanzador secLz" id="lz_cat"></div>
+  <div class="invHoy secHoy" id="hoy_cat"></div>
   <div class="card secOculta" data-cat="articulos" style="margin-top:20px">
     <header><h2>Artículos</h2>
       <span class="hint" id="catEstado" style="margin-left:auto"></span>
@@ -4680,6 +4681,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <section id="tab-arc" hidden>
   <div class="secBarra" id="bar_arc" hidden><button class="secVolver" data-secvolver="arc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Volver</button><span class="secMigas">Archivo</span></div>
   <div class="lanzador secLz" id="lz_arc"></div>
+  <div class="invHoy secHoy" id="hoy_arc"></div>
   <div class="card secOculta" data-arc="clientes" style="margin-top:20px">
     <header><h2>Archivo por cliente</h2>
       <span class="hint" id="arcResumen" style="margin-left:auto"></span>
@@ -4769,6 +4771,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <section id="tab-com" hidden>
   <div class="secBarra" id="bar_com" hidden><button class="secVolver" data-secvolver="com"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Volver</button><span class="secMigas">Compras</span></div>
   <div class="lanzador secLz" id="lz_com"></div>
+  <div class="invHoy secHoy" id="hoy_com"></div>
   <div class="card secOculta" data-com="req" style="margin-top:20px">
     <header><h2 id="compTitulo">Requisiciones de compra</h2>
       <span class="hint" id="compResumen" style="margin-left:auto"></span>
@@ -4857,9 +4860,9 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
     <div class="body"><div class="saved" id="cortesLista"></div></div>
   </div>
   <div class="card" data-solo-admin>
-    <header><h2>Caja por turnos</h2><span class="hint">antes estaba en Ajustes › Permisos y costos</span></header>
+    <header><h2>Caja por turnos</h2></header>
     <div class="body">
-      <label class="sw"><input type="checkbox" id="p_turnos"> Llevar la caja por <b>turno de cajero</b></label>
+      <label class="sw"><input type="checkbox" id="p_turnos"> Llevar la caja por turno de cajero</label>
       <p class="note" style="margin-top:10px">Cada cajero abre su turno con el fondo que recibe y registra su cierre de caja.</p>
     </div>
   </div>
@@ -4869,6 +4872,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <section id="tab-ven" hidden>
   <div class="secBarra" id="bar_ven" hidden><button class="secVolver" data-secvolver="ven"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Volver</button><span class="secMigas">Ventas</span></div>
   <div class="lanzador secLz" id="lz_ven"></div>
+  <div class="invHoy secHoy" id="hoy_ven"></div>
   <div class="card secOculta" data-ven="corte" style="margin-top:20px">
     <header><h2>Corte de ventas</h2><button class="btn sm" data-reporte="ventas" style="margin-left:auto">Reporte Excel</button></header>
     <div class="body">
@@ -5005,6 +5009,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
   <div id="personalAsistenciaAnterior">
   <div class="secBarra" id="bar_asi" hidden><button class="secVolver" data-secvolver="asi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Volver</button><span class="secMigas">Asistencia</span></div>
   <div class="lanzador secLz" id="lz_asi"></div>
+  <div class="invHoy secHoy" id="hoy_asi"></div>
   <div class="card secOculta" data-asi="reloj" style="margin-top:20px">
     <header><h2>Reloj checador</h2>
       <span class="hint" id="asHoy" style="margin-left:auto"></span>
@@ -5050,6 +5055,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <section id="tab-nom" hidden>
   <div class="secBarra" id="bar_nom" hidden><button class="secVolver" data-secvolver="nom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Volver</button><span class="secMigas">Nómina</span></div>
   <div class="lanzador secLz" id="lz_nom"></div>
+  <div class="invHoy secHoy" id="hoy_nom"></div>
   <div class="card secOculta" data-nom="periodo" style="margin-top:20px" data-solo-admin>
     <header><h2>Nómina</h2>
       <span class="hint" id="nmRango" style="margin-left:auto"></span>
@@ -5087,6 +5093,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <section id="tab-val" hidden>
   <div class="secBarra" id="bar_val" hidden><button class="secVolver" data-secvolver="val"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Volver</button><span class="secMigas">Vales</span></div>
   <div class="lanzador secLz" id="lz_val"></div>
+  <div class="invHoy secHoy" id="hoy_val"></div>
 
   <div class="card secOculta" data-val="porauth" style="margin-top:20px">
     <header><h2>Vales por autorizar</h2><span class="hint" id="valPendHint"></span></header>
@@ -11419,7 +11426,18 @@ document.addEventListener("click", e=>{
    La pantalla de entrada solo tenía los tres azulejos y el resto vacío. Aquí va
    lo que pide atención: cuántas cosas están en cero, cuántas se acaban, cuántas
    hay que pedir, y las primeras de la lista, que abren su carpeta. */
-let IC_FIL_ENTRADA = "";
+let IC_FIL_ENTRADA = "", INV_BUSCA = "";
+/* Diseño 2027 (17 dic 2026) · Arriba de todo, un buscador: escribes «tinta» o
+   «playera» y salen ahí mismo, cada una abre su carpeta. Antes había que entrar a
+   Mi inventario y abrir carpeta por carpeta. */
+function invFilaHoy(r){
+  const e = icEstadoDe(r), u = r.tipo === "art" ? "pza" : icUni(r.x);
+  const m = num(r.tipo === "art" ? r.x.minimo_inv : r.x.minimo);
+  return '<button type="button" class="icRes" data-iccarpeta="'+r.tipo+'|'+esc(r.carp)+'" data-icir="'+r.tipo+'|'+esc(r.x.id)+'">' +
+    '<span class="icResTxt"><b>'+esc(r.x.nombre)+'</b><small>'+esc(r.carp)+' · '+cantIns(num(r.x.existencia))+' '+esc(u) +
+    (m > 0 ? ' · mínimo '+cantIns(m) : '') + '</small></span>' +
+    '<span class="icEstado '+e.cls+'">'+esc(e.txt)+'</span></button>';
+}
 function invPintaHoy(){
   const w = document.getElementById("hoy_inv"); if(!w) return;
   let todos = [];
@@ -11431,24 +11449,20 @@ function invPintaHoy(){
   let pedir = 0; try{ pedir = totalPorPedir(); }catch(e){}
   const dato = (k, n, txt)=> '<button type="button" class="invDato invDato-'+k+'" data-invhoy="'+k+'"'+(n ? '' : ' disabled')+'>' +
     '<b>'+n+'</b><span>'+txt+'</span></button>';
-  let h = '<div class="invDatos">' + dato("cero", cero.length, "sin existencia") + dato("poco", poco.length, "por acabarse") +
+  let h = '<label class="secBusca"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>' +
+    '<input type="search" id="invHoyBusca" placeholder="Busca un artículo o insumo" autocomplete="off" aria-label="Buscar en el inventario" value="'+esc(INV_BUSCA)+'"></label>' +
+    '<div id="invHoyRes" class="invHoyResto" hidden></div><div id="invHoyResto" class="invHoyResto">';
+  h += '<div class="invDatos">' + dato("cero", cero.length, "sin existencia") + dato("poco", poco.length, "por acabarse") +
     dato("pedir", pedir, "por pedir") + '</div>';
   const usa = r=>{ if(r.tipo !== "ins") return 0; try{ return icUsadoEn(r.x).length; }catch(e){ return 0; } };
   const peso = r=> (minDe(r) > 0 ? 2 : 0) + (usa(r) ? 1 : 0);
   const orden = ls=> ls.map(r=> ({r, p:peso(r)})).sort((a,b)=> b.p - a.p || icNorm(a.r.x.nombre).localeCompare(icNorm(b.r.x.nombre))).map(o=> o.r);
-  const fila = r=>{
-    const e = icEstadoDe(r), u = r.tipo === "art" ? "pza" : icUni(r.x), m = minDe(r);
-    return '<button type="button" class="icRes" data-iccarpeta="'+r.tipo+'|'+esc(r.carp)+'" data-icir="'+r.tipo+'|'+esc(r.x.id)+'">' +
-      '<span class="icResTxt"><b>'+esc(r.x.nombre)+'</b><small>'+esc(r.carp)+' · '+cantIns(num(r.x.existencia))+' '+esc(u) +
-      (m > 0 ? ' · mínimo '+cantIns(m) : '') + '</small></span>' +
-      '<span class="icEstado '+e.cls+'">'+esc(e.txt)+'</span></button>';
-  };
   const MAX = 6;
   if(cero.length || poco.length){
     const k = cero.length ? "cero" : "poco", ls = orden(cero.length ? cero : poco);
     h += '<div class="invHoyCaja"><div class="invHoyCab"><h3>' + (k === "cero" ? "Lo que está en cero" : "Lo que se está acabando") + '</h3>' +
       (ls.length > MAX ? '<button type="button" class="btn sm ghost" data-invhoy="'+k+'">Ver las '+ls.length+'</button>' : '') + '</div>' +
-      '<div class="icResLista">' + ls.slice(0, MAX).map(fila).join("") + '</div>';
+      '<div class="icResLista">' + ls.slice(0, MAX).map(invFilaHoy).join("") + '</div>';
     const sinMin = cero.filter(r=> !(minDe(r) > 0)).length;
     if(sinMin) h += '<p class="invHoyNota">' + (sinMin === cero.length ? (sinMin === 1 ? 'No tiene' : 'Ninguna tiene') : sinMin + ' de ellas no tienen') +
       ' mínimo, por eso no salen en «Hay que pedir». Ponle mínimo a lo que sí compras, dentro de su carpeta.</p>';
@@ -11456,8 +11470,32 @@ function invPintaHoy(){
   } else {
     h += '<div class="invHoyCaja invHoyBien"><b>Todo tiene existencia.</b> Nada está en cero ni por acabarse.</div>';
   }
-  w.innerHTML = h;
+  const foco = document.activeElement && document.activeElement.id === "invHoyBusca";
+  w.innerHTML = h + '</div>';
+  invHoyFiltra();
+  /* Si llega un cambio mientras escribes, el buscador no pierde el cursor. */
+  if(foco){ const i = document.getElementById("invHoyBusca"); if(i){ i.focus(); try{ i.setSelectionRange(i.value.length, i.value.length); }catch(_){} } }
 }
+function invHoyFiltra(){
+  const res = document.getElementById("invHoyRes"), resto = document.getElementById("invHoyResto");
+  if(!res || !resto) return;
+  const q = icNorm(INV_BUSCA.trim());
+  if(!q){ res.innerHTML = ""; res.hidden = true; resto.hidden = false; return; }
+  let hits = [];
+  try{ hits = icTodos().filter(r=> icNorm(r.x.nombre).indexOf(q) >= 0 || icNorm(r.carp).indexOf(q) >= 0); }catch(e){}
+  hits.sort((a, b)=> icNorm(a.x.nombre).localeCompare(icNorm(b.x.nombre)));
+  const MAX = 12;
+  res.innerHTML = hits.length
+    ? '<div class="invHoyCaja"><div class="invHoyCab"><h3>' + (hits.length === 1 ? '1 resultado' : hits.length + ' resultados') + '</h3></div>' +
+      '<div class="icResLista">' + hits.slice(0, MAX).map(invFilaHoy).join("") + '</div>' +
+      (hits.length > MAX ? '<p class="invHoyNota">Se ven las primeras ' + MAX + '. Escribe un poco más para encontrarla.</p>' : '') + '</div>'
+    : '<div class="invHoyCaja invHoyBien"><b>No encontré «' + esc(INV_BUSCA.trim()) + '».</b> Revisa cómo está escrito o búscalo por su carpeta.</div>';
+  res.hidden = false; resto.hidden = true;
+}
+document.addEventListener("input", e=>{
+  if(!e.target || e.target.id !== "invHoyBusca") return;
+  INV_BUSCA = e.target.value; invHoyFiltra();
+});
 document.addEventListener("click", e=>{
   const b = e.target.closest("[data-invhoy]"); if(!b || b.disabled) return;
   const k = b.dataset.invhoy;
@@ -11607,6 +11645,7 @@ function pintaLanzadorSec(tab){
   }).join("");
   if(tab === "inv" && typeof invPintaHoy === "function"){ try{ invPintaHoy(); }catch(e){} }
   if(tab === "sav" && typeof savPintaHoy === "function"){ try{ savPintaHoy(); }catch(e){} }
+  if(typeof secPintaHoy === "function"){ try{ secPintaHoy(tab); }catch(e){} }
 }
 /* Abrir una tarjeta: se esconden las demás y aparece la barra de volver.
    No se borra nada del DOM — se esconde — porque los render de siempre
@@ -12706,6 +12745,209 @@ document.addEventListener("click", e=>{
   const k = b.dataset.savhoy;
   if(k === "nueva"){ const t = document.querySelector('#tabs [data-tab="cot"]'); if(t) t.click(); return; }
   abreTarjetaSec("sav", ["cot","ped","cxc","todas"].indexOf(k) >= 0 ? k : "todas");
+});
+/* Diseño 2027 (17 dic 2026) · Lo que pide atención en cada sección de azulejos.
+   Ventas, Compras, Catálogo, Vales, Asistencia, Nómina y Archivo eran sólo los
+   azulejos y el resto de la pantalla vacío. Debajo va lo importante de esa sección
+   con su número grande, y una lista corta; cada cosa abre el azulejo que le toca.
+   Mismo dibujo que Inventario y Cotizaciones (invDato, icRes). */
+function secVe(tab, id){
+  const cfg = SEC_LZ[tab]; if(!cfg) return false;
+  const t = cfg.tarjetas.find(x=>x.id === id); if(!t) return false;
+  if(t.visible){ try{ return !!t.visible(); }catch(e){ return true; } }
+  return !t.soloAdmin || typeof rolActual !== "function" || rolActual() === "admin";
+}
+function secDato(tab, k, b, txt, n, tono){
+  const ok = !!n && secVe(tab, k);
+  return '<button type="button" class="invDato secDato'+(tono ? ' secDato-'+tono : '')+'" data-sechoy="'+esc(tab)+'|'+esc(k)+'"'+(ok ? '' : ' disabled')+'>' +
+    '<b>'+esc(String(b))+'</b><span>'+esc(txt)+'</span></button>';
+}
+function secChip(txt, tono){ return '<span class="icEstado savEst-'+tono+'">'+esc(txt)+'</span>'; }
+function secFila(tab, k, tit, sub, der, chip, extra){
+  return '<button type="button" class="icRes" data-sechoy="'+esc(tab)+'|'+esc(k)+'"'+(extra || '')+'>' +
+    '<span class="icResTxt"><b>'+esc(tit)+'</b><small>'+esc(sub)+'</small></span>' +
+    '<span class="savDer">'+(der !== "" && der != null ? '<span class="savMonto">'+esc(der)+'</span>' : '')+(chip || '')+'</span></button>';
+}
+function secCaja(tit, tab, verK, verN, filas){
+  return '<div class="invHoyCaja"><div class="invHoyCab"><h3>'+esc(tit)+'</h3>' +
+    (verK && verN ? '<button type="button" class="btn sm ghost" data-sechoy="'+esc(tab)+'|'+esc(verK)+'">Ver las '+verN+'</button>' : '') +
+    '</div><div class="icResLista">'+filas.join("")+'</div></div>';
+}
+function secBien(b, txt){ return '<div class="invHoyCaja invHoyBien"><b>'+esc(b)+'</b> '+esc(txt || "")+'</div>'; }
+function secVacio(b, txt, tab, k, btn){
+  return '<div class="invHoyCaja savVacio"><b>'+esc(b)+'</b><span>'+esc(txt)+'</span>' +
+    (btn && secVe(tab, k) ? '<button type="button" class="btn primary" data-sechoy="'+esc(tab)+'|'+esc(k)+'">'+esc(btn)+'</button>' : '') + '</div>';
+}
+function secFechaHora(o){ return savFechaCorta(o.fecha) + (o.hora ? ' · ' + String(o.hora).slice(0, 5) : ''); }
+function secReciente(a, b){ return String((b.fecha||"")+" "+(b.hora||"")).localeCompare(String((a.fecha||"")+" "+(a.hora||""))); }
+const SEC_MAX = 5;
+var SEC_HOY = {
+  ven(){
+    const vs = ventasValidas();
+    if(!vs.length) return secVacio("Aún no hay ventas.", "Lo que cobres en Vender y los pedidos que entregues aparecen aquí, con quién te debe.");
+    const hoy = hoyISO(), mes = hoy.slice(0, 7);
+    const suma = ls=> ls.reduce((s, v)=> s + num(v.total), 0);
+    const deHoy = vs.filter(v=> v.fecha === hoy), delMes = vs.filter(v=> String(v.fecha || "").slice(0, 7) === mes);
+    const deben = vs.filter(v=> saldoDe(v) > 0).sort((a, b)=> saldoDe(b) - saldoDe(a));
+    let h = '<div class="invDatos">' +
+      secDato("ven", "corte", savDineroCorto(suma(deHoy)), deHoy.length === 1 ? "vendido hoy, 1 venta" : "vendido hoy, " + deHoy.length + " ventas", deHoy.length, "azul") +
+      secDato("ven", "corte", savDineroCorto(suma(delMes)), "en lo que va del mes", delMes.length, "verde") +
+      secDato("ven", "cxc", savDineroCorto(deben.reduce((s, v)=> s + saldoDe(v), 0)), deben.length === 1 ? "por cobrar, 1 venta" : "por cobrar, " + deben.length + " ventas", deben.length, "rosa") + '</div>';
+    if(deben.length){
+      h += secCaja("Quién te debe", "ven", "cxc", deben.length > SEC_MAX ? deben.length : 0, deben.slice(0, SEC_MAX).map(v=>
+        secFila("ven", "cxc", v.cliente || "Sin nombre", (v.folio || "") + " · " + savFechaCorta(v.fecha), mx(saldoDe(v)), secChip("Debe", "rev"))));
+    } else {
+      const rec = vs.slice().sort(secReciente);
+      h += secCaja("Lo más reciente", "ven", "detalle", rec.length > SEC_MAX ? rec.length : 0, rec.slice(0, SEC_MAX).map(v=>
+        secFila("ven", "detalle", v.cliente || "Público en general", (v.folio || "") + " · " + secFechaHora(v), mx(num(v.total)), v.pago ? secChip(v.pago, "gris") : "")));
+    }
+    return h;
+  },
+  com(){
+    const todas = compras();
+    if(!todas.length) return secVacio("Aún no hay requisiciones.", "Pídele a un proveedor desde aquí; la requisición pasa por autorización, llega y se paga.", "com", "nueva", "Nueva requisición");
+    const vivas = todas.filter(r=> !anulada(r) && r.estado !== "pagada");
+    const prov = r=>{ const p = r.provId ? provDe(r.provId) : null; return (p && p.nombre) || "Sin proveedor"; };
+    const EST = {borrador:["Borrador","gris"], porAutorizar:["Por autorizar","rev"], autorizada:["Autorizada","cot"], enviada:["En camino","cot"], recibida:["Por pagar","ped"]};
+    const fila = (r, chip)=> secFila("com", "todas", prov(r), (r.folio || "") + " · " + savFechaCorta(r.fecha), mx(totalReq(r)), chip);
+    let h = '<div class="invDatos">' +
+      secDato("com", "porAut", comCuenta("porAut"), "por autorizar", comCuenta("porAut"), "ambar") +
+      secDato("com", "camino", comCuenta("camino"), "en camino", comCuenta("camino"), "azul") +
+      secDato("com", "pagar", comCuenta("pagar"), "llegaron y se deben", comCuenta("pagar"), "rosa") + '</div>';
+    const av = conAviso();
+    if(av.length){
+      h += secCaja("Tienen un problema", "com", "todas", av.length > SEC_MAX ? av.length : 0, av.slice(0, SEC_MAX).map(r=> fila(r, secChip("Revisar", "mal"))));
+    } else if(vivas.length){
+      const ls = vivas.slice().sort(secReciente);
+      h += secCaja("Abiertas", "com", "todas", ls.length > SEC_MAX ? ls.length : 0, ls.slice(0, SEC_MAX).map(r=>{
+        const e = EST[r.estado || "porAutorizar"] || [r.estado, "gris"]; return fila(r, secChip(e[0], e[1]));
+      }));
+    } else {
+      h += secBien("Nada abierto.", "Todas las requisiciones ya se pagaron o se cancelaron.");
+    }
+    return h;
+  },
+  cat(){
+    const as = cat.articulos || [];
+    if(!as.length) return "";
+    /* Precio en cero no es problema: se calcula con el costo y la utilidad. Lo que sí
+       estorba es no tener ni costo ni precio, o vender abajo de lo que cuesta. */
+    const sinNada = as.filter(a=> !(num(a.costo) > 0) && !(num(a.precio) > 0));
+    const bajo = as.filter(a=> num(a.precio) > 0 && num(a.precio) < num(a.costo) - 0.005);
+    let h = '<div class="invDatos">' +
+      secDato("cat", "articulos", as.length, as.length === 1 ? "artículo a la venta" : "artículos a la venta", as.length, "azul") +
+      secDato("cat", "articulos", sinNada.length, "sin costo ni precio", sinNada.length, "rojo") +
+      secDato("cat", "articulos", bajo.length, bajo.length === 1 ? "se vende abajo del costo" : "se venden abajo del costo", bajo.length, "ambar") + '</div>';
+    const malos = bajo.map(a=> [a, secChip("Abajo del costo", "rev"), "costo " + mx(num(a.costo)) + " · precio " + mx(num(a.precio))])
+      .concat(sinNada.map(a=> [a, secChip("Sin costo", "mal"), a.cat || "Sin categoría"]));
+    if(malos.length){
+      h += secCaja("Revisa estos precios", "cat", "articulos", malos.length > SEC_MAX ? malos.length : 0,
+        malos.slice(0, SEC_MAX).map(m=> secFila("cat", "articulos", m[0].nombre || "Sin nombre", m[2], "", m[1])));
+    } else {
+      h += secBien("Tus precios están bien.", "Todo tiene costo y nada se vende abajo de lo que cuesta.");
+    }
+    return h;
+  },
+  val(){
+    const pend = valesPend(), pres = prestados(), bajos = herrBajoMin(), sinC = sinComprobar();
+    if(!vales().length && !herramienta().length)
+      return secVacio("Aún no hay vales.", "Cuando alguien pida herramienta o dinero, el vale espera aquí tu firma.", "val", "nuevo", "Levantar un vale");
+    const que = v=>{
+      if(v.clase === "caja") return v.concepto || "Dinero";
+      const hr = herrDe(v.herrId); return (hr ? hr.nombre : "Herramienta") + (num(v.cant) > 1 ? " ×" + num(v.cant) : "");
+    };
+    let h = '<div class="invDatos">' +
+      secDato("val", "porauth", pend.length, pend.length === 1 ? "espera tu firma" : "esperan tu firma", pend.length, "rosa") +
+      secDato("val", "prestado", pres.length, pres.length === 1 ? "prestada sin devolver" : "prestadas sin devolver", pres.length, "ambar") +
+      secDato("val", "almacen", bajos.length, "por reponer en el almacén", bajos.length, "rojo") + '</div>';
+    if(pend.length){
+      h += secCaja("Esperan tu firma", "val", "porauth", pend.length > SEC_MAX ? pend.length : 0, pend.slice().sort(secReciente).slice(0, SEC_MAX).map(v=>
+        secFila("val", "porauth", que(v), (v.quien || "") + " · " + savFechaCorta(v.fecha), v.clase === "caja" ? mx(num(v.monto)) : "", secChip("Por autorizar", "rev"))));
+    } else if(pres.length){
+      h += secCaja("Quién trae qué", "val", "prestado", pres.length > SEC_MAX ? pres.length : 0, pres.slice().sort(secReciente).slice(0, SEC_MAX).map(v=>
+        secFila("val", "prestado", que(v), (v.quien || "") + " · desde el " + savFechaCorta(v.fecha), "", secChip("Prestada", "ped"))));
+    } else if(sinC.length){
+      h += secCaja("Falta el comprobante", "val", "hist", sinC.length > SEC_MAX ? sinC.length : 0, sinC.slice().sort(secReciente).slice(0, SEC_MAX).map(v=>
+        secFila("val", "hist", que(v), (v.quien || "") + " · " + savFechaCorta(v.fecha), mx(num(v.monto)), secChip("Sin comprobar", "rev"))));
+    } else {
+      h += secBien("Nada pendiente.", "No hay vales esperando firma ni herramienta prestada.");
+    }
+    return h;
+  },
+  asi(){
+    const gente = personasChecador();
+    if(!gente.length) return "";
+    const hoy = hoyISO();
+    const edo = u=>{
+      const t = turnosDe(u.id, hoy);
+      if(!t.length) return {o:2, sub:"No ha checado hoy", chip:secChip("Sin checar", "rev")};
+      const u1 = t[t.length - 1];
+      if(!u1.salida) return {o:0, sub:"Entró a las " + String(u1.entrada.hora || "").slice(0, 5), chip:secChip("Dentro", "ok")};
+      return {o:1, sub:"Salió a las " + String(u1.salida.hora || "").slice(0, 5), chip:secChip("Salió", "gris")};
+    };
+    const ls = gente.map(u=> ({u, e:edo(u)})).sort((a, b)=> a.e.o - b.e.o || String(a.u.nombre || "").localeCompare(String(b.u.nombre || "")));
+    const c = [0, 0, 0]; ls.forEach(x=> c[x.e.o]++);
+    const MAX = 8;
+    return '<div class="invDatos">' +
+      secDato("asi", "hoy", c[0], "dentro ahorita", c[0], "verde") +
+      secDato("asi", "hoy", c[1], c[1] === 1 ? "ya salió" : "ya salieron", c[1], "azul") +
+      secDato("asi", "hoy", c[2], c[2] === 1 ? "no ha checado" : "no han checado", c[2], "ambar") + '</div>' +
+      secCaja("Hoy", "asi", "hoy", ls.length > MAX ? ls.length : 0, ls.slice(0, MAX).map(x=>
+        secFila("asi", "hoy", x.u.nombre || "Sin nombre", x.e.sub, "", x.e.chip)));
+  },
+  nom(){
+    if(!secVe("nom", "periodo") && !secVe("nom", "cerradas")) return "";
+    const ns = nominas || [];
+    if(!ns.length) return secVacio("Aún no cierras ninguna nómina.", "Arma la del periodo con las horas de Asistencia y ciérrala para pagarla.", "nom", "periodo", "Ver la nómina del periodo");
+    const neto = n=> (n.renglones || []).reduce((s, r)=> s + num(r.neto), 0);
+    const sinPagar = ns.filter(n=> !n.pagada);
+    const ls = ns.slice().sort((a, b)=> String(b.cerrada || b.fin || "").localeCompare(String(a.cerrada || a.fin || "")));
+    return '<div class="invDatos">' +
+      secDato("nom", "cerradas", sinPagar.length, sinPagar.length === 1 ? "nómina sin pagar" : "nóminas sin pagar", sinPagar.length, "rosa") +
+      secDato("nom", "cerradas", savDineroCorto(sinPagar.reduce((s, n)=> s + neto(n), 0)), "por pagar", sinPagar.length, "ambar") +
+      secDato("nom", "cerradas", ns.length, ns.length === 1 ? "cerrada en total" : "cerradas en total", ns.length, "gris") + '</div>' +
+      secCaja("Las últimas", "nom", "cerradas", ls.length > SEC_MAX ? ls.length : 0, ls.slice(0, SEC_MAX).map(n=>{
+        const k = (n.renglones || []).length;
+        return secFila("nom", "cerradas", n.etiqueta || n.folio || "Nómina", (n.folio || "") + " · " + (k === 1 ? "1 persona" : k + " personas"),
+          mx(neto(n)), n.pagada ? secChip("Pagada", "ok") : secChip("Sin pagar", "rev"));
+      }));
+  },
+  arc(){
+    const ops = (typeof guardadas !== "undefined" && Array.isArray(guardadas) ? guardadas : []).filter(g=> g.op);
+    if(!ops.length) return secVacio("Aún no hay pedidos archivados.", "Cuando confirmes un pedido, su carpeta aparece aquí con la orden y sus documentos.");
+    const mes = hoyISO().slice(0, 7);
+    const clientes = new Set(ops.map(g=> String(g.cliente || "").trim().toLowerCase()).filter(Boolean));
+    const delMes = ops.filter(g=> String(g.fecha || "").slice(0, 7) === mes);
+    const ls = ops.slice().sort((a, b)=> String(b.fecha || "").localeCompare(String(a.fecha || "")));
+    return '<div class="invDatos">' +
+      secDato("arc", "clientes", ops.length, ops.length === 1 ? "pedido archivado" : "pedidos archivados", ops.length, "azul") +
+      secDato("arc", "clientes", clientes.size, clientes.size === 1 ? "cliente con carpeta" : "clientes con carpeta", clientes.size, "verde") +
+      secDato("arc", "clientes", delMes.length, delMes.length === 1 ? "pedido este mes" : "pedidos este mes", delMes.length, "gris") + '</div>' +
+      secCaja("Lo más reciente", "arc", "clientes", ls.length > SEC_MAX ? ls.length : 0, ls.slice(0, SEC_MAX).map(g=>{
+        const est = (g.op && g.op.estatus) || "Pendiente";
+        return secFila("arc", "clientes", g.cliente || "Sin cliente", (g.folio || "") + " · " + savFechaCorta(g.fecha), "",
+          secChip(est, est === "Entregada" ? "ok" : "cot"), g.cliente ? ' data-arcbusca="'+esc(g.cliente)+'"' : '');
+      }));
+  }
+};
+function secPintaHoy(tab){
+  if(!SEC_HOY || !SEC_HOY[tab]) return;
+  const w = document.getElementById("hoy_" + tab); if(!w) return;
+  let h = "";
+  try{ h = SEC_HOY[tab]() || ""; }catch(e){ h = ""; }
+  w.innerHTML = h;
+}
+document.addEventListener("click", e=>{
+  const b = e.target.closest("[data-sechoy]"); if(!b || b.disabled) return;
+  const [tab, k] = b.dataset.sechoy.split("|");
+  const cfg = SEC_LZ[tab], t = cfg && cfg.tarjetas.find(x=> x.id === k);
+  if(!t) return;
+  if(t.accion){ try{ t.accion(); }catch(_){} return; }
+  abreTarjetaSec(tab, k);
+  if(b.dataset.arcbusca){
+    const i = document.getElementById("arcBuscar");
+    if(i){ i.value = b.dataset.arcbusca; i.dispatchEvent(new Event("input", {bubbles:true})); }
+  }
 });
 { const so = $("#savOrden");
   if(so) so.addEventListener("change", ()=>{ savOrden = so.value; lsSet("savOrden", savOrden); renderSaved(); }); }
@@ -23444,7 +23686,7 @@ function renderCajaContenido41(){
     w.innerHTML = '<div class="cajaEstado"><div><b>Caja cerrada</b><br><span style="color:var(--ink-2);font-size:13px">'+
       (esHoy? "Ábrela con el efectivo con el que arrancas el día." : "No se abrió caja este día.")+'</span>'+
       (yaCobrado ? '<br><span class="cajaAntes">Ya cobraste '+mx(yaCobrado)+' en efectivo hoy: entra solo al corte cuando la abras.</span>' : '')+'</div>'+
-      (esHoy? '<div style="margin-left:auto;display:flex;gap:8px;align-items:end">'+
+      (esHoy? '<div class="cajaAbreFila">'+
         '<div><label class="f" for="cajaFondo">Fondo inicial</label><input id="cajaFondo" type="number" min="0" step="10" value="500" style="width:130px"></div>'+
         '<button class="btn primary" id="cajaAbrir">Abrir caja</button></div>' : '')+'</div>';
     return;

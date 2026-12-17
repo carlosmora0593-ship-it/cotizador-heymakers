@@ -412,4 +412,64 @@ input[type=number]:hover::-webkit-inner-spin-button,input[type=number]:focus::-w
 /* ---- Vender: la fila de modelos se desliza sin barra visible ---- */
 .svVProds{scrollbar-width:none}
 .svVProds::-webkit-scrollbar{display:none}
+
+/* ===== Diseño 2027 · grupos 2, 3 y 4 (17 dic 2026) ===== */
+/* Las secciones de azulejos: la caja de azulejos blanca, como Inventario y Cotizaciones. */
+.secLz.lanzador{background:var(--surface,#fff);-webkit-backdrop-filter:none;backdrop-filter:none;border-color:var(--line)}
+/* Ajustes ya trae sus propias tarjetas: sin la caja de afuera, que las encerraba dos veces. */
+#lz_set.bntHost{background:none!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border-radius:0!important}
+#lz_set.bntHost .bntBloque>h3,#lz_set.bntHost .bntBloque>p{padding:0 4px}
+/* Lo de hoy en cada sección: el color del número dice de qué se trata. */
+.secDato-azul b{color:var(--accent,#4458A4)}
+.secDato-verde b{color:#0E7C57}
+.secDato-rosa b{color:#BE185D}
+.secDato-ambar b{color:#B45309}
+.secDato-rojo b{color:#C2362F}
+.secDato-gris b{color:var(--ink-2)}
+.secDato b{white-space:nowrap}
+.icEstado.savEst-mal{background:#FEE2E2;color:#991B1B}
+.icEstado.savEst-gris{background:var(--n27-neutro,#F1F3F6);color:var(--ink-2)}
+:root[data-theme="dark"] .secDato-verde b{color:#34D399}
+:root[data-theme="dark"] .secDato-rosa b{color:#F472B6}
+:root[data-theme="dark"] .secDato-ambar b{color:#FBBF24}
+:root[data-theme="dark"] .secDato-rojo b{color:#F87171}
+:root[data-theme="dark"] .icEstado.savEst-cot{background:rgba(129,140,248,.18);color:#C7D2FE}
+:root[data-theme="dark"] .icEstado.savEst-ped{background:rgba(244,114,182,.16);color:#FBCFE8}
+:root[data-theme="dark"] .icEstado.savEst-ok{background:rgba(52,211,153,.16);color:#A7F3D0}
+:root[data-theme="dark"] .icEstado.savEst-rev{background:rgba(251,191,36,.16);color:#FDE68A}
+:root[data-theme="dark"] .icEstado.savEst-mal{background:rgba(248,113,113,.16);color:#FECACA}
+/* Inventario: el buscador de arriba. */
+.secBusca{display:flex;align-items:center;gap:10px;min-height:50px;padding:0 16px;border:1px solid var(--line);border-radius:16px;background:var(--surface,#fff);color:var(--ink-3);cursor:text}
+.secBusca svg{width:20px;height:20px;flex:none}
+.secBusca input{flex:1;min-width:0;border:0!important;background:none!important;box-shadow:none!important;outline:0;padding:12px 0!important;font-size:15.5px;color:var(--ink)}
+.secBusca:focus-within{border-color:var(--accent,#4458A4);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent,#4458A4) 18%,transparent)}
+.invHoyResto{display:flex;flex-direction:column;gap:14px}
+.invHoyResto[hidden]{display:none!important}
+
+/* Producción y Diseño: título y botones en una línea, filtros en una sola fila que se desliza. */
+#tab-pro .card>header,#tab-dis .card>header,#tab-cli .card>header{flex-wrap:wrap;row-gap:8px}
+#tab-pro .card>header .btn,#tab-dis .card>header .btn,#tab-cli .card>header .btn{white-space:nowrap}
+#proVivo,#tab-dis .periodbar>.hintbar{background:none;padding:0;color:var(--ink-3);font-size:12px;line-height:1.45}
+/* Caja por turnos: el texto en una sola voz. */
+#tab-caj .cajaAbreFila{margin-left:auto;display:flex;gap:8px;align-items:flex-end}
+#cortesLista>.empty{border:0;background:none;padding:6px 2px;text-align:left}
+#cortesLista>.empty::before{display:none}
+@media (max-width:560px){
+  #tab-pro .card>header h2,#tab-dis .card>header h2,#tab-cli .card>header h2{flex:1 1 auto;margin-right:auto}
+  #proResumen,#disResumen{order:9;flex:1 1 100%;margin-left:0!important;text-align:left}
+  #proFiltro,#disFiltro{flex:1 1 100%;max-width:100%;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}
+  #proFiltro::-webkit-scrollbar,#disFiltro::-webkit-scrollbar{display:none}
+  #proFiltro>button,#disFiltro>button{flex:none;white-space:nowrap}
+  #proBuscar,#disBuscar{flex:1 1 100%;width:100%!important;max-width:none!important}
+  #proVivo,#tab-dis .periodbar>.hintbar{flex:1 1 100%}
+  /* Clientes: el buscador abajo del título, a todo lo ancho; y sin la caja de
+     «elige un cliente», que en el teléfono sólo empuja la lista. */
+  #cliBuscar{order:9;flex:1 1 100%;width:100%!important;max-width:none!important;margin-left:0!important}
+  #cliFicha:has(>.empty:only-child){display:none}
+  /* Caja: el fondo y el botón de abrir, a lo ancho y juntos. */
+  #tab-caj .cajaAbreFila{margin-left:0;flex:1 1 100%}
+  #tab-caj .cajaAbreFila>div{flex:1}
+  #tab-caj .cajaAbreFila input{width:100%!important}
+  #tab-caj .cajaAbreFila .btn{min-height:44px}
+}
 }
