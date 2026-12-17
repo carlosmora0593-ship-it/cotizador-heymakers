@@ -358,4 +358,58 @@ input[type=number]:hover::-webkit-inner-spin-button,input[type=number]:focus::-w
   .invDato b{font-size:24px}
   .invHoyCaja{padding:14px 12px}
 }
+
+/* ---- Cotizaciones y pedidos: lo pendiente debajo de los azulejos (17 dic 2026) ---- */
+#tab-sav .lanzador{background:var(--surface,#fff);-webkit-backdrop-filter:none;backdrop-filter:none;border-color:var(--line)}
+.savDato-cot b{color:var(--accent,#4458A4)}
+.invDato.savDato-cot b{white-space:nowrap}
+.savDato-ped b{color:#D6127F}
+.savDato-cxc b{color:#0E7C57}
+.savDer{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.savMonto{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}
+.savDer .icEstado{margin:0;padding:2px 8px;font-size:11px}
+.icEstado.savEst-cot{background:#E8ECF8;color:#33438A}
+.icEstado.savEst-ped{background:#FCE7F3;color:#9D174D}
+.icEstado.savEst-ok{background:#DCFCE7;color:#166534}
+.icEstado.savEst-rev{background:#FEF3C7;color:#92400E}
+.savVacio{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.savVacio span{font-size:14px;color:var(--ink-3)}
+.savVacio .btn{margin-top:4px}
+/* Solicitudes Nexus: sin solicitudes, una sola línea al final de la sección en vez de
+   una tarjeta grande arriba de todo. Con solicitudes vuelve arriba, completa. */
+#tab-sav:not([hidden]){display:flex;flex-direction:column}
+#tab-sav>*{min-width:0}
+#nexusCotPanel.nxVacio{order:9;margin-top:4px!important;box-shadow:none}
+#nexusCotPanel.nxVacio>header{padding-top:12px;padding-bottom:4px;border-bottom:0}
+#nexusCotPanel.nxVacio>header h2{font-size:14px;font-weight:600;color:var(--ink-2)}
+#nexusCotPanel.nxVacio .body{padding-top:0;padding-bottom:12px}
+#nexusCotPanel.nxVacio .hint,#nexusCotPanel.nxVacio #nexusCotRows{display:none}
+#nexusCotPanel.nxVacio #nexusCotStatus{margin:0;font-size:12.5px;color:var(--ink-3)}
+
+
+/* ---- Cotizar: en el teléfono, el número del paso junto a su título ----
+   Antes el título bajaba a su propio renglón y el número se quedaba solo arriba. */
+@media (max-width:560px){
+  body.cotGuiado [data-paso]:not(.guiaHecho)>header{column-gap:10px;row-gap:4px}
+  body.cotGuiado [data-paso]:not(.guiaHecho)>header h2{flex:1 1 0;min-width:0}
+  body.cotGuiado [data-paso]:not(.guiaHecho)>header .chev{order:2}
+  body.cotGuiado [data-paso]:not(.guiaHecho)>header .hint{order:3;flex:1 1 100%;margin:0 0 0 32px;text-align:left}
+  body.cotGuiado [data-paso]:not(.guiaHecho)>header .hint:empty{display:none}
+  body.cotGuiado [data-paso]:not(.guiaHecho)>header .btn{order:4}
+}
+
+/* ---- Inicio en el teléfono: letra que se lee y sin rayitas sueltas ---- */
+@media (max-width:680px){
+  #tab-inicio .nvMetric::before{display:none}
+  #tab-inicio .nvLabel{font-size:12px;margin-bottom:10px}
+  #tab-inicio .nvMetric small{font-size:11.5px}
+  #tab-inicio .nvBtn{font-size:12.5px}
+  .inicioSeg{justify-content:stretch}
+  .inicioSeg>.seg{width:100%;display:flex}
+  .inicioSeg>.seg>button{flex:1}
+}
+
+/* ---- Vender: la fila de modelos se desliza sin barra visible ---- */
+.svVProds{scrollbar-width:none}
+.svVProds::-webkit-scrollbar{display:none}
 }
