@@ -3907,15 +3907,15 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <script src="facturacion-cfdi.js?v=20261215-1948"></script><script src="factura-imprenta.js?v=20261215-1948"></script>
 <script src="caja-concilia.js"></script><link rel="stylesheet" href="caja-concilia.css">
 <link rel="stylesheet" href="personal/panel.css?v=20261125-1552"><link rel="stylesheet" href="personal/guias.css?v=20261212-1400">
-<script src="emisor-cfdi.js?v=20261216-1938"></script>
+<script src="emisor-cfdi.js?v=20261216-2051"></script>
 <script src="ajustes-bento.js?v=20261215-0325"></script>
 <link rel="stylesheet" href="personal/imprenta-permisos.css?v=20261201-1230">
 <link rel="stylesheet" href="menu-cajon.css?v=20261212-0100">
 <link rel="stylesheet" href="nuvoor-telefono.css?v=20261214-1735">
 <link rel="stylesheet" href="nuvoor-letra.css?v=20261207-1400">
 <link rel="stylesheet" href="factura-imprenta.css?v=20261215-1948">
-<link rel="stylesheet" href="nuvoor-2027.css?v=20261216-1938">
-<script src="nuvoor-2027.js?v=20261216-1938"></script>
+<link rel="stylesheet" href="nuvoor-2027.css?v=20261216-2051">
+<script src="nuvoor-2027.js?v=20261216-2051"></script>
 </head>
 <body class="sin-sesion">
 <header class="top">
@@ -11340,11 +11340,79 @@ function icPintaCarpetas(){
   const w = $("#icCarpetas"); if(!w) return;
   if(typeof icMigra === "function") icMigra();
   const c = icCarpetas();
-  w.innerHTML = icTilePedir() + '<h3 class="icTitResumen">Insumos de impresión</h3>' +
+  const n = (ls, uno, varios)=> ls.length + " " + (ls.length === 1 ? uno : varios);
+  w.innerHTML = icBuscaHTML() + '<div id="icRejas">' + icTilePedir() +
+    '<h3 class="icTitResumen">Insumos de impresión <small>' + n(c.ins, "carpeta", "carpetas") + '</small></h3>' +
     (c.ins.length ? '<div class="svRej icRej">' + c.ins.map(icCarpTile).join("") + '</div>' : '<p class="tpIntro">Todavía no cargas insumos. Empieza en «Consumibles por equipo».</p>') +
-    '<h3 class="icTitResumen">Artículos</h3>' +
-    (c.arts.length ? '<div class="svRej icRej">' + c.arts.map(icCarpTile).join("") + '</div>' : '<p class="tpIntro">Todavía no tienes artículos en tu catálogo.</p>');
+    '<h3 class="icTitResumen">Artículos <small>' + n(c.arts, "carpeta", "carpetas") + '</small></h3>' +
+    (c.arts.length ? '<div class="svRej icRej">' + c.arts.map(icCarpTile).join("") + '</div>' : '<p class="tpIntro">Todavía no tienes artículos en tu catálogo.</p>') + '</div>';
+  icPintaResultados();
 }
+/* ---------- Mi inventario: buscar en todas las carpetas y ver solo lo que está en cero o por acabarse ---------- */
+let IC_BUSCA = {q:"", f:""};
+function icTodos(){
+  const c = icCarpetas(), out = [];
+  c.ins.forEach(g=> g.items.forEach(x=> out.push({tipo:"ins", carp:g.nom, x})));
+  c.arts.forEach(g=> g.items.forEach(x=> out.push({tipo:"art", carp:g.nom, x})));
+  return out;
+}
+function icEstadoDe(r){
+  if(r.tipo === "art") return icArtEstado(r.x);
+  return num(r.x.existencia) <= 0 ? {txt:"Sin existencia", cls:"insFalta"} : estadoIns(r.x);
+}
+function icBuscaHTML(){
+  const todos = icTodos();
+  if(!todos.length) return "";
+  const cero = todos.filter(r=> num(r.x.existencia) <= 0).length;
+  const poco = todos.filter(r=> icEstadoDe(r).txt === "Por acabarse").length;
+  const chip = (f, txt, k)=> k ? '<button type="button" class="icChip icChip-'+f+'" data-icfil="'+f+'" aria-pressed="'+(IC_BUSCA.f === f)+'">'+txt+'</button>' : '';
+  return '<div class="icBusca"><label class="icBuscaCampo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>' +
+    '<input type="search" id="icBuscar" placeholder="Buscar en mi inventario" autocomplete="off" aria-label="Buscar en mi inventario" value="'+esc(IC_BUSCA.q)+'"></label>' +
+    (cero || poco ? '<div class="icChips" role="group" aria-label="Ver solo">' + chip("cero", cero + " sin existencia", cero) + chip("poco", poco + " por acabarse", poco) + '</div>' : '') +
+    '</div><div id="icResultados" aria-live="polite"></div>';
+}
+function icPintaResultados(){
+  const box = $("#icResultados"), rej = $("#icRejas"); if(!box || !rej) return;
+  const q = icNorm(IC_BUSCA.q.trim()), f = IC_BUSCA.f;
+  document.querySelectorAll("[data-icfil]").forEach(b=> b.setAttribute("aria-pressed", String(b.dataset.icfil === f)));
+  if(!q && !f){ box.innerHTML = ""; rej.hidden = false; return; }
+  rej.hidden = true;
+  let ls = icTodos().filter(r=> (!q || icNorm(r.x.nombre).includes(q) || icNorm(r.carp).includes(q)) &&
+    (!f || (f === "cero" ? num(r.x.existencia) <= 0 : icEstadoDe(r).txt === "Por acabarse")));
+  const total = ls.length, MAX = 80; ls = ls.slice(0, MAX);
+  const fila = r=>{
+    const e = icEstadoDe(r), u = r.tipo === "art" ? "pza" : icUni(r.x);
+    return '<button type="button" class="icRes" data-iccarpeta="'+r.tipo+'|'+esc(r.carp)+'" data-icir="'+r.tipo+'|'+esc(r.x.id)+'">' +
+      '<span class="icResTxt"><b>'+esc(r.x.nombre)+'</b><small>'+esc(r.carp)+' · '+cantIns(num(r.x.existencia))+' '+esc(u)+'</small></span>' +
+      '<span class="icEstado '+e.cls+'">'+esc(e.txt)+'</span></button>';
+  };
+  const que = f === "cero" ? "sin existencia" : f === "poco" ? "por acabarse" : "";
+  box.innerHTML = '<div class="icResCab"><span>' + total + (total === 1 ? " cosa" : " cosas") + (que ? " " + que : "") +
+      (q ? ' con «' + esc(IC_BUSCA.q.trim()) + '»' : '') + '</span><button type="button" class="btn sm ghost" data-iclimpia="1">Ver carpetas</button></div>' +
+    (total ? '<div class="icResLista">' + ls.map(fila).join("") + '</div>' : '<p class="tpIntro">Nada coincide. Prueba con otra palabra.</p>') +
+    (total > MAX ? '<p class="tpIntro">Y ' + (total - MAX) + ' más. Escribe para acotar.</p>' : '');
+}
+document.addEventListener("input", e=>{
+  if(e.target.id !== "icBuscar") return;
+  IC_BUSCA.q = e.target.value; icPintaResultados();
+});
+document.addEventListener("click", e=>{
+  const fil = e.target.closest("[data-icfil]");
+  if(fil){ IC_BUSCA.f = IC_BUSCA.f === fil.dataset.icfil ? "" : fil.dataset.icfil; icPintaResultados(); return; }
+  if(e.target.closest("[data-iclimpia]")){
+    IC_BUSCA = {q:"", f:""}; const b = $("#icBuscar"); if(b) b.value = ""; icPintaResultados(); return;
+  }
+  const res = e.target.closest("[data-icir]");
+  if(res){
+    const [tipo, ...r] = res.dataset.icir.split("|"), id = r.join("|");
+    setTimeout(()=>{
+      const k = tipo === "art" ? "icart" : "icins";
+      const fila = [...document.querySelectorAll("#icForm [data-" + k + "]")].find(x=> x.dataset[k] === id); if(!fila) return;
+      fila.scrollIntoView({block:"center"}); fila.classList.add("icDestaca");
+      setTimeout(()=> fila.classList.remove("icDestaca"), 1800);
+    }, 80);
+  }
+});
 function icAbreCarpeta(key){
   const [tipo, ...r] = String(key).split("|"), nom = r.join("|");
   IC = {carpeta:{tipo, nom}, origen:document.activeElement};
@@ -11372,7 +11440,7 @@ function icPintaCarpeta(){
   if(tipo === "art"){
     h = '<section class="svGrp icSec">' + (g.items.length ? g.items.map(a=>{
       const e = icArtEstado(a), vs = (a.invVariantes || []).filter(v=> num(v.existencia) !== 0);
-      return '<div class="icFila icArt"><div class="icCab"><b>'+esc(a.nombre)+'</b>' +
+      return '<div class="icFila icArt" data-icart="'+esc(a.id)+'"><div class="icCab"><b>'+esc(a.nombre)+'</b>' +
         (vs.length ? '<small>' + vs.slice(0, 8).map(v=> esc([v.talla, v.color].filter(Boolean).join(" ")) + ': ' + cantIns(v.existencia)).join(" · ") + (vs.length > 8 ? ' · …' : '') + '</small>' : '') + '</div>' +
         '<div class="icCampos"><span class="icDato">Existencia <b>'+cantIns(icArtEx(a))+' pza</b></span>' +
         (num(a.minimo_inv) > 0 ? '<span class="icDato">Mínimo <b>'+cantIns(a.minimo_inv)+'</b></span>' : '') +
@@ -11417,9 +11485,12 @@ function icPedirIco(alerta){
 }
 function icTilePedir(){
   const n = totalPorPedir();
+  /* «Todo en orden» solo si de verdad no hay nada en cero: lo que está en cero sin mínimo no entra a la lista, y se dice. */
+  let sinMin = 0;
+  if(!n){ try{ sinMin = icTodos().filter(r=> num(r.x.existencia) <= 0).length; }catch(_){} }
   return '<div class="svRej icRej icRejPedir"><button type="button" class="svTile icCarp icPedirTile'+(n ? ' alerta' : '')+'" data-iccarpeta="ped|Hay que pedir">' +
     (n ? '<span class="icAgota icNumPed">' + n + '</span>' : '') + icPedirIco(n > 0) + '<b>Hay que pedir</b><small>' +
-    (n ? n + (n === 1 ? ' cosa por pedir' : ' cosas por pedir') : 'todo en orden') + '</small></button></div>';
+    (n ? n + (n === 1 ? ' cosa por pedir' : ' cosas por pedir') : sinMin ? 'Nada bajo su mínimo. ' + sinMin + (sinMin === 1 ? ' cosa está' : ' cosas están') + ' en cero pero no tienen mínimo.' : 'todo en orden') + '</small></button></div>';
 }
 function icPintaPedir(){
   const f = $("#icForm"), top = f.scrollTop;
@@ -28726,10 +28797,10 @@ async function accionAyuda(e) {
 }
 </script>
 
-<script>window.BUILD="20261216-1938";</script>
+<script>window.BUILD="20261216-2051";</script>
 <script>
 (function(){
-  var mio = "20261216-1938";
+  var mio = "20261216-2051";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
@@ -28759,15 +28830,15 @@ async function accionAyuda(e) {
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
 <script src="suspension.js?v=20261104-1712"></script>
 <script src="personal/semana.js?v=20261212-1400"></script>
-<script src="personal/semana-ui.js?v=20261216-1938"></script>
-<script src="personal/actividades.js?v=20261216-1938"></script>
-<script src="personal/admin.js?v=20261216-1938"></script>
-<script src="personal/disputas.js?v=20261216-1938"></script><script src="personal/checkin.js?v=20261215-1031"></script><script src="personal/panel.js?v=20261212-1400"></script><script src="personal/guias.js?v=20261212-1400"></script>
+<script src="personal/semana-ui.js?v=20261216-2051"></script>
+<script src="personal/actividades.js?v=20261216-2051"></script>
+<script src="personal/admin.js?v=20261216-2051"></script>
+<script src="personal/disputas.js?v=20261216-2051"></script><script src="personal/checkin.js?v=20261215-1031"></script><script src="personal/panel.js?v=20261212-1400"></script><script src="personal/guias.js?v=20261212-1400"></script>
 <script src="personal/pin-dueno.js?v=20261212-1400"></script><script src="personal/imprenta.js?v=20261214-0241"></script>
 <script src="personal/imprenta-permisos.js?v=20261201-1400"></script>
-<script src="cuenta.js?v=20261216-1938"></script>
+<script src="cuenta.js?v=20261216-2051"></script>
 <script src="menu-cajon.js?v=20261127-1900"></script>
-<script src="nuvoor-telefono.js?v=20261216-1938"></script>
+<script src="nuvoor-telefono.js?v=20261216-2051"></script>
 <script src="diagnostico.js?v=20261026-2139"></script>
 <script src="uso.js?v=20261110-1700" data-producto="imprenta" defer></script>
 </body>

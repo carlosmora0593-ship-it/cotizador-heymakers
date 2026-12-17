@@ -252,4 +252,83 @@ input[type=number]:hover::-webkit-inner-spin-button,input[type=number]:focus::-w
   .toast{font-size:15px;width:max-content}
 }
 @media (prefers-reduced-motion:reduce){.modal>.card{animation:none!important}.toast[data-tono=proceso]::before{animation:none}}
+
+/* ---------- Inventario de producción · Mi inventario (17 dic) ----------
+   Carlos: «mejoremos toda esta área de artículos e inventario». Las tarjetas grandes de carpeta
+   ocupaban media pantalla cada dos; ahora son renglones compactos con el ícono a la izquierda,
+   hay un buscador para todo el inventario y dos atajos: lo que está en cero y lo que se está acabando. */
+#tab-inv .card{background:var(--surface,#fff);-webkit-backdrop-filter:none;backdrop-filter:none;border-color:var(--line)}
+#tab-inv .card>header{background:var(--surface,#fff);border-bottom:1px solid var(--line-soft)}
+
+.icBusca{display:flex;flex-direction:column;gap:10px;margin-bottom:6px}
+.icBuscaCampo{position:relative;display:block}
+.icBuscaCampo svg{position:absolute;left:14px;top:50%;width:18px;height:18px;transform:translateY(-50%);color:var(--ink-3);pointer-events:none}
+.icBuscaCampo input{height:44px;padding-left:42px;border-radius:999px;font-family:inherit}
+.icChips{display:flex;flex-wrap:wrap;gap:8px}
+.icChip{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:999px;
+  background:var(--surface,#fff);color:var(--ink-2);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+.icChip::before{content:"";width:8px;height:8px;border-radius:50%;background:#DC2626}
+.icChip-poco::before{background:#D97706}
+.icChip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface,#fff)}
+.icResCab{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 2px 10px;font-size:13px;color:var(--ink-3)}
+.icResLista{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface,#fff)}
+.icRes{display:flex;align-items:center;gap:12px;min-height:58px;padding:10px 14px;border:0;border-top:1px solid var(--line-soft);background:none;
+  font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+.icRes:first-child{border-top:0}
+.icResTxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.icResTxt b{font-size:14.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.icResTxt small{font-size:12.5px;color:var(--ink-3)}
+.icRes .icEstado{flex:none;margin:0}
+@media (hover:hover){.icRes:hover{background:var(--n27-neutro)}}
+
+/* Estados con punto de color: «Sin existencia», «Por acabarse», «Suficiente». */
+.icEstado{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:11.5px;padding:4px 10px;white-space:nowrap}
+.icEstado::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+
+/* Carpetas: renglones compactos con el ícono a la izquierda. */
+#icCarpetas .icTitResumen{display:flex;align-items:baseline;gap:8px;margin:20px 2px 10px;font-family:inherit;font-weight:700;font-size:15px;letter-spacing:-.01em}
+#icCarpetas .icTitResumen small{font-size:12.5px;font-weight:500;color:var(--ink-3)}
+#icCarpetas .svRej{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-bottom:6px}
+#icCarpetas .icCarp{display:grid;grid-template-columns:40px minmax(0,1fr);grid-template-areas:"ico nom" "ico sub" "ico est";
+  column-gap:12px;row-gap:1px;align-content:center;justify-items:start;min-height:72px;padding:12px 14px;text-align:left;border-radius:16px;box-shadow:none}
+#icCarpetas .icCarp .svIco{grid-area:ico;width:40px;height:40px;margin:0;align-self:center}
+#icCarpetas .icCarp b{grid-area:nom;font-family:inherit;font-weight:650;font-size:14.5px;line-height:1.25}
+#icCarpetas .icCarp small{grid-area:sub;font-size:12.5px;line-height:1.35}
+#icCarpetas .icCarp .icAgota,#icCarpetas .icCarp .tpRevisa{grid-area:est;position:static;margin-top:5px;padding:2px 8px;font-size:11px;font-weight:700}
+#icCarpetas .icCarp:hover{transform:none;box-shadow:none;border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+#icCarpetas .icCarp:hover .svIco{transform:none}
+#icCarpetas .icRejPedir{grid-template-columns:1fr;margin:14px 0 0}
+#icCarpetas .icPedirTile{grid-template-columns:44px minmax(0,1fr) auto;grid-template-areas:"ico nom num" "ico sub num";min-height:76px}
+#icCarpetas .icPedirTile .svIco{width:44px;height:44px}
+#icCarpetas .icPedirTile b{font-size:15.5px}
+#icCarpetas .icPedirTile .icNumPed{grid-area:num;align-self:center;margin:0 0 0 8px;min-width:30px;padding:5px 11px;font-size:14px;text-align:center}
+#icCarpetas .icPedirTile.alerta{background:color-mix(in srgb,#EF4444 6%,var(--surface,#fff));border-color:color-mix(in srgb,#EF4444 40%,var(--line));box-shadow:none}
+
+/* Adentro de una carpeta: cada cosa es una tarjeta con su estado arriba y campos parejos. */
+#icVelo .icFila{border-color:var(--line);border-radius:16px;padding:14px;transition:box-shadow .3s,border-color .3s}
+#icVelo .icFila.icDestaca{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+#icVelo .icCab b{font-size:15px;font-weight:650}
+#icVelo .icCampos label{font-size:11px;font-weight:700;letter-spacing:.04em}
+#icVelo .icDato{font-size:13px}
+#icVelo .icDato b{font-size:14px}
+#icVelo .icEnt .btn{min-height:36px;background:var(--n27-tonal);color:var(--n27-tonal-tinta);border-color:transparent}
+
+@media (max-width:760px){
+  #icCarpetas .svRej{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  #icCarpetas .icCarp{grid-template-columns:34px minmax(0,1fr);column-gap:10px;min-height:68px;padding:11px 12px}
+  #icCarpetas .icCarp .svIco{width:34px;height:34px}
+  #icCarpetas .icCarp b{font-size:14px}
+  #icCarpetas .icRejPedir{grid-template-columns:1fr}
+  #icCarpetas .icPedirTile{grid-template-columns:40px minmax(0,1fr) auto}
+  #icCarpetas .icPedirTile .svIco{width:40px;height:40px}
+  #icVelo .icCampos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}
+  #icVelo .icCampos>.icEstado{grid-column:1/-1;order:-1;justify-self:start;margin:0}
+  #icVelo .icCampos label{min-width:0}
+  #icVelo .icCampos label:has(.icEnt){grid-column:1/-1}
+  #icVelo .icNum{display:flex;width:100%}
+  #icVelo .icNum input{width:auto;flex:1;min-width:0}
+  #icVelo .icEnt .btn{min-height:44px;padding:0 16px}
+  #icVelo .icArt .icCampos{display:flex}
+}
+@media (prefers-reduced-motion:reduce){#icVelo .icFila{transition:none}}
 }
