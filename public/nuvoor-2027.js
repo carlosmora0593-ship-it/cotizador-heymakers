@@ -143,9 +143,61 @@
     if(pendienteX) return; pendienteX = true;
     requestAnimationFrame(() => { pendienteX = false; try{ marcaX(); }catch(_){} });
   }
+  /* 3) Avisos de abajo («Guardado», «Escribe el monto»…). La función toast()
+     de cada página no cambia: aquí sólo se lee su texto para ponerle ícono.
+     Palomita verde si salió bien, signo de admiración si falta algo o no se
+     pudo, y una ruedita si dice que está trabajando («Leyendo…»). */
+  const AVISO_INICIO = /^(no |ning[uú]n|palomea|marca al menos|ponle nombre|usa un (logo|archivo) de menos|para entregar|para guardar|la entrega la confirma|facturar lo hacen|la cotizaci[óo]n es para|ventas solo puede|la clave del sat|tu navegador no dej|nada |escribe|elige|escoge|falta|primero|revisa|esa |ese |esta |este |adjunta|agrega al menos|abre la caja|captura|cuenta el|confirma el|corr[ií]gel|debe |espera a|liga primero|aqu[ií] solo|archivo no|solo |s[óo]lo |pon |necesitas|hubo |error|algo |cambi[óo] el|con esos|cu[ée]ntanos)/i;
+  const AVISO_DENTRO = /(hace falta|no se suben|sin turno abierto|no se pud|no pudo|error|fall[óo]|no est[áa]|todav[ií]a no|ya no |ya est[áa]|ya estaba|ya se pag|necesita|no es |no tiene|no puede|no se puede|no carg[óo]|no arranca|bloque[óo]|pasa de|tiene que|vac[ií]o)/i;
+  const PROCESO = /(…|\.\.\.)\s*$|^(descargando|leyendo|subiendo|guardando|enviando|cargando|buscando|preparando)\b/i;
+  function tonoToast(){
+    document.querySelectorAll(".toast").forEach(t => {
+      const m = (t.textContent || "").trim();
+      const tono = PROCESO.test(m) ? "proceso" : (AVISO_INICIO.test(m) || AVISO_DENTRO.test(m)) ? "aviso" : "ok";
+      if(t.getAttribute("data-tono") !== tono) t.setAttribute("data-tono", tono);
+    });
+  }
+
+  /* 4) Pantallas vacías que dicen «Presiona + Técnica»: además del texto, el
+     mismo botón ahí en medio. Sólo si en la pantalla hay un botón visible con
+     ese texto exacto; el botón nuevo nada más le da clic a ese. */
+  function botonVacio(){
+    document.querySelectorAll(".empty:not([data-n27v])").forEach(v => {
+      const b = [...v.querySelectorAll("b")].find(x => /^\+\s?\S/.test(x.textContent.trim()));
+      if(!b){ v.setAttribute("data-n27v", "0"); return; }
+      const txt = b.textContent.trim();
+      const zona = v.closest("section[id^='tab-'], .modal, .card") || document;
+      const buscar = r => [...r.querySelectorAll("button")].find(x =>
+        x.textContent.trim() === txt && !x.closest(".empty") && !x.closest("[hidden]") && !x.disabled);
+      const orig = buscar(zona) || (zona !== document && buscar(document));
+      if(!orig) return;                       // se vuelve a intentar al siguiente cambio
+      v.setAttribute("data-n27v", "1");
+      const caja = document.createElement("div");
+      caja.className = "nVacioAcc";
+      const nb = document.createElement("button");
+      nb.type = "button"; nb.className = "btn primary"; nb.textContent = txt;
+      nb.addEventListener("click", () => orig.click());
+      caja.appendChild(nb); v.appendChild(caja);
+    });
+  }
+
+  /* 5) Teclado de números en el celular: los campos de cantidad o precio que
+     no aceptan negativos (min="0" o más) piden el teclado numérico con punto. */
+  function tecladoNumero(){
+    document.querySelectorAll("input[type=number]:not([inputmode]):not([data-n27im])").forEach(i => {
+      i.setAttribute("data-n27im", "");
+      const min = i.getAttribute("min");
+      if(min !== null && min !== "" && parseFloat(min) >= 0) i.setAttribute("inputmode", "decimal");
+    });
+  }
+
+  function alCambiar(){
+    try{ tonoToast(); botonVacio(); tecladoNumero(); }catch(_){}
+    pideX();
+  }
   function arrancaX(){
-    marcaX();
-    new MutationObserver(pideX).observe(document.body, {subtree: true, childList: true});
+    marcaX(); tonoToast(); botonVacio(); tecladoNumero();
+    new MutationObserver(alCambiar).observe(document.body, {subtree: true, childList: true, characterData: true});
   }
   if(document.body) arrancaX(); else document.addEventListener("DOMContentLoaded", arrancaX);
 })();

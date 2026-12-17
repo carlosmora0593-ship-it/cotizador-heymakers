@@ -23,7 +23,7 @@
         if(!sent.data?.enviada)throw new Error(sent.data?.error||'No se confirmó el envío.');
         card.querySelector('.nrStatus').textContent='Invitación enviada';out.textContent='Correo enviado. El acceso se activará cuando la persona lo acepte.';requestId=null;
       });};
-      card.querySelector('.nrRevoke')?.addEventListener('click',()=>{if(!confirm('¿Retirar el acceso por correo de '+p.nombre+' a este negocio? Su expediente de Personal se conserva.'))return;run(async()=>{const r=await sb.rpc('rest_personal_retirar',{p_cuenta:cuenta,p_persona:p.id});if(r.error)throw r.error;await mount(node,sb,cuenta,{producto});});});
+      card.querySelector('.nrRevoke')?.addEventListener('click',async()=>{if(!await (window.nConfirma||confirm)('¿Retirar el acceso por correo de '+p.nombre+' a este negocio? Su expediente de Personal se conserva.'))return;run(async()=>{const r=await sb.rpc('rest_personal_retirar',{p_cuenta:cuenta,p_persona:p.id});if(r.error)throw r.error;await mount(node,sb,cuenta,{producto});});});
     });
   }
   window.NuvoorPersonalAdmin={mount};

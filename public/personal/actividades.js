@@ -38,7 +38,7 @@
     await run('guardar_actividad',{...values,para_tipo,para_id,dias,id:x?.id,revision:x?.revision});
    });
    const rep=d.querySelector('[name=repite]');rep.value=v.repite;const fields=()=>{d.querySelector('[data-ac-fecha]').hidden=rep.value!=='no';d.querySelector('[data-ac-dias]').hidden=rep.value!=='semana';};rep.onchange=fields;fields();
-   d.querySelector('[data-ac=delete]')?.addEventListener('click',async()=>{try{if(!confirm('¿Quitarla de hoy en adelante? Se conserva el historial.'))return;await run('quitar_actividad',{id:x.id,revision:x.revision});d.close();}catch(e){d.querySelector('.pfError').textContent=e.message;}});
+   d.querySelector('[data-ac=delete]')?.addEventListener('click',async()=>{try{if(!await (window.nConfirma||confirm)('¿Quitarla de hoy en adelante? Se conserva el historial.'))return;await run('quitar_actividad',{id:x.id,revision:x.revision});d.close();}catch(e){d.querySelector('.pfError').textContent=e.message;}});
   }
   function editarObjetivo(id){
    const x=state.objetivos.find(x=>x.id===id),v=x||{titulo:'',para_tipo:'puesto',para_id:'servicio',periodo:'semana',meta:'',unidad:'',instrucciones:''};
