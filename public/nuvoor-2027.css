@@ -472,4 +472,6 @@ input[type=number]:hover::-webkit-inner-spin-button,input[type=number]:focus::-w
   #tab-caj .cajaAbreFila input{width:100%!important}
   #tab-caj .cajaAbreFila .btn{min-height:44px}
 }
+/* 17 dic 2026: Expedientes del personal dentro de Personal › Equipo y acceso */
+#np-equipo>#cardExp{margin-top:18px}
 }

@@ -4712,16 +4712,6 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
       <div id="arcCompras"></div>
     </div>
   </div>
-  <div class="card secOculta" data-arc="exp" id="cardExp" data-solo-admin>
-    <header><h2>Expedientes del personal</h2>
-      <span class="hint" id="expResumen" style="margin-left:auto"></span>
-      <button class="btn sm ghost" id="expCarpetas">Carpetas</button>
-    </header>
-    <div class="body">
-      <p class="note" style="margin:0 0 14px">Los papeles de cada persona: contrato, identificación, altas del IMSS, renuncia. <b>Solo tú los ves</b>, ni ventas ni producción ni diseño, ni en la pantalla ni en la base.</p>
-      <div id="expLista"></div>
-    </div>
-  </div>
 </section>
 
 
@@ -5054,6 +5044,16 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
       <div class="kpis" id="asKpis"></div>
       <div id="asHoras" style="margin-top:18px"></div>
       <div class="tbl-wrap" style="margin-top:18px"><table id="t_asis"></table></div>
+    </div>
+  </div>
+  <div class="card secOculta" data-asi="exp" id="cardExp" data-solo-admin>
+    <header><h2>Expedientes del personal</h2>
+      <span class="hint" id="expResumen" style="margin-left:auto"></span>
+      <button class="btn sm ghost" id="expCarpetas">Carpetas</button>
+    </header>
+    <div class="body">
+      <p class="note" style="margin:0 0 14px">Los papeles de cada persona: contrato, identificación, altas del IMSS, renuncia. <b>Solo tú los ves</b>, ni ventas ni producción ni diseño, ni en la pantalla ni en la base.</p>
+      <div id="expLista"></div>
     </div>
   </div>
 </div>
@@ -11833,7 +11833,14 @@ registraLanzador("asi", [
    card:'[data-asi="hoy"]'},
   {id:"horas", nombre:"Horas del periodo", sub:"cuánto trabajó cada quien", color:"#B26A00",
    icono:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/>',
-   card:'[data-asi="horas"]', soloAdmin:true}
+   card:'[data-asi="horas"]', soloAdmin:true},
+  /* Expedientes sólo lo ve el administrador, así que su azulejo tampoco se
+     pinta para los demás: ofrecer una puerta que no abre es peor que no ofrecerla.
+     Con Personal activo esta tarjeta se muda a Personal › Equipo y acceso. */
+  {id:"exp", nombre:"Expedientes", sub:"papeles de cada persona", color:"#8B5CF6", soloAdmin:true,
+   icono:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 4V2.5M16 4V2.5"/><circle cx="12" cy="11" r="2.4"/><path d="M8 18a4 4 0 0 1 8 0"/>',
+   card:'[data-asi="exp"]',
+   alAbrir:()=>{ if(typeof renderExpedientes === "function") renderExpedientes(); }}
 ], "Asistencia");
 
 registraLanzador("nom", [
@@ -11942,9 +11949,8 @@ registraLanzador("com", [
    card:'[data-com="prov"]', cuenta:()=>(cat.proveedores||[]).length}
 ], "Compras");
 
-/* Los azulejos del Archivo. Expedientes sólo lo ve el administrador, así
-   que su azulejo tampoco se pinta para los demás: ofrecer una puerta que
-   no abre es peor que no ofrecerla. */
+/* Los azulejos del Archivo. Los expedientes del personal ya no viven aquí:
+   desde el 17 dic 2026 están en Personal (Asistencia), con la gente. */
 registraLanzador("arc", [
   {id:"clientes", nombre:"Pedidos por cliente", sub:"carpeta de cada uno", color:"#0680AB",
    icono:'<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2.5h9A1.5 1.5 0 0 1 21 10v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18Z"/>',
@@ -11955,11 +11961,7 @@ registraLanzador("arc", [
   {id:"compras", nombre:"Compras por mes", sub:"PDF y XML del proveedor", color:"#B26A00",
    icono:'<path d="M6 6h15l-1.6 9H7.6Z"/><path d="M6 6 5 3H2"/><circle cx="9" cy="19.5" r="1.4"/><circle cx="17.5" cy="19.5" r="1.4"/>',
    card:'[data-arc="compras"]',
-   alAbrir:()=>{ if(typeof renderCompArchivo === "function") renderCompArchivo(); }},
-  {id:"exp", nombre:"Expedientes", sub:"papeles del personal", color:"#8B5CF6", soloAdmin:true,
-   icono:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 4V2.5M16 4V2.5"/><circle cx="12" cy="11" r="2.4"/><path d="M8 18a4 4 0 0 1 8 0"/>',
-   card:'[data-arc="exp"]',
-   alAbrir:()=>{ if(typeof renderExpedientes === "function") renderExpedientes(); }}
+   alAbrir:()=>{ if(typeof renderCompArchivo === "function") renderCompArchivo(); }}
 ], "Archivo");
 
 /* Los azulejos de Cotizaciones. Aquí no esconden tarjetas distintas: todas
@@ -14001,7 +14003,7 @@ $("#tabs").addEventListener("click", e=>{
   document.querySelectorAll('#tabs [data-grupo]').forEach(x=> x.setAttribute("aria-current","false"));
   if(b.dataset.tab==="nom") renderNomina();
   if(b.dataset.tab==="asi") renderAsistencia();
-  if(b.dataset.tab==="arc" && rolActual()==="admin") renderExpedientes();
+  if(b.dataset.tab==="asi" && rolActual()==="admin") renderExpedientes();
   if(b.dataset.tab==="inicio") renderTablero();
   if(b.dataset.tab==="inv") renderInvTaller();
   if(b.dataset.tab==="com") renderSolicitudesCompras();
@@ -18743,7 +18745,8 @@ const HUBS = window.HUBS = {
       {t:"asi",  ico:"horas",     d:"horas",    et:"Horas del periodo",      det:"Cuánto trabajó cada quien, día por día"},
       {t:"nom",  ico:"nom",       d:"nompend",  et:"Nómina del periodo",     det:"Lo que se le paga a cada quien, con sus horas extra"},
       {t:"nom",  ico:"historial", d:"nomcerr",  et:"Nóminas cerradas",       det:"Las ya congeladas, pagadas y por pagar", foco:"#nmCerradas"},
-      {t:"arc",  ico:"expediente",d:"exped",    et:"Expedientes",            det:"Contratos, identificaciones y papeles de cada persona", foco:"#cardExp"},
+      {t:"asi",  ico:"expediente",d:"exped",    et:"Expedientes",            det:"Contratos, identificaciones y papeles de cada persona", foco:"#cardExp",
+       ir:()=>!!(window.__personalImprenta && window.__personalImprenta.abreExpedientes && window.__personalImprenta.abreExpedientes())},
       {t:"set",  ico:"gente",     d:"equipo",   et:"Equipo y permisos",      det:"Quién entra, qué ve, quién cotiza y quién comisiona", foco:"#equipoCaja",
        ir:()=>!!(window.__personalImprenta && window.__personalImprenta.abreEquipo())}
     ]
