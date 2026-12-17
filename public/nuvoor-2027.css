@@ -331,4 +331,31 @@ input[type=number]:hover::-webkit-inner-spin-button,input[type=number]:focus::-w
   #icVelo .icArt .icCampos{display:flex}
 }
 @media (prefers-reduced-motion:reduce){#icVelo .icFila{transition:none}}
+
+/* ---- Inventario de producción: lo de hoy debajo de los azulejos ---- */
+#tab-inv .lanzador{background:var(--surface,#fff);-webkit-backdrop-filter:none;backdrop-filter:none;border-color:var(--line)}
+.invHoy{display:flex;flex-direction:column;gap:14px;margin:0 0 18px}
+.invHoy[hidden],.invHoy:empty{display:none}
+.invDatos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.invDato{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:78px;padding:14px 14px 12px;border-radius:16px;
+  border:1px solid var(--line);background:var(--surface,#fff);color:inherit;font:inherit;text-align:left;cursor:pointer;box-shadow:none}
+.invDato b{font-size:28px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;color:var(--ink)}
+.invDato span{font-size:12.5px;color:var(--ink-3);line-height:1.25}
+.invDato-cero b{color:#C2362F}
+.invDato-poco b{color:#B45309}
+.invDato-pedir b{color:var(--accent,#4458A4)}
+.invDato:disabled{cursor:default}
+.invDato:disabled b{color:var(--ink-3)}
+@media (hover:hover){.invDato:not(:disabled):hover{background:var(--n27-neutro)}}
+.invHoyCaja{border:1px solid var(--line);border-radius:18px;background:var(--surface,#fff);padding:16px}
+.invHoyCab{display:flex;align-items:center;gap:10px;margin:0 0 10px}
+.invHoyCab h3{flex:1;margin:0;font-size:15.5px;font-weight:700}
+.invHoyNota{margin:12px 2px 0;font-size:12.5px;line-height:1.45;color:var(--ink-3)}
+.invHoyBien{font-size:14px;color:var(--ink-2)}
+@media (max-width:760px){
+  .invDatos{gap:8px}
+  .invDato{min-height:72px;padding:12px}
+  .invDato b{font-size:24px}
+  .invHoyCaja{padding:14px 12px}
+}
 }

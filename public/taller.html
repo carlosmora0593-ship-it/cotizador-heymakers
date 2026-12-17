@@ -3907,15 +3907,15 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <script src="facturacion-cfdi.js?v=20261215-1948"></script><script src="factura-imprenta.js?v=20261215-1948"></script>
 <script src="caja-concilia.js"></script><link rel="stylesheet" href="caja-concilia.css">
 <link rel="stylesheet" href="personal/panel.css?v=20261125-1552"><link rel="stylesheet" href="personal/guias.css?v=20261212-1400">
-<script src="emisor-cfdi.js?v=20261216-2100"></script>
+<script src="emisor-cfdi.js?v=20261216-2132"></script>
 <script src="ajustes-bento.js?v=20261215-0325"></script>
 <link rel="stylesheet" href="personal/imprenta-permisos.css?v=20261201-1230">
 <link rel="stylesheet" href="menu-cajon.css?v=20261212-0100">
 <link rel="stylesheet" href="nuvoor-telefono.css?v=20261214-1735">
 <link rel="stylesheet" href="nuvoor-letra.css?v=20261207-1400">
 <link rel="stylesheet" href="factura-imprenta.css?v=20261215-1948">
-<link rel="stylesheet" href="nuvoor-2027.css?v=20261216-2100">
-<script src="nuvoor-2027.js?v=20261216-2100"></script>
+<link rel="stylesheet" href="nuvoor-2027.css?v=20261216-2132">
+<script src="nuvoor-2027.js?v=20261216-2132"></script>
 </head>
 <body class="sin-sesion">
 <header class="top">
@@ -4719,6 +4719,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <section id="tab-inv" hidden>
   <div class="secBarra" id="bar_inv" hidden><button class="secVolver" data-secvolver="inv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Volver</button><span class="secMigas">Inventario</span></div>
   <div class="lanzador secLz" id="lz_inv"></div>
+  <div class="invHoy" id="hoy_inv"></div>
   <div class="card secOculta" data-inv="taller" style="margin-top:20px">
     <header><h2>Inventario del taller</h2>
       <span class="hint" id="ivResumen" style="margin-left:auto"></span>
@@ -11413,6 +11414,55 @@ document.addEventListener("click", e=>{
     }, 80);
   }
 });
+/* ---------- Inventario de producción: lo de hoy, debajo de los azulejos ----------
+   La pantalla de entrada solo tenía los tres azulejos y el resto vacío. Aquí va
+   lo que pide atención: cuántas cosas están en cero, cuántas se acaban, cuántas
+   hay que pedir, y las primeras de la lista, que abren su carpeta. */
+let IC_FIL_ENTRADA = "";
+function invPintaHoy(){
+  const w = document.getElementById("hoy_inv"); if(!w) return;
+  let todos = [];
+  try{ todos = icTodos(); }catch(e){ w.innerHTML = ""; return; }
+  if(!todos.length){ w.innerHTML = ""; return; }
+  const minDe = r=> num(r.tipo === "art" ? r.x.minimo_inv : r.x.minimo);
+  const cero = todos.filter(r=> num(r.x.existencia) <= 0);
+  const poco = todos.filter(r=> num(r.x.existencia) > 0 && icEstadoDe(r).txt === "Por acabarse");
+  let pedir = 0; try{ pedir = totalPorPedir(); }catch(e){}
+  const dato = (k, n, txt)=> '<button type="button" class="invDato invDato-'+k+'" data-invhoy="'+k+'"'+(n ? '' : ' disabled')+'>' +
+    '<b>'+n+'</b><span>'+txt+'</span></button>';
+  let h = '<div class="invDatos">' + dato("cero", cero.length, "sin existencia") + dato("poco", poco.length, "por acabarse") +
+    dato("pedir", pedir, "por pedir") + '</div>';
+  const usa = r=>{ if(r.tipo !== "ins") return 0; try{ return icUsadoEn(r.x).length; }catch(e){ return 0; } };
+  const peso = r=> (minDe(r) > 0 ? 2 : 0) + (usa(r) ? 1 : 0);
+  const orden = ls=> ls.map(r=> ({r, p:peso(r)})).sort((a,b)=> b.p - a.p || icNorm(a.r.x.nombre).localeCompare(icNorm(b.r.x.nombre))).map(o=> o.r);
+  const fila = r=>{
+    const e = icEstadoDe(r), u = r.tipo === "art" ? "pza" : icUni(r.x), m = minDe(r);
+    return '<button type="button" class="icRes" data-iccarpeta="'+r.tipo+'|'+esc(r.carp)+'" data-icir="'+r.tipo+'|'+esc(r.x.id)+'">' +
+      '<span class="icResTxt"><b>'+esc(r.x.nombre)+'</b><small>'+esc(r.carp)+' · '+cantIns(num(r.x.existencia))+' '+esc(u) +
+      (m > 0 ? ' · mínimo '+cantIns(m) : '') + '</small></span>' +
+      '<span class="icEstado '+e.cls+'">'+esc(e.txt)+'</span></button>';
+  };
+  const MAX = 6;
+  if(cero.length || poco.length){
+    const k = cero.length ? "cero" : "poco", ls = orden(cero.length ? cero : poco);
+    h += '<div class="invHoyCaja"><div class="invHoyCab"><h3>' + (k === "cero" ? "Lo que está en cero" : "Lo que se está acabando") + '</h3>' +
+      (ls.length > MAX ? '<button type="button" class="btn sm ghost" data-invhoy="'+k+'">Ver las '+ls.length+'</button>' : '') + '</div>' +
+      '<div class="icResLista">' + ls.slice(0, MAX).map(fila).join("") + '</div>';
+    const sinMin = cero.filter(r=> !(minDe(r) > 0)).length;
+    if(sinMin) h += '<p class="invHoyNota">' + (sinMin === cero.length ? (sinMin === 1 ? 'No tiene' : 'Ninguna tiene') : sinMin + ' de ellas no tienen') +
+      ' mínimo, por eso no salen en «Hay que pedir». Ponle mínimo a lo que sí compras, dentro de su carpeta.</p>';
+    h += '</div>';
+  } else {
+    h += '<div class="invHoyCaja invHoyBien"><b>Todo tiene existencia.</b> Nada está en cero ni por acabarse.</div>';
+  }
+  w.innerHTML = h;
+}
+document.addEventListener("click", e=>{
+  const b = e.target.closest("[data-invhoy]"); if(!b || b.disabled) return;
+  const k = b.dataset.invhoy;
+  if(k === "pedir"){ try{ abreHayQuePedir(); }catch(_){} return; }
+  IC_FIL_ENTRADA = k; abreTarjetaSec("inv", "todo");
+});
 function icAbreCarpeta(key){
   const [tipo, ...r] = String(key).split("|"), nom = r.join("|");
   IC = {carpeta:{tipo, nom}, origen:document.activeElement};
@@ -11554,6 +11604,7 @@ function pintaLanzadorSec(tab){
       '<span class="lzEt">'+esc(t.nombre)+'</span>' +
       '<span class="lzSub">'+esc(t.sub||"")+'</span></button>';
   }).join("");
+  if(tab === "inv" && typeof invPintaHoy === "function"){ try{ invPintaHoy(); }catch(e){} }
 }
 /* Abrir una tarjeta: se esconden las demás y aparece la barra de volver.
    No se borra nada del DOM — se esconde — porque los render de siempre
@@ -11575,6 +11626,7 @@ function abreTarjetaSec(tab, id){
     if(t.destapa) el.hidden = false;
   });
   const lz = document.getElementById("lz_" + tab); if(lz) lz.hidden = true;
+  const hoy = document.getElementById("hoy_" + tab); if(hoy) hoy.hidden = true;
   const barra = document.getElementById("bar_" + tab);
   if(barra){
     barra.hidden = false;
@@ -11590,6 +11642,7 @@ function cierraTarjetaSec(tab){
   const sec = document.getElementById("tab-" + tab); if(!sec) return;
   cfg.tarjetas.forEach(x=> sec.querySelectorAll(x.card).forEach(el=> el.classList.add("secOculta")));
   const lz = document.getElementById("lz_" + tab); if(lz) lz.hidden = false;
+  const hoy = document.getElementById("hoy_" + tab); if(hoy) hoy.hidden = false;
   const barra = document.getElementById("bar_" + tab); if(barra) barra.hidden = true;
   pintaLanzadorSec(tab);
   window.scrollTo({top:0, behavior:"smooth"});
@@ -11683,7 +11736,7 @@ registraLanzador("inv", [
   {id:"todo", nombre:"Mi inventario", sub:"qué tengo y qué falta", color:"#F59E0B",
    icono:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M3 10h18"/>',
    card:'[data-inv="todo"]', cuenta:()=>(cat.insumos||[]).length + (cat.articulos||[]).length,
-   alAbrir:()=>{ if(typeof icPintaCarpetas === "function") icPintaCarpetas(); }},
+   alAbrir:()=>{ IC_BUSCA = {q:"", f:IC_FIL_ENTRADA || ""}; IC_FIL_ENTRADA = ""; if(typeof icPintaCarpetas === "function") icPintaCarpetas(); }},
   {id:"taller", visible:()=>false, nombre:"Inventario del taller", sub:"qué hay y qué falta", color:"#22C55E",
    icono:'<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5Z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>',
    card:'[data-inv="taller"]',
@@ -28797,10 +28850,10 @@ async function accionAyuda(e) {
 }
 </script>
 
-<script>window.BUILD="20261216-2100";</script>
+<script>window.BUILD="20261216-2132";</script>
 <script>
 (function(){
-  var mio = "20261216-2100";
+  var mio = "20261216-2132";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
@@ -28830,15 +28883,15 @@ async function accionAyuda(e) {
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
 <script src="suspension.js?v=20261104-1712"></script>
 <script src="personal/semana.js?v=20261212-1400"></script>
-<script src="personal/semana-ui.js?v=20261216-2100"></script>
-<script src="personal/actividades.js?v=20261216-2100"></script>
-<script src="personal/admin.js?v=20261216-2100"></script>
-<script src="personal/disputas.js?v=20261216-2100"></script><script src="personal/checkin.js?v=20261215-1031"></script><script src="personal/panel.js?v=20261212-1400"></script><script src="personal/guias.js?v=20261212-1400"></script>
+<script src="personal/semana-ui.js?v=20261216-2132"></script>
+<script src="personal/actividades.js?v=20261216-2132"></script>
+<script src="personal/admin.js?v=20261216-2132"></script>
+<script src="personal/disputas.js?v=20261216-2132"></script><script src="personal/checkin.js?v=20261215-1031"></script><script src="personal/panel.js?v=20261212-1400"></script><script src="personal/guias.js?v=20261212-1400"></script>
 <script src="personal/pin-dueno.js?v=20261212-1400"></script><script src="personal/imprenta.js?v=20261214-0241"></script>
 <script src="personal/imprenta-permisos.js?v=20261201-1400"></script>
-<script src="cuenta.js?v=20261216-2100"></script>
+<script src="cuenta.js?v=20261216-2132"></script>
 <script src="menu-cajon.js?v=20261127-1900"></script>
-<script src="nuvoor-telefono.js?v=20261216-2100"></script>
+<script src="nuvoor-telefono.js?v=20261216-2132"></script>
 <script src="diagnostico.js?v=20261026-2139"></script>
 <script src="uso.js?v=20261110-1700" data-producto="imprenta" defer></script>
 </body>
