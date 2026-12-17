@@ -518,13 +518,13 @@ async function renderEquipo(){
   if(copiar) copiar.addEventListener("click", ()=>{
     const listo = ()=>{ copiar.textContent = "Copiado ✓"; setTimeout(()=>copiar.textContent = "Copiar el SQL", 2500); };
     if(navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(SQL_ARREGLO_ROLES).then(listo, ()=>alert(SQL_ARREGLO_ROLES));
-    } else alert(SQL_ARREGLO_ROLES);
+      navigator.clipboard.writeText(SQL_ARREGLO_ROLES).then(listo, ()=>(window.nAvisa||alert)(SQL_ARREGLO_ROLES));
+    } else (window.nAvisa||alert)(SQL_ARREGLO_ROLES);
   });
   const abrir = q("#rolAbrir");
   if(abrir) abrir.addEventListener("click", ()=>{
     const v = window.open(urlEditorSQL(), "_blank", "noopener");
-    if(!v) alert("Tu navegador bloqueó la ventana. Entra a mano a Supabase → SQL Editor.");
+    if(!v) (window.nAvisa||alert)("Tu navegador bloqueó la ventana. Entra a mano a Supabase → SQL Editor.");
   });
 
   const nota = q("#equipoNota");
@@ -561,13 +561,13 @@ document.addEventListener("click", async e=>{
 
     /* Errores que se ven antes de molestar al servidor */
     const mio = String((PERFIL && PERFIL.correo) || (SESION && SESION.user && SESION.user.email) || "").toLowerCase();
-    if(!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(correo)){ alert("Escribe un correo válido, sin espacios ni comas al final."); q("#equipoCorreo").focus(); return; }
+    if(!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(correo)){ (window.nAvisa||alert)("Escribe un correo válido, sin espacios ni comas al final."); q("#equipoCorreo").focus(); return; }
     if(correo.toLowerCase() === mio){
-      alert("Ese es tu propio correo. Cada persona del equipo entra con el suyo: ponle a "+(nombre||"esta persona")+" un correo distinto.");
+      (window.nAvisa||alert)("Ese es tu propio correo. Cada persona del equipo entra con el suyo: ponle a "+(nombre||"esta persona")+" un correo distinto.");
       return;
     }
     if(rolRaro()){
-      alert("Antes de dar de alta a nadie hay que arreglar tu rol en la base: corre el SQL que aparece arriba en rojo. Mientras tanto la base de datos va a rechazar el alta.");
+      (window.nAvisa||alert)("Antes de dar de alta a nadie hay que arreglar tu rol en la base: corre el SQL que aparece arriba en rojo. Mientras tanto la base de datos va a rechazar el alta.");
       return;
     }
 
@@ -583,12 +583,12 @@ document.addEventListener("click", async e=>{
     }catch(err){
       const m = String(err.message||"");
       if(err.code === SIN_SERVIDOR){
-        alert("Dar de alta a alguien necesita un servidor, y esta publicación no lo tiene.\n\n" +
+        (window.nAvisa||alert)("Dar de alta a alguien necesita un servidor, y esta publicación no lo tiene.\n\n" +
               "Mientras tanto se hace desde Supabase: Authentication → Users → Add user con su " +
               "correo, y luego agregas su renglón en la tabla membresias con el rol que le toca.");
         return;
       }
-      alert(m.indexOf("administrador") >= 0
+      (window.nAvisa||alert)(m.indexOf("administrador") >= 0
         ? "La base de datos dice que no eres administrador de esta cuenta. Es el mismo problema del aviso rojo: corre sql/03-arreglo-roles.sql y vuelve a intentarlo."
         : m);
     }
@@ -597,16 +597,16 @@ document.addEventListener("click", async e=>{
   }
   const quitar = e.target.closest("[data-quitar]");
   if(quitar){
-    if(!confirm("¿Quitar a esta persona del equipo? Pierde el acceso de inmediato.")) return;
+    if(!await (window.nConfirma||confirm)("¿Quitar a esta persona del equipo? Pierde el acceso de inmediato.")) return;
     try{ await llamaEquipo({accion:"quitar", usuario_id:quitar.dataset.quitar}); await renderEquipo(); }
-    catch(err){ alert(err.message); }
+    catch(err){ (window.nAvisa||alert)(err.message); }
   }
 });
 document.addEventListener("change", async e=>{
   const sel = e.target.closest("[data-rol]");
   if(!sel) return;
   try{ await llamaEquipo({accion:"rol", usuario_id:sel.dataset.rol, rol:sel.value}); }
-  catch(err){ alert(err.message); await renderEquipo(); }
+  catch(err){ (window.nAvisa||alert)(err.message); await renderEquipo(); }
 });
 
 /* ---------- Sesión ---------- */
@@ -710,7 +710,7 @@ async function cambiaEmpresa(destino){
   if(sel) sel.disabled=true;
   const {error}=await SB.rpc("cambiar_empresa",{destino});
   if(error){
-    alert(String(error.message).indexOf("NO_ERES_DE_ESA_EMPRESA")>=0?"No perteneces a ese negocio de Imprenta.":error.message);
+    (window.nAvisa||alert)(String(error.message).indexOf("NO_ERES_DE_ESA_EMPRESA")>=0?"No perteneces a ese negocio de Imprenta.":error.message);
     if(sel) sel.disabled=false;
     pintaEmpresas();
     return;
@@ -1028,7 +1028,7 @@ if(listaPerfil) listaPerfil.addEventListener("click", e=>{
    botón, cuya disponibilidad ya valida el rol y el plan de la cuenta. */
 function vaA(pestana, ancla){
   const b = document.querySelector('#tabs [data-tab="' + pestana + '"]');
-  if(!b){ alert("Esa sección no está disponible con tu plan o tu rol."); return; }
+  if(!b){ (window.nAvisa||alert)("Esa sección no está disponible con tu plan o tu rol."); return; }
   b.click();
   /* Las secciones con azulejos nacen tapadas: hay que abrir la tarjeta
      que contiene el ancla antes de bajar a ella. */
@@ -1174,7 +1174,7 @@ function pintaSuscripcion(){
   const mp = q("#suscMP");
   if(mp) mp.addEventListener("click", ()=>{
     const v = window.open("https://www.mercadopago.com.mx/subscriptions", "_blank", "noopener");
-    if(!v) alert("Tu navegador bloqueó la ventana. Entra a mercadopago.com.mx → Suscripciones.");
+    if(!v) (window.nAvisa||alert)("Tu navegador bloqueó la ventana. Entra a mercadopago.com.mx → Suscripciones.");
   });
   const stripeBtn = q("#suscStripe");
   if(stripeBtn) stripeBtn.addEventListener("click", abrirPortalStripe);
@@ -1206,7 +1206,7 @@ function agregaModalStripe(){
   q("#nuvoorStripeCopiar").addEventListener("click",async()=>{const t=q("#nuvoorStripeReferencia").textContent;try{await navigator.clipboard.writeText(t);}catch(_){const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();document.execCommand("copy");a.remove();}q("#nuvoorStripeCopiar").textContent="Referencia copiada";});
 }
 function abrePagoStripe(planElegido,ciclo){
-  if(!puedeGestionarPlan()){alert("Pídele al dueño del negocio que contrate.");return;}
+  if(!puedeGestionarPlan()){(window.nAvisa||alert)("Pídele al dueño del negocio que contrate.");return;}
   pagoStripeElegido={plan:planElegido,ciclo,cuenta_id:CUENTA.id};agregaModalStripe();
   const p=PLANES_NUVOOR[planElegido],promo=planElegido==="basico"&&ciclo==="mensual";
   q("#nuvoorStripeTitulo").textContent="Contratar "+p.nombre;
@@ -1254,7 +1254,7 @@ async function iniciaPagoStripe(forma){
 }
 async function abrirPortalStripe(){
   if(!puedeGestionarPlan())return;
-  try{const r=await fetch(FUNCIONES+"portal-suscripcion",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+SESION.access_token,"apikey":CONFIG.SUPABASE_ANON_KEY},body:JSON.stringify({cuenta_id:CUENTA.id,app:new URLSearchParams(location.search).get("app")||""})});const data=await leeJson(r);if(!r.ok||!data.url)throw new Error(data.error||"No se pudo abrir la administración.");location.assign(data.url);}catch(e){alert("No se pudo abrir la administración: "+e.message);}
+  try{const r=await fetch(FUNCIONES+"portal-suscripcion",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+SESION.access_token,"apikey":CONFIG.SUPABASE_ANON_KEY},body:JSON.stringify({cuenta_id:CUENTA.id,app:new URLSearchParams(location.search).get("app")||""})});const data=await leeJson(r);if(!r.ok||!data.url)throw new Error(data.error||"No se pudo abrir la administración.");location.assign(data.url);}catch(e){(window.nAvisa||alert)("No se pudo abrir la administración: "+e.message);}
 }
 function abrePlanes(){
   pintaSuscripcion();
@@ -1283,7 +1283,7 @@ q("#planesCerrar").addEventListener("click", ()=> q("#modalPlanes").hidden = tru
 
 q("#planesGrid").addEventListener("click",e=>{
   const b=e.target.closest("[data-contratar]");if(!b)return;
-  if(!puedeGestionarPlan()){alert("Pídele al dueño del negocio que contrate.");return;}
+  if(!puedeGestionarPlan()){(window.nAvisa||alert)("Pídele al dueño del negocio que contrate.");return;}
   abrePagoStripe(b.dataset.contratar,q("#cicloSel").value);
 });
 

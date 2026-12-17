@@ -56,7 +56,7 @@
     }
     root.addEventListener('click',async ev=>{
       const b=ev.target.closest('[data-dp-no]');if(!b||ocupado)return;
-      if(!confirm('¿Esta checada no la hiciste tú?\n\nAvisaremos a la administración para que la revise. Mientras tanto no se borra nada.'))return;
+      if(!await (window.nConfirma||confirm)('¿Esta checada no la hiciste tú?\n\nAvisaremos a la administración para que la revise. Mientras tanto no se borra nada.'))return;
       ocupado=true;b.disabled=true;
       try{
         const r=await op.rpc('nuvoor_personal_disputar',{p_checada:b.dataset.dpNo});
@@ -84,7 +84,7 @@
       caja.addEventListener('click',async ev=>{
         const b=ev.target.closest('[data-dp-res]');if(!b)return;
         const anula=b.dataset.dpAcc==='anular';
-        if(!confirm(anula?'¿Anular esta checada? Dejará de contar y quedará anotado que la anulaste tú.':'¿Confirmar que sí fue esa persona?'))return;
+        if(!await (window.nConfirma||confirm)(anula?'¿Anular esta checada? Dejará de contar y quedará anotado que la anulaste tú.':'¿Confirmar que sí fue esa persona?'))return;
         b.disabled=true;
         try{
           const r=await op.client.rpc('nuvoor_personal_disputa_resolver',{p_cuenta:op.cuenta,p_id:b.dataset.dpRes,p_accion:b.dataset.dpAcc});

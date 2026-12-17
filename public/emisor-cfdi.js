@@ -421,7 +421,7 @@
     if(f.puede_editar){
      const volver=el('button',{type:'button',class:'nvBtn'},'Volver a modo pruebas');
      volver.addEventListener('click',async()=>{
-      if(!window.confirm('¿Volver a modo pruebas? Las facturas nuevas saldrán sin validez fiscal. Las que ya timbraste siguen vigentes.'))return;
+      if(!await (window.nConfirma||confirm)('¿Volver a modo pruebas? Las facturas nuevas saldrán sin validez fiscal. Las que ya timbraste siguen vigentes.'))return;
       volver.disabled=true;msg.replaceChildren();
       try{await llamar(getContext,{accion:'volver_a_pruebas'});st.flash={texto:'Listo, las facturas nuevas vuelven a salir en modo pruebas.'};await cargar(true);dibuja();}
       catch(e){msg.replaceChildren(el('p',{class:'nvMsg error',role:'alert',text:e.message}));volver.disabled=false;}
