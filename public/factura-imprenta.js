@@ -183,7 +183,26 @@
   if(real&&!$('#fa_confirmaReal').checked)return 'Marca la casilla de confirmación para timbrar la factura real.';
   return '';
  }
+ // Cuenta gratis (curso o prueba): la ventana solo muestra que las facturas vienen con la suscripción pagada.
+ function sinFacturas(p,enlace){
+  const m=$('#modalFactura');if(!m)return;
+  let d=$('#nvFacSinFacturas');if(d)d.remove();
+  const pasos=$('#nvFacPasos'),body=m.querySelector('.nvFacBody'),cancel=$('#fa_cancel'),chip=$('#nvFacModo');
+  if(pasos)pasos.hidden=!!p;if(body)body.hidden=!!p;if(cancel)cancel.textContent=p?'Cerrar':'Cancelar';
+  if(!p)return;
+  ['#fa_sig','#fa_atras'].forEach(id=>{const b=$(id);if(b)b.hidden=true;});
+  if(chip){chip.dataset.ambiente='gratis';chip.textContent='Cuenta gratis';chip.title='';}
+  d=document.createElement('section');d.id='nvFacSinFacturas';d.className='nvFacSinFacturas';d.setAttribute('role','status');
+  const ico=document.createElement('div');ico.className='nvFacSinIco';ico.setAttribute('aria-hidden','true');ico.textContent='🧾';
+  const h=document.createElement('h3');h.textContent=p.titulo||'Tu cuenta gratis no incluye facturas';
+  const t=document.createElement('p');t.textContent=p.mensaje||'Para facturar, activa tu suscripción. Las facturas vienen incluidas con el pago.';
+  const t2=document.createElement('p');t2.className='nvFacSinNota';t2.textContent='Mientras tanto puedes seguir cotizando, vendiendo y cobrando con normalidad.';
+  const a=document.createElement('a');a.className='nvFacSuscribir';a.href=enlace||'acceso.html?planes=1&producto=taller';a.textContent='Activar mi suscripción';
+  d.append(ico,h,t,a,t2);
+  if(pasos)pasos.after(d);else m.querySelector('.nvFacCard').prepend(d);
+ }
  function alCambiar(info){
+  if(info&&info.bloqueo){sinFacturas(info.bloqueo,info.suscripcion);return;}
   st.ambiente=info.ambiente||'';st.factura=info.factura&&info.factura.estado!=='cancelada'?info.factura:null;st.emisor=info.emisor;
   const chip=$('#nvFacModo');
   if(chip){chip.dataset.ambiente=st.ambiente;chip.textContent=!st.ambiente?'Revisando…':st.ambiente==='live'?'Factura real · SAT':'Modo pruebas';
@@ -221,7 +240,7 @@
   arma();
   listo=false;
   st.venta=o.venta||null;st.folio=o.folio||'';st.cat={reg:o.regimenes||[],uso:o.usos||[]};st.tocado={};st.ambiente='';st.factura=null;st.saltado=false;
-  st.host=$('#fa_timbrado');
+  st.host=$('#fa_timbrado');sinFacturas(null);
   // Forma de pago: la de la venta, sin cambiarla. Método: PUE (PPD llegará después).
   const pago=$('#fa_pago');if(pago){if(st.venta&&st.venta.pago){if(![...pago.options].some(x=>x.value===st.venta.pago))pago.append(new Option(st.venta.pago,st.venta.pago));pago.value=st.venta.pago;}pago.disabled=!!st.venta;}
   const met=$('#fa_metodo');if(met){met.value='PUE';[...met.options].forEach(x=>{if(x.value==='PPD'){x.disabled=true;x.textContent='PPD · Pago en parcialidades (próximamente)';}});met.disabled=true;}
