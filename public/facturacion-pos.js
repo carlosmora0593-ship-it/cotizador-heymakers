@@ -11,6 +11,26 @@
   if(getContext()?.cuenta!==c.cuenta)throw Error('La cuenta cambió. Vuelve a abrir la venta');
   const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'No se pudo consultar la facturación');return d;
  }
+ // Cuentas gratis (curso o prueba): no incluyen facturas. Las facturas vienen con la suscripción pagada (SQL 69).
+ // Si la base todavía no tiene el SQL 69 o la consulta falla, se deja pasar: el bloqueo real lo hace la base al timbrar.
+ async function permiso(getContext){
+  try{const c=getContext();if(!c?.cliente?.rpc||!c.cuenta)return {permitido:true};
+   const {data,error}=await c.cliente.rpc('nuvoor_facturas_permitidas',{p_cuenta:c.cuenta});
+   return error||!data||typeof data!=='object'?{permitido:true}:data;}catch(_){return {permitido:true};}
+ }
+ function enlaceSuscripcion(p,c){
+  const producto=c&&c.sistema==='restaurant'?'restaurant':c&&c.sistema==='tiendita'?'tiendita':c&&c.sistema==='taller'?'taller':p.producto||'taller';
+  const raiz=/\/(restaurante|tiendita)\//.test(location.pathname)?'../':'';
+  return raiz+'acceso.html?planes=1&producto='+encodeURIComponent(producto)+(c&&c.cuenta?'&cuenta='+encodeURIComponent(c.cuenta):'');
+ }
+ function avisoSinFacturas(p,c,classes){
+  const d=document.createElement('div');d.className='nvSinFacturas';d.dataset.sinFacturas='1';d.setAttribute('role','status');
+  d.style.cssText='border:1px solid #f0d08a;background:#fbefd7;color:#5b3d06;border-radius:12px;padding:12px 14px;margin:6px 0;line-height:1.5';
+  const t=document.createElement('b');t.style.display='block';t.textContent=p.titulo||'Tu cuenta gratis no incluye facturas';
+  const m=document.createElement('p');m.style.margin='4px 0 10px';m.textContent=p.mensaje||'Para facturar, activa tu suscripción. Las facturas vienen incluidas con el pago.';
+  const a=document.createElement('a');a.className=(classes&&classes.primary)||'btn primary';a.href=enlaceSuscripcion(p,c);a.textContent='Activar mi suscripción';a.style.display='inline-block';a.style.textDecoration='none';
+  d.append(t,m,a);return d;
+ }
  function boton(texto,action,primary,classes){const b=document.createElement('button');b.type='button';b.className=primary?classes.primary:classes.secondary;b.textContent=texto;b.dataset.fiscalAccion=action;return b;}
  function montar(host,options){
   if(!host)return;
@@ -41,9 +61,17 @@
     finally{if(generation===box.generation){box.busy=false;pintar(box,box.error);}}
    });
   }
-  box.options=options;box.generation++;box.result=null;box.busy=false;pintar(box);const version=box.generation;
-  pedir(options.context,'estado').then(d=>{if(version!==box.generation)return;box.result=d;pintar(box);}).catch(e=>{if(version===box.generation)box.state.textContent=e.message;});
+  box.options=options;box.generation++;box.result=null;box.busy=false;bloqueo(box,null);pintar(box);const version=box.generation;
+  permiso(options.context).then(p=>{if(version!==box.generation)return;if(p&&p.permitido===false){bloqueo(box,p);return;}
+   pedir(options.context,'estado').then(d=>{if(version!==box.generation)return;box.result=d;pintar(box);}).catch(e=>{if(version===box.generation)box.state.textContent=e.message;});});
   return box;
+ }
+ // Cuenta gratis: se esconden las acciones y queda solo el aviso con el botón para activar la suscripción.
+ function bloqueo(box,p){
+  box.bloqueado=!!p;if(box.avisoEl){box.avisoEl.remove();box.avisoEl=null;}
+  [box.label,box.state,box.actions].forEach(n=>{n.hidden=!!p;});
+  // El aviso va arriba de la ventana de facturar, para que se vea antes que los datos del cliente.
+  if(p){box.avisoEl=avisoSinFacturas(p,box.options.context(),box.options.classes||{primary:'btn primary'});(box.root.parentNode||box.root).prepend(box.avisoEl);}
  }
  function pintar(box,preservarTexto=false){
   const f=box.result?.factura,emisor=box.result?.emisor,real=box.result?.ambiente==='live';
@@ -54,6 +82,7 @@
  function emisor(host,getContext,classes={secondary:'btn'}){
   if(!host||host.querySelector('[data-fiscal-emisor]'))return;
   const wrap=document.createElement('div');wrap.dataset.fiscalEmisor='1';wrap.style.marginTop='14px';const p=document.createElement('p');p.className='note';p.setAttribute('role','status');p.textContent='Conexión de facturación de este negocio.';const b=boton('Comprobar conexión','estado',false,classes);wrap.append(p,b);host.append(wrap);
+  permiso(getContext).then(r=>{if(r&&r.permitido===false&&!wrap.querySelector('[data-sin-facturas]'))wrap.prepend(avisoSinFacturas(r,getContext(),{primary:classes.primary||(classes.secondary==='btn'?'btn primary':'primary')}));});
   b.addEventListener('click',async()=>{b.disabled=true;p.textContent='Consultando…';try{const d=await pedir(getContext,'estado');p.textContent=d.emisor?'Emisor: '+(d.emisor.razon||'Configurado')+(d.emisor.rfc?' · '+d.emisor.rfc:'')+(d.ambiente==='live'?' · facturación real.':' · modo pruebas.'):'Emisor sin conectar. Conéctalo en Ajustes → Facturación electrónica con tus sellos digitales.';}catch(e){p.textContent=e.message;}finally{b.disabled=false;}});
  }
  window.NuvoorFiscal={montar,emisor};
