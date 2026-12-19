@@ -1,0 +1,54 @@
+# App de Nuvoor para iPhone y iPad (19 dic 2026).
+# El proyecto de Xcode se genera con XcodeGen:  brew install xcodegen  &&  xcodegen
+# No subas Nuvoor.xcodeproj: se vuelve a generar desde este archivo.
+name: Nuvoor
+options:
+  bundleIdPrefix: mx.nuvoor
+  deploymentTarget:
+    iOS: "16.0"
+  developmentLanguage: es-MX
+targets:
+  Nuvoor:
+    type: application
+    platform: iOS
+    sources:
+      - path: Nuvoor
+    scheme:
+      gatherCoverageData: false
+    info:
+      path: Nuvoor/Info.plist
+      properties:
+        CFBundleDisplayName: Nuvoor
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: es-MX
+        LSRequiresIPhoneOS: true
+        UILaunchScreen:
+          UIColorName: FondoArranque
+        UIStatusBarStyle: UIStatusBarStyleDefault
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        NSCameraUsageDescription: Nuvoor usa la cámara para escanear códigos y para checar asistencia.
+        NSPhotoLibraryUsageDescription: Nuvoor abre tus fotos cuando subes un logo o una imagen de producto.
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: mx.nuvoor.app
+        PRODUCT_NAME: Nuvoor
+        MARKETING_VERSION: 0.1.0
+        CURRENT_PROJECT_VERSION: 1
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        SWIFT_VERSION: "5.0"
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_PREVIEWS: YES

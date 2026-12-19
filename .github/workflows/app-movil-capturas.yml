@@ -1,0 +1,100 @@
+# Compila la app de iPhone/iPad y el APK de Android y saca capturas en teléfono y tablet.
+# No publica nada: no toca app.nuvoor.mx, ni App Store, ni Google Play.
+# Las capturas quedan en la pestaña Actions → la corrida → Artifacts.
+name: App móvil · compilar y capturas
+
+on:
+  push:
+    branches: ["app-movil"]
+    paths:
+      - "app-ios/**"
+      - "app-nuvoor/**"
+      - ".github/workflows/app-movil-capturas.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-movil-capturas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    name: iPhone y iPad
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar XcodeGen
+        run: brew install xcodegen
+      - name: Generar el proyecto de Xcode
+        working-directory: app-ios
+        run: xcodegen generate
+      - name: Compilar para el simulador
+        working-directory: app-ios
+        run: |
+          set -o pipefail
+          xcodebuild -project Nuvoor.xcodeproj -scheme Nuvoor -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | grep -E "error:|warning: .*Nuvoor/|BUILD" || true
+          grep -q "BUILD SUCCEEDED" build.log
+      - name: Capturas en iPhone y iPad
+        run: bash app-ios/scripts/capturas.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-ios
+          path: |
+            app-ios/capturas
+            app-ios/build.log
+          if-no-files-found: warn
+
+  android:
+    name: Android teléfono y tablet
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+      - name: Compilar el APK de prueba
+        run: |
+          chmod +x app-nuvoor/gradlew
+          ./app-nuvoor/gradlew -p app-nuvoor assembleDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk-prueba
+          path: app-nuvoor/app/build/outputs/apk/debug/app-debug.apk
+      - name: Permitir el emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Capturas en teléfono
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: false
+          script: bash app-nuvoor/scripts/capturas.sh telefono
+      - name: Capturas en tablet
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_tablet
+          disable-animations: false
+          script: bash app-nuvoor/scripts/capturas.sh tablet
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-android
+          path: app-nuvoor/capturas
+          if-no-files-found: warn

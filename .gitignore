@@ -49,3 +49,10 @@ local.properties
 **/build/
 app-nuvoor/salida/
 *.aab
+
+# App de iPhone: el proyecto de Xcode se genera con XcodeGen y las capturas salen en GitHub Actions
+app-ios/build/
+app-ios/Nuvoor.xcodeproj/
+app-ios/capturas/
+app-ios/build.log
+app-nuvoor/capturas/
