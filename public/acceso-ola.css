@@ -65,6 +65,12 @@
 #useEmailCode:hover{border-color:var(--focus)}
 #useEmailCode svg{width:18px;height:18px;fill:none;stroke:var(--focus);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #authForm .footnote{margin-top:14px}
+/* Google (SQL 70): mismo tamaño que el botón del código, con la G de colores de Google. */
+.googleBtn{width:100%;min-height:48px;margin:0 0 10px;display:flex;align-items:center;justify-content:center;gap:10px;border:1px solid var(--field-border);border-radius:999px;background:#fff;color:#1f1f1f;font-size:13px;font-weight:600;transition:border-color .18s,box-shadow .18s}
+.googleBtn:hover{border-color:var(--focus);box-shadow:0 4px 14px rgba(12,18,32,.08)}
+.googleBtn:disabled{opacity:.7;cursor:wait}
+.googleBtn:focus-visible,#useEmailCode:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.googleBtn .gLogo{width:20px;height:20px;flex:0 0 20px}
 
 /* ---------- Teléfono y tableta: la ola arriba, como en una app ---------- */
 @media(max-width:899px){
