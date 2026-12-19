@@ -98,3 +98,29 @@ jobs:
           name: capturas-android
           path: app-nuvoor/capturas
           if-no-files-found: warn
+
+  guardar:
+    name: Guardar las capturas en la rama app-movil-capturas
+    needs: [ios, android]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: capturas-*
+          path: capturas
+          merge-multiple: true
+      - name: Subir a la rama app-movil-capturas (sólo imágenes, no se publica)
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd capturas
+          ls -la
+          git init -q -b app-movil-capturas
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Capturas de la app móvil (${GITHUB_SHA::7})"
+          git push -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" app-movil-capturas
