@@ -112,7 +112,11 @@ jobs:
           pattern: capturas-*
           path: capturas
           merge-multiple: true
-      - name: Subir a la rama app-movil-capturas (sólo imágenes, no se publica)
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk-prueba
+          path: capturas/apk
+      - name: Subir a la rama app-movil-capturas (imágenes y APK de prueba, no se publica)
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
