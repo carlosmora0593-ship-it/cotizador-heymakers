@@ -522,7 +522,7 @@ async function muestraCompletar(k,n){
   if(sel.options.length<=1){const lista=Array.isArray(est&&est.estados)&&est.estados.length?est.estados:ESTADOS_MX;lista.forEach(x=>sel.add(new Option(x,x)));}
   $("#completeEmail").textContent=sesion&&sesion.user&&sesion.user.email||"";
   $("#completeBusiness").value=n.nombre&&n.nombre!=="Mi negocio"?n.nombre:"";
-  if(!$("#completePerson").value)$("#completePerson").value=String(sesion&&sesion.user&&sesion.user.user_metadata&&sesion.user.user_metadata.nombre||"").trim();
+  if(!$("#completePerson").value)$("#completePerson").value=String(sesion&&sesion.user&&sesion.user.user_metadata&&(sesion.user.user_metadata.nombre||sesion.user.user_metadata.full_name||sesion.user.user_metadata.name)||"").trim();
   completarPideAviso=!(est&&est.aviso_aceptado);
   $("#completePrivacyRow").hidden=!completarPideAviso;$("#completePrivacy").checked=false;$("#completePrivacyRow").classList.remove("falta");
   $$("#completeForm [aria-invalid]").forEach(x=>x.removeAttribute("aria-invalid"));
