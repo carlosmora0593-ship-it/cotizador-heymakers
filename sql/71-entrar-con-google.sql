@@ -1,6 +1,6 @@
 -- ============================================================
---  70 · ENTRAR Y CREAR CUENTA CON GOOGLE (SIN SALTARSE EL ALTA SEGURA)
---  19 dic 2026. Correr después de 63 (alta segura). Es seguro repetirlo.
+--  71 · ENTRAR Y CREAR CUENTA CON GOOGLE (SIN SALTARSE EL ALTA SEGURA)
+--  19 dic 2026. Correr después de 63 (alta segura). No depende del 70 (folios). Es seguro repetirlo.
 --  No agregues aquí correos, nombres de clientes ni llaves.
 -- ============================================================
 --  Qué pide Carlos (19 dic): que en la entrada nueva se pueda crear cuenta
@@ -49,7 +49,7 @@ begin
     return new;
   end if;
 
-  -- Google (SQL 70): sin aviso ni datos del negocio. Sólo queda el usuario;
+  -- Google (SQL 71): sin aviso ni datos del negocio. Sólo queda el usuario;
   -- el negocio se pide después con alta_con_google(), que revisa todo.
   if proveedor <> 'email' and nullif(btrim(coalesce(meta->>'aviso_privacidad', '')), '') is null then
     return new;
@@ -223,7 +223,7 @@ notify pgrst, 'reload schema';
 commit;
 
 -- ---------- Comprobación (léela en el editor SQL) ----------
-select '70 · Entrar con Google' as migracion,
+select '71 · Entrar con Google' as migracion,
        public.nuvoor_google_disponible() as listo,
        (select count(*) from auth.users u
          where coalesce(u.raw_app_meta_data->>'provider','email') <> 'email'
