@@ -15,8 +15,10 @@ tiro() { # nombre, segundos, extras de am start...
   sleep "$espera"
   adb exec-out screencap -p > "$OUT/android-$PERFIL-$nombre.png"
 }
-tiro 1-arranque 4 --ez arranque_fijo true
+# La primera vez el emulador tarda en preparar el navegador interno: se abre una vez sin captura.
+adb shell am start -n mx.nuvoor.app/com.heymakers.restaurant.MainActivity
+sleep 25
+tiro 1-arranque 6 --ez arranque_fijo true
 tiro 2-entrada 18
-tiro 3-demo 18 --es start_url https://app.nuvoor.mx/demo.html
-tiro 4-sin-conexion 5 --ez sin_conexion true
+tiro 3-sin-conexion 8 --ez sin_conexion true
 ls -la "$OUT"

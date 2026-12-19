@@ -38,8 +38,7 @@ for tipo in iphone ipad; do
   }
   tiro 1-arranque 3 SIMCTL_CHILD_NUVOOR_ARRANQUE_FIJO=1
   tiro 2-entrada 14 SIMCTL_CHILD_NUVOOR_X=0
-  tiro 3-demo 14 SIMCTL_CHILD_NUVOOR_START_URL=https://app.nuvoor.mx/demo.html
-  tiro 4-sin-conexion 4 SIMCTL_CHILD_NUVOOR_SIN_CONEXION=1
+  tiro 3-sin-conexion 4 SIMCTL_CHILD_NUVOOR_SIN_CONEXION=1
   xcrun simctl shutdown "$UDID" || true
 done
 ls -la "$OUT"

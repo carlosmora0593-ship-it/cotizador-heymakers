@@ -121,6 +121,21 @@ public final class MainActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
+        // Android 15 en adelante dibuja la app debajo de la barra de arriba y la de abajo.
+        // La página y la pantalla sin conexión se recorren para no quedar tapadas; el arranque sí ocupa todo.
+        root.setBackgroundColor(0xFF0C1220);
+        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            int izq = insets.getSystemWindowInsetLeft(), arriba = insets.getSystemWindowInsetTop();
+            int der = insets.getSystemWindowInsetRight(), abajo = insets.getSystemWindowInsetBottom();
+            for (View hijo : new View[]{webView, sinConexion}) {
+                if (hijo == null) continue;
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) hijo.getLayoutParams();
+                lp.setMargins(izq, arriba, der, abajo);
+                hijo.setLayoutParams(lp);
+            }
+            return insets;
+        });
         arranqueFijo = esPrueba() && getIntent().getBooleanExtra("arranque_fijo", false);
         root.postDelayed(() -> { tiempoMinimo = true; quitarArranqueSiToca(); }, 1800);
         root.postDelayed(() -> { tiempoMinimo = true; paginaLista = true; quitarArranqueSiToca(); }, 9000);
@@ -272,6 +287,7 @@ public final class MainActivity extends Activity {
         titulo.setTextSize(24);
         titulo.setTextColor(0xFF0C1220);
         titulo.setTypeface(titulo.getTypeface(), android.graphics.Typeface.BOLD);
+        titulo.setGravity(Gravity.CENTER);
         titulo.setPadding(0, (int) (18 * d), 0, (int) (8 * d));
         caja.addView(titulo);
 
