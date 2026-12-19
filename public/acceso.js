@@ -67,7 +67,7 @@ function cambiaVista(screen,inicial=false){
   const card=$("#accessCard");if(!card)return;const serial=++accessTransition,reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches,entrada=inicial||firstAccessReveal;firstAccessReveal=false;accessMode=screen;
   card.dataset.formReady="false";card.classList.add("is-entering");
   const destino=()=>{if(serial!==accessTransition)return;panelCopy(screen);card.dataset.screen=screen;card.dataset.phase="travel";setTimeout(()=>{if(serial!==accessTransition)return;card.dataset.formReady="true";card.dataset.phase="steady";card.classList.remove("is-entering");},reduced?0:entrada?650:150);};
-  if(entrada){card.dataset.screen="cover";card.dataset.phase="initial";setTimeout(destino,reduced?0:350);}
+  if(entrada){card.dataset.screen="cover";card.dataset.phase="initial";setTimeout(destino,reduced?0:Math.max(350,1500-(window.performance?performance.now():0)));} /* 19 dic 2026 · la pantalla de arranque con el logo se ve al menos 1.5 s desde que abre la página */
   else{card.dataset.phase="cover";card.dataset.screen="cover";setTimeout(destino,reduced?0:450);}
 }
 function show(id){

@@ -1,0 +1,141 @@
+/* Acceso con ola · 19 dic 2026.
+   Carlos mandó un video de una entrada con pantalla de arranque y una cabecera de olas que se mueve
+   al pasar de «Entrar» a «Crear cuenta», y pidió algo parecido para Nuvoor y su app.
+   · La app Android (app-nuvoor/) abre esta misma página, así que el cambio sirve para las dos.
+   · Va después de acceso.css y sólo cambia cómo se ve: la lógica de acceso.js no cambia
+     (sólo se alarga la pantalla de arranque a 1.5 s desde que abre la página).
+   · Colores de Nuvoor: tinta #0c1220, índigo #4458a4, cielo #79cce0 / #3d97d3, lila #9b93e3 y lima #c5f04a.
+   · Para regresar al diseño anterior basta con quitar el <link> de este archivo. */
+
+/* ---------- El panel ahora es oscuro, con olas ---------- */
+.sweepPanel{background:#0c1220;--panel-title:#fff;--panel-copy:rgba(238,243,247,.84)}
+.ola{position:absolute;inset:0 0 auto 0;height:100%;overflow:hidden;
+  background:radial-gradient(120% 80% at 85% 0%,rgba(121,204,224,.38),transparent 60%),
+             radial-gradient(90% 70% at 0% 30%,rgba(155,147,227,.32),transparent 62%),
+             linear-gradient(165deg,#141c3d 0%,#2b3c86 40%,#4458a4 70%,#5d74d8 100%)}
+.panelMessage{z-index:2}
+.panelEyebrow{color:#c5f04a}
+.panelMessage h1{text-shadow:0 2px 18px rgba(12,18,32,.25)}
+
+/* Las cintas: cada capa trae dos vueltas de ola y se desliza la mitad, así nunca se nota el corte. */
+.olaCintas{position:absolute;left:0;right:0;bottom:-1px;height:34%;min-height:120px;pointer-events:none}
+.cinta{position:absolute;inset:0;overflow:hidden;transform-origin:50% 100%}
+.cinta svg{display:block;width:200%;height:100%;animation:olaCorre 26s linear infinite}
+.cinta.c1{opacity:.92}.cinta.c1 svg{animation-duration:30s}
+.cinta.c2{opacity:.85}.cinta.c2 svg{animation-duration:22s;animation-direction:reverse}
+.cinta.c3{opacity:.95}.cinta.c3 svg{animation-duration:18s;animation-direction:reverse}
+.cinta.c4 svg{animation-duration:40s}
+.olaFondo{fill:var(--card)}
+@keyframes olaCorre{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+/* Al cambiar de pantalla, las olas se levantan y se acomodan, una tras otra. */
+.accessCard[data-phase="cover"] .cinta,.accessCard[data-phase="travel"] .cinta{animation:olaBrinco 1.1s cubic-bezier(.45,0,.2,1) both}
+.accessCard[data-phase="cover"] .cinta.c2,.accessCard[data-phase="travel"] .cinta.c2{animation-delay:.06s}
+.accessCard[data-phase="cover"] .cinta.c3,.accessCard[data-phase="travel"] .cinta.c3{animation-delay:.12s}
+.accessCard[data-phase="cover"] .cinta.c4,.accessCard[data-phase="travel"] .cinta.c4{animation-delay:.18s}
+@keyframes olaBrinco{0%{transform:scaleY(1) translateX(0)}40%{transform:scaleY(1.85) translateX(-4%)}100%{transform:scaleY(1) translateX(0)}}
+
+/* ---------- Pantalla de arranque: el logo de Nuvoor en el centro ---------- */
+.olaMarca{position:absolute;z-index:3;top:42%;left:50%;display:flex;flex-direction:column;align-items:center;gap:14px;transform:translate(-50%,-50%);transform-origin:0 0;transition:top 1s cubic-bezier(.7,0,.2,1),left 1s cubic-bezier(.7,0,.2,1),transform 1s cubic-bezier(.7,0,.2,1),opacity .4s}
+.olaN{position:relative;display:block;width:96px;height:96px}
+.olaN img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.olaN .olaEstrella{inset:-6px -7px auto auto;width:30%;height:30%}
+.olaPalabra{display:block;width:132px;height:36px;background:#fff;-webkit-mask:url('./img/marca/palabra-96.png') center/contain no-repeat;mask:url('./img/marca/palabra-96.png') center/contain no-repeat;transition:opacity .35s}
+.accessCard[data-phase="initial"] .olaN img:first-child{animation:olaN .85s cubic-bezier(.2,.8,.2,1) .15s both}
+.accessCard[data-phase="initial"] .olaEstrella{animation:olaEstrella .6s cubic-bezier(.18,.9,.32,1.35) .6s both,olaBrillo 1.4s ease-in-out 1.2s infinite alternate}
+.accessCard[data-phase="initial"] .olaPalabra{animation:olaPalabra .5s ease-out .85s both}
+@keyframes olaN{from{opacity:0;clip-path:inset(0 100% 0 0);filter:blur(8px);transform:translateY(12px)}to{opacity:1;clip-path:inset(0);filter:blur(0);transform:none}}
+@keyframes olaEstrella{from{opacity:0;transform:rotate(-120deg) scale(.4)}75%{opacity:1;transform:rotate(8deg) scale(1.12)}to{opacity:1;transform:none}}
+@keyframes olaBrillo{from{filter:drop-shadow(0 0 2px rgba(255,255,255,.4))}to{filter:drop-shadow(0 0 12px rgba(197,240,74,.85))}}
+@keyframes olaPalabra{from{opacity:0;clip-path:inset(0 100% 0 0)}to{opacity:1;clip-path:inset(0)}}
+/* Mientras arranca, una barrita sin fin dice que está trabajando. */
+.olaCarga{position:absolute;z-index:3;top:calc(42% + 112px);left:50%;width:120px;height:3px;overflow:hidden;border-radius:9px;background:rgba(255,255,255,.16);transform:translateX(-50%);opacity:0;transition:opacity .3s}
+.olaCarga i{display:block;width:40%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#79cce0,#c5f04a);animation:olaCarga 1.1s ease-in-out infinite}
+.accessCard[data-phase="initial"] .olaCarga{opacity:1;transition-delay:1s}
+@keyframes olaCarga{from{transform:translateX(-110%)}to{transform:translateX(260%)}}
+/* En la pantalla de arranque no va el saludo; fuera de ella, en computadora, el logo se va (arriba está la barra). */
+.accessCard[data-screen="cover"] .panelMessage{opacity:0}
+.accessCard:not([data-phase="initial"]) .olaMarca{opacity:0}
+.accessCard[data-screen="cover"] .olaCintas{height:24%}
+
+/* ---------- El divisor «o entra con» y el código por correo como segundo botón ---------- */
+.oDivisor{display:flex;align-items:center;gap:10px;margin:16px 0 10px;color:var(--quiet);font-size:10px;font-weight:600;letter-spacing:.04em}
+.oDivisor::before,.oDivisor::after{content:"";flex:1;height:1px;background:var(--line)}
+#useEmailCode{width:100%;min-height:46px;display:flex;align-items:center;justify-content:center;gap:9px;border:1px solid var(--field-border);border-radius:999px;background:var(--field);color:var(--ink);font-size:12px;font-weight:600;transition:border-color .18s,background .18s}
+#useEmailCode:hover{border-color:var(--focus)}
+#useEmailCode svg{width:18px;height:18px;fill:none;stroke:var(--focus);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#authForm .footnote{margin-top:14px}
+
+/* ---------- Teléfono y tableta: la ola arriba, como en una app ---------- */
+@media(max-width:899px){
+  .accessCard{--ola-h:320px}
+  .accessCard[data-screen="signup"]{--ola-h:244px}
+  .accessCard[data-screen="business"]{--ola-h:214px}
+  .accessCard[data-phase="cover"]:not([data-screen="cover"]),.accessCard[data-phase="cover"][data-screen="cover"]{--ola-h:58%}
+  .accessCard[data-phase="initial"]{--ola-h:100%}
+  /* El panel ya no se recorta en diagonal: lo que crece y se encoge es la ola. */
+  .sweepPanel,.accessCard[data-screen] .sweepPanel{clip-path:none;background:transparent;transition:none}
+  .ola{height:var(--ola-h);transition:height .85s cubic-bezier(.7,0,.2,1)}
+  /* El formulario aparece cuando la ola ya casi se acomodó, para que no se encimen. */
+  .accessCard[data-form-ready="true"] .pane:not([hidden]){transition-delay:.3s}
+  .accessCard[data-phase="cover"] .ola{transition-duration:.45s}
+  .accessCard[data-phase="initial"] .ola{transition:none}
+  .olaCintas{height:128px;min-height:0}
+  .accessCard[data-screen="signup"] .olaCintas,.accessCard[data-screen="business"] .olaCintas{height:104px}
+  .accessCard[data-screen="cover"] .olaCintas{height:150px}
+  .pane{align-self:flex-start}
+  .authPane .paneIntro .eyebrow{display:none}
+  .panelMessage,.accessCard[data-screen="signup"] .panelMessage,.accessCard[data-screen="business"] .panelMessage{top:30px;left:24px;right:24px}
+  .panelEyebrow,.systemDots{display:none}
+  .panelMessage h1{margin:0 0 6px;font-size:31px;line-height:1.02;letter-spacing:-.045em}
+  .panelMessage p{max-width:none;color:var(--panel-copy);font-size:13px;font-weight:500}
+  .accessCard[data-screen="signup"] .panelMessage h1,.accessCard[data-screen="business"] .panelMessage h1{font-size:27px}
+  .authPane,.accessCard[data-screen="signup"] .authPane{padding-top:calc(var(--ola-h) + 4px)}
+  .accessCard[data-screen="signup"] .authPane{padding-top:calc(var(--ola-h) + 4px)}
+  .accountPane{padding-top:calc(var(--ola-h) + 4px)}
+  /* El saludo grande ya va en la ola; al entrar no se repite abajo (sí cuando se pide el código por correo). */
+  .accessCard[data-screen="login"] .authPane .paneIntro{display:none}
+  .accessCard[data-screen="login"] .authPane:has(#emailCodeForm:not([hidden])) .paneIntro{display:block}
+  .accessCard[data-screen="login"] .authPane:has(#closedSignup:not([hidden])) .paneIntro{display:block}
+}
+/* Teléfono: de orilla a orilla, sin marco, con el logo chico arriba a la izquierda (como la app). */
+@media(max-width:600px){
+  html,body{background:var(--card)}
+  .top,.siteFooter{display:none}
+  main{padding:0}
+  .accessWrap{width:100%}
+  .accessCard{min-height:100vh;min-height:100svh;border-radius:0;box-shadow:none;animation:none}
+  .accessCard::before{display:none}
+  .loadingPane{min-height:100vh;min-height:100svh}
+  .accessCard{--ola-h:calc(320px + env(safe-area-inset-top,0px))}
+  .accessCard[data-screen="signup"]{--ola-h:calc(244px + env(safe-area-inset-top,0px))}
+  .accessCard[data-screen="business"]{--ola-h:calc(214px + env(safe-area-inset-top,0px))}
+  .accessCard[data-phase="cover"]:not([data-screen="cover"]){--ola-h:58%}
+  .accessCard[data-phase="initial"]{--ola-h:100%}
+  .accessCard:not([data-phase="initial"]) .olaMarca{top:calc(18px + env(safe-area-inset-top,0px));left:22px;opacity:1;flex-direction:row;gap:7px;transform:translate(0,0) scale(.3)}
+  .accessCard:not([data-phase="initial"]) .olaPalabra{opacity:0}
+  .panelMessage,.accessCard[data-screen="signup"] .panelMessage,.accessCard[data-screen="business"] .panelMessage{top:calc(76px + env(safe-area-inset-top,0px));left:22px;right:22px}
+  .accessCard[data-screen="signup"] .panelMessage,.accessCard[data-screen="business"] .panelMessage{top:calc(66px + env(safe-area-inset-top,0px))}
+  .authPane,.accessCard[data-screen="signup"] .authPane{padding-right:22px;padding-left:22px;padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+  .accountPane{padding-right:18px;padding-left:18px;padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+  .accessCard[data-fallo="1"]{background:var(--card)}
+}
+
+/* ---------- Computadora: el panel de lado conserva el corte en diagonal ---------- */
+@media(min-width:900px){
+  /* Con el panel oscuro, el corte de «Crear cuenta» ya no puede pasar por encima del formulario. */
+  .accessCard[data-screen="signup"] .sweepPanel{clip-path:polygon(0 0,47% 0,25% 100%,0 100%)}
+  .accessCard[data-screen="signup"] .panelMessage{width:27%}
+  .olaCintas{height:30%}
+  .accessCard[data-screen="cover"] .olaMarca{top:44%}
+  .olaN{width:120px;height:120px}
+  .olaPalabra{width:160px;height:44px}
+  .olaCarga{top:calc(44% + 128px)}
+}
+
+/* ---------- Sin animación para quien la tiene apagada ---------- */
+@media(prefers-reduced-motion:reduce){
+  .cinta,.cinta svg,.olaN img,.olaEstrella,.olaPalabra,.olaCarga i{animation:none!important}
+  .ola,.olaMarca{transition:none!important}
+  .olaCarga{display:none}
+}
