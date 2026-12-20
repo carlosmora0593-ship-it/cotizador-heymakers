@@ -2,7 +2,42 @@
 (function(){
   'use strict';
   const safe=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const tabs={resumen:'Resumen',equipo:'Equipo y acceso',asistencias:'Asistencias',horarios:'Horarios',prenomina:'Prenómina',sucursales:'Sucursales'};
+  const tabs={resumen:'Resumen',equipo:'Equipo y acceso',asistencias:'Asistencias',horarios:'Horarios',prenomina:'Nómina',sucursales:'Sucursales'};
+  /* 19 dic 2026 (Carlos): «quiero que sean botones más prácticos… después en esta área se pagarán nóminas directas».
+     Las pestañas de texto en dos renglones se cambian por botones grandes con ícono, agrupados por lo que se hace:
+     tu día (todos), tu equipo (administración) y pagos. «Pagar nómina» queda reservado, sin construir el pago.
+     Cada botón conserva data-np-tab, así las guías y los atajos de otras pantallas siguen funcionando. */
+  const svg=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
+  const ICONO={
+    jornada:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6"/>',
+    checador:'<rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 8h3v3H8zM13 8h3M13 11h3M8 15h8M8 18h5"/>',
+    equipo:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M17 5a3.2 3.2 0 0 1 0 6M21.5 20a5.5 5.5 0 0 0-3.5-5"/>',
+    horarios:'<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    asistencias:'<path d="M9 11l3 3 8-8"/><path d="M20 12v6a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 18V6.5A2.5 2.5 0 0 1 6.5 4H15"/>',
+    sucursales:'<path d="M3 21V9l9-6 9 6v12"/><path d="M9 21v-7h6v7"/>',
+    prenomina:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2Z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+    pagar:'<rect x="2.5" y="6" width="19" height="13" rx="2"/><path d="M2.5 10h19M6.5 15h4"/>'
+  };
+  const GRUPOS=[
+    {id:'dia',titulo:'Tu día',botones:[
+      {jornada:true,titulo:'Mi jornada',nota:'Checa y ve tu horario',icono:'jornada'},
+      {accion:'abrirPuerta',titulo:'Abrir checador',nota:'Tu equipo marca en este aparato',icono:'checador'}]},
+    {id:'equipo',titulo:'Tu equipo',botones:[
+      {tab:'equipo',titulo:'Equipo y acceso',nota:'Personas, PIN y permisos',icono:'equipo'},
+      {tab:'horarios',titulo:'Horarios',nota:'Arma y publica la semana',icono:'horarios'},
+      {tab:'asistencias',titulo:'Asistencias',nota:'Entradas y salidas',icono:'asistencias'},
+      {tab:'sucursales',titulo:'Sucursales',nota:'Tu negocio y tu plan',icono:'sucursales'}]},
+    {id:'pagos',titulo:'Pagos',botones:[
+      {tab:'prenomina',titulo:'Nómina',nota:'Cuánto toca pagar esta semana',icono:'prenomina'},
+      {pronto:true,titulo:'Pagar nómina',nota:'Pagarás a tu equipo desde aquí',icono:'pagar'}]}
+  ];
+  function boton(b){
+    const cuerpo='<span class="npTileIco">'+svg(ICONO[b.icono])+'</span><span class="npTileTxt"><b>'+b.titulo+'</b><small'+(b.tab?' data-np-meta="'+b.tab+'"':'')+'>'+b.nota+'</small></span>';
+    if(b.jornada)return '<a class="npTile" data-np-jornada>'+cuerpo+'</a>';
+    if(b.accion)return '<button type="button" class="npTile npTileFuerte" data-np="'+b.accion+'" hidden>'+cuerpo+'</button>';
+    if(b.pronto)return '<div class="npTile npPronto" data-np-pronto aria-disabled="true">'+cuerpo+'<span class="npTileAviso npTileAvisoPronto">Próximamente</span></div>';
+    return '<button type="button" class="npTile" data-np-tab="'+b.tab+'" aria-controls="np-'+b.tab+'" aria-current="false">'+cuerpo+'<span class="npTileAviso" data-np-aviso="'+b.tab+'" hidden></span></button>';
+  }
   const zone='America/Mexico_City';
   const currency=new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN'});
   const date=format=>new Intl.DateTimeFormat('es-MX',{timeZone:zone,...format});
@@ -112,12 +147,13 @@
     function mount(){
       const signals=new AbortController();controller=signals;
       root.classList.add('npPersonal','personalHub');
-      root.innerHTML='<header class="personalHubHeader"><div><div class="personalHubEyebrow" data-np-negocio></div><h1>Personal</h1><p>Equipo, horarios y asistencias del negocio.</p></div><div class="personalHubActions"><a class="btn" data-np-jornada>Mi jornada</a><button class="btn primary" type="button" data-np="abrirPuerta" hidden>Abrir checador</button></div></header>'+
-        '<div class="personalHubTabs" role="tablist" aria-label="Secciones de Personal">'+Object.entries(tabs).map(([id,name])=>'<button role="tab" type="button" id="np-tab-'+id+'" aria-selected="false" aria-controls="np-'+id+'" data-np-tab="'+id+'">'+name+'</button>').join('')+'</div>'+
-        Object.keys(tabs).map(id=>'<section class="personalHubPanel" role="tabpanel" id="np-'+id+'" aria-labelledby="np-tab-'+id+'" hidden><div data-np-content></div></section>').join('')+
+      root.innerHTML='<header class="personalHubHeader"><div><div class="personalHubEyebrow" data-np-negocio></div><h1>Personal</h1><p>Tu equipo, sus horarios y lo que se les paga.</p></div></header>'+
+        '<div class="npVolverFila"><button type="button" class="npVolver" data-np-tab="resumen">'+svg('<path d="M15 5l-7 7 7 7"/>')+'<span>Personal</span></button><b data-np-donde></b></div>'+
+        '<nav class="npInicio" aria-label="Secciones de Personal">'+GRUPOS.map(g=>'<section class="npGrupo" data-np-grupo="'+g.id+'"><h2>'+g.titulo+'</h2><div class="npTiles">'+g.botones.map(boton).join('')+'</div></section>').join('')+'</nav>'+
+        Object.keys(tabs).map(id=>'<section class="personalHubPanel" id="np-'+id+'" aria-label="'+tabs[id]+'" hidden><div data-np-content></div></section>').join('')+
         '<p class="personalHubFooter" role="status"></p>';
       buttons=[...root.querySelectorAll('[data-np-tab]')];
-      panels=[...root.querySelectorAll('[role=tabpanel]')];
+      panels=[...root.querySelectorAll('.personalHubPanel')];
       status=root.querySelector('[role=status]');
       root.querySelector('[data-np-negocio]').textContent=api.negocio?.()||'';
       const link=root.querySelector('[data-np-jornada]');
@@ -142,7 +178,6 @@
           t.textContent=(e.sinConexion?'Sin conexión con Personal. ':'No se pudo cargar Personal: '+(e.message||'error')+'. ');const b=document.createElement('button');b.type='button';b.className='btn';b.dataset.np='actualizar';b.textContent='Reintentar';status.append(t,b);}
       });
       root.addEventListener('click',click,{signal:signals.signal});
-      root.addEventListener('keydown',key,{signal:signals.signal});
       currentTab='resumen';select(currentTab);
       timer=setInterval(()=>{
         if(document.hidden||!active()||!api.visible()||editor?.open||document.querySelector('dialog[open]'))return;
@@ -155,11 +190,13 @@
     function select(id,focus=false){
       if(id==='equipo'&&!admin())id='resumen';
       currentTab=id;
+      /* Inicio = los botones y el resumen. Una sección = «‹ Personal» arriba y su contenido. */
+      root.dataset.vista=id==='resumen'?'inicio':'seccion';
+      const donde=root.querySelector('[data-np-donde]');if(donde)donde.textContent=id==='resumen'?'':tabs[id];
       for(const b of buttons){
-        const on=b.dataset.npTab===id;
-        b.tabIndex=on?0:-1;b.setAttribute('aria-selected',String(on));
-        if(on&&focus)b.focus();
+        if(b.classList.contains('npTile'))b.setAttribute('aria-current',b.dataset.npTab===id?'page':'false');
       }
+      if(focus)(id==='resumen'?root.querySelector('.npInicio [data-np-tab]:not([hidden])'):root.querySelector('.npVolver'))?.focus();
       for(const el of panels)el.hidden=el.id!=='np-'+id;
       if(id==='equipo'&&admin()&&invitation?.childElementCount===0)loadInvitations();
       if(id==='horarios')activity?.load();
@@ -173,6 +210,7 @@
       if(currentTab==='equipo'&&!admin())select('resumen');
       const door=root.querySelector('[data-np=abrirPuerta]');
       door.hidden=!(api.abrirPuerta&&(api.puedeChecar||api.admin)()&&state.terminal);
+      const pronto=root.querySelector('[data-np-pronto]');if(pronto)pronto.hidden=!admin();
       api.mostrarLegado?.(currentTab,admin());
       const people=state.equipo||[],attendance=state.checadas||[],period=schedule.args().semana;
       try{const G=window.NuvoorPersonalGuias;if(G)G.estado({producto:api.producto,personas:people.filter(p=>p.activo).length,sinPin:capacidad?capacidad.sinPin:null,turnos:(state.semana?.publicado||[]).length,checadas:attendance.length,terminal:!!state.terminal,cobertura:G.cobertura(state.semana?.publicado,hoy())});}catch(e){console.warn('Guías de Personal:',e&&e.message);}
@@ -183,7 +221,8 @@
       const pending=(state.solicitudes||[]).filter(x=>['Pendiente','Esperando al compañero'].includes(x.estado)).length;
       const sinPin=people.some(p=>typeof p.tienePin==='boolean')?people.filter(p=>p.activo&&p.tienePin===false).length:null;
       const metrics=[['Personas activas',people.filter(p=>p.activo).length],['En turno',[...present.values()].filter(x=>x==='entrada').length],['Turnos publicados',state.semana.publicado.length],['Solicitudes',pending]].concat(sinPin===null?[]:[['Sin PIN',sinPin]]);
-      root.querySelector('#np-resumen > [data-np-content]').innerHTML='<div class="personalHubStats">'+metrics.map(([label,n])=>'<div class="personalHubMetric"><small>'+label+'</small><strong>'+n+'</strong></div>').join('')+'</div><section class="npBlock"><h2>Turnos y cobertura</h2><p class="npHint">Versión publicada '+state.semana.version+' · Semana del '+safe(period.split('-').slice(1).reverse().join('/'))+'</p><div class="npPosts">'+Object.entries(config.puestos).map(([id,label])=>'<div><strong>'+safe(label)+'</strong><small>Mínimo de referencia por día: '+safe(config.minimos[id]??1)+'</small></div>').join('')+'</div></section>';
+      pintaBotones({people,present,pending,sinPin,turnos:state.semana.publicado.length,nomina:state.prenomina||[]});
+      root.querySelector('#np-resumen > [data-np-content]').innerHTML='<h2 class="npSubtitulo">Hoy en tu negocio</h2><div class="personalHubStats">'+metrics.map(([label,n])=>'<div class="personalHubMetric"><small>'+label+'</small><strong>'+n+'</strong></div>').join('')+'</div><section class="npBlock"><h2>Turnos y cobertura</h2><p class="npHint">Versión publicada '+state.semana.version+' · Semana del '+safe(period.split('-').slice(1).reverse().join('/'))+'</p><div class="npPosts">'+Object.entries(config.puestos).map(([id,label])=>'<div><strong>'+safe(label)+'</strong><small>Mínimo de referencia por día: '+safe(config.minimos[id]??1)+'</small></div>').join('')+'</div></section>';
       try{if(admin()&&window.NuvoorDisputas)NuvoorDisputas.dueno(root.querySelector('#np-resumen > [data-np-content]'),{client:api.client(),cuenta:token.cuenta,activo:true,mensaje:notify,despues:()=>mostrar({forzar:true})});}catch(e){console.warn('Disputas:',e&&e.message);}
       const equipo=root.querySelector('#np-equipo > [data-np-content]');
       if(admin()){
@@ -199,9 +238,26 @@
         records(['Persona','Movimiento','Fecha y hora'],attendance.filter(a=>!a.anulada_por).slice().reverse().slice(0,200).map(a=>[name(a.persona),safe(a.tipo)+({comida_salida:' (a comer)',comida_regreso:' (regreso de comer)'}[a.momento]||'')+(a.origen==='qr-selfie'?' <span class="npSinPin">Selfie sin GPS</span>':''),safe(time.format(new Date(a.instante)))]));
       /* 12 dic 2026 (SQL 61): reloj con QR que cambia cada 20 segundos; sólo la administración lo ve. */
       try{if(admin()&&window.NuvoorCheckin)NuvoorCheckin.admin(root.querySelector('#np-asistencias > [data-np-content]'),{client:api.client(),cuenta:token.cuenta,negocio:api.negocio?.(),equipo:()=>lastState?.equipo||[],abrirPuerta:(api.abrirPuerta&&state.terminal)?api.abrirPuerta:null,terminal:state.terminal?token.terminal:null,mensaje:notify});}catch(_){}
-      root.querySelector('#np-prenomina > [data-np-content]').innerHTML='<div class="npBar"><h2>Prenómina de la semana</h2>'+(admin()?'<div class="pfBotones">'+btn('csv','Exportar CSV (Excel)')+'</div>':'')+'</div><p class="npHint">Estimación a partir de las checadas y el sueldo guardado.</p>'+
-        records(['Persona','Horas','Días asistidos','Estimado'],(state.prenomina||[]).map(p=>[name(p.persona),safe(p.horas),safe(p.dias),currency.format(p.importe||0)+(p.pendiente?' · Pendiente':'')]));
+      root.querySelector('#np-prenomina > [data-np-content]').innerHTML='<div class="npBar"><div><h2>Nómina de la semana</h2><p class="npHint">Estimación a partir de las checadas y el sueldo guardado. Revísala antes de pagar.</p></div>'+(admin()?'<div class="pfBotones">'+btn('csv','Exportar CSV (Excel)')+'</div>':'')+'</div>'+
+        records(['Persona','Horas','Días asistidos','Estimado'],(state.prenomina||[]).map(p=>[name(p.persona),safe(p.horas),safe(p.dias),currency.format(p.importe||0)+(p.pendiente?' · Pendiente':'')]))+
+        (admin()?'<section class="npProximo" aria-label="Pagar nómina"><span class="npTileIco">'+svg(ICONO.pagar)+'</span><div><b>Pagar nómina <span class="npTileAviso npTileAvisoPronto">Próximamente</span></b><p>Cuando esté listo, desde aquí le pagarás a cada persona lo que marca esta nómina, sin salir de Nuvoor. Por ahora puedes exportarla y pagar como siempre.</p></div></section>':'');
       root.querySelector('#np-sucursales > [data-np-content]').innerHTML='<h2>Negocio actual</h2><div class="npPosts"><div><strong>'+safe(api.negocio?.()||'Mi negocio')+'</strong><small>Los datos de Personal pertenecen a esta cuenta.</small></div></div>';
+    }
+    /* Lo que dice cada botón debajo de su nombre, con los datos de esta semana. */
+    function pintaBotones({people,present,pending,sinPin,turnos,nomina}){
+      const meta=(id,texto)=>{const el=root.querySelector('[data-np-meta="'+id+'"]');if(el)el.textContent=texto;};
+      const aviso=(id,texto)=>{const el=root.querySelector('[data-np-aviso="'+id+'"]');if(el){el.textContent=texto||'';el.hidden=!texto;}};
+      const activos=people.filter(p=>p.activo).length,enTurno=[...present.values()].filter(x=>x==='entrada').length;
+      meta('equipo',activos===1?'1 persona':activos+' personas');
+      aviso('equipo',sinPin?(sinPin===1?'1 sin PIN':sinPin+' sin PIN'):'');
+      meta('horarios',turnos?(turnos===1?'1 turno publicado':turnos+' turnos publicados'):'Semana sin publicar');
+      aviso('horarios',pending?(pending===1?'1 solicitud':pending+' solicitudes'):'');
+      meta('asistencias',enTurno===1?'1 en turno ahora':enTurno?enTurno+' en turno ahora':'Nadie en turno ahora');
+      const total=nomina.reduce((s,p)=>s+Number(p.importe||0),0);
+      meta('prenomina',admin()?currency.format(total)+' estimado esta semana':'Tus horas y tu pago');
+      aviso('prenomina',admin()&&nomina.some(p=>p.pendiente)?'Falta sueldo':'');
+      meta('sucursales',api.negocio?.()||'Tu negocio y tu plan');
+      for(const g of root.querySelectorAll('.npGrupo'))g.hidden=![...g.querySelectorAll('.npTile')].some(t=>!t.hidden);
     }
     function exportaCsv(){
       const filas=lastState?.prenomina||[],gente=lastState?.equipo||[];
@@ -272,19 +328,16 @@
     function click(e){
       const b=e.target.closest('[data-np],[data-np-tab]');
       if(!b)return;
-      if(b.dataset.npTab){select(b.dataset.npTab);return;}
+      if(b.dataset.npTab){
+        const antes=currentTab;select(b.dataset.npTab);
+        if(antes!==currentTab&&root.getBoundingClientRect().top<0)root.scrollIntoView?.({block:'start'});
+        return;
+      }
       const action=b.dataset.np;
       if(action==='actualizar'){mostrar({forzar:true});return;}
       if(action==='abrirPuerta'){api.abrirPuerta?.();return;}
       if(action==='csv'){exportaCsv();return;}
       manage(action,b.dataset.npPersona).catch(e=>notify(e.message));
-    }
-    function key(e){
-      const b=e.target.closest('[data-np-tab]');
-      if(!b||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
-      const set=buttons.filter(x=>!x.hidden),i=set.indexOf(b);
-      const next=e.key==='Home'?0:e.key==='End'?set.length-1:(i+(e.key==='ArrowLeft'?-1:1)+set.length)%set.length;
-      e.preventDefault();select(set[next].dataset.npTab,true);
     }
     async function mostrar({forzar=false}={}){
       if(!active()||!api.visible())return;

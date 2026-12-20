@@ -57,3 +57,69 @@
   .npPersonal .personalHubTabs button{min-height:44px;padding-inline:8px}
 }
 .npLegado{margin-top:18px;padding:12px;border:1px solid var(--line);border-radius:12px}.npLegado>summary{font-weight:650;cursor:pointer}
+
+/* Personal · botones grandes en lugar de pestañas de texto (19 dic 2026).
+   Inicio: botones con ícono agrupados en «Tu día», «Tu equipo» y «Pagos».
+   Al tocar uno se abre su sección con «‹ Personal» arriba para regresar. En computadora los botones
+   se quedan arriba en pequeño para cambiar de sección sin regresar. */
+.npPersonal .npVolverFila{display:none;align-items:center;gap:12px;padding:12px 20px;border-bottom:1px solid var(--line,#d9e1ef)}
+.npPersonal[data-vista="seccion"] .npVolverFila{display:flex}
+.npPersonal .npVolver{display:inline-flex;align-items:center;gap:2px;min-height:44px;padding:0 16px 0 8px;border:1px solid var(--line,#d9e1ef);border-radius:999px;background:var(--surface);color:var(--accent);font:700 14px/1 system-ui,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.npPersonal .npVolver svg{width:20px;height:20px}
+.npPersonal .npVolver:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.npPersonal .npVolverFila b{font-size:16px;font-weight:750;color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.npPersonal .npInicio{display:grid;gap:20px;padding:2px 24px 22px}
+.npPersonal .npGrupo h2{margin:0 0 10px;font:700 11.5px/1.2 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+.npPersonal .npTiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.npPersonal .npTile{position:relative;display:flex;align-items:center;gap:12px;min-height:78px;margin:0;padding:14px 16px;border:1px solid var(--line,#d9e1ef);border-radius:16px;background:var(--surface);color:var(--ink);text-align:left;text-decoration:none;font:inherit;cursor:pointer;box-shadow:none;transition:border-color .15s,background-color .15s,transform .1s;-webkit-tap-highlight-color:transparent}
+.npPersonal .npTile:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line,#d9e1ef))}
+.npPersonal .npTile:active{transform:scale(.98)}
+.npPersonal .npTile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.npPersonal .npTile[aria-current="page"]{border-color:var(--accent);background:var(--accent-soft)}
+.npPersonal .npTile[hidden],.npPersonal .npGrupo[hidden]{display:none!important}
+.npPersonal .npTileIco{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:13px;background:var(--accent-soft);color:var(--accent)}
+.npPersonal .npTileIco svg{width:23px;height:23px}
+.npPersonal .npTileTxt{display:grid;gap:3px;min-width:0}
+.npPersonal .npTileTxt b{font-size:15px;font-weight:700;line-height:1.2}
+.npPersonal .npTileTxt small{font-size:12.5px;line-height:1.3;color:var(--ink-2)}
+.npPersonal .npTileAviso{position:absolute;top:9px;right:9px;border-radius:999px;padding:2px 8px;font:700 10.5px/1.4 system-ui,sans-serif;background:var(--warn-soft,#f8eedc);color:var(--warn,#966019);white-space:nowrap}
+.npPersonal .npTileAviso[hidden]{display:none}
+.npPersonal .npTileAvisoPronto{position:static;background:var(--surface-2);color:var(--ink-2);vertical-align:middle;margin-left:4px}
+.npPersonal .npTile .npTileAvisoPronto{position:absolute;margin:0}
+/* Abrir checador: la acción del día, en color. */
+.npPersonal .npTileFuerte{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.npPersonal .npTileFuerte:hover{border-color:var(--accent)}
+.npPersonal .npTileFuerte .npTileIco{background:color-mix(in srgb,var(--accent-ink) 18%,transparent);color:inherit}
+.npPersonal .npTileFuerte small{color:inherit;opacity:.85}
+/* Pagar nómina: el lugar ya está; el pago todavía no. */
+.npPersonal .npPronto{cursor:default;border-style:dashed;background:transparent}
+.npPersonal .npPronto:hover{border-color:var(--line,#d9e1ef)}
+.npPersonal .npPronto:active{transform:none}
+.npPersonal .npPronto .npTileIco{background:var(--surface-2);color:var(--ink-2)}
+.npPersonal .npPronto b{color:var(--ink-2)}
+.npPersonal .npProximo{display:flex;gap:12px;align-items:flex-start;margin-top:22px;padding:14px 16px;border:1px dashed var(--line,#d9e1ef);border-radius:14px}
+.npPersonal .npProximo .npTileIco{background:var(--surface-2);color:var(--ink-2)}
+.npPersonal .npProximo b{font-size:15px}
+.npPersonal .npProximo p{margin:4px 0 0;font-size:13px;line-height:1.5;color:var(--ink-2)}
+.npPersonal h2.npSubtitulo{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2);margin:2px 0 14px}
+.npPersonal[data-vista="seccion"] .npInicio{display:none}
+@media(min-width:900px){
+  .npPersonal[data-vista="seccion"] .npInicio{display:flex;flex-wrap:wrap;gap:8px 22px;padding:12px 24px;border-bottom:1px solid var(--line,#d9e1ef)}
+  .npPersonal[data-vista="seccion"] .npGrupo h2,.npPersonal[data-vista="seccion"] .npTileTxt small,.npPersonal[data-vista="seccion"] .npPronto{display:none}
+  .npPersonal[data-vista="seccion"] .npTiles{display:flex;flex-wrap:wrap;gap:8px}
+  .npPersonal[data-vista="seccion"] .npTile{min-height:44px;padding:5px 14px 5px 6px;gap:8px;border-radius:999px}
+  .npPersonal[data-vista="seccion"] .npTileIco{width:32px;height:32px;border-radius:999px}
+  .npPersonal[data-vista="seccion"] .npTileIco svg{width:18px;height:18px}
+  .npPersonal[data-vista="seccion"] .npTileTxt b{font-size:13.5px}
+  .npPersonal[data-vista="seccion"] .npTileAviso{position:static;margin-left:2px}
+  .npPersonal[data-vista="seccion"] .npVolverFila{border-bottom:0;padding-bottom:0}
+}
+@media(max-width:600px){
+  .npPersonal .npInicio{padding:0 14px 18px;gap:18px}
+  .npPersonal .npTiles{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+  .npPersonal .npTile{flex-direction:column;align-items:flex-start;gap:10px;min-height:120px;padding:14px 13px}
+  .npPersonal .npGrupo[data-np-grupo="dia"] .npTile{flex-direction:row;align-items:center;min-height:72px}
+  .npPersonal[data-vista="seccion"]>.personalHubHeader{display:none}
+  .npPersonal .npVolverFila{padding:10px 12px}
+}
+:root[data-theme="dark"] .npPersonal .npTileAviso:not(.npTileAvisoPronto){background:#3a2c12;color:#f3c77a}
