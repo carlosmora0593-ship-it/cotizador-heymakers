@@ -1,0 +1,5 @@
+index.html: window.BUILD="20261219-2110"
+taller.html: window.BUILD="20261219-2110"
+index carga importar-articulos.js: 2
+importar-articulos.js igual al de main: sí
+plantilla igual a la de main: sí
