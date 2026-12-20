@@ -1,0 +1,23 @@
+OK    números como los escribe la gente
+OK    sí / no
+OK    encabezados parecidos
+OK    plantilla anterior (encabezados en el renglón 1) sigue funcionando
+OK    lista de proveedor: logo arriba, secciones como categoría, precios con $, TOTAL fuera
+OK    inventario con varias hojas: escoge la buena, códigos de barras y el color se junta al nombre
+OK    CSV con punto y coma y decimales con coma
+OK    sin encabezados: nombre por el texto, costo y precio por los números
+OK    plantilla nueva llena: todas las columnas, margen fuera
+OK    la plantilla descargable se reconoce sola
+OK    si cambias una columna a «No importar», ese dato no se toca
+OK    repetidos, negativos y códigos de otro artículo se marcan como problema
+OK    sin columna de nombre no se importa nada
+
+13 pruebas OK
+OK    pinta columnas, resumen, vista previa y botón
+OK    cambiar una columna a «No importar» recalcula
+OK    un campo sólo viene de una columna
+OK    quitar el nombre avisa y no deja importar
+OK    escoger otra hoja y renglón de encabezados
+OK    importar entrega el resultado y recuerda el acomodo
+
+6 pruebas OK
