@@ -105,7 +105,7 @@
 .npPersonal[data-vista="seccion"] .npInicio{display:none}
 @media(min-width:900px){
   .npPersonal[data-vista="seccion"] .npInicio{display:flex;flex-wrap:wrap;gap:8px 22px;padding:12px 24px;border-bottom:1px solid var(--line,#d9e1ef)}
-  .npPersonal[data-vista="seccion"] .npGrupo h2,.npPersonal[data-vista="seccion"] .npTileTxt small,.npPersonal[data-vista="seccion"] .npPronto{display:none}
+  .npPersonal[data-vista="seccion"] .npGrupo h2,.npPersonal[data-vista="seccion"] .npTileTxt small,.npPersonal[data-vista="seccion"] .npPronto,.npPersonal[data-vista="seccion"] .npGrupo[data-np-grupo="dia"]{display:none}
   .npPersonal[data-vista="seccion"] .npTiles{display:flex;flex-wrap:wrap;gap:8px}
   .npPersonal[data-vista="seccion"] .npTile{min-height:44px;padding:5px 14px 5px 6px;gap:8px;border-radius:999px}
   .npPersonal[data-vista="seccion"] .npTileIco{width:32px;height:32px;border-radius:999px}
@@ -118,7 +118,8 @@
   .npPersonal .npInicio{padding:0 14px 18px;gap:18px}
   .npPersonal .npTiles{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
   .npPersonal .npTile{flex-direction:column;align-items:flex-start;gap:10px;min-height:120px;padding:14px 13px}
-  .npPersonal .npGrupo[data-np-grupo="dia"] .npTile{flex-direction:row;align-items:center;min-height:72px}
+  .npPersonal .npGrupo[data-np-grupo="dia"] .npTiles{grid-template-columns:1fr}
+  .npPersonal .npGrupo[data-np-grupo="dia"] .npTile{flex-direction:row;align-items:center;min-height:68px}
   .npPersonal[data-vista="seccion"]>.personalHubHeader{display:none}
   .npPersonal .npVolverFila{padding:10px 12px}
 }
