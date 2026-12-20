@@ -186,3 +186,5 @@
   .npPersonal .npVolverFila{padding:10px 12px}
 }
 .npPersonal .npGrupo[data-np-grupo="pagos"] .npTiles:has(.npPronto[hidden]){grid-template-columns:1fr}
+/* Al abrir una sección desde abajo, «‹ Personal» queda a la vista debajo de la barra de arriba de la app. */
+.npPersonal{scroll-margin-top:88px}
