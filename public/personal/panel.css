@@ -70,7 +70,7 @@
 :root[data-theme="dark"] .npPersonal{--np-sombra:0 1px 2px rgba(0,0,0,.4),0 14px 30px -18px rgba(0,0,0,.9)}
 /* Inicio: sin tarjeta dentro de tarjeta, los bloques flotan sobre el fondo de la app. */
 .npPersonal[data-vista="inicio"]{background:transparent;border-color:transparent}
-.npPersonal[data-vista="inicio"] #np-resumen{padding-top:4px}
+.npPersonal[data-vista="inicio"] #np-resumen{padding:4px 0 0}
 /* ---- Encabezado de color ---- */
 .npPersonal .npHero{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:1fr auto;grid-template-areas:"top acc" "datos datos";gap:18px 24px;align-items:start;margin:0 0 22px;padding:22px 24px 24px;border-radius:24px;color:#fff;
   background:radial-gradient(120% 90% at 100% 0%,rgba(147,222,240,.55),transparent 55%),linear-gradient(135deg,#4c4780 0%,#4458a4 38%,#3d97d3 78%,#6cc3dc 100%);box-shadow:0 18px 40px -22px rgba(48,62,140,.75)}
