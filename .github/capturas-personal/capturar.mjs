@@ -2,17 +2,18 @@
 import fs from 'node:fs';import http from 'node:http';import path from 'node:path';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
 const [,,baseArg,prefijo,salida]=process.argv;const base=path.resolve(baseArg);fs.mkdirSync(salida,{recursive:true});
+const ORIGEN=process.env.ORIGEN||'';
 const hoy=new Date().toLocaleDateString('en-CA',{timeZone:'America/Mexico_City'});
 const PAGINA=(admin,tema)=>`<!doctype html><html lang=es-MX data-theme="${tema}"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Personal</title>
 <link rel=stylesheet href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap">
-<link rel=stylesheet href="/personal/panel.css"><link rel=stylesheet href="/personal/guias.css">
+<link rel=stylesheet href="${ORIGEN}/personal/panel.css?v=${Date.now()}"><link rel=stylesheet href="${ORIGEN}/personal/guias.css?v=${Date.now()}">
 <style>:root{--bg:#EDF5FA;--surface:#fff;--surface-2:#F5FAFD;--line:#D6E0EC;--ink:#141824;--ink-2:#4E5A6B;--ink-3:#7E8B95;--accent:#4652A1;--accent-soft:#ECEEFA;--accent-ink:#fff;--warn:#96600A;--warn-soft:#FBEFD7;--white:#fff}
 :root[data-theme=dark]{--bg:#0B1219;--surface:#141E27;--surface-2:#1A2731;--line:#2A3B47;--ink:#E9F0F5;--ink-2:#A6B5C0;--ink-3:#7A8894;--accent:#9AA6F0;--accent-soft:#23284A;--accent-ink:#0C1020;--warn:#F0BC62;--warn-soft:#2B2214;--white:#141E27}
 body{font-family:'DM Sans',system-ui,sans-serif;margin:0;background:var(--bg);color:var(--ink)}
 .barra{position:sticky;top:0;z-index:2;padding:16px 20px;background:var(--surface);border-bottom:1px solid var(--line);font:700 20px 'DM Sans',sans-serif;color:var(--accent)}
 main{padding:12px;max-width:1180px;margin:0 auto}</style>
 <div class=barra>Personal</div><main><div id=root hidden></div></main>
-<script src="/personal/semana.js"></script><script src="/personal/semana-ui.js"></script><script src="/personal/actividades.js"></script><script src="/personal/admin.js"></script><script src="/personal/panel.js"></script><script src="/personal/guias.js"></script>
+<script src="${ORIGEN}/personal/semana.js?v=${Date.now()}"></script><script src="${ORIGEN}/personal/semana-ui.js?v=${Date.now()}"></script><script src="${ORIGEN}/personal/actividades.js?v=${Date.now()}"></script><script src="${ORIGEN}/personal/admin.js?v=${Date.now()}"></script><script src="${ORIGEN}/personal/panel.js?v=${Date.now()}"></script><script src="${ORIGEN}/personal/guias.js?v=${Date.now()}"></script>
 <script>
 const eq=[{id:'a',nombre:'Ana Prueba',rol:'admin',activo:true,horasSemana:48,tienePin:true},{id:'b',nombre:'Beto Prueba',rol:'ventas',activo:true,horasSemana:48,tienePin:false},{id:'c',nombre:'Cris Prueba',rol:'cocina',activo:true,horasSemana:40,tienePin:true},{id:'d',nombre:'Dani Prueba',rol:'ventas',activo:true,horasSemana:30,tienePin:true}];
 const pub=[{id:'t1',fecha:'${hoy}',puesto:'gerencia',persona:'a',entrada:'09:00',salida:'17:00'},{id:'t2',fecha:'${hoy}',puesto:'servicio',persona:'b',entrada:'10:00',salida:'18:00'},{id:'t3',fecha:'${hoy}',puesto:'cocina',persona:'c',entrada:'09:00',salida:'15:00'}];
@@ -49,7 +50,7 @@ const clic=sel=>async p=>{await p.locator(sel).first().click();};
 const tel={w:390,h:844},pc={w:1280,h:860};
 await toma('telefono-inicio',{...tel,url:'/p-dueno-light.html'});
 await toma('telefono-inicio-pantalla',{...tel,url:'/p-dueno-light.html',completa:false});
-if(prefijo==='despues'){
+if(prefijo==='despues'||prefijo==='publicado'){
   await toma('telefono-equipo',{...tel,url:'/p-dueno-light.html',antes:clic('[data-np-tab=equipo]')});
   await toma('telefono-nomina',{...tel,url:'/p-dueno-light.html',antes:clic('[data-np-tab=prenomina]')});
   await toma('telefono-oscuro',{...tel,url:'/p-dueno-dark.html',completa:false});

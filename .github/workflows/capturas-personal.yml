@@ -19,11 +19,15 @@ jobs:
         run: mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright-core@1.49.1 >/dev/null
       - name: Versión anterior (main) para comparar
         run: mkdir -p /tmp/antes && git archive origin/main public | tar -x -C /tmp/antes
-      - name: Capturas
-        env: {PLAYWRIGHT_MODULE: /tmp/pw/node_modules/playwright-core/index.mjs, CHROME_PATH: /usr/bin/google-chrome}
+      - name: Sello publicado en app.nuvoor.mx
         run: |
-          node .github/capturas-personal/capturar.mjs /tmp/antes/public antes capturas-personal
-          node .github/capturas-personal/capturar.mjs public despues capturas-personal
+          mkdir -p capturas-personal
+          curl -fsS "https://app.nuvoor.mx/version.json?x=$(date +%s)" | tee capturas-personal/version-publicada.json
+          curl -fsS "https://app.nuvoor.mx/personal/panel.js?v=20261219-2020" | grep -c "npHero" | tee capturas-personal/panel-publicado-tiene-diseno.txt
+          curl -fsS "https://app.nuvoor.mx/index.html?x=$(date +%s)" | grep -o 'window.BUILD="[0-9-]*"' | tee capturas-personal/index-publicado-sello.txt
+      - name: Capturas con los archivos publicados
+        env: {PLAYWRIGHT_MODULE: /tmp/pw/node_modules/playwright-core/index.mjs, CHROME_PATH: /usr/bin/google-chrome, ORIGEN: "https://app.nuvoor.mx"}
+        run: node .github/capturas-personal/capturar.mjs public publicado capturas-personal
       - name: Prueba de las guías de Personal (tests/personal-guias.mjs)
         env: {PLAYWRIGHT_MODULE: /tmp/pw/node_modules/playwright-core/index.mjs, CHROME_PATH: /usr/bin/google-chrome}
         run: node tests/personal-guias.mjs 2>&1 | tee capturas-personal/prueba-guias.txt
