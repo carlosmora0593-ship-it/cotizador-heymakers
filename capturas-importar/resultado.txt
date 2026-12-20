@@ -1,0 +1,7 @@
+Antes 18 artículos, después 24 (esperado +6).
+Taza actualizada: {"id":"p1","nombre":"Taza blanca 11 oz para sublimar","cat":"Tazas","costo":22.4,"precio":75,"existencia":300,"minimo_inv":6,"sku":"TZ-11"}
+Nueva: {"id":"kda1459","nombre":"Playera algodón cuello redondo blanca","cat":"Playeras","costo":58,"precio":104,"tallas":false,"colores":false,"listaColores":"","sku":"PL-001","barras":"","claveSat":"","claveUnidad":"","existencia":120,"minimo_inv":0}
+Plantilla descargada: plantilla-articulos-nuvoor.xlsx
+
+Errores de la página:
+(ninguno)
