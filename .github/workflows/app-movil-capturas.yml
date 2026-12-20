@@ -62,7 +62,16 @@ jobs:
           java-version: "21"
       # El Android SDK ya viene en la máquina de GitHub (ANDROID_HOME).
       - name: Compilar el APK de prueba
+        env:
+          LLAVE_DEBUG: ${{ secrets.NUVOOR_DEBUG_KEYSTORE }}
         run: |
+          if [ -n "$LLAVE_DEBUG" ]; then
+            echo "$LLAVE_DEBUG" | base64 -d > "$RUNNER_TEMP/debug.keystore"
+            export NUVOOR_DEBUG_KEYSTORE_PATH="$RUNNER_TEMP/debug.keystore"
+            echo "Se firma con la llave de depuración de Carlos."
+          else
+            echo "Sin el secreto NUVOOR_DEBUG_KEYSTORE: se firma con la llave de esta máquina."
+          fi
           chmod +x app-nuvoor/gradlew
           ./app-nuvoor/gradlew -p app-nuvoor assembleDebug --no-daemon --stacktrace
       - uses: actions/upload-artifact@v4
