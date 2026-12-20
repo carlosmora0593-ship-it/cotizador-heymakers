@@ -1,4 +1,4 @@
-/* Personal con botones grandes (19 dic 2026): inicio con botones agrupados (Tu día, Tu equipo, Pagos),
+/* Personal con botones grandes (19 dic 2026): encabezado con lo del día y botones agrupados (Tu equipo, Pagos),
    cada sección con «‹ Personal» para regresar y el lugar reservado para «Pagar nómina».
    Corre con jsdom (sin navegador): JSDOM_MODULE apunta a jsdom si no está en tmp/. Datos de prueba, no reales. */
 import assert from 'node:assert/strict';import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';
@@ -31,10 +31,15 @@ const vista=d=>d.getElementById('root').dataset.vista;
 { // Administración
   const {w,d}=await pagina({admin:true});
   assert.equal(d.querySelector('[role=tablist]'),null,'ya no hay pestañas de texto');
-  assert.deepEqual([...d.querySelectorAll('.npGrupo h2')].map(h=>h.textContent),['Tu día','Tu equipo','Pagos']);
+  assert.deepEqual([...d.querySelectorAll('.npGrupo h2')].map(h=>h.textContent),['Tu equipo','Pagos']);
+  assert.equal(d.querySelector('.npHero h1').textContent,'Tu equipo hoy','el encabezado no repite «Personal»');
+  assert.equal(d.querySelector('[data-np-dato="turno"]').textContent,'1 de 3');
+  assert.equal(d.querySelector('[data-np-dato="turnos"]').textContent,'2');
+  assert.match(d.querySelector('[data-np-dato="nomina"]').textContent,/\$500/);
+  assert.ok(visible(d.querySelector('[data-np-dato-nomina]')),'el dueño ve la nómina estimada');
   assert.equal(vista(d),'inicio');assert.ok(visible(d.getElementById('np-resumen')),'el inicio muestra el resumen');
   for(const t of ['equipo','horarios','asistencias','sucursales','prenomina'])assert.ok(visible(d.querySelector('.npTile[data-np-tab="'+t+'"]')),'botón '+t);
-  assert.ok(d.querySelector('.npTile[data-np-jornada]').getAttribute('href').includes('jornada.html?cuenta=C1'),'Mi jornada lleva a la jornada');
+  assert.ok(d.querySelector('.npHero [data-np-jornada]').getAttribute('href').includes('jornada.html?cuenta=C1'),'Mi jornada lleva a la jornada');
   assert.equal(d.querySelector('[data-np-meta="equipo"]').textContent,'3 personas');
   assert.equal(d.querySelector('[data-np-aviso="equipo"]').textContent,'1 sin PIN');
   assert.equal(d.querySelector('[data-np-meta="horarios"]').textContent,'2 turnos publicados');
@@ -70,6 +75,7 @@ const vista=d=>d.getElementById('root').dataset.vista;
   assert.ok(!visible(d.querySelector('.npTile[data-np-tab="equipo"]')),'el empleado no ve Equipo y acceso');
   assert.ok(!visible(d.querySelector('[data-np-pronto]')),'el empleado no ve Pagar nómina');
   assert.equal(d.querySelector('[data-np-meta="prenomina"]').textContent,'Tus horas y tu pago');
+  assert.ok(!visible(d.querySelector('[data-np-dato-nomina]')),'el empleado no ve la nómina de todos');
   d.querySelector('.npTile[data-np-tab="prenomina"]').click();
   assert.equal(d.querySelector('#np-prenomina .npProximo'),null);
   w.close();

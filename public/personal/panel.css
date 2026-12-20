@@ -58,69 +58,131 @@
 }
 .npLegado{margin-top:18px;padding:12px;border:1px solid var(--line);border-radius:12px}.npLegado>summary{font-weight:650;cursor:pointer}
 
-/* Personal · botones grandes en lugar de pestañas de texto (19 dic 2026).
-   Inicio: botones con ícono agrupados en «Tu día», «Tu equipo» y «Pagos».
-   Al tocar uno se abre su sección con «‹ Personal» arriba para regresar. En computadora los botones
-   se quedan arriba en pequeño para cambiar de sección sin regresar. */
+/* Personal · inicio con encabezado de color y botones con color (19 dic 2026, segunda vuelta).
+   Paleta Nuvoor como la entrada con ola: índigo, cielo, tinta y lima. Inicio = encabezado con lo del día
+   (en turno, turnos, nómina estimada) + Abrir checador y Mi jornada; luego Tu equipo y Pagos.
+   Al tocar un botón se abre su sección con «‹ Personal»; en computadora los botones quedan arriba en pequeño. */
+.npPersonal{
+  --np-indigo:#4458a4;--np-indigo-2:#3a4f9a;--np-cielo:#2a8fd0;--np-cielo-2:#62c1f3;--np-lavanda:#7c6fe0;
+  --np-menta:#139a72;--np-tinta:#0b0f1c;--np-tinta-2:#1c2547;--np-lima:#c8f169;--np-lima-tinta:#28340a;
+  --np-sombra:0 1px 2px rgba(12,18,32,.06),0 10px 26px -16px rgba(30,45,110,.35);
+}
+:root[data-theme="dark"] .npPersonal{--np-sombra:0 1px 2px rgba(0,0,0,.4),0 14px 30px -18px rgba(0,0,0,.9)}
+/* Inicio: sin tarjeta dentro de tarjeta, los bloques flotan sobre el fondo de la app. */
+.npPersonal[data-vista="inicio"]{background:transparent;border-color:transparent}
+.npPersonal[data-vista="inicio"] #np-resumen{padding-top:4px}
+/* ---- Encabezado de color ---- */
+.npPersonal .npHero{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:1fr auto;grid-template-areas:"top acc" "datos datos";gap:18px 24px;align-items:start;margin:0 0 22px;padding:22px 24px 24px;border-radius:24px;color:#fff;
+  background:radial-gradient(120% 90% at 100% 0%,rgba(147,222,240,.55),transparent 55%),linear-gradient(135deg,#4c4780 0%,#4458a4 38%,#3d97d3 78%,#6cc3dc 100%);box-shadow:0 18px 40px -22px rgba(48,62,140,.75)}
+:root[data-theme="dark"] .npPersonal .npHero{background:radial-gradient(120% 90% at 100% 0%,rgba(98,193,243,.30),transparent 55%),linear-gradient(135deg,#2a2752 0%,#2b3a7a 42%,#1f5f8f 82%,#2a7f9a 100%);box-shadow:0 18px 40px -22px rgba(0,0,0,.9)}
+.npPersonal[data-vista="seccion"] .npHero{display:none}
+.npPersonal .npOla{position:absolute;z-index:-1;left:0;right:0;bottom:0;width:100%;height:58%;pointer-events:none}
+.npPersonal .npOla path:first-child{fill:rgba(255,255,255,.10)}.npPersonal .npOla path:last-child{fill:rgba(255,255,255,.08)}
+.npPersonal .npHeroTop{grid-area:top;min-width:0}
+.npPersonal .npHeroNegocio{font:700 11px/1.3 system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;opacity:.82}
+.npPersonal .npHero h1{margin:6px 0 2px;font:800 30px/1.05 "Bricolage Grotesque","DM Sans",system-ui,sans-serif;letter-spacing:-.035em;color:#fff}
+.npPersonal .npHero p{margin:0;font-size:14px;opacity:.88;color:#fff}
+.npPersonal .npHeroDatos{grid-area:datos;display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.npPersonal .npHeroDatos>div{padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.22);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.npPersonal .npHeroDatos>div[hidden]{display:none}
+.npPersonal .npHeroDatos small{display:block;font:700 10.5px/1.3 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;opacity:.85}
+.npPersonal .npHeroDatos strong{display:block;margin-top:4px;font:800 24px/1.1 "Bricolage Grotesque","DM Sans",system-ui,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.npPersonal .npHeroAcciones{grid-area:acc;display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
+.npPersonal .npHeroBtn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:0 18px;border-radius:999px;border:1px solid rgba(255,255,255,.55);background:rgba(255,255,255,.12);color:#fff;font:700 15px/1 system-ui,sans-serif;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .1s,background-color .15s}
+.npPersonal .npHeroBtn svg{width:20px;height:20px}
+.npPersonal .npHeroBtn:hover{background:rgba(255,255,255,.22)}
+.npPersonal .npHeroBtn:active{transform:scale(.97)}
+.npPersonal .npHeroBtn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.npPersonal .npHeroBtn[hidden]{display:none}
+/* La acción principal del día va en blanco sólido: Abrir checador si este aparato es el checador; si no, Mi jornada. */
+.npPersonal .npHeroBtnFuerte,.npPersonal .npHeroAcciones:has(.npHeroBtnFuerte[hidden]) [data-np-jornada]{background:#fff;border-color:#fff;color:var(--np-indigo-2);box-shadow:0 8px 20px -10px rgba(10,16,40,.6)}
+.npPersonal .npHeroBtnFuerte:hover,.npPersonal .npHeroAcciones:has(.npHeroBtnFuerte[hidden]) [data-np-jornada]:hover{background:#f1f4ff}
+:root[data-theme="dark"] .npPersonal .npHeroBtnFuerte,:root[data-theme="dark"] .npPersonal .npHeroAcciones:has(.npHeroBtnFuerte[hidden]) [data-np-jornada]{color:#2b3a7a}
+/* ---- Regresar ---- */
 .npPersonal .npVolverFila{display:none;align-items:center;gap:12px;padding:12px 20px;border-bottom:1px solid var(--line,#d9e1ef)}
 .npPersonal[data-vista="seccion"] .npVolverFila{display:flex}
 .npPersonal .npVolver{display:inline-flex;align-items:center;gap:2px;min-height:44px;padding:0 16px 0 8px;border:1px solid var(--line,#d9e1ef);border-radius:999px;background:var(--surface);color:var(--accent);font:700 14px/1 system-ui,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .npPersonal .npVolver svg{width:20px;height:20px}
 .npPersonal .npVolver:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.npPersonal .npVolverFila b{font-size:16px;font-weight:750;color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.npPersonal .npInicio{display:grid;gap:20px;padding:2px 24px 22px}
-.npPersonal .npGrupo h2{margin:0 0 10px;font:700 11.5px/1.2 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
-.npPersonal .npTiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
-.npPersonal .npTile{position:relative;display:flex;align-items:center;gap:12px;min-height:78px;margin:0;padding:14px 16px;border:1px solid var(--line,#d9e1ef);border-radius:16px;background:var(--surface);color:var(--ink);text-align:left;text-decoration:none;font:inherit;cursor:pointer;box-shadow:none;transition:border-color .15s,background-color .15s,transform .1s;-webkit-tap-highlight-color:transparent}
-.npPersonal .npTile:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--line,#d9e1ef))}
+.npPersonal .npVolverFila b{font:800 17px/1.2 "Bricolage Grotesque","DM Sans",system-ui,sans-serif;letter-spacing:-.02em;color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* ---- Botones con color ---- */
+.npPersonal .npInicio{display:grid;gap:22px;padding:0 0 22px}
+.npPersonal .npGrupo h2{margin:0 0 10px 4px;font:800 13px/1.2 system-ui,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2)}
+.npPersonal .npTiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.npPersonal .npTile{--t:var(--np-indigo);--t2:var(--np-lavanda);position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:14px;min-height:132px;margin:0;padding:16px;border:1px solid color-mix(in srgb,var(--t) 16%,var(--line,#d9e1ef));border-radius:20px;
+  background:linear-gradient(160deg,color-mix(in srgb,var(--t) 9%,var(--surface)) 0%,var(--surface) 62%);color:var(--ink);text-align:left;text-decoration:none;font:inherit;cursor:pointer;box-shadow:var(--np-sombra);transition:border-color .15s,transform .12s,box-shadow .15s;-webkit-tap-highlight-color:transparent}
+.npPersonal .npTile[data-tono="cielo"]{--t:var(--np-cielo);--t2:var(--np-cielo-2)}
+.npPersonal .npTile[data-tono="menta"]{--t:var(--np-menta);--t2:#3cc79a}
+.npPersonal .npTile[data-tono="tinta"]{--t:#33415c;--t2:#56637c}
+.npPersonal .npTile[data-tono="lavanda"]{--t:var(--np-lavanda);--t2:#9b93e3}
+:root[data-theme="dark"] .npPersonal .npTile[data-tono="tinta"]{--t:#7d8aa6;--t2:#a2adc4}
+.npPersonal .npTile:hover{border-color:color-mix(in srgb,var(--t) 45%,var(--line,#d9e1ef));transform:translateY(-1px)}
 .npPersonal .npTile:active{transform:scale(.98)}
-.npPersonal .npTile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.npPersonal .npTile[aria-current="page"]{border-color:var(--accent);background:var(--accent-soft)}
+.npPersonal .npTile:focus-visible{outline:3px solid color-mix(in srgb,var(--t) 70%,transparent);outline-offset:2px}
+.npPersonal .npTile[aria-current="page"]{border-color:var(--t);background:color-mix(in srgb,var(--t) 12%,var(--surface))}
 .npPersonal .npTile[hidden],.npPersonal .npGrupo[hidden]{display:none!important}
-.npPersonal .npTileIco{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:13px;background:var(--accent-soft);color:var(--accent)}
-.npPersonal .npTileIco svg{width:23px;height:23px}
-.npPersonal .npTileTxt{display:grid;gap:3px;min-width:0}
-.npPersonal .npTileTxt b{font-size:15px;font-weight:700;line-height:1.2}
-.npPersonal .npTileTxt small{font-size:12.5px;line-height:1.3;color:var(--ink-2)}
-.npPersonal .npTileAviso{position:absolute;top:9px;right:9px;border-radius:999px;padding:2px 8px;font:700 10.5px/1.4 system-ui,sans-serif;background:var(--warn-soft,#f8eedc);color:var(--warn,#966019);white-space:nowrap}
+.npPersonal .npTileIco{display:grid;place-items:center;flex:none;width:50px;height:50px;border-radius:15px;background:linear-gradient(140deg,var(--t2),var(--t));color:#fff;box-shadow:0 8px 16px -8px color-mix(in srgb,var(--t) 80%,transparent)}
+.npPersonal .npTileIco svg{width:26px;height:26px}
+.npPersonal .npTileTxt{display:grid;gap:4px;min-width:0}
+.npPersonal .npTileTxt b{font:800 16.5px/1.15 "Bricolage Grotesque","DM Sans",system-ui,sans-serif;letter-spacing:-.015em}
+.npPersonal .npTileTxt small{font-size:13px;line-height:1.35;color:var(--ink-2)}
+.npPersonal .npTileAviso{position:absolute;top:12px;right:12px;border-radius:999px;padding:3px 9px;font:800 11px/1.35 system-ui,sans-serif;background:#ffedd2;color:#8a4b00;white-space:nowrap}
 .npPersonal .npTileAviso[hidden]{display:none}
-.npPersonal .npTileAvisoPronto{position:static;background:var(--surface-2);color:var(--ink-2);vertical-align:middle;margin-left:4px}
-.npPersonal .npTile .npTileAvisoPronto{position:absolute;margin:0}
-/* Abrir checador: la acción del día, en color. */
-.npPersonal .npTileFuerte{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.npPersonal .npTileFuerte:hover{border-color:var(--accent)}
-.npPersonal .npTileFuerte .npTileIco{background:color-mix(in srgb,var(--accent-ink) 18%,transparent);color:inherit}
-.npPersonal .npTileFuerte small{color:inherit;opacity:.85}
-/* Pagar nómina: el lugar ya está; el pago todavía no. */
-.npPersonal .npPronto{cursor:default;border-style:dashed;background:transparent}
-.npPersonal .npPronto:hover{border-color:var(--line,#d9e1ef)}
+:root[data-theme="dark"] .npPersonal .npTileAviso:not(.npTileAvisoPronto){background:#3a2c12;color:#f3c77a}
+/* Nómina: el monto se ve grande. */
+.npPersonal .npTile[data-np-tab="prenomina"] small{font-size:14px;font-weight:700;color:var(--ink)}
+/* Pagar nómina: tarjeta destacada en tinta y lima, aunque todavía diga Próximamente. */
+.npPersonal .npGrupo[data-np-grupo="pagos"] .npTiles{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+.npPersonal .npPronto{cursor:default;flex-direction:row;align-items:center;gap:16px;padding:20px 22px;border:0;color:#fff;
+  background:radial-gradient(90% 120% at 100% 100%,rgba(200,241,105,.22),transparent 60%),linear-gradient(135deg,var(--np-tinta) 0%,var(--np-tinta-2) 100%);box-shadow:0 18px 36px -22px rgba(11,15,28,.9)}
+.npPersonal .npPronto:hover{transform:none}
 .npPersonal .npPronto:active{transform:none}
-.npPersonal .npPronto .npTileIco{background:var(--surface-2);color:var(--ink-2)}
-.npPersonal .npPronto b{color:var(--ink-2)}
-.npPersonal .npProximo{display:flex;gap:12px;align-items:flex-start;margin-top:22px;padding:14px 16px;border:1px dashed var(--line,#d9e1ef);border-radius:14px}
-.npPersonal .npProximo .npTileIco{background:var(--surface-2);color:var(--ink-2)}
-.npPersonal .npProximo b{font-size:15px}
-.npPersonal .npProximo p{margin:4px 0 0;font-size:13px;line-height:1.5;color:var(--ink-2)}
-.npPersonal h2.npSubtitulo{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2);margin:2px 0 14px}
+.npPersonal .npPronto .npTileIco{width:58px;height:58px;border-radius:18px;background:var(--np-lima);color:var(--np-lima-tinta);box-shadow:0 10px 22px -10px rgba(200,241,105,.7)}
+.npPersonal .npPronto .npTileIco svg{width:30px;height:30px}
+.npPersonal .npPronto b{font-size:20px;color:#fff}
+.npPersonal .npPronto small{color:rgba(255,255,255,.78);font-size:13.5px;max-width:42ch}
+.npPersonal .npTileAvisoPronto{background:var(--np-lima);color:var(--np-lima-tinta)}
+:root[data-theme="dark"] .npPersonal .npPronto{background:radial-gradient(90% 120% at 100% 100%,rgba(200,241,105,.16),transparent 60%),linear-gradient(135deg,#1a2133 0%,#232e52 100%);box-shadow:0 0 0 1px #2c3754}
+/* La tarjeta del pago dentro de Nómina. */
+.npPersonal .npProximo{display:flex;gap:14px;align-items:center;margin-top:22px;padding:18px 20px;border-radius:18px;color:#fff;
+  background:radial-gradient(90% 140% at 100% 100%,rgba(200,241,105,.22),transparent 60%),linear-gradient(135deg,var(--np-tinta),var(--np-tinta-2))}
+.npPersonal .npProximo .npTileIco{width:50px;height:50px;border-radius:15px;background:var(--np-lima);color:var(--np-lima-tinta);box-shadow:none}
+.npPersonal .npProximo b{font:800 17px/1.2 "Bricolage Grotesque","DM Sans",system-ui,sans-serif}
+.npPersonal .npProximo b .npTileAviso{position:static;margin-left:6px;vertical-align:middle}
+.npPersonal .npProximo p{margin:4px 0 0;font-size:13.5px;line-height:1.5;color:rgba(255,255,255,.8)}
 .npPersonal[data-vista="seccion"] .npInicio{display:none}
+/* ---- Computadora: en una sección, los botones arriba en pequeño ---- */
 @media(min-width:900px){
-  .npPersonal[data-vista="seccion"] .npInicio{display:flex;flex-wrap:wrap;gap:8px 22px;padding:12px 24px;border-bottom:1px solid var(--line,#d9e1ef)}
-  .npPersonal[data-vista="seccion"] .npGrupo h2,.npPersonal[data-vista="seccion"] .npTileTxt small,.npPersonal[data-vista="seccion"] .npPronto,.npPersonal[data-vista="seccion"] .npGrupo[data-np-grupo="dia"]{display:none}
+  .npPersonal[data-vista="seccion"] .npInicio{display:flex;flex-wrap:wrap;gap:8px;padding:12px 24px 14px;border-bottom:1px solid var(--line,#d9e1ef)}
+  .npPersonal[data-vista="seccion"] .npGrupo h2,.npPersonal[data-vista="seccion"] .npTileTxt small,.npPersonal[data-vista="seccion"] .npPronto{display:none}
   .npPersonal[data-vista="seccion"] .npTiles{display:flex;flex-wrap:wrap;gap:8px}
-  .npPersonal[data-vista="seccion"] .npTile{min-height:44px;padding:5px 14px 5px 6px;gap:8px;border-radius:999px}
-  .npPersonal[data-vista="seccion"] .npTileIco{width:32px;height:32px;border-radius:999px}
+  .npPersonal[data-vista="seccion"] .npTile{flex-direction:row;align-items:center;min-height:46px;padding:5px 14px 5px 6px;gap:9px;border-radius:999px;box-shadow:none;background:var(--surface)}
+  .npPersonal[data-vista="seccion"] .npTile[aria-current="page"]{background:color-mix(in srgb,var(--t) 12%,var(--surface))}
+  .npPersonal[data-vista="seccion"] .npTileIco{width:34px;height:34px;border-radius:999px;box-shadow:none}
   .npPersonal[data-vista="seccion"] .npTileIco svg{width:18px;height:18px}
-  .npPersonal[data-vista="seccion"] .npTileTxt b{font-size:13.5px}
+  .npPersonal[data-vista="seccion"] .npTileTxt b{font-size:14px}
   .npPersonal[data-vista="seccion"] .npTileAviso{position:static;margin-left:2px}
   .npPersonal[data-vista="seccion"] .npVolverFila{border-bottom:0;padding-bottom:0}
 }
+@media(max-width:899px){
+  .npPersonal .npTiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .npPersonal .npGrupo[data-np-grupo="pagos"] .npTiles{grid-template-columns:1fr}
+  .npPersonal .npTile[data-np-tab="prenomina"]{flex-direction:row;align-items:center;min-height:0}
+}
 @media(max-width:600px){
-  .npPersonal .npInicio{padding:0 14px 18px;gap:18px}
-  .npPersonal .npTiles{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
-  .npPersonal .npTile{flex-direction:column;align-items:flex-start;gap:10px;min-height:120px;padding:14px 13px}
-  .npPersonal .npGrupo[data-np-grupo="dia"] .npTiles{grid-template-columns:1fr}
-  .npPersonal .npGrupo[data-np-grupo="dia"] .npTile{flex-direction:row;align-items:center;min-height:68px}
-  .npPersonal[data-vista="seccion"]>.personalHubHeader{display:none}
+  .npPersonal[data-vista="inicio"]{margin-top:4px}
+  .npPersonal .npHero{grid-template-columns:1fr;grid-template-areas:"top" "datos" "acc";gap:16px;padding:20px 18px 20px;border-radius:22px}
+  .npPersonal .npHero h1{font-size:28px}
+  .npPersonal .npHeroDatos{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .npPersonal .npHeroDatos>div[data-np-dato-nomina]{grid-column:1/-1}
+  .npPersonal .npHeroDatos strong{font-size:22px}
+  .npPersonal .npHeroAcciones{justify-content:stretch}
+  .npPersonal .npHeroBtn{flex:1 1 140px;min-height:52px}
+  .npPersonal .npInicio{gap:20px}
+  .npPersonal .npTiles{gap:10px}
+  .npPersonal .npTile{min-height:142px;padding:14px}
+  .npPersonal .npPronto{padding:18px}
+  .npPersonal .npPronto b{font-size:18px}
   .npPersonal .npVolverFila{padding:10px 12px}
 }
-:root[data-theme="dark"] .npPersonal .npTileAviso:not(.npTileAvisoPronto){background:#3a2c12;color:#f3c77a}
+.npPersonal .npGrupo[data-np-grupo="pagos"] .npTiles:has(.npPronto[hidden]){grid-template-columns:1fr}
