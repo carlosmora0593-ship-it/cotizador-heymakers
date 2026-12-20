@@ -1,0 +1,36 @@
+name: Capturas de Personal (solo rama de capturas)
+on:
+  push:
+    branches: ["personal-botones-capturas"]
+    paths: [".github/capturas-personal/**", ".github/workflows/capturas-personal.yml", "public/personal/**"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: {group: capturas-personal, cancel-in-progress: true}
+jobs:
+  capturas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Playwright sin descargar navegador (usa el Chrome del runner)
+        run: mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright-core@1.49.1 >/dev/null
+      - name: Versión anterior (main) para comparar
+        run: mkdir -p /tmp/antes && git archive origin/main public | tar -x -C /tmp/antes
+      - name: Capturas
+        env: {PLAYWRIGHT_MODULE: /tmp/pw/node_modules/playwright-core/index.mjs, CHROME_PATH: /usr/bin/google-chrome}
+        run: |
+          node .github/capturas-personal/capturar.mjs /tmp/antes/public antes capturas-personal
+          node .github/capturas-personal/capturar.mjs public despues capturas-personal
+      - name: Prueba de las guías de Personal (tests/personal-guias.mjs)
+        env: {PLAYWRIGHT_MODULE: /tmp/pw/node_modules/playwright-core/index.mjs, CHROME_PATH: /usr/bin/google-chrome}
+        run: node tests/personal-guias.mjs 2>&1 | tee capturas-personal/prueba-guias.txt
+      - name: Subir capturas a esta misma rama
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898732+github-actions[bot]@users.noreply.github.com"
+          git add capturas-personal
+          git commit -m "Capturas de Personal [skip ci]" || exit 0
+          git push origin HEAD:personal-botones-capturas
