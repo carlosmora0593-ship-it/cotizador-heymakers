@@ -22,7 +22,7 @@ const server = http.createServer((req, res) => {
 await new Promise((r) => server.listen(4303, '127.0.0.1', r));
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, headless: true });
 const errores = [], notas = [];
-async function pagina({ w, h, oscuro }) {
+async function pagina({ w, h, oscuro, claro }) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, locale: 'es-MX', timezoneId: 'America/Mexico_City', colorScheme: oscuro ? 'dark' : 'light', isMobile: w < 600, hasTouch: w < 600 });
   await ctx.route('**/*', (r) => new URL(r.request().url()).hostname === '127.0.0.1' ? r.continue() : r.abort());
   await ctx.addInitScript(() => { localStorage.setItem('cotizador_tour', '1'); });
@@ -31,15 +31,16 @@ async function pagina({ w, h, oscuro }) {
   await page.goto('http://127.0.0.1:4303/vista.html');
   await page.waitForFunction(() => window.__listo === 1 && typeof cat === 'object' && window.NuvoorImporta);
   await page.addStyleTag({ content: '#arranque,.modal.arranque{display:none!important} .toast{transition:none!important}' });
-  await page.evaluate(() => {
+  await page.evaluate((claro) => {
     document.querySelectorAll('.modal').forEach((m) => { if (m.id !== 'modalImp') m.hidden = true; });
+    if (claro) { TEMA.preset = 'papel'; aplicaTema(); }
     /* Catálogo de prueba: dos artículos que también vienen en la lista del proveedor, para ver «Cambia». */
     cat.articulos.push({ id: 'p1', nombre: 'Taza blanca 11 oz para sublimar', cat: 'Tazas', costo: 20, precio: 70, existencia: 12, minimo_inv: 6 },
       { id: 'p2', nombre: 'Gorra trucker malla', cat: 'Gorras', costo: 39, precio: 89, existencia: 40 });
     localStorage.removeItem('nv_imp_mapeos');
     document.querySelector('[data-tab="cat"]').click();
-    const t = SEC_LZ.cat.tarjetas.find((x) => /articulos/.test(x.card)); abreTarjetaSec('cat', t.id);
-  });
+    const t = SEC_LZ.cat.tarjetas.find((x) => /articulos/.test(x.card) && x.id !== 'traer'); abreTarjetaSec('cat', t.id);
+  }, !!claro);
   await page.waitForTimeout(500);
   await page.click('#catImportar');
   await page.waitForSelector('#modalImp:not([hidden])');
@@ -54,7 +55,7 @@ const mitad = (page, sel) => page.evaluate((sel) => { const c = document.querySe
 const tel = { w: 390, h: 844 }, pc = { w: 1366, h: 900 };
 try {
   // Teléfono
-  let { page, ctx } = await pagina(tel);
+  let { page, ctx } = await pagina({ ...tel, claro: true });
   await foto(page, 'telefono-1-subir');
   await sube(page, '1-proveedor-con-titulos.xlsx');
   await foto(page, 'telefono-2-asi-entendi');
@@ -66,7 +67,7 @@ try {
   await foto(page, 'telefono-5-oscuro-inventario');
   await ctx.close();
   // Computadora
-  ({ page, ctx } = await pagina(pc));
+  ({ page, ctx } = await pagina({ ...pc, claro: true }));
   await foto(page, 'computadora-1-subir');
   await sube(page, '2-inventario-varias-hojas.xlsx');
   await foto(page, 'computadora-2-inventario');
@@ -76,6 +77,9 @@ try {
   await page.waitForTimeout(300);
   await sube(page, '4-sin-encabezados.xlsx');
   await foto(page, 'computadora-4-sin-encabezados');
+  await page.evaluate(() => NuvoorImporta.cierra());
+  await sube(page, '3-lista-sencilla.csv');
+  await foto(page, 'computadora-4b-csv');
   await page.evaluate(() => NuvoorImporta.cierra());
   await sube(page, '1-proveedor-con-titulos.xlsx');
   const antes = await page.evaluate(() => cat.articulos.length);
