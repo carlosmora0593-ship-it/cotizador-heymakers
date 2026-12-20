@@ -1,7 +1,7 @@
 // Capturas de Personal con datos de prueba (no son datos reales). Uso: node capturar.mjs <carpeta public> <prefijo> <salida>
 import fs from 'node:fs';import http from 'node:http';import path from 'node:path';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
-const [,,base,prefijo,salida]=process.argv;fs.mkdirSync(salida,{recursive:true});
+const [,,baseArg,prefijo,salida]=process.argv;const base=path.resolve(baseArg);fs.mkdirSync(salida,{recursive:true});
 const hoy=new Date().toLocaleDateString('en-CA',{timeZone:'America/Mexico_City'});
 const PAGINA=(admin,tema)=>`<!doctype html><html lang=es-MX data-theme="${tema}"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Personal</title>
 <link rel=stylesheet href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap">
