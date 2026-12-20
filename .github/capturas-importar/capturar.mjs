@@ -3,12 +3,13 @@
 import fs from 'node:fs'; import http from 'node:http'; import path from 'node:path';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE);
 const SALIDA = path.resolve(process.argv[2] || 'capturas-importar'); fs.mkdirSync(SALIDA, { recursive: true });
+const BASE = process.env.BASE || 'public';
 const EJ = path.resolve('tests/importar-articulos/ejemplos');
 const dir = path.resolve('tmp/vista-importar'); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
-for (const f of fs.readdirSync('public')) { const p = path.join('public', f); if (fs.statSync(p).isFile() && !/\.(apk|aab)$/.test(f)) fs.copyFileSync(p, path.join(dir, f)); }
-for (const sub of ['personal', 'img', 'fuentes', 'marca', 'descargas', 'vendor']) if (fs.existsSync('public/' + sub)) fs.cpSync('public/' + sub, path.join(dir, sub), { recursive: true });
+for (const f of fs.readdirSync(BASE)) { const p = path.join(BASE, f); if (fs.statSync(p).isFile() && !/\.(apk|aab)$/.test(f)) fs.copyFileSync(p, path.join(dir, f)); }
+for (const sub of ['personal', 'img', 'fuentes', 'marca', 'descargas', 'vendor']) if (fs.existsSync(BASE + '/' + sub)) fs.cpSync(BASE + '/' + sub, path.join(dir, sub), { recursive: true });
 fs.copyFileSync(process.env.XLSX_JS, path.join(dir, 'xlsx.full.min.js'));
-let html = fs.readFileSync('public/index.html', 'utf8');
+let html = fs.readFileSync(BASE + '/index.html', 'utf8');
 html = html.replace(/<script\b[^>]*src="(?:https?:\/\/|config\.js|cuenta\.js|diagnostico\.js|suspension\.js)[^"]*"[^>]*><\/script>/g, '').replace(/<link\b[^>]*(?:googleapis|gstatic)\.com[^>]*>/g, '');
 html = html.replace('<script src="variantes.js', '<script src="xlsx.full.min.js"></script>\n<script src="variantes.js');
 const at = html.lastIndexOf('</body>');

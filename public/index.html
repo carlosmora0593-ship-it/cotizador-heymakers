@@ -3917,7 +3917,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <link rel="stylesheet" href="nuvoor-letra.css?v=20261207-1400">
 <link rel="stylesheet" href="factura-imprenta.css?v=20261218-1012">
 <link rel="stylesheet" href="nuvoor-2027.css?v=20261217-1019">
-<link rel="stylesheet" href="importar-articulos.css?v=20261219-2100">
+<link rel="stylesheet" href="importar-articulos.css?v=20261219-2110">
 <script src="nuvoor-2027.js?v=20261217-1019"></script>
 </head>
 <body class="sin-sesion">
@@ -6244,7 +6244,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <script src="clientes-selector.js?v=20261104-1712"></script>
 <script src="bloqueo.js?v=20261104-1712"></script>
 <script src="variantes.js?v=20261104-1712"></script>
-<script src="importar-articulos.js?v=20261219-2100"></script>
+<script src="importar-articulos.js?v=20261219-2110"></script>
 <script src="conteo.js?v=20261104-1712"></script>
 <script src="config-nube.js?v=20261205-2330"></script>
 <script src="tablero.js?v=20261104-1712"></script>
@@ -8391,7 +8391,7 @@ function hayXLSX(){ return typeof XLSX !== "undefined" && XLSX && XLSX.utils; }
    Si no se puede bajar (sin internet), se arma la sencilla de antes. */
 async function bajaPlantillaArticulos(){
   try{
-    const r = await fetch("descargas/plantilla-articulos-nuvoor.xlsx?v=20261219-2100", {cache:"no-cache"});
+    const r = await fetch("descargas/plantilla-articulos-nuvoor.xlsx?v=20261219-2110", {cache:"no-cache"});
     if(!r.ok) throw new Error("sin plantilla");
     const url = URL.createObjectURL(await r.blob());
     const a = document.createElement("a"); a.href = url; a.download = "plantilla-articulos-nuvoor.xlsx";
@@ -29373,10 +29373,10 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 
 </script>
 
-<script>window.BUILD="20261219-2100";</script>
+<script>window.BUILD="20261219-2110";</script>
 <script>
 (function(){
-  var mio = "20261219-2100";
+  var mio = "20261219-2110";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }

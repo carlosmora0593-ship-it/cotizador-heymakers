@@ -2,7 +2,7 @@ name: Capturas de Importar artículos (solo rama de capturas)
 on:
   push:
     branches: ["importar-articulos-capturas"]
-    paths: [".github/capturas-importar/**", ".github/workflows/capturas-importar.yml", "public/importar-articulos.*", "public/index.html", "tests/importar-articulos*"]
+    paths: [".github/capturas-importar/**", ".github/workflows/capturas-importar.yml"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -14,21 +14,28 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: 22}
-      - name: Playwright sin descargar navegador, SheetJS y jsdom
-        run: mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright-core@1.49.1 xlsx@0.18.5 jsdom@25 >/dev/null
-      - name: Pruebas del análisis y de la pantalla
-        env: {XLSX_MODULE: /tmp/pw/node_modules/xlsx, JSDOM_MODULE: /tmp/pw/node_modules/jsdom}
+      - name: Playwright sin descargar navegador y SheetJS
+        run: mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright-core@1.49.1 xlsx@0.18.5 >/dev/null
+      - name: Lo publicado en app.nuvoor.mx
         run: |
-          mkdir -p capturas-importar
-          (node tests/importar-articulos.mjs && node tests/importar-articulos-ui.mjs) 2>&1 | tee capturas-importar/pruebas.txt
-      - name: Capturas en navegador
-        env: {PLAYWRIGHT_MODULE: /tmp/pw/node_modules/playwright-core/index.mjs, CHROME_PATH: /usr/bin/google-chrome, XLSX_JS: /tmp/pw/node_modules/xlsx/dist/xlsx.full.min.js}
-        run: node .github/capturas-importar/capturar.mjs capturas-importar
+          set -e
+          mkdir -p publicado-importar
+          curl -fsS "https://app.nuvoor.mx/version.json?x=$(date +%s)" | tee publicado-importar/version-publicada.json
+          git archive "$(git rev-parse HEAD)" public | tar -x -C /tmp && rm -rf /tmp/vivo && mv /tmp/public /tmp/vivo
+          for f in index.html taller.html importar-articulos.js importar-articulos.css version.json; do curl -fsS "https://app.nuvoor.mx/$f?x=$(date +%s)" -o /tmp/vivo/$f; done
+          curl -fsS "https://app.nuvoor.mx/descargas/plantilla-articulos-nuvoor.xlsx?x=$(date +%s)" -o /tmp/vivo/descargas/plantilla-articulos-nuvoor.xlsx
+          { echo "index.html: $(grep -o 'window.BUILD="[0-9-]*"' /tmp/vivo/index.html)"; echo "taller.html: $(grep -o 'window.BUILD="[0-9-]*"' /tmp/vivo/taller.html)";
+            echo "index carga importar-articulos.js: $(grep -c 'importar-articulos.js' /tmp/vivo/index.html)";
+            echo "importar-articulos.js igual al de main: $(cmp -s /tmp/vivo/importar-articulos.js public/importar-articulos.js && echo sí || echo NO)";
+            echo "plantilla igual a la de main: $(cmp -s /tmp/vivo/descargas/plantilla-articulos-nuvoor.xlsx public/descargas/plantilla-articulos-nuvoor.xlsx && echo sí || echo NO)"; } | tee publicado-importar/comprobacion.txt
+      - name: Capturas con los archivos publicados
+        env: {PLAYWRIGHT_MODULE: /tmp/pw/node_modules/playwright-core/index.mjs, CHROME_PATH: /usr/bin/google-chrome, XLSX_JS: /tmp/pw/node_modules/xlsx/dist/xlsx.full.min.js, BASE: /tmp/vivo}
+        run: node .github/capturas-importar/capturar.mjs publicado-importar
       - name: Subir capturas a esta misma rama
         if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898732+github-actions[bot]@users.noreply.github.com"
-          git add capturas-importar
-          git commit -m "Capturas de Importar artículos [skip ci]" || exit 0
+          git add publicado-importar
+          git commit -m "Capturas de Importar artículos publicado [skip ci]" || exit 0
           git push origin HEAD:importar-articulos-capturas
