@@ -18,26 +18,25 @@
     prenomina:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2Z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
     pagar:'<rect x="2.5" y="6" width="19" height="13" rx="2"/><path d="M2.5 10h19M6.5 15h4"/>'
   };
+  /* Carlos (19 dic, segunda vuelta): «Puedes hacerlo mejor visualmente». Arriba va un encabezado de color con lo
+     importante del día (quién está en turno, turnos, nómina estimada) y las dos acciones del día; abajo, cada botón
+     con su color. Paleta Nuvoor: índigo, cielo, tinta y lima, como la nueva entrada con ola. */
   const GRUPOS=[
-    {id:'dia',titulo:'Tu día',botones:[
-      {jornada:true,titulo:'Mi jornada',nota:'Checa y ve tu horario',icono:'jornada'},
-      {accion:'abrirPuerta',titulo:'Abrir checador',nota:'Tu equipo marca en este aparato',icono:'checador'}]},
     {id:'equipo',titulo:'Tu equipo',botones:[
-      {tab:'equipo',titulo:'Equipo y acceso',nota:'Personas, PIN y permisos',icono:'equipo'},
-      {tab:'horarios',titulo:'Horarios',nota:'Arma y publica la semana',icono:'horarios'},
-      {tab:'asistencias',titulo:'Asistencias',nota:'Entradas y salidas',icono:'asistencias'},
-      {tab:'sucursales',titulo:'Sucursales',nota:'Tu negocio y tu plan',icono:'sucursales'}]},
+      {tab:'equipo',titulo:'Equipo y acceso',nota:'Personas, PIN y permisos',icono:'equipo',tono:'indigo'},
+      {tab:'horarios',titulo:'Horarios',nota:'Arma y publica la semana',icono:'horarios',tono:'cielo'},
+      {tab:'asistencias',titulo:'Asistencias',nota:'Entradas y salidas',icono:'asistencias',tono:'menta'},
+      {tab:'sucursales',titulo:'Sucursales',nota:'Tu negocio y tu plan',icono:'sucursales',tono:'tinta'}]},
     {id:'pagos',titulo:'Pagos',botones:[
-      {tab:'prenomina',titulo:'Nómina',nota:'Cuánto toca pagar esta semana',icono:'prenomina'},
-      {pronto:true,titulo:'Pagar nómina',nota:'Pagarás a tu equipo desde aquí',icono:'pagar'}]}
+      {tab:'prenomina',titulo:'Nómina',nota:'Cuánto toca pagar esta semana',icono:'prenomina',tono:'lavanda'},
+      {pronto:true,titulo:'Pagar nómina',nota:'Paga a cada persona directo desde Nuvoor, con lo que marca su nómina.',icono:'pagar',tono:'lima'}]}
   ];
   function boton(b){
     const cuerpo='<span class="npTileIco">'+svg(ICONO[b.icono])+'</span><span class="npTileTxt"><b>'+b.titulo+'</b><small'+(b.tab?' data-np-meta="'+b.tab+'"':'')+'>'+b.nota+'</small></span>';
-    if(b.jornada)return '<a class="npTile" data-np-jornada>'+cuerpo+'</a>';
-    if(b.accion)return '<button type="button" class="npTile npTileFuerte" data-np="'+b.accion+'" hidden>'+cuerpo+'</button>';
-    if(b.pronto)return '<div class="npTile npPronto" data-np-pronto aria-disabled="true">'+cuerpo+'<span class="npTileAviso npTileAvisoPronto">Próximamente</span></div>';
-    return '<button type="button" class="npTile" data-np-tab="'+b.tab+'" aria-controls="np-'+b.tab+'" aria-current="false">'+cuerpo+'<span class="npTileAviso" data-np-aviso="'+b.tab+'" hidden></span></button>';
+    if(b.pronto)return '<div class="npTile npPronto" data-tono="'+b.tono+'" data-np-pronto aria-disabled="true">'+cuerpo+'<span class="npTileAviso npTileAvisoPronto">Próximamente</span></div>';
+    return '<button type="button" class="npTile" data-tono="'+b.tono+'" data-np-tab="'+b.tab+'" aria-controls="np-'+b.tab+'" aria-current="false">'+cuerpo+'<span class="npTileAviso" data-np-aviso="'+b.tab+'" hidden></span></button>';
   }
+  const OLA='<svg class="npOla" viewBox="0 0 400 160" preserveAspectRatio="none" aria-hidden="true"><path d="M0 110C60 80 110 140 180 112S300 60 400 92V160H0Z"/><path d="M0 132C80 104 140 156 220 130S330 96 400 118V160H0Z"/></svg>';
   const zone='America/Mexico_City';
   const currency=new Intl.NumberFormat('es-MX',{style:'currency',currency:'MXN'});
   const date=format=>new Intl.DateTimeFormat('es-MX',{timeZone:zone,...format});
@@ -147,7 +146,9 @@
     function mount(){
       const signals=new AbortController();controller=signals;
       root.classList.add('npPersonal','personalHub');
-      root.innerHTML='<header class="personalHubHeader"><div><div class="personalHubEyebrow" data-np-negocio></div><h1>Personal</h1><p>Tu equipo, sus horarios y lo que se les paga.</p></div></header>'+
+      root.innerHTML='<header class="npHero">'+OLA+'<div class="npHeroTop"><div class="npHeroNegocio" data-np-negocio></div><h1>Tu equipo hoy</h1><p data-np-fecha></p></div>'+
+        '<div class="npHeroDatos"><div><small>En turno ahora</small><strong data-np-dato="turno">—</strong></div><div><small>Turnos publicados</small><strong data-np-dato="turnos">—</strong></div><div data-np-dato-nomina hidden><small>Nómina estimada</small><strong data-np-dato="nomina">—</strong></div></div>'+
+        '<div class="npHeroAcciones"><button type="button" class="npHeroBtn npHeroBtnFuerte" data-np="abrirPuerta" hidden>'+svg(ICONO.checador)+'<span>Abrir checador</span></button><a class="npHeroBtn" data-np-jornada>'+svg(ICONO.jornada)+'<span>Mi jornada</span></a></div></header>'+
         '<div class="npVolverFila"><button type="button" class="npVolver" data-np-tab="resumen">'+svg('<path d="M15 5l-7 7 7 7"/>')+'<span>Personal</span></button><b data-np-donde></b></div>'+
         '<nav class="npInicio" aria-label="Secciones de Personal">'+GRUPOS.map(g=>'<section class="npGrupo" data-np-grupo="'+g.id+'"><h2>'+g.titulo+'</h2><div class="npTiles">'+g.botones.map(boton).join('')+'</div></section>').join('')+'</nav>'+
         Object.keys(tabs).map(id=>'<section class="personalHubPanel" id="np-'+id+'" aria-label="'+tabs[id]+'" hidden><div data-np-content></div></section>').join('')+
@@ -156,6 +157,8 @@
       panels=[...root.querySelectorAll('.personalHubPanel')];
       status=root.querySelector('[role=status]');
       root.querySelector('[data-np-negocio]').textContent=api.negocio?.()||'';
+      const fecha=date({weekday:'long',day:'numeric',month:'long'}).format(new Date());
+      root.querySelector('[data-np-fecha]').textContent=fecha.charAt(0).toUpperCase()+fecha.slice(1);
       const link=root.querySelector('[data-np-jornada]');
       link.href='/restaurante/jornada.html?cuenta='+encodeURIComponent(token.cuenta);
       link.addEventListener('click',()=>sessionStorage.setItem('nuvoor_jornada_aparato_'+token.cuenta,token.aparato));
@@ -220,9 +223,8 @@
       const present=new Map(attendance.map(x=>[x.persona,x.tipo]));
       const pending=(state.solicitudes||[]).filter(x=>['Pendiente','Esperando al compañero'].includes(x.estado)).length;
       const sinPin=people.some(p=>typeof p.tienePin==='boolean')?people.filter(p=>p.activo&&p.tienePin===false).length:null;
-      const metrics=[['Personas activas',people.filter(p=>p.activo).length],['En turno',[...present.values()].filter(x=>x==='entrada').length],['Turnos publicados',state.semana.publicado.length],['Solicitudes',pending]].concat(sinPin===null?[]:[['Sin PIN',sinPin]]);
       pintaBotones({people,present,pending,sinPin,turnos:state.semana.publicado.length,nomina:state.prenomina||[]});
-      root.querySelector('#np-resumen > [data-np-content]').innerHTML='<h2 class="npSubtitulo">Hoy en tu negocio</h2><div class="personalHubStats">'+metrics.map(([label,n])=>'<div class="personalHubMetric"><small>'+label+'</small><strong>'+n+'</strong></div>').join('')+'</div><section class="npBlock"><h2>Turnos y cobertura</h2><p class="npHint">Versión publicada '+state.semana.version+' · Semana del '+safe(period.split('-').slice(1).reverse().join('/'))+'</p><div class="npPosts">'+Object.entries(config.puestos).map(([id,label])=>'<div><strong>'+safe(label)+'</strong><small>Mínimo de referencia por día: '+safe(config.minimos[id]??1)+'</small></div>').join('')+'</div></section>';
+      root.querySelector('#np-resumen > [data-np-content]').innerHTML='<section class="npBlock"><h2>Turnos y cobertura</h2><p class="npHint">Versión publicada '+state.semana.version+' · Semana del '+safe(period.split('-').slice(1).reverse().join('/'))+'</p><div class="npPosts">'+Object.entries(config.puestos).map(([id,label])=>'<div><strong>'+safe(label)+'</strong><small>Mínimo de referencia por día: '+safe(config.minimos[id]??1)+'</small></div>').join('')+'</div></section>';
       try{if(admin()&&window.NuvoorDisputas)NuvoorDisputas.dueno(root.querySelector('#np-resumen > [data-np-content]'),{client:api.client(),cuenta:token.cuenta,activo:true,mensaje:notify,despues:()=>mostrar({forzar:true})});}catch(e){console.warn('Disputas:',e&&e.message);}
       const equipo=root.querySelector('#np-equipo > [data-np-content]');
       if(admin()){
@@ -257,6 +259,9 @@
       meta('prenomina',admin()?currency.format(total)+' estimado esta semana':'Tus horas y tu pago');
       aviso('prenomina',admin()&&nomina.some(p=>p.pendiente)?'Falta sueldo':'');
       meta('sucursales',api.negocio?.()||'Tu negocio y tu plan');
+      const dato=(id,texto)=>{const el=root.querySelector('[data-np-dato="'+id+'"]');if(el)el.textContent=texto;};
+      dato('turno',enTurno+' de '+activos);dato('turnos',String(turnos));dato('nomina',currency.format(total).replace(/\.00$/,''));
+      const nom=root.querySelector('[data-np-dato-nomina]');if(nom)nom.hidden=!admin();
       for(const g of root.querySelectorAll('.npGrupo'))g.hidden=![...g.querySelectorAll('.npTile')].some(t=>!t.hidden);
     }
     function exportaCsv(){
