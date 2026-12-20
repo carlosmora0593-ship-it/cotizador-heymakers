@@ -3917,6 +3917,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <link rel="stylesheet" href="nuvoor-letra.css?v=20261207-1400">
 <link rel="stylesheet" href="factura-imprenta.css?v=20261218-1012">
 <link rel="stylesheet" href="nuvoor-2027.css?v=20261217-1019">
+<link rel="stylesheet" href="importar-articulos.css?v=20261219-2100">
 <script src="nuvoor-2027.js?v=20261217-1019"></script>
 </head>
 <body class="sin-sesion">
@@ -5919,16 +5920,20 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
     <header><h2>Importar artículos</h2>
       <button class="btn sm" id="impCerrar" style="margin-left:auto">Cerrar</button></header>
     <div class="body">
-      <p class="note" style="margin:0 0 14px">Baja la plantilla, llénala con tu lista de precios y súbela.
-        Se cruza <b>por nombre</b>: si el artículo ya está, se le actualizan los precios; si no, se agrega.
-        <b>Nada se borra</b> — lo que no venga en el archivo se queda como está.</p>
-      <div class="fila" style="margin-bottom:14px">
-        <button class="btn" id="impPlantilla">Bajar la plantilla</button>
-      </div>
+      <div class="impInicio">
+      <p class="note" style="margin:0 0 14px">Sube tu lista de precios <b>como la tengas</b>: Nuvoor encuentra las columnas
+        y te deja revisarlas antes de importar. Se cruza <b>por nombre</b>: si el artículo ya está, se actualiza; si no, se agrega.
+        <b>Nada se borra.</b></p>
       <div class="impCaja" id="impZona">
-        <p>Arrastra aquí tu archivo, o escógelo.</p>
+        <span class="impCajaIco" aria-hidden="true"></span>
+        <p><b>Arrastra aquí tu Excel</b>, o escógelo.<small>Sirve .xlsx, .xls o .csv, con el formato que ya usas.</small></p>
         <button class="btn sm primary" id="impEscoge">Escoger archivo</button>
-        <input type="file" id="impFile" accept=".xlsx,.xls,.csv" hidden>
+        <input type="file" id="impFile" accept=".xlsx,.xls,.csv,.ods" hidden>
+      </div>
+      <div class="impPlant">
+        <div><b>¿Empiezas de cero?</b><small>Usa la plantilla de Nuvoor: ya trae las columnas, listas de Sí/No y avisos si el precio queda abajo del costo.</small></div>
+        <button class="btn sm" id="impPlantilla">Bajar la plantilla</button>
+      </div>
       </div>
       <div id="impPrevia"></div>
     </div>
@@ -6239,6 +6244,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <script src="clientes-selector.js?v=20261104-1712"></script>
 <script src="bloqueo.js?v=20261104-1712"></script>
 <script src="variantes.js?v=20261104-1712"></script>
+<script src="importar-articulos.js?v=20261219-2100"></script>
 <script src="conteo.js?v=20261104-1712"></script>
 <script src="config-nube.js?v=20261205-2330"></script>
 <script src="tablero.js?v=20261104-1712"></script>
@@ -8380,7 +8386,23 @@ const COLS_IMP = [
 ];
 function hayXLSX(){ return typeof XLSX !== "undefined" && XLSX && XLSX.utils; }
 
-function bajaPlantillaArticulos(){
+/* La plantilla bonita es un archivo hecho con colores (SheetJS no escribe estilos):
+   descargas/plantilla-articulos-nuvoor.xlsx, sale de tests/importar-articulos/hacer-plantilla.py.
+   Si no se puede bajar (sin internet), se arma la sencilla de antes. */
+async function bajaPlantillaArticulos(){
+  try{
+    const r = await fetch("descargas/plantilla-articulos-nuvoor.xlsx?v=20261219-2100", {cache:"no-cache"});
+    if(!r.ok) throw new Error("sin plantilla");
+    const url = URL.createObjectURL(await r.blob());
+    const a = document.createElement("a"); a.href = url; a.download = "plantilla-articulos-nuvoor.xlsx";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 4000);
+    toast("Plantilla descargada · llénala y súbela aquí mismo");
+    return;
+  }catch(e){ /* sigue con la sencilla */ }
+  bajaPlantillaSencilla();
+}
+function bajaPlantillaSencilla(){
   if(!hayXLSX()){ toast("No se pudo cargar el lector de Excel. Revisa tu internet."); return; }
   const enc = COLS_IMP.map(c=>c[1]);
   const ejemplo = ["Playera cuello redondo algodón — blanca", "Textil", 65, 104, "sí", 0, 0];
@@ -8397,6 +8419,14 @@ function bajaPlantillaArticulos(){
 let impPendiente = null;
 async function leeArchivoArticulos(file){
   if(!hayXLSX()){ toast("No se pudo cargar el lector de Excel"); return; }
+  /* Importador que entiende cualquier Excel (importar-articulos.js): acomoda columnas y deja revisarlas. */
+  if(window.NuvoorImporta){
+    impPendiente = null;
+    const ok = await NuvoorImporta.abre(file, {XLSX, catalogo: ()=>cat.articulos||[], cont: $("#impPrevia"), modal: $("#modalImp"),
+      toast, alAplicar: aplicaImportacionNueva});
+    if(ok){ const c = $("#modalImp .card"); if(c) c.scrollTop = 0; }
+    return;
+  }
   let filas = [];
   try{
     const buf = await file.arrayBuffer();
@@ -8491,15 +8521,39 @@ function aplicaImportacion(){
   toast(n + " nuevo(s) y " + a + " actualizado(s)");
 }
 
+/* Del importador nuevo: sólo se escriben los campos que traían las columnas escogidas. */
+function aplicaImportacionNueva(r){
+  cat.articulos = cat.articulos || [];
+  r.nuevos.forEach(d=>{ const a = Object.assign({id: uid()}, d); delete a._renglon; cat.articulos.push(a); });
+  r.actualiza.forEach(x=>{
+    const a = cat.articulos.find(y=>y.id === x.id); if(!a) return;
+    /* La foto, el id y lo que no venía en el archivo NO se tocan. */
+    Object.keys(x.cambios).forEach(k=>{ a[k] = x.cambios[k]; });
+  });
+  persist();
+  renderTabla("articulos");
+  if(typeof catqPintaFiltro === "function") catqPintaFiltro();
+  if(typeof pintaLanzadorSec === "function") pintaLanzadorSec("cat");
+  if(typeof renderInventario === "function") renderInventario();
+  $("#modalImp").hidden = true;
+  toast(r.nuevos.length + " nuevo(s) y " + r.actualiza.length + " actualizado(s)");
+}
+function cierraImportar(){
+  if(window.NuvoorImporta) NuvoorImporta.cierra();
+  impPendiente = null; pintaPreviaImp();
+}
 document.addEventListener("click", e=>{
   if(e.target.closest("#catImportar")){
-    impPendiente = null; pintaPreviaImp();
+    cierraImportar();
     $("#modalImp").hidden = false; return;
   }
-  if(e.target.closest("#impCerrar")){ $("#modalImp").hidden = true; return; }
+  if(e.target.closest("#impCerrar")){ cierraImportar(); $("#modalImp").hidden = true; return; }
   if(e.target.closest("#impPlantilla")){ bajaPlantillaArticulos(); return; }
   if(e.target.closest("#impEscoge")){ const i = $("#impFile"); if(i) i.click(); return; }
-  if(e.target.closest("#impAplica")){ aplicaImportacion(); return; }
+  if(e.target.closest("#impAplica")){
+    if(window.NuvoorImporta && NuvoorImporta.activo()) NuvoorImporta.aplica(); else aplicaImportacion();
+    return;
+  }
 });
 document.addEventListener("change", e=>{
   if(e.target.id !== "impFile") return;
@@ -29318,10 +29372,10 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 
 </script>
 
-<script>window.BUILD="20261219-2020";</script>
+<script>window.BUILD="20261219-2100";</script>
 <script>
 (function(){
-  var mio = "20261219-2020";
+  var mio = "20261219-2100";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
