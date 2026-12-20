@@ -8533,6 +8533,7 @@ function aplicaImportacionNueva(r){
   persist();
   renderTabla("articulos");
   if(typeof catqPintaFiltro === "function") catqPintaFiltro();
+  if(typeof catqPintaPie === "function") catqPintaPie();
   if(typeof pintaLanzadorSec === "function") pintaLanzadorSec("cat");
   if(typeof renderInventario === "function") renderInventario();
   $("#modalImp").hidden = true;

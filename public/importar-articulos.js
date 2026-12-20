@@ -480,7 +480,7 @@
     let html = '<div class="impArch"><div class="impArchNom"><span class="impArchIco" aria-hidden="true"></span><div><b>' + h(st.archivo) + "</b><small>" +
       an.columnas.length + " columnas · " + (hojaActual().filas.length - an.filaEnc - 1) + " renglones" + (st.recordado ? " · acomodo que usaste la vez pasada" : "") + "</small></div></div>" +
       '<button class="btn sm ghost" id="impOtro">Cambiar archivo</button></div>';
-    html += '<h3 class="impH">Así entendí tu archivo</h3><p class="impSub">Revisa a dónde va cada columna. Lo marcado en <span class="impChip revisa">Revisa</span> lo adiviné por los datos; cámbialo si no es.</p>';
+    html += '<h3 class="impH">Así entendí tu archivo</h3><p class="impSub">Revisa a dónde va cada columna. Lo marcado en <span class="impChip revisa">Revisa</span> lo adiviné por los datos; cámbialo si no es. Sólo se cambia lo que traen las columnas que escojas; nada se borra.</p>';
     html += '<div class="impAjustes">' + hojaSel + '<label class="impMini">Encabezados en <select id="impFila">' + filasOpc.join("") + "</select></label></div>";
     html += '<div class="impCols" role="list">';
     an.columnas.forEach((c) => {
@@ -526,8 +526,8 @@
           det = '<span class="impCambio">' + h(a.cat || "Otros") + "</span>" + (a.sku ? '<span class="impCambio">' + h(a.sku) + "</span>" : "") +
             (a.existencia ? '<span class="impCambio">' + a.existencia + " en existencia</span>" : "");
         }
-        html += '<div class="impFila"><span class="impEt ' + (m.tipo === "nuevo" ? "nuevo" : "cambia") + '">' + (m.tipo === "nuevo" ? "Nuevo" : "Cambia") + "</span>" +
-          '<div class="impFilaNom"><b>' + h(a.nombre) + "</b><div>" + det + "</div></div>" +
+        html += '<div class="impFila"><div class="impFilaNom"><b><span class="impEt ' + (m.tipo === "nuevo" ? "nuevo" : "cambia") + '">' + (m.tipo === "nuevo" ? "Nuevo" : "Cambia") + "</span>" +
+          h(a.nombre) + "</b><div>" + det + "</div></div>" +
           '<div class="impFilaPre"><b>' + dinero(a.precio) + "</b><small>costo " + dinero(a.costo) + "</small></div></div>";
       });
       if (total > muestra.length) html += '<div class="impMas">y ' + (total - muestra.length) + " más</div>";
