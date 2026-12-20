@@ -34,9 +34,10 @@ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,head
 const errores=[];
 async function toma(nombre,{w,h,url,antes,completa=true}){
   const ctx=await browser.newContext({viewport:{width:w,height:h},deviceScaleFactor:2,locale:'es-MX',timezoneId:'America/Mexico_City'});
-  const page=await ctx.newPage();page.on('pageerror',e=>errores.push(nombre+': '+e.message));
+  const page=await ctx.newPage();page.on('pageerror',e=>errores.push(nombre+': '+e.message));page.on('console',m=>{if(m.type()==='error')errores.push(nombre+' consola: '+m.text())});
   await page.goto('http://127.0.0.1:4291'+url);
-  await page.waitForSelector('#root:not([hidden]) .personalHubPanel',{timeout:15000});
+  try{await page.waitForSelector('#root:not([hidden]) #np-resumen',{timeout:15000,state:'attached'});}
+  catch(e){console.log('FALLA',nombre,errores,await page.evaluate(()=>document.getElementById('root').outerHTML.slice(0,1500)));throw e;}
   await page.waitForFunction(()=>!/Cargando/.test(document.querySelector('[role=status]')?.textContent||''),null,{timeout:15000});
   await page.waitForTimeout(600);
   if(antes)await antes(page);
