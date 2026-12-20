@@ -40,7 +40,7 @@ async function toma(nombre,{w,h,url,antes,completa=true}){
   catch(e){console.log('FALLA',nombre,errores,await page.evaluate(()=>document.getElementById('root').outerHTML.slice(0,1500)));throw e;}
   await page.waitForFunction(()=>!/Cargando/.test(document.querySelector('[role=status]')?.textContent||''),null,{timeout:15000});
   await page.waitForTimeout(600);
-  if(antes)await antes(page);
+  if(antes){await antes(page);await page.evaluate(()=>scrollTo(0,0));}
   await page.waitForTimeout(400);
   await page.screenshot({path:path.join(salida,prefijo+'-'+nombre+'.png'),fullPage:completa});
   await ctx.close();
