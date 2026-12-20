@@ -1,0 +1,106 @@
+/* Nuvoor Imprenta · Importar artículos desde cualquier Excel (20 dic 2026).
+   Va después de nuvoor-2027.css. Usa los colores del negocio (--accent) y respeta Día y Oscuro. */
+#modalImp.impPaso2>.card{width:min(780px,100%)!important}
+#modalImp.impPaso2 .impInicio{display:none}
+
+/* ---- Paso 1: subir ---- */
+#modalImp .impCaja{display:flex;flex-direction:column;align-items:center;gap:4px;padding:26px 18px;border:1.5px dashed color-mix(in srgb,var(--accent) 45%,var(--line));
+  background:color-mix(in srgb,var(--accent) 5%,var(--surface-2,#f5f8fb));border-radius:16px;transition:border-color .15s,background-color .15s}
+#modalImp .impCaja.sobre{border-style:solid;border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surface,#fff))}
+#modalImp .impCaja p{margin:4px 0 12px;font-size:14px;color:var(--ink)}
+#modalImp .impCaja p small{display:block;margin-top:3px;font-size:12px;color:var(--ink-3)}
+.impCajaIco{width:46px;height:52px;border-radius:9px;position:relative;
+  background:linear-gradient(135deg,#4458a4,#62c1f3);box-shadow:0 6px 16px -6px color-mix(in srgb,#4458a4 70%,transparent)}
+.impCajaIco::before{content:"";position:absolute;inset:14px 9px 9px;border-radius:3px;
+  background:linear-gradient(#fff 0 0) 0 33%/100% 1.5px no-repeat,linear-gradient(#fff 0 0) 0 66%/100% 1.5px no-repeat,
+  linear-gradient(#fff 0 0) 50% 0/1.5px 100% no-repeat;border:1.5px solid #fff}
+.impCajaIco::after{content:"";position:absolute;right:-6px;bottom:-6px;width:20px;height:20px;border-radius:50%;
+  background:#c5f04a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M10 14V6M6.5 9.5 10 6l3.5 3.5' fill='none' stroke='%230c1220' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat;
+  box-shadow:0 0 0 3px var(--surface,#fff)}
+.impPlant{display:flex;align-items:center;gap:14px;margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface,#fff)}
+.impPlant>div{flex:1;min-width:0}
+.impPlant b{display:block;font-size:13.5px}
+.impPlant small{display:block;font-size:12px;color:var(--ink-3);margin-top:2px;line-height:1.35}
+
+/* ---- Paso 2: así entendí tu archivo ---- */
+.impArch{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:var(--surface-2,#f5f8fb);border:1px solid var(--line-soft,var(--line))}
+.impArchNom{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+.impArchNom>div{min-width:0}
+.impArch .btn{flex:0 0 auto}
+.impArchNom b{display:block;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.impArchNom small{display:block;font-size:11.5px;color:var(--ink-3)}
+.impArchIco{flex:0 0 auto;width:30px;height:34px;border-radius:7px;background:linear-gradient(135deg,#4458a4,#62c1f3);position:relative}
+.impArchIco::before{content:"";position:absolute;inset:9px 6px 6px;border:1.5px solid #fff;border-radius:2px;
+  background:linear-gradient(#fff 0 0) 0 50%/100% 1.5px no-repeat,linear-gradient(#fff 0 0) 50% 0/1.5px 100% no-repeat}
+.impH{margin:18px 0 2px;font-size:16px;letter-spacing:-.01em}
+.impH.sm{font-size:14px;margin-top:18px}
+.impSub{margin:0 0 10px;font-size:12.5px;color:var(--ink-2);line-height:1.45}
+.impAjustes{display:flex;flex-wrap:wrap;gap:8px 14px;margin:0 0 10px}
+.impMini{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-2)}
+.impMini select{width:auto;min-height:32px;padding:2px 28px 2px 10px;font-size:12.5px}
+
+.impCols{display:flex;flex-direction:column;gap:8px}
+.impCol{display:grid;grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);align-items:center;gap:10px;padding:10px 12px;
+  border:1px solid var(--line);border-radius:14px;background:var(--surface,#fff);transition:opacity .15s,border-color .15s}
+.impCol.apagada{background:var(--surface-2,#f5f8fb);border-style:dashed}
+.impCol.apagada .impColOrigen{opacity:.55}
+.impColOrigen{display:flex;align-items:center;gap:10px;min-width:0}
+.impColOrigen>div{min-width:0}
+.impColOrigen b{display:block;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.impColOrigen small{display:block;font-size:11.5px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.impLetra{flex:0 0 auto;display:grid;place-items:center;width:28px;height:28px;border-radius:8px;font:600 12px/1 "IBM Plex Mono",ui-monospace,monospace;
+  background:color-mix(in srgb,var(--accent) 12%,var(--surface,#fff));color:color-mix(in srgb,var(--accent) 80%,var(--ink))}
+.impColFlecha{color:var(--ink-3);text-align:center;font-size:16px}
+.impColDestino{display:flex;flex-direction:column;gap:5px;min-width:0}
+.impColDestino select{width:100%;min-height:38px;font-size:13.5px}
+.impCol .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.impChip{align-self:flex-start;display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;line-height:1.5}
+.impChip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.impChip.seguro{background:var(--good-soft,#dff3ea);color:var(--good,#0e7c57)}
+.impChip.revisa{background:var(--warn-soft,#fbefd7);color:var(--warn,#96600a)}
+.impChip.tuyo{background:color-mix(in srgb,var(--accent) 12%,var(--surface,#fff));color:color-mix(in srgb,var(--accent) 80%,var(--ink))}
+.impChip.off{background:transparent;color:var(--ink-3);padding-left:0}
+.impSub .impChip{vertical-align:1px}
+.impAviso{margin-top:10px;padding:10px 12px;border-radius:12px;font-size:12.5px}
+.impAviso.mal{background:var(--n27-peligro-suave,#fdeceb);color:var(--n27-peligro,#b42318)}
+.impSecc{display:flex;gap:8px;align-items:flex-start;margin-top:12px;padding:10px 12px;border-radius:12px;font-size:12.5px;line-height:1.4;
+  background:color-mix(in srgb,#c5f04a 22%,var(--surface,#fff));color:var(--ink)}
+.impSecc input{flex:0 0 auto;width:18px!important;height:18px;min-height:0!important;margin:1px 0 0;padding:0;accent-color:var(--accent)}
+
+.impPrevia{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface,#fff)}
+.impFila{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line-soft,var(--line))}
+.impFila:last-child{border-bottom:0}
+.impEt{display:inline-block;vertical-align:1px;margin-right:7px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;padding:2px 6px;border-radius:6px}
+.impEt.nuevo{background:var(--good-soft,#dff3ea);color:var(--good,#0e7c57)}
+.impEt.cambia{background:var(--warn-soft,#fbefd7);color:var(--warn,#96600a)}
+.impFilaNom{min-width:0}
+.impFilaNom b{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.impFilaNom>div{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:2px}
+.impCambio{font-size:11.5px;color:var(--ink-3)}
+.impCambio s{opacity:.7;margin-right:2px}
+.impFilaPre{text-align:right}
+.impFilaPre b{display:block;font:600 13px/1.2 "IBM Plex Mono",ui-monospace,monospace}
+.impFilaPre small{font-size:11px;color:var(--ink-3)}
+.impMas{padding:8px 12px;font-size:12px;color:var(--ink-3);background:var(--surface-2,#f5f8fb)}
+.impAvisos{margin-top:10px;font-size:12px;color:var(--ink-2)}
+.impAvisos summary{cursor:pointer;color:var(--warn,#96600a);font-weight:600}
+.impAvisos div{padding:3px 0}
+.impNota{font-size:12px;color:var(--ink-3);margin:8px 0 0}
+#modalImp .impResumen{grid-template-columns:repeat(4,minmax(0,1fr))}
+.impPie{position:sticky;bottom:-1px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:16px -16px -16px;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));
+  background:var(--surface,#fff);border-top:1px solid var(--line)}
+.impPie .impNota{margin:0}
+
+@media (max-width:560px){
+  .impCol{grid-template-columns:1fr;gap:8px}
+  .impColFlecha{display:none}
+  .impColDestino{flex-direction:row;align-items:center;flex-wrap:wrap}
+  .impColDestino select{flex:1 1 180px}
+  #modalImp .impResumen{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .impPie .btn{flex:1 1 100%;min-height:48px;font-size:15.5px}
+  .impPie .impNota{display:none}
+  .impArch{padding:8px 10px}
+  .impArch .btn{padding:0 10px}
+  .impPlant{flex-direction:column;align-items:stretch}
+  .impFilaNom b{white-space:normal}
+}
