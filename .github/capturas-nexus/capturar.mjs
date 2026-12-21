@@ -87,3 +87,4 @@ fs.writeFileSync(path.join(SALIDA, 'resultado.txt'), notas.join('\n') + '\n\nErr
 console.log(notas.join('\n')); console.log('errores:', errores);
 await browser.close(); server.close();
 if (notas.some((n) => n.startsWith('FALLA'))) process.exit(1);
+// 2026-12-21T21:48:35Z
