@@ -3919,6 +3919,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <link rel="stylesheet" href="factura-imprenta.css?v=20261218-1012">
 <link rel="stylesheet" href="nuvoor-2027.css?v=20261217-1019">
 <link rel="stylesheet" href="importar-articulos.css?v=20261219-2110">
+<link rel="stylesheet" href="nota-venta.css?v=20261220-2045">
 <script src="nuvoor-2027.js?v=20261217-1019"></script>
 </head>
 <body class="sin-sesion">
@@ -6701,12 +6702,14 @@ function esTextil(g){ const a = cat.articulos.find(a=>a.id===(g||cot).articuloId
    alto que ya existe con esas letras. Es a propósito: una cotización que se
    empieza y no se guarda no debe quemarse un folio, y si alguien restaura un
    respaldo viejo el número se reacomoda solo en vez de repetirse. */
-const PREFIJO_FOLIO = {cot:"COT", op:"OP", req:"REQ", mos:"VTA"};
+const PREFIJO_FOLIO = {cot:"COT", op:"OP", req:"REQ", mos:"VTA", nv:"NV", oc:"OC"};   /* nv y oc: nota-venta.js */
 
 function foliosCfg(){
   if(!P.folios) P.folios = {letras:"", extra:"", digitos:6, desde:{cot:1, op:1, req:1, mos:1}};
   if(!P.folios.desde) P.folios.desde = {cot:1, op:1, req:1, mos:1};
   if(P.folios.desde.mos == null) P.folios.desde.mos = 1;
+  if(P.folios.desde.nv == null) P.folios.desde.nv = 1;
+  if(P.folios.desde.oc == null) P.folios.desde.oc = 1;
   return P.folios;
 }
 const letrasFolio = () => String(foliosCfg().letras||"").toUpperCase().replace(/[^A-Z]/g,"").slice(0,3);
@@ -6725,6 +6728,8 @@ function foliosDe(tipo){
   if(tipo === "op")  return guardadas.map(g=> g.op && g.op.folio);
   if(tipo === "req") return (typeof compras === "function" ? compras() : []).map(r=>r.folio);
   if(tipo === "mos") return (ventas||[]).map(v=>v.folio);
+  if(tipo === "nv")  return (ventas||[]).map(v=> v.nota && v.nota.folio);
+  if(tipo === "oc")  return (typeof compras === "function" ? compras() : []).map(r=> r.oc && r.oc.folio);
   return [];
 }
 function ultimoFolio(tipo){
@@ -19012,6 +19017,7 @@ function abreExpPedido(folio){
   if(puedeVerPrecios)
     bl.push({ico:"cot", et:"Cotización", det:"Como se la mandaste al cliente",
              n:1, ver:'data-expver="cot"'});
+  if(puedeVerPrecios && window.nvBloqueExp){ const nb = window.nvBloqueExp(g); if(nb) bl.push(nb); }
   if(op)
     bl.push({ico:"pro", et:"Orden de producción", det:"Lo que se mandó al taller",
              n:1, ver:'data-expver="orden"'});
@@ -19026,7 +19032,7 @@ function abreExpPedido(folio){
            n:docs.length, ver: docs.length ? 'data-expver="docs"' : ""});
 
   const reqs = reqsDePedido(folio);
-  bl.push({ico:"com", et:"Requisiciones", det: reqs.length ? reqs.map(r=>r.folio).join(", ") : "no se compró nada para este pedido",
+  bl.push({ico:"com", et:"Compras al proveedor", det: window.nvDetComprasExp ? window.nvDetComprasExp(folio) : (reqs.length ? reqs.map(r=>r.folio).join(", ") : "no se compró nada para este pedido"),
            n:reqs.length, ver: reqs.length ? 'data-expver="reqs"' : ""});
 
   const e = g.entregaReal;
@@ -20879,11 +20885,12 @@ function htmlReq(r){
     '<style>body{font-family:system-ui,sans-serif;max-width:760px;margin:30px auto;padding:0 18px;color:#222}' +
     'table{border-collapse:collapse;width:100%;margin-top:14px}th,td{border:1px solid #ddd;padding:7px 9px;font-size:13px;text-align:left}' +
     'th{background:#f4f6f8}h1{font-size:22px;margin:0 0 4px}.sub{color:#666;font-size:13px}</style></head><body>' +
-    '<h1>Requisición de compra '+esc(r.folio)+'</h1>' +
+    '<h1>'+(window.nvTituloReq ? window.nvTituloReq(r) : 'Requisición de compra')+' '+esc(window.nvFolioReqTxt ? window.nvFolioReqTxt(r) : r.folio)+'</h1>' +
     '<p class="sub">'+esc((P.empresa&&P.empresa.nombre)||"")+' · '+esc(r.fecha)+' '+esc(r.hora||"")+'</p>' +
     '<table><tbody>' +
       '<tr><th>Proveedor</th><td>'+esc(pv.nombre||"—")+(pv.rfc?" · RFC "+esc(pv.rfc):"")+'</td></tr>' +
       '<tr><th>La pidió</th><td>'+esc(r.solicita||"—")+'</td></tr>' +
+      (window.nvLigasReqFilas ? window.nvLigasReqFilas(r) : '') +
       '<tr><th>Estado</th><td>'+esc((ESTADO_REQ[r.estado]||{}).txt||r.estado)+'</td></tr>' +
       (r.autoriza&&r.autoriza.quien ? '<tr><th>Autorizó</th><td>'+esc(r.autoriza.quien)+' · '+esc(r.autoriza.fecha||"")+'</td></tr>' : '') +
       (r.factura&&r.factura.folio ? '<tr><th>Factura</th><td>'+esc(r.factura.folio)+' · '+mx(num(r.factura.total))+'</td></tr>' : '') +
@@ -21549,12 +21556,14 @@ function reporte(tipo){
   if(tipo==="archivo"){
     const ops = ordenesArchivables();
     const filas = encabezado("Archivo de pedidos", "Generado el "+hoy).concat(
-      [["Cliente","Mes","Orden","Cotización","Trabajo","Confirmada","Entrega","Estatus","Orden de compra","Factura","Otros","Diseños"]],
+      [["Cliente","Mes","Orden","Cotización","Nota de venta","Compras al proveedor","Trabajo","Confirmada","Entrega","Estatus","OC del cliente","Factura","Otros","Diseños"]],
       ops.sort((a,b)=> (a.cliente||"")+mesDe(a) < (b.cliente||"")+mesDe(b) ? -1 : 1).map(g=>{
         const d = g.op.docs||[];
         const v = ventas.find(v=>v.folio===g.folio);
         const pide = v && v.factura && v.factura.requiere;
-        return [g.cliente||"Público general", mesDe(g), g.op.folio, g.folio, g.ref||g.desc||"",
+        const nvL = window.nvLigasDe ? window.nvLigasDe(g.folio) : null;
+        return [g.cliente||"Público general", mesDe(g), g.op.folio, g.folio, (nvL && nvL.nota) || "",
+          nvL ? nvL.ocs.filter(o=>!o.anulada).map(o=>o.folio||o.req).join(", ") : "", g.ref||g.desc||"",
           g.op.fecha, g.entrega||"", g.op.estatus||"Pendiente",
           d.filter(x=>x.clase==="oc").map(x=>x.nombre).join(", ") || "FALTA",
           d.filter(x=>x.clase==="factura").map(x=>x.nombre).join(", ") || (pide? "PENDIENTE" : "No aplica"),
@@ -21562,7 +21571,7 @@ function reporte(tipo){
           (g.apps||[]).filter(a=>a.art).length];
       })
     );
-    hojaXls(wb, "Archivo", filas, [26,10,16,16,28,12,12,18,28,28,8,9]);
+    hojaXls(wb, "Archivo", filas, [26,10,16,16,16,24,28,12,12,18,28,28,8,9]);
     bajaLibro(wb, "Archivo_"+hoy+".xlsx");
     return;
   }
@@ -22176,6 +22185,8 @@ function renderFolios(){
     ej("Cotización", armaFolio("cot", prox("cot"))) +
     ej("Orden de producción", armaFolio("op", prox("op"))) +
     ej("Requisición de compra", armaFolio("req", prox("req"))) +
+    ej("Nota de venta", armaFolio("nv", prox("nv"))) +
+    ej("Orden de compra", armaFolio("oc", prox("oc"))) +
     ej("Factura", (serieFacturaSugerida() || "—") + "-" +
         String(Math.max(1, num((P.empresa||{}).folioFactura, 1))).padStart(digitosFolio(),"0"));
 
@@ -24094,9 +24105,10 @@ $("#cb_ok").addEventListener("click", async ()=>{
   try{ venta.partidas = partidasDeCot(q, venta.total, venta.costo); }catch(e){}
   if(!crPuedeCobrar(venta.fecha))return;crRegistraCobro(venta,venta.fecha,num(venta.recibido),venta.pago,venta.cobroId41||(venta.cobroId41=uid()));
   const i = ventas.findIndex(v=>v.folio===venta.folio);
-  if(i>=0) ventas[i]=venta; else ventas.push(venta);
+  if(i>=0){ if(ventas[i].nota && !venta.nota) venta.nota = ventas[i].nota; ventas[i]=venta; } else ventas.push(venta);
   if(DB){ try{ await DB.collection("ventas").doc(venta.folio).set({venta,fecha:venta.fecha,total:venta.total}); }catch(e){ toast("No se pudo guardar la venta en la nube"); } }
   else lsSet("ventas",ventas);
+  if(window.nvEmiteNota && num(venta.recibido) > 0) try{ await window.nvEmiteNota(venta, q); }catch(e){ console.warn("nota de venta", e); }
   const j = guardadas.findIndex(g=>g.folio===q.folio);
   if(j<0){ const rec = JSON.parse(JSON.stringify(q)); rec._total = r.total; guardadas.push(rec); if(!DB) lsSet("cots",guardadas);
     if(DB){ try{ await DB.collection("cotizaciones").doc(rec.folio).set({cot:rec,fecha:rec.fecha,cliente:rec.cliente||"",total:r.total}); }catch(e){} } }
@@ -24696,6 +24708,7 @@ function detalleFila(v){
       ? '<span class="pill good">Facturada</span>'
       : '<span class="pill pend">Por facturar</span>') : '')+
     '<span class="amt">'+mx(v.total)+'</span>'+
+    (window.nvBotonNota ? window.nvBotonNota(v) : '')+
     (v.factura && v.factura.requiere ? '<button class="btn sm" data-fact="'+esc(v.folio)+'">Facturar</button>' : '')+
     '<button class="btn sm icon" data-delven="'+esc(v.folio)+'" title="Quitar del registro">✕</button></div>'+
     (ab ? detalleCuerpo(v) : '')+'</div>';
@@ -27952,6 +27965,8 @@ async function cv2RegistraPago(q){
   }
   if(DB){ try{ await DB.collection("ventas").doc(v.folio).set({venta:v, fecha:v.fecha, total:v.total}); }catch(e){ toast("No se pudo guardar el pago en la nube"); } }
   else lsSet("ventas", ventas);
+  /* La nota de venta sale aquí, al registrar el anticipo, el pago o el crédito (nota-venta.js). */
+  if(window.nvEmiteNota) try{ await window.nvEmiteNota(v, q); }catch(e){ console.warn("nota de venta", e); }
   if(crCajaPlan41() && pg.forma === "Efectivo" && monto > 0 && typeof cajaDe === "function"){
     await efectivoACaja(cajaDe(pg.fecha), {id:uid(), hora:horaAhora(), tipo:"venta", concepto:(pg.tipo === "anticipo" ? "Anticipo de " : "Pago de ") + (q.cliente||"cliente"), folio:q.folio, monto});
   }
@@ -27966,7 +27981,7 @@ function cv2EstadoPago(){
   if(!v) return "";
   const s = saldoDe(v);
   const pago = (v.pago === "Crédito" && !num(v.recibido)) ? "a crédito" : "pagó " + mx(num(v.recibido));
-  return '<span class="cv2Pago">' + pago + (s > 0.004 ? ' · <b>faltan ' + mx(s) + '</b>' : ' · <b>pagado completo</b>') + '</span>';
+  return '<span class="cv2Pago">' + pago + (s > 0.004 ? ' · <b>faltan ' + mx(s) + '</b>' : ' · <b>pagado completo</b>') + '</span>' + (window.nvChipEstado ? window.nvChipEstado(cot.folio) : '');
 }
 
 /* ---------------- los papeles y el resumen ---------------- */
@@ -28013,7 +28028,7 @@ function cv2PagoOrden(g){
   } else if(g.pago){
     t = g.pago.tipo === "credito" ? "a crédito" : g.pago.tipo === "total" ? "pagado completo" : "anticipo registrado";
   }
-  return '<p style="margin:10px 0 0"><b>Pago:</b> '+t+'</p>';
+  return '<p style="margin:10px 0 0"><b>Pago:</b> '+t+'</p>' + (window.nvLigasOrden ? window.nvLigasOrden(g) : '');
 }
 
 /* ---------- arranque ---------- */
@@ -28365,13 +28380,17 @@ function docReq(r){
     '<td style="text-align:right">'+mx(num(x.costo))+'</td>' +
     '<td style="text-align:right">'+mx(num(x.cant)*num(x.costo))+'</td></tr>').join("");
   $("#modalReq").hidden = true;   // si no, el documento queda debajo del modal
-  muestraDoc("Requisición · " + r.folio, membrete() +
-    '<h1 style="margin-bottom:4px">Requisición de compra</h1>' +
-    '<p style="color:#555">Folio <b>'+esc(r.folio)+'</b> · '+esc(r.fecha)+' '+esc(r.hora||"")+' · '+e.txt+'</p>' +
+  if(window.nvAseguraOC) window.nvAseguraOC(r, false);
+  const nvTit = window.nvTituloReq ? window.nvTituloReq(r) : "Requisición de compra";
+  if(r.oc && r.oc.folio && window.nvDocumentoOC){ muestraDoc("Orden de compra · " + r.oc.folio, window.nvDocumentoOC(r)); return; }
+  muestraDoc(nvTit + " · " + (r.oc && r.oc.folio ? r.oc.folio : r.folio), membrete() +
+    '<h1 style="margin-bottom:4px">'+nvTit+'</h1>' +
+    '<p style="color:#555">Folio <b>'+esc(window.nvFolioReqTxt ? window.nvFolioReqTxt(r) : r.folio)+'</b> · '+esc(r.fecha)+' '+esc(r.hora||"")+' · '+e.txt+'</p>' +
     '<table><tbody>' +
       '<tr><th style="width:32%">Proveedor</th><td>'+esc(pv.nombre||"—")+(pv.contacto?" · "+esc(pv.contacto):"")+'</td></tr>' +
       '<tr><th>La pide</th><td>'+esc(r.solicita||"—")+'</td></tr>' +
       '<tr><th>Se necesita para</th><td>'+esc(r.para||"—")+(r.urge==="urge"?" · URGENTE":"")+'</td></tr>' +
+      (window.nvLigasReqFilas ? window.nvLigasReqFilas(r) : '') +
       '<tr><th>Para qué es</th><td>'+esc(r.nota||"—")+'</td></tr>' +
       (r.autoriza && r.autoriza.quien
         ? '<tr><th>'+(r.autoriza.estado==="rechazada"?"Rechazada por":"Autorizada por")+'</th><td>'+esc(r.autoriza.quien)+' · '+esc(r.autoriza.fecha||"")+
@@ -28460,12 +28479,15 @@ async function avisaCancel(folio){
 /* ---------- el texto que se le manda al proveedor ---------- */
 function textoReq(r){
   const pv = provDe(r.provId) || {};
-  return "Requisición " + r.folio + (P.empresa&&P.empresa.nombre ? " · "+P.empresa.nombre : "") + "\n\n" +
+  if(window.nvAseguraOC) window.nvAseguraOC(r, false);
+  return (r.oc && r.oc.folio ? "Orden de compra " + r.oc.folio + " (requisición " + r.folio + ")" : "Requisición " + r.folio) +
+    (P.empresa&&P.empresa.nombre ? " · "+P.empresa.nombre : "") + "\n\n" +
     "Hola" + (pv.contacto ? " " + pv.contacto : "") + ", te paso nuestro pedido:\n\n" +
     (r.partidas||[]).map(x=> "• " + num(x.cant) + " × " + x.desc + (num(x.costo)? " (a " + mx(num(x.costo)) + ")" : "")).join("\n") +
     "\n\nTotal estimado: " + mx(totalReq(r)) +
     (r.para ? "\nLo necesitamos para el " + r.para : "") +
     (r.urge==="urge" ? "\nEs urgente: va para un pedido con fecha." : "") +
+    (window.nvLigasReqTexto ? window.nvLigasReqTexto(r) : "") +
     "\n\n¿Nos confirmas disponibilidad y tiempo de entrega? Gracias.";
 }
 
@@ -28624,6 +28646,7 @@ document.addEventListener("click", async e=>{
           return Object.assign({}, x, {recibido: vieja ? num(vieja.recibido) : 0});
         })});
       r.estado = nec ? "porAutorizar" : "autorizada";
+      if(window.nvAseguraOC) window.nvAseguraOC(r, true);
       r.bitacora = r.bitacora || [];
       r.bitacora.push({f:hoyISO()+" "+horaAhora(),
         t:"La corrigió " + (usuarioActual().nombre||"alguien") +
@@ -28642,6 +28665,7 @@ document.addEventListener("click", async e=>{
         autoriza:{necesita:nec, estado:nec?"pendiente":"nolapide", quien:"", fecha:"", motivo:""},
         recibida:null, pagada:null, bitacora:[{f:hoyISO()+" "+horaAhora(), t:"La creó "+(usuarioActual().nombre||"alguien")+"."}]};
       compras().push(r);
+      if(window.nvAseguraOC) window.nvAseguraOC(r, true);
       if(solLigada){
         const s = solicitudes().find(x=>x.folio===solLigada);
         if(s){ s.estado = "atendida"; s.req = r.folio; }
@@ -28847,7 +28871,7 @@ async function accionReq(acc, folio){
     const url = acc==="wa"
       ? "https://wa.me/52" + (pv.tel||"").replace(/\D/g,"") + "?text=" + encodeURIComponent(texto)
       : "mailto:" + encodeURIComponent(pv.correo||"") +
-        "?subject=" + encodeURIComponent("Requisición " + r.folio + (P.empresa&&P.empresa.nombre ? " · "+P.empresa.nombre : "")) +
+        "?subject=" + encodeURIComponent((r.oc && r.oc.folio ? "Orden de compra " + r.oc.folio : "Requisición " + r.folio) + (P.empresa&&P.empresa.nombre ? " · "+P.empresa.nombre : "")) +
         "&body=" + encodeURIComponent(texto);
     if(!abreLink(url)){
       try{ await navigator.clipboard.writeText(texto); }catch(e){}
@@ -28865,7 +28889,9 @@ async function accionReq(acc, folio){
     if(!puedeAutorizar()){ toast("Solo el administrador puede autorizar"); return; }
     r.estado="autorizada"; r.autoriza = {necesita:true, estado:"autorizada", quien:yo, fecha:hoyISO()+" "+horaAhora(), motivo:""};
     anota("La autorizó "+yo+".");
-    persist(); renderCompras(); abreDetalleReq(folio); toast("Autorizada. Ya se le puede mandar al proveedor.");
+    if(window.nvAseguraOC) window.nvAseguraOC(r, true);
+    persist(); renderCompras(); abreDetalleReq(folio);
+    toast(r.oc && r.oc.folio ? "Autorizada como orden de compra " + r.oc.folio + ". Ya se le puede mandar al proveedor." : "Autorizada. Ya se le puede mandar al proveedor.");
     return;
   }
   if(acc==="rechaza"){
@@ -29375,10 +29401,10 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 
 </script>
 
-<script>window.BUILD="20261220-1955";</script>
+<script>window.BUILD="20261220-2045";</script>
 <script>
 (function(){
-  var mio = "20261220-1955";
+  var mio = "20261220-2045";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
@@ -29407,6 +29433,7 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
 <script src="suspension.js?v=20261104-1712"></script>
+<script src="nota-venta.js?v=20261220-2045"></script>
 <script src="personal/semana.js?v=20261212-1400"></script>
 <script src="personal/semana-ui.js?v=20261217-1019"></script>
 <script src="personal/actividades.js?v=20261217-1019"></script>
