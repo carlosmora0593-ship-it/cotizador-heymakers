@@ -3905,7 +3905,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 @media(max-width:600px){.fclBasicos{grid-template-columns:1fr;gap:14px}.fclAncho{grid-column:auto}.fclBody .azRej{grid-template-columns:repeat(2,minmax(0,1fr))}.fclFiscal>summary{padding:13px 12px;gap:9px}.fclFiscal summary small{font-size:10px}.fclBadge{font-size:9px;padding:4px 6px}.fclFiscalCampos{padding:15px 12px}.fclPie{align-items:stretch;flex-direction:column;gap:12px}.fclPie .btn{justify-content:center;width:100%;min-height:42px}.fclResumenFilas{grid-template-columns:1fr}.fclResumenFilas .ancho{grid-column:auto}#fclLectura{padding:18px}}
 
 </style>
-<script src="facturacion-cfdi.js?v=20261218-1012"></script><script src="factura-imprenta.js?v=20261218-1012"></script>
+<script src="facturacion-cfdi.js?v=20261220-2130"></script><script src="factura-imprenta.js?v=20261218-1012"></script>
 <script src="caja-concilia.js"></script><link rel="stylesheet" href="caja-concilia.css">
 <link rel="stylesheet" href="personal/panel.css?v=20261219-2020"><link rel="stylesheet" href="personal/guias.css?v=20261212-1400">
 <script src="emisor-cfdi.js?v=20261217-1019"></script>
@@ -5484,18 +5484,19 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <div class="modal" id="modalBuscarClientes" hidden><section class="card" role="dialog" aria-modal="true" aria-labelledby="nvCliTitulo"><header><div><h2 id="nvCliTitulo">Buscar cliente</h2><p>Elige una ficha para editar su información.</p></div><button type="button" class="btn sm" id="modalBuscarClientesCerrar">Cerrar</button></header><div class="nvCliCuerpo"><input type="search" id="nvCliBusca" placeholder="Buscar por nombre, teléfono, correo o RFC" autocomplete="off"><p id="nvCliEstado" role="status" aria-live="polite"></p><div class="nvCliRejilla" id="nvCliLista"></div></div><footer class="nvCliPaginacion"><div><b id="nvCliRango"></b><small id="nvCliPagina"></small></div><div><button type="button" class="btn sm" id="nvCliAnterior">Anterior</button><button type="button" class="btn sm" id="nvCliSiguiente">Siguiente</button></div></footer></section></div>
 <div class="modal" id="modalEnviar" hidden>
   <div class="card" style="width:min(560px,100%);max-height:88vh;overflow:auto">
-    <header><h2>Enviar la cotización</h2>
+    <header><h2 id="envTituloTxt">Enviar la cotización</h2>
       <button class="btn sm" id="envCerrar" style="margin-left:auto">Cerrar</button></header>
     <div class="body">
       <div id="envDatos" class="note" style="margin-bottom:12px"></div>
+      <div class="envDocs" id="envDocs" role="radiogroup" aria-label="Qué documento mandas" hidden></div>
       <input type="hidden" id="envFolio">
       <label class="f" for="envTexto">Mensaje</label>
       <textarea id="envTexto" rows="8"></textarea>
-      <p class="note" style="margin-top:10px">WhatsApp y el correo se abren con el mensaje escrito y tú le das enviar.
+      <p class="note" id="envAyuda" style="margin-top:10px">WhatsApp y el correo se abren con el mensaje escrito y tú le das enviar.
         <b>El archivo no se puede adjuntar solo</b>: baja primero el PDF y adjúntalo tú.</p>
       <div class="envAcc">
-        <button class="btn primary" id="envPdf">Descargar PDF</button>
-        <button class="btn" id="envWA">Abrir WhatsApp</button>
+        <button class="btn primary" id="envWA">Mandar PDF por WhatsApp</button>
+        <button class="btn" id="envPdf">Descargar PDF</button>
         <button class="btn" id="envMail">Abrir correo</button>
         <button class="btn ghost" id="envCopiar">Copiar mensaje</button>
       </div>
@@ -16802,10 +16803,12 @@ function abreEnviar(folio){
          : '<span style="color:var(--warn)">Sin teléfono — ponlo en la ficha del cliente o en Contacto</span>')+' · '+
     (mail ? 'Correo: '+esc(mail)
           : '<span style="color:var(--warn)">sin correo</span>');
-  $("#envWA").disabled = !tel;     $("#envWA").dataset.tel = tel || "";
+  $("#envWA").disabled = !tel && !window.NuvoorEnviar;     $("#envWA").dataset.tel = tel || "";
   $("#envMail").disabled = !mail;  $("#envMail").dataset.mail = mail || "";
   $("#envFolio").value = g.folio;
   $("#modalEnviar").hidden = false;
+  /* 20 dic 2026 · El PDF de verdad y el envío por WhatsApp como documento viven en enviar-pdf.js. */
+  if(window.NuvoorEnviar) try{ NuvoorEnviar.abre(g.folio); }catch(e){ console.warn(e); }
 }
 /* El PDF: el navegador nombra el archivo con el título de la página, así que
    se le presta el folio el tiempo que dura el diálogo de impresión. */
@@ -16833,8 +16836,9 @@ document.addEventListener("click", e=>{
   const env = e.target.closest("[data-enviar]");
   if(env){ abreEnviar(env.dataset.enviar); return; }
   if(e.target.closest("#envCerrar") || e.target.id === "modalEnviar"){ $("#modalEnviar").hidden = true; return; }
-  if(e.target.closest("#envPdf")){ descargaCotizacion($("#envFolio").value); return; }
+  if(e.target.closest("#envPdf")){ if(window.NuvoorEnviar) NuvoorEnviar.descargar(); else descargaCotizacion($("#envFolio").value); return; }
   if(e.target.closest("#envWA")){
+    if(window.NuvoorEnviar){ NuvoorEnviar.whatsapp(); return; }
     const tel = $("#envWA").dataset.tel; if(!tel) return;
     const texto = $("#envTexto").value;
     if(!abreLink("https://wa.me/"+tel+"?text="+encodeURIComponent(texto))){
@@ -29245,10 +29249,10 @@ async function accionAyuda(e) {
 }
 </script>
 
-<script>window.BUILD="20261220-2045";</script>
+<script>window.BUILD="20261220-2130";</script>
 <script>
 (function(){
-  var mio = "20261220-2045";
+  var mio = "20261220-2130";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
@@ -29277,7 +29281,8 @@ async function accionAyuda(e) {
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
 <script src="suspension.js?v=20261104-1712"></script>
-<script src="nota-venta.js?v=20261220-2045"></script>
+<script src="nota-venta.js?v=20261220-2130"></script>
+<script src="enviar-pdf.js?v=20261220-2130"></script>
 <script src="personal/semana.js?v=20261212-1400"></script>
 <script src="personal/semana-ui.js?v=20261217-1019"></script>
 <script src="personal/actividades.js?v=20261217-1019"></script>

@@ -408,6 +408,7 @@ try{
 
 window.nvEmiteNota = emiteNota;
 window.nvAbreNota = abreNota;
+window.nvDocumentoNota = documentoNota;   // para mandarla en PDF desde Enviar (enviar-pdf.js)
 window.nvLigasDe = ligasDe;
 window.nvBloqueExp = bloqueExp;
 window.nvDetComprasExp = detComprasExp;
