@@ -7,7 +7,9 @@
 -- ============================================================
 --  Pedido de Carlos (17 nov 2026): que desde Nuvoor Imprenta se contesten
 --  los mensajes de Meta en una sola bandeja, y que después Nexus sea otro
---  agente del equipo que ayude a contestar.
+--  agente del equipo que ayude a contestar. Nexus es una empresa aparte con
+--  su propia IA (en NVIDIA) que se conecta a Nuvoor como agente (21 dic 2026):
+--  la bandeja y los canales viven en Nuvoor y funcionan sin Nexus.
 --
 --  Qué agrega:
 --   1. nexus_canales: qué número de WhatsApp, página de Facebook o cuenta
@@ -16,7 +18,7 @@
 --   2. nexus_conversaciones y nexus_mensajes: la bandeja. Cada mensaje de
 --      Meta se guarda una sola vez (id_meta), aunque Meta lo mande dos.
 --   3. nexus_ajustes: el modo de Nexus (por ahora sólo «Apagado»: contesta
---      el equipo) y el aviso fuera de horario.
+--      el equipo, hasta conectar el servicio de Nexus) y el aviso fuera de horario.
 --   4. Las funciones que usa la pantalla Mensajes y la función de Supabase
 --      «nexus-meta» (la que recibe y manda los mensajes).
 --
@@ -180,7 +182,7 @@ begin
   return jsonb_build_object('ok', found);
 end $$;
 
--- Ajustes del negocio. En la fase 1 Nexus no tiene IA: sólo «apagado».
+-- Ajustes del negocio. En la fase 1 Nexus (servicio aparte) no está conectado: sólo «apagado».
 create or replace function public.nexus_guarda_ajustes(
   p_cuenta uuid, p_modo text, p_aviso_fuera text, p_archivar_dias int)
 returns jsonb language plpgsql security definer set search_path = public as $$
@@ -189,7 +191,7 @@ begin
     raise exception 'Sólo el administrador cambia los ajustes de Mensajes.' using errcode = '42501';
   end if;
   if coalesce(p_modo,'apagado') <> 'apagado' then
-    raise exception 'Nexus todavía no tiene la IA conectada. Por ahora contesta tu equipo.' using errcode = '22023';
+    raise exception 'Nexus todavía no está conectado a este negocio. Por ahora contesta tu equipo.' using errcode = '22023';
   end if;
   if coalesce(p_archivar_dias, 7) not between 1 and 90 then
     raise exception 'Archivar va de 1 a 90 días.' using errcode = '22023';

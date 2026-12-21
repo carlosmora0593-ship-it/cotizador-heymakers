@@ -136,7 +136,7 @@ select pg_temp.falla($q$select public.nexus_prepara_envio((select id from public
 select pg_temp.falla($q$select public.nexus_prepara_envio((select id from public.nexus_conversaciones where tipo='messenger'),'hola')$q$, '24 horas');
 -- 7. Ajustes: sólo admin, y sólo «apagado» en esta fase.
 select public.nexus_guarda_ajustes('11111111-1111-1111-1111-111111111111','apagado','Te contestamos de 9 a 7.',10);
-select pg_temp.falla($q$select public.nexus_guarda_ajustes('11111111-1111-1111-1111-111111111111','automatico','',7)$q$, 'IA conectada');
+select pg_temp.falla($q$select public.nexus_guarda_ajustes('11111111-1111-1111-1111-111111111111','automatico','',7)$q$, 'no está conectado');
 reset role;
 select pg_temp.como('aaaaaaaa-0000-0000-0000-000000000002','authenticated');
 select pg_temp.falla($q$select public.nexus_guarda_ajustes('11111111-1111-1111-1111-111111111111','apagado','',7)$q$, 'Sólo el administrador');

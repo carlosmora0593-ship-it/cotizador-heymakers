@@ -1,6 +1,6 @@
 /* Nuvoor Imprenta · Mensajes (Nexus, fase 1). 21 dic 2026.
-   Una sola bandeja para WhatsApp, Messenger e Instagram. Contesta el equipo; Nexus (la IA) llega en la fase 2
-   y aparece aquí como otro agente con sus modos Apagado / Copiloto / Automático.
+   Una sola bandeja para WhatsApp, Messenger e Instagram. Contesta el equipo; Nexus (empresa aparte, con su propia IA en NVIDIA)
+   se conecta en la fase 2 y aparece aquí como otro agente con sus modos Apagado / Copiloto / Automático.
    · Lee las tablas del SQL 72 con la sesión de quien entró (Admin y Ventas).
    · Manda y abre archivos con la función de Supabase «nexus-meta»; las llaves de Meta nunca llegan al navegador.
    · Sin íconos ni colores de las marcas: íconos genéricos y la paleta del negocio.
@@ -226,7 +226,7 @@ function crear(o){
     const modo=(E.ajustes&&E.ajustes.modo)||'apagado';
     return '<header class="nxmCab"><div class="nxmTit"><h2>'+(E.ver==='ajustes'?'Ajustes de Mensajes':'Mensajes')+'</h2>'+
       '<small>'+(E.ver==='ajustes'?'Canales, Nexus y cuándo se archiva':'WhatsApp, Messenger e Instagram en una sola bandeja')+'</small></div>'+
-      '<span class="nxmNexus" title="Nexus es el agente de IA de Nuvoor. Por ahora contesta tu equipo.">'+ico('nexus')+'Nexus · '+({apagado:'Apagado',copiloto:'Copiloto',automatico:'Automático'}[modo])+'</span>'+
+      '<span class="nxmNexus" title="Nexus es un agente aparte que se conecta a Nuvoor. Por ahora contesta tu equipo.">'+ico('nexus')+'Nexus · '+({apagado:'Apagado',copiloto:'Copiloto',automatico:'Automático'}[modo])+'</span>'+
       (E.ver==='ajustes'?'<button class="btn sm" type="button" data-nxm="bandeja">'+ico('atras')+'Bandeja</button>':
        (admin()?'<button class="btn sm" type="button" data-nxm="ajustes">'+ico('ajustes')+'Ajustes</button>':''))+'</header>';
   }
@@ -326,9 +326,9 @@ function crear(o){
     const op=(v,t,d,dis)=>'<label class="nxmModo'+(modo===v?' on':'')+(dis?' off':'')+'"><input type="radio" name="nxmModo" value="'+v+'"'+(modo===v?' checked':'')+(dis?' disabled':'')+'><b>'+t+'</b><small>'+d+'</small></label>';
     return '<div class="nxmAjustes">'+
       '<div class="card"><header><h2>'+ico('nexus')+'Nexus, el agente</h2></header><div class="body">'+
-        '<p class="hint">Nexus aparece como otro integrante del equipo. Por ahora está apagado: los mensajes los contesta tu equipo. Para encenderlo falta escoger la IA y conectarla.</p>'+
+        '<p class="hint">Nexus es un servicio aparte, con su propia inteligencia, que se conecta a Nuvoor y aparece como otro integrante del equipo. Por ahora está apagado: los mensajes los contesta tu equipo.</p>'+
         '<div class="nxmModos">'+op('apagado','Apagado','Sólo personas contestan.')+op('copiloto','Copiloto','Nexus sugiere y una persona manda.',true)+op('automatico','Automático','Nexus contesta solo y te avisa cuando te necesita.',true)+'</div>'+
-        '<small class="hint">Copiloto y Automático se prenden cuando la IA esté conectada (fase 2).</small></div></div>'+
+        '<small class="hint">Copiloto y Automático se prenden cuando el servicio de Nexus esté conectado a tu negocio (fase 2).</small></div></div>'+
       '<div class="card"><header><h2>Canales</h2></header><div class="body"><ul class="nxmCanalLista">'+
         ['whatsapp','messenger','instagram'].map(t=>{const c=k(t);return '<li>'+ico(t)+'<span><b>'+TIPOS[t]+'</b><small>'+(c?esc(c.nombre||'Conectado')+' · '+esc(c.id_externo):'Sin conectar')+'</small></span>'+
           (c?'<em class="si">Conectado</em>'+(E.puedeConectar?'<button type="button" class="btn sm" data-nxm-quita="'+esc(c.id)+'">Desconectar</button>':''):'<em>Pendiente</em>')+'</li>';}).join('')+'</ul>'+

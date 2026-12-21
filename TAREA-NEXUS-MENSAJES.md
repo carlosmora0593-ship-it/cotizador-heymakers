@@ -1,7 +1,22 @@
 # Nexus · fase 1: Mensajes en Nuvoor Imprenta (21 dic 2026)
 
 Pedido de Carlos (17 nov y 21 dic 2026): contestar WhatsApp, Messenger e Instagram desde Imprenta, en una sola
-bandeja, y que después Nexus (la IA) sea otro agente del equipo. Esta fase es la bandeja **sin IA**.
+bandeja, y que después Nexus sea otro agente del equipo. Esta fase es la bandeja **sin IA**.
+
+**Cómo se arma (Carlos, 21 dic 2026):** «nexus será una empresa independiente y contará con su propia inteligencia
+artificial conectada a Nvidia y se conectará como un agente». Nuvoor es el sistema (como Claude) y Nexus el agente que
+trabaja encima (como Duet). Por eso:
+
+- **En Nuvoor** viven la bandeja, los canales de Meta y el historial. Funcionan aunque Nexus no esté conectado.
+- **Nexus** es un servicio aparte, con su propia cuenta, su propio servidor y su IA en NVIDIA (por ejemplo NIM con un
+  modelo hospedado). Sus llaves de NVIDIA viven en Nexus, nunca en Nuvoor.
+- **La conexión** (fase 2) es un contrato entre los dos, firmado con un secreto compartido:
+  1. Nuvoor avisa a Nexus de cada mensaje nuevo de un negocio que tenga Nexus en Copiloto o Automático
+     (`NEXUS_URL`, firma HMAC con `NEXUS_SECRETO`), con la conversación, la ficha del negocio y el catálogo resumido.
+  2. Nexus contesta a la función de Nuvoor con lo que quiere hacer: sugerir (Copiloto), mandar (Automático),
+     pasar a una persona («Te necesita» con su motivo) o dejar una solicitud de cotización.
+  3. Nuvoor revisa la firma, aplica sus reglas (ventana de 24 h, modo del negocio, quién atiende) y lo guarda con
+     autor «nexus». Nexus nunca toca la base de Nuvoor directo.
 
 ## Qué trae
 
@@ -47,7 +62,8 @@ bandeja, y que después Nexus (la IA) sea otro agente del equipo. Esta fase es l
 
 ## Lo que sigue
 
-- **Fase 2, copiloto:** escoger la IA (se recomendó Claude) y pegar su llave; sugerencias y resúmenes.
+- **Fase 2, copiloto:** el servicio de Nexus (empresa aparte, IA en NVIDIA) y la conexión firmada de arriba;
+  sugerencias y resúmenes. Falta que Carlos decida qué modelo de NVIDIA y dónde se hospeda Nexus.
 - **Fase 3, automático:** Nexus contesta, cotiza con el motor real (hay que llevar el cálculo al servidor) y pasa a una persona.
 - **Fase 4:** plantillas aprobadas en Meta (cotización lista, pedido listo, recordatorio de anticipo).
 - **Fase 5:** que cada cliente de Nuvoor conecte lo suyo (Embedded Signup, tokens en Vault, revisión de la app).
