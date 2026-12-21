@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0C1220">
+<meta name="description" content="Agenda, pacientes y expediente para consultorios.">
+<link rel="icon" type="image/png" href="../marca/n-64.png">
+<title>Nuvoor Salud</title>
+<!-- Nuvoor Salud · fase 1 (nutrición) · sello 20261221-1700 · necesita el SQL 73 -->
+<style>
+:root{--tinta:#0C1220;--tinta2:#4A5578;--linea:#E3E7F2;--linea2:#EEF1F8;--fondo:#F4F6FB;--hoja:#FFFFFF;--indigo:#2B3C86;--indigo2:#141C3D;--indigo-suave:#E6EBFF;
+  --cielo:#DFF4FA;--cielo-t:#0B4A5C;--lima:#C5F04A;--lima-suave:#EEFBD0;--lima-t:#2F4A05;--ambar:#FFF1DB;--ambar-t:#8A4B00;--rojo:#B42318;--rojo-suave:#FDECEB;
+  --menu:#0C1220;--menu-t:#C9D2F0;--radio:12px;--sombra:0 1px 2px rgba(12,18,32,.08);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+@media (prefers-color-scheme:dark){:root{--tinta:#E9EDF8;--tinta2:#A6B0CE;--linea:#2A3350;--linea2:#222A44;--fondo:#0B1020;--hoja:#141B30;--indigo:#7D8FE0;--indigo2:#A9B6F0;--indigo-suave:#1E2A57;
+  --cielo:#12364A;--cielo-t:#BDE9F6;--lima-suave:#24341A;--lima-t:#D5F58A;--ambar:#3A2A12;--ambar-t:#F5C98A;--rojo-suave:#3A1714;--sombra:none}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--tinta);font-size:15px}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--indigo)}
+.app{display:flex;min-height:100vh}
+.menu{width:220px;flex-shrink:0;background:var(--menu);padding:18px 14px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
+.marca{display:flex;gap:10px;align-items:center;padding:4px 8px 18px}
+.marca b{color:#fff;display:block}.marca small{color:#8F9BC4}
+.isotipo{width:34px;height:34px;border-radius:10px;background:#4458A4;color:var(--lima);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px}
+.nav{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:10px;color:var(--menu-t);background:none;border:0;text-align:left;cursor:pointer;font-weight:500}
+.nav:hover{background:#1D2650;color:#fff}.nav[aria-current="page"]{background:var(--lima);color:#0C1220;font-weight:650}
+.menu .pie{margin-top:auto;color:#8F9BC4;font-size:12px;padding:8px}
+main{flex:1;min-width:0;padding:22px 24px;display:flex;flex-direction:column;gap:16px}
+h1{margin:0;font-size:26px;letter-spacing:-.01em}h2{margin:0;font-size:18px}
+.sub{color:var(--tinta2);font-size:14px;margin-top:2px}
+.fila{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.crece{flex:1;min-width:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--linea);background:var(--hoja);font-weight:600;cursor:pointer;text-decoration:none;color:var(--tinta)}
+.btn.pri{background:var(--indigo);border-color:var(--indigo);color:#fff}.btn.pri:hover{background:var(--indigo2)}
+.btn.peligro{color:var(--rojo)}.btn:disabled{opacity:.5;cursor:default}
+.btn.chico{min-height:36px;padding:0 12px;font-size:14px}
+.tarjeta{background:var(--hoja);border:1px solid var(--linea);border-radius:14px;padding:16px;box-shadow:var(--sombra)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpi small{color:var(--tinta2);font-size:12px}.kpi b{display:block;font-size:24px;margin-top:2px}
+.etiqueta{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:650}
+.e-ok{background:var(--lima-suave);color:var(--lima-t)}.e-pend{background:var(--ambar);color:var(--ambar-t)}.e-no{background:var(--rojo-suave);color:var(--rojo)}.e-info{background:var(--indigo-suave);color:var(--indigo)}
+.agenda{display:flex;gap:14px;align-items:flex-start}
+.cal{flex:1;min-width:0;overflow:auto}
+.cal-cab,.cal-cuerpo{display:grid;grid-template-columns:56px repeat(var(--cols),minmax(150px,1fr))}
+.cal-cab div{padding:10px 8px;font-weight:650;font-size:13px;border-bottom:1px solid var(--linea)}.cal-cab small{display:block;font-weight:400;color:var(--tinta2)}
+.horas div{height:60px;font-size:11px;color:var(--tinta2);padding:2px 8px;border-top:1px solid var(--linea2)}
+.col{position:relative;border-left:1px solid var(--linea2);background:repeating-linear-gradient(var(--hoja) 0 59px,var(--linea2) 59px 60px)}
+.cita{position:absolute;left:5px;right:5px;border-radius:10px;padding:6px 9px;border:0;text-align:left;cursor:pointer;overflow:hidden;font-size:12px;background:var(--indigo-suave);color:var(--indigo)}
+.cita b{display:block}.cita.sel{outline:2px solid var(--indigo)}.cita.cancelada,.cita.falto{opacity:.45;text-decoration:line-through}
+.cita.atendida{background:var(--lima-suave);color:var(--lima-t)}.cita i{font-style:normal;font-weight:650}
+.lado{width:300px;flex-shrink:0;display:flex;flex-direction:column;gap:10px}
+.vacio{color:var(--tinta2);font-size:14px;line-height:1.5}
+.lista{display:flex;flex-direction:column}
+.renglon{display:flex;align-items:center;gap:12px;padding:12px 4px;border-top:1px solid var(--linea2);background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;cursor:pointer;width:100%}
+.renglon:first-child{border-top:0}.renglon:hover{background:var(--fondo)}
+.avatar{width:40px;height:40px;border-radius:12px;background:var(--indigo-suave);color:var(--indigo);display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--linea);overflow-x:auto}
+.tab{min-height:44px;padding:0 14px;border:0;background:none;font-weight:600;color:var(--tinta2);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--tinta);border-bottom-color:var(--indigo)}
+.tabla{width:100%;border-collapse:collapse;font-size:14px}.tabla th{text-align:left;color:var(--tinta2);font-weight:600;padding:8px 6px}.tabla td{padding:8px 6px;border-top:1px solid var(--linea2)}
+.tabla-caja{overflow-x:auto}
+label{font-size:13px;font-weight:600;display:flex;flex-direction:column;gap:6px}
+input,select,textarea{min-height:42px;border:1px solid var(--linea);border-radius:10px;padding:0 12px;background:var(--hoja)}
+textarea{padding:10px 12px;min-height:84px;resize:vertical}
+input[type=checkbox]{min-height:0;width:18px;height:18px}
+.rejilla{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--linea);background:var(--hoja);font-weight:600;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--indigo);border-color:var(--indigo);color:#fff}
+.nota{border-top:1px solid var(--linea2);padding:12px 0;font-size:14px;line-height:1.5;white-space:pre-wrap}
+.nota small{display:block;color:var(--tinta2);white-space:normal}
+.nota.corregida{opacity:.6}
+.aviso{background:var(--ambar);color:var(--ambar-t);border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.45}
+.aviso.ok{background:var(--lima-suave);color:var(--lima-t)}.aviso.oscuro{background:var(--menu);color:var(--menu-t)}
+dialog{border:0;border-radius:16px;padding:0;width:min(640px,94vw);max-height:92vh;background:var(--hoja);color:var(--tinta)}
+dialog::backdrop{background:rgba(10,14,26,.55)}
+.dlg{padding:20px;display:flex;flex-direction:column;gap:14px;overflow:auto;max-height:92vh}
+.dlg-pie{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1B2540;color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;max-width:90vw;z-index:20}
+#toast[hidden]{display:none}
+.oculto{display:none!important}
+.grafica{width:100%;max-width:760px;height:auto;display:block}
+.grafica text{fill:var(--tinta);font-size:12px}.grafica .eje{fill:var(--tinta2);font-size:11px}
+@media (max-width:900px){.app{flex-direction:column}.menu{width:auto;height:auto;position:static;flex-direction:row;overflow-x:auto;padding:10px}.marca{padding:0 8px 0 0}.marca div{display:none}.menu .pie{display:none}
+  .nav{white-space:nowrap}main{padding:16px}.agenda{flex-direction:column}.lado{width:auto}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="menu" aria-label="Menú">
+    <div class="marca"><div class="isotipo" aria-hidden="true">n</div><div><b>Nuvoor Salud</b><small id="nombreNegocio">…</small></div></div>
+    <button class="nav" type="button" data-ir="agenda">Agenda</button>
+    <button class="nav" type="button" data-ir="pacientes">Pacientes</button>
+    <button class="nav" type="button" data-ir="ajustes" id="navAjustes">Ajustes</button>
+    <div class="pie" id="quienSoy"></div>
+  </nav>
+  <main id="main" tabindex="-1"></main>
+</div>
+
+<dialog id="dlg"><form class="dlg" id="dlgForm" method="dialog"></form></dialog>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="../config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(()=>{"use strict";
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const params=new URLSearchParams(location.search);
+const DEMO=params.get("demo")==="1";
+const ZONA="America/Mexico_City", DESFASE="-06:00"; // CDMX ya no cambia de horario (2022).
+const DIAS=["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
+const dinero=n=>"$"+Number(n||0).toLocaleString("es-MX",{minimumFractionDigits:0,maximumFractionDigits:2});
+const fechaLocal=d=>new Intl.DateTimeFormat("en-CA",{timeZone:ZONA,year:"numeric",month:"2-digit",day:"2-digit"}).format(d);
+const horaLocal=d=>new Intl.DateTimeFormat("es-MX",{timeZone:ZONA,hour:"numeric",minute:"2-digit",hour12:false}).format(new Date(d));
+const largaLocal=dia=>new Intl.DateTimeFormat("es-MX",{timeZone:ZONA,weekday:"long",day:"numeric",month:"long"}).format(new Date(dia+"T12:00:00"+DESFASE));
+const minutosDia=d=>{const [h,m]=horaLocal(d).split(":").map(Number);return h*60+m;};
+const sumaDias=(dia,n)=>{const d=new Date(dia+"T12:00:00"+DESFASE);d.setUTCDate(d.getUTCDate()+n);return fechaLocal(d);};
+const diaSemana=dia=>new Date(dia+"T12:00:00"+DESFASE).getUTCDay();
+const iniciales=n=>String(n||"?").split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join("").toUpperCase();
+const ESTADOS={agendada:["Sin confirmar","e-pend"],confirmada:["Confirmada","e-ok"],llego:["Ya llegó","e-info"],atendida:["Atendida","e-ok"],cancelada:["Cancelada","e-no"],falto:["No vino","e-no"]};
+const ORIGEN={nuvoor:"",nexus:"Agendó Nexus",reserva:"Reservó en línea"};
+function toast(t){const el=$("#toast");el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,3500);}
+function errorBonito(e){const m=String(e&&(e.message||e.error_description)||e||"");
+  if(/salud_|relation .* does not exist|function .* does not exist|PGRST20/.test(m))return "Falta correr el SQL 73 en Lab › Base de datos.";
+  return m||"Algo salió mal. Intenta otra vez.";}
+
+/* ================= Datos: Supabase o demo ================= */
+let SB=null, CUENTA=null, YO=null, ROL=null, VE_EXP=false;
+const S={profesionales:[],servicios:[],horarios:[],pacientes:[],citas:[],dia:fechaLocal(new Date()),vista:"agenda",citaSel:null,pacienteSel:null,tab:"mediciones",exp:null};
+
+const demo=(()=>{
+  const uid=()=>crypto.randomUUID?crypto.randomUUID():String(Math.random()).slice(2);
+  const hoy=fechaLocal(new Date());
+  const en=(dia,h,m)=>new Date(dia+"T"+String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":00"+DESFASE).toISOString();
+  const P=[{id:"p1",nombre:"Lic. Ana Ruiz",especialidad:"Nutrición clínica",color:"#4458A4",activo:true,usuario_id:"yo"},{id:"p2",nombre:"Lic. Diego Paz",especialidad:"Nutrición deportiva",color:"#3D97D3",activo:true,usuario_id:null}];
+  const SV=[{id:"s1",nombre:"Primera consulta",minutos:60,precio:650,iva_tasa:.16,en_linea:false,activo:true,orden:1},{id:"s2",nombre:"Seguimiento",minutos:40,precio:450,iva_tasa:.16,en_linea:false,activo:true,orden:2},{id:"s3",nombre:"Consulta en línea",minutos:40,precio:400,iva_tasa:.16,en_linea:true,activo:true,orden:3}];
+  const H=[];for(const p of ["p1","p2"])for(const d of [1,2,3,4,5]){H.push({id:uid(),profesional_id:p,dia:d,desde:"09:00",hasta:"14:00"});H.push({id:uid(),profesional_id:p,dia:d,desde:"16:00",hasta:"19:00"});}
+  H.push({id:uid(),profesional_id:"p1",dia:6,desde:"09:00",hasta:"13:00"});
+  const PA=[["a1","Jorge Medina","443 *** 12 08","2026-10-05"],["a2","Mariana López","443 *** 33 10",null],["a3","Sofía Rangel","443 *** 90 41","2026-11-02"],["a4","Carmen Ortiz","443 *** 17 55",null],["a5","Luis Herrera","443 *** 64 02","2026-09-21"]]
+    .map(([id,nombre,telefono,c])=>({id,nombre,telefono,correo:"",nacimiento:null,consentimiento_en:c?c+"T17:00:00Z":null,consentimiento_medio:c?"papel":"",consentimiento_version:c?"CONS-SALUD-2026-12":""}));
+  const C=[["a2","p1","s1",8,0,"confirmada","nexus","Llega con estudios de laboratorio."],["a1","p1","s2",10,0,"confirmada","nuvoor",""],["a3","p1","s2",12,30,"agendada","nuvoor",""],["a5","p2","s2",9,0,"confirmada","nuvoor","Trae su registro de comidas."],["a4","p2","s1",11,0,"confirmada","nexus",""],["a3","p2","s3",13,0,"agendada","reserva",""]]
+    .map(([pa,pr,sv,h,m,estado,origen,nota])=>{const s=SV.find(x=>x.id===sv);const ini=en(hoy,h,m);return {id:uid(),paciente_id:pa,profesional_id:pr,servicio_id:sv,inicia:ini,termina:new Date(new Date(ini).getTime()+s.minutos*6e4).toISOString(),estado,origen,precio:s.precio,nota};});
+  const N=[];const med=[["2026-10-05",92.4,31.2,104],["2026-11-02",91.1,30.4,102],["2026-11-30",90.0,29.5,100]];
+  med.forEach(([f,peso,grasa,cintura])=>N.push({id:uid(),paciente_id:"a1",tipo:"medicion",cuerpo:{peso,grasa,cintura,talla:1.75},autor_nombre:"Lic. Ana Ruiz",creado:f+"T17:10:00Z",corrige_a:null}));
+  N.push({id:uid(),paciente_id:"a1",tipo:"plan",cuerpo:{kcal:1900,comidas:[["Desayuno","2 huevos con nopales, 1 tortilla de maíz, café sin azúcar"],["Colación","1 manzana y 10 almendras"],["Comida","Pechuga a la plancha, arroz integral, ensalada con aguacate"],["Colación","Yogur natural con avena"],["Cena","Quesadillas de queso panela con champiñones"]]},autor_nombre:"Lic. Ana Ruiz",creado:"2026-11-30T17:20:00Z",corrige_a:null});
+  N.push({id:uid(),paciente_id:"a1",tipo:"nota",cuerpo:{subjetivo:"Duerme mejor. Le cuesta la cena entre semana por su horario.",plan:"Cena fácil de preparar 3 días. Próxima medición en 4 semanas."},autor_nombre:"Lic. Ana Ruiz",creado:"2026-11-30T17:25:00Z",corrige_a:null});
+  const ACC=[];
+  const D={profesionales:P,servicios:SV,horarios:H,pacientes:PA,citas:C,notas:N};
+  return {
+    async cuenta(){return {id:"demo",nombre:"Nutrición Raíz (ejemplo)",producto:"salud"};},
+    async rol(){return "admin";}, async veExpediente(){return true;},
+    async catalogo(){return {profesionales:D.profesionales,servicios:D.servicios,horarios:D.horarios};},
+    async pacientes(){return D.pacientes;},
+    async citas(dia){const a=new Date(dia+"T00:00:00"+DESFASE),b=new Date(sumaDias(dia,1)+"T00:00:00"+DESFASE);return D.citas.filter(c=>new Date(c.inicia)>=a&&new Date(c.inicia)<b);},
+    async libres(pr,sv,dia){return libresLocal(pr,sv,dia,D.horarios,D.citas,D.servicios);},
+    async crearCita(c){const n={...c,id:uid(),estado:"agendada"};D.citas.push(n);return n;},
+    async estado(id,e){D.citas.find(c=>c.id===id).estado=e;},
+    async crearPaciente(p){const n={id:uid(),correo:"",nacimiento:null,consentimiento_en:null,consentimiento_medio:"",consentimiento_version:"",...p};D.pacientes.push(n);return n;},
+    async consentimiento(id,medio){Object.assign(D.pacientes.find(p=>p.id===id),{consentimiento_en:new Date().toISOString(),consentimiento_medio:medio,consentimiento_version:"CONS-SALUD-2026-12"});},
+    async expediente(id){ACC.unshift({accion:"abrir",creado:new Date().toISOString(),quien:"Tú"});return {notas:D.notas.filter(n=>n.paciente_id===id),accesos:ACC.slice(0,10)};},
+    async nota(pid,tipo,cuerpo,corrige){D.notas.push({id:uid(),paciente_id:pid,tipo,cuerpo,corrige_a:corrige||null,autor_nombre:"Lic. Ana Ruiz",creado:new Date().toISOString()});ACC.unshift({accion:"escribir",creado:new Date().toISOString(),quien:"Tú"});},
+    async guardar(tabla,fila){const L=D[tabla.replace("salud_","")];if(fila.id){Object.assign(L.find(x=>x.id===fila.id),fila);}else L.push({...fila,id:uid()});},
+    async borrar(tabla,id){const L=D[tabla.replace("salud_","")];L.splice(L.findIndex(x=>x.id===id),1);}
+  };
+})();
+
+// Igual que salud_horarios_libres (SQL 73): bloques del día, pasos de 20 min, sin encimar.
+function libresLocal(pr,sv,dia,horarios,citas,servicios){
+  const s=servicios.find(x=>x.id===sv);if(!s)return [];
+  const dow=diaSemana(dia),ahora=Date.now(),out=[];
+  for(const h of horarios.filter(h=>h.profesional_id===pr&&Number(h.dia)===dow)){
+    let t=new Date(dia+"T"+h.desde.slice(0,5)+":00"+DESFASE).getTime();const fin=new Date(dia+"T"+h.hasta.slice(0,5)+":00"+DESFASE).getTime();
+    for(;t+s.minutos*6e4<=fin;t+=20*6e4){const a=t,b=t+s.minutos*6e4;if(a<=ahora)continue;
+      if(citas.some(c=>c.profesional_id===pr&&!["cancelada","falto"].includes(c.estado)&&new Date(c.inicia).getTime()<b&&new Date(c.termina).getTime()>a))continue;
+      out.push({inicia:new Date(a).toISOString(),termina:new Date(b).toISOString()});}
+  }
+  return out;
+}
+
+const nube={
+  async cuenta(){const pedida=params.get("cuenta");let id=pedida;
+    if(!id){const {data}=await SB.from("perfiles").select("cuenta_activa").eq("id",YO.id).maybeSingle();id=data&&data.cuenta_activa;}
+    if(!id)throw new Error("Abre tu consultorio desde la pantalla de entrada.");
+    const {data,error}=await SB.from("cuentas").select("id,nombre,producto").eq("id",id).maybeSingle();if(error)throw error;
+    if(!data||data.producto!=="salud")throw new Error("Este negocio no es de Nuvoor Salud.");return data;},
+  async rol(){const {data}=await SB.rpc("rol_en",{cuenta:CUENTA.id});return data;},
+  async veExpediente(){const {data,error}=await SB.rpc("salud_ve_expediente",{p_cuenta:CUENTA.id});if(error)throw error;return !!data;},
+  async catalogo(){const q=t=>SB.from(t).select("*").eq("cuenta_id",CUENTA.id);
+    const [p,s,h]=await Promise.all([q("salud_profesionales").order("nombre"),q("salud_servicios").order("orden"),q("salud_horarios").order("dia")]);
+    for(const r of [p,s,h])if(r.error)throw r.error;return {profesionales:p.data,servicios:s.data,horarios:h.data};},
+  async pacientes(){const {data,error}=await SB.from("salud_pacientes").select("*").eq("cuenta_id",CUENTA.id).order("nombre").limit(2000);if(error)throw error;return data;},
+  async citas(dia){const {data,error}=await SB.from("salud_citas").select("*").eq("cuenta_id",CUENTA.id)
+      .gte("inicia",new Date(dia+"T00:00:00"+DESFASE).toISOString()).lt("inicia",new Date(sumaDias(dia,1)+"T00:00:00"+DESFASE).toISOString()).order("inicia");
+    if(error)throw error;return data;},
+  async libres(pr,sv,dia){const {data,error}=await SB.rpc("salud_horarios_libres",{p_cuenta:CUENTA.id,p_profesional:pr,p_servicio:sv,p_dia:dia});if(error)throw error;return data;},
+  async crearCita(c){const {data,error}=await SB.from("salud_citas").insert({...c,cuenta_id:CUENTA.id}).select().single();if(error)throw error;return data;},
+  async estado(id,e){const {error}=await SB.from("salud_citas").update({estado:e}).eq("id",id);if(error)throw error;},
+  async crearPaciente(p){const {data,error}=await SB.from("salud_pacientes").insert({...p,cuenta_id:CUENTA.id}).select().single();if(error)throw error;return data;},
+  async consentimiento(id,medio){const {error}=await SB.from("salud_pacientes").update({consentimiento_en:new Date().toISOString(),consentimiento_medio:medio,consentimiento_version:"CONS-SALUD-2026-12"}).eq("id",id);if(error)throw error;},
+  async expediente(id){const {data,error}=await SB.rpc("salud_expediente",{p_paciente:id});if(error)throw error;return data;},
+  async nota(pid,tipo,cuerpo,corrige){const {error}=await SB.from("salud_notas").insert({cuenta_id:CUENTA.id,paciente_id:pid,tipo,cuerpo,corrige_a:corrige||null,autor_nombre:YO.nombre||""});if(error)throw error;},
+  async guardar(tabla,fila){const f={...fila,cuenta_id:CUENTA.id};const r=fila.id?await SB.from(tabla).update(f).eq("id",fila.id):await SB.from(tabla).insert(f);if(r.error)throw r.error;},
+  async borrar(tabla,id){const {error}=await SB.from(tabla).delete().eq("id",id);if(error)throw error;}
+};
+let api=nube;
+
+/* ================= Arranque ================= */
+async function arranca(){
+  try{
+    if(DEMO){api=demo;YO={id:"yo",nombre:"Lic. Ana Ruiz"};}
+    else{
+      if(!window.CONFIG||!CONFIG.SUPABASE_URL||!window.supabase)throw new Error("No hay conexión configurada.");
+      SB=window.supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY);
+      const {data}=await SB.auth.getSession();
+      if(!data.session){location.replace("../acceso.html?producto=salud");return;}
+      YO={id:data.session.user.id,nombre:""};
+      const pf=await SB.from("perfiles").select("nombre").eq("id",YO.id).maybeSingle();YO.nombre=pf.data&&pf.data.nombre||data.session.user.email;
+    }
+    CUENTA=await api.cuenta();ROL=await api.rol();VE_EXP=await api.veExpediente();
+    $("#nombreNegocio").textContent=CUENTA.nombre;$("#quienSoy").textContent=(YO.nombre||"")+(ROL==="admin"?" · dueño":ROL==="ventas"?" · recepción":"");
+    $("#navAjustes").classList.toggle("oculto",ROL!=="admin");
+    await recarga();
+    const v=params.get("vista");if(v)S.vista=v;
+    if(params.get("paciente")){S.pacienteSel=params.get("paciente");S.vista="expediente";if(params.get("tab"))S.tab=params.get("tab");await abreExpediente(S.pacienteSel,true);}
+    pinta();
+  }catch(e){$("#main").innerHTML='<div class="tarjeta"><h1>No se pudo abrir Nuvoor Salud</h1><p class="sub">'+esc(errorBonito(e))+'</p><a class="btn" href="../acceso.html">Ir a la entrada</a></div>';}
+}
+async function recarga(){const c=await api.catalogo();Object.assign(S,c);S.pacientes=await api.pacientes();S.citas=await api.citas(S.dia);}
+
+document.addEventListener("click",async ev=>{
+  const b=ev.target.closest("[data-ir],[data-accion]");if(!b)return;
+  try{
+    if(b.dataset.ir){S.vista=b.dataset.ir;pinta();$("#main").focus();return;}
+    const a=b.dataset.accion,id=b.dataset.id;
+    if(a==="dia"){S.dia=b.dataset.v==="hoy"?fechaLocal(new Date()):sumaDias(S.dia,Number(b.dataset.v));S.citas=await api.citas(S.dia);S.citaSel=null;pinta();}
+    else if(a==="cita"){S.citaSel=id;pinta();}
+    else if(a==="estado"){await api.estado(id,b.dataset.v);S.citas=await api.citas(S.dia);pinta();toast("Cita: "+ESTADOS[b.dataset.v][0].toLowerCase());}
+    else if(a==="nueva-cita")dlgCita(b.dataset.paciente);
+    else if(a==="nuevo-paciente")dlgPaciente();
+    else if(a==="paciente"){await abreExpediente(id);}
+    else if(a==="tab"){S.tab=b.dataset.v;pinta();}
+    else if(a==="consentimiento")dlgConsentimiento(id);
+    else if(a==="medicion")dlgMedicion();
+    else if(a==="plan")dlgPlan();
+    else if(a==="nota")dlgNota();
+    else if(a==="corregir")dlgNota(id);
+    else if(a==="profesional")dlgProfesional(id);
+    else if(a==="servicio")dlgServicio(id);
+    else if(a==="horario")dlgHorario(b.dataset.prof);
+    else if(a==="borra-horario"){if(confirm("¿Quitar este horario?")){await api.borrar("salud_horarios",id);await recarga();pinta();}}
+  }catch(e){toast(errorBonito(e));}
+});
+
+async function abreExpediente(id,silencio){S.pacienteSel=id;S.vista="expediente";S.exp=null;
+  if(VE_EXP){S.exp=await api.expediente(id);}if(!silencio)pinta();}
+
+/* ================= Pantallas ================= */
+function pinta(){
+  document.querySelectorAll(".nav").forEach(n=>n.toggleAttribute("aria-current",false));
+  const nav=document.querySelector('.nav[data-ir="'+(S.vista==="expediente"?"pacientes":S.vista)+'"]');if(nav)nav.setAttribute("aria-current","page");
+  const m=$("#main");
+  m.innerHTML=S.vista==="pacientes"?vPacientes():S.vista==="expediente"?vExpediente():S.vista==="ajustes"?vAjustes():vAgenda();
+}
+const nombreDe=(lista,id)=>(S[lista].find(x=>x.id===id)||{}).nombre||"—";
+
+function vAgenda(){
+  const profs=S.profesionales.filter(p=>p.activo);
+  const vivas=S.citas.filter(c=>!["cancelada","falto"].includes(c.estado));
+  const conf=vivas.filter(c=>["confirmada","llego","atendida"].includes(c.estado)).length;
+  const hoy=fechaLocal(new Date())===S.dia;
+  let ini=8*60,fin=19*60;for(const c of S.citas){ini=Math.min(ini,Math.floor(minutosDia(c.inicia)/60)*60);fin=Math.max(fin,Math.ceil(minutosDia(c.termina)/60)*60);}
+  const horas=[];for(let h=ini;h<fin;h+=60)horas.push(h/60);
+  const sel=S.citas.find(c=>c.id===S.citaSel)||vivas[0]||null;if(sel)S.citaSel=sel.id;
+  const cols=profs.map(p=>{
+    const cs=S.citas.filter(c=>c.profesional_id===p.id).map(c=>{const a=minutosDia(c.inicia),b=minutosDia(c.termina);
+      return '<button type="button" class="cita '+esc(c.estado)+(c.origen==="nexus"?" nexus":"")+(c.id===S.citaSel?" sel":"")+'" data-accion="cita" data-id="'+esc(c.id)+'" style="top:'+(a-ini+2)+'px;height:'+Math.max(26,b-a-4)+'px"><b>'+esc(horaLocal(c.inicia))+' · '+esc(nombreDe("pacientes",c.paciente_id))+'</b>'+esc(nombreDe("servicios",c.servicio_id))+(ORIGEN[c.origen]?' · <i>'+esc(ORIGEN[c.origen])+'</i>':"")+'</button>';}).join("");
+    return '<div class="col" style="height:'+(fin-ini)+'px">'+cs+'</div>';}).join("");
+  return '<header class="fila"><div class="crece"><h1>'+(hoy?"Agenda de hoy":"Agenda")+'</h1><div class="sub">'+esc(largaLocal(S.dia))+' · '+profs.length+' profesional'+(profs.length===1?"":"es")+'</div></div>'+
+    '<button class="btn" type="button" data-accion="dia" data-v="-1" aria-label="Día anterior">‹</button><button class="btn" type="button" data-accion="dia" data-v="hoy">Hoy</button><button class="btn" type="button" data-accion="dia" data-v="1" aria-label="Día siguiente">›</button>'+
+    '<button class="btn pri" type="button" data-accion="nueva-cita">+ Nueva cita</button></header>'+
+    '<section class="kpis"><div class="tarjeta kpi"><small>Citas del día</small><b>'+vivas.length+'</b></div><div class="tarjeta kpi"><small>Confirmadas</small><b>'+conf+'</b></div><div class="tarjeta kpi"><small>Sin confirmar</small><b style="color:var(--ambar-t)">'+(vivas.length-conf)+'</b></div><div class="tarjeta kpi"><small>Por cobrar</small><b>'+dinero(vivas.filter(c=>c.estado!=="atendida").reduce((s,c)=>s+Number(c.precio||0),0))+'</b></div></section>'+
+    (profs.length?'<div class="agenda"><section class="tarjeta cal" aria-label="Calendario" style="padding:0"><div class="cal-cab" style="--cols:'+profs.length+'"><div></div>'+profs.map(p=>'<div>'+esc(p.nombre)+'<small>'+esc(p.especialidad||"")+'</small></div>').join("")+'</div>'+
+      '<div class="cal-cuerpo" style="--cols:'+profs.length+'"><div class="horas">'+horas.map(h=>'<div>'+h+':00</div>').join("")+'</div>'+cols+'</div></section>'+vDetalleCita(sel)+'</div>'
+      :'<div class="tarjeta vacio">Todavía no hay profesionales. '+(ROL==="admin"?'Agrégalos en <button class="btn chico" type="button" data-ir="ajustes">Ajustes</button> con sus horarios y servicios.':'Pide al dueño que los agregue en Ajustes.')+'</div>');
+}
+function vDetalleCita(c){
+  if(!c)return '<aside class="lado"><div class="tarjeta vacio">No hay citas este día.</div></aside>';
+  const p=S.pacientes.find(x=>x.id===c.paciente_id)||{},e=ESTADOS[c.estado];
+  const acciones=(c.estado==="agendada"?[["confirmada","Confirmar"]]:[]).concat(["agendada","confirmada"].includes(c.estado)?[["llego","Ya llegó"]]:[]).concat(["confirmada","llego"].includes(c.estado)?[["atendida","Atendida"]]:[]).concat(["agendada","confirmada"].includes(c.estado)?[["falto","No vino"],["cancelada","Cancelar"]]:[]);
+  return '<aside class="lado"><div class="tarjeta" style="display:flex;flex-direction:column;gap:10px"><small style="font-weight:650;color:var(--tinta2);text-transform:uppercase;letter-spacing:.04em;font-size:12px">Cita seleccionada</small><h2>'+esc(p.nombre||"")+'</h2>'+
+    '<div style="line-height:1.6">'+esc(nombreDe("servicios",c.servicio_id))+'<br>'+esc(horaLocal(c.inicia))+' a '+esc(horaLocal(c.termina))+' · '+esc(nombreDe("profesionales",c.profesional_id))+'<br>'+dinero(c.precio)+'</div>'+
+    '<div class="fila"><span class="etiqueta '+e[1]+'">'+e[0]+'</span>'+(ORIGEN[c.origen]?'<span class="etiqueta e-info">'+ORIGEN[c.origen]+'</span>':"")+'</div>'+
+    (c.nota?'<div class="vacio">'+esc(c.nota)+'</div>':"")+
+    (p.consentimiento_en?"":'<div class="aviso">Falta el consentimiento firmado. Pídelo antes de la consulta.</div>')+
+    '<div style="display:flex;flex-direction:column;gap:8px;margin-top:4px"><button class="btn pri" type="button" data-accion="paciente" data-id="'+esc(c.paciente_id)+'">'+(VE_EXP?"Abrir expediente":"Ver paciente")+'</button>'+
+    '<div class="chips">'+acciones.map(([v,t])=>'<button class="btn chico'+(v==="cancelada"?" peligro":"")+'" type="button" data-accion="estado" data-v="'+v+'" data-id="'+esc(c.id)+'">'+t+'</button>').join("")+'</div></div></div></aside>';
+}
+
+function vPacientes(){
+  const q=(S.busca||"").toLowerCase();const L=S.pacientes.filter(p=>!q||p.nombre.toLowerCase().includes(q)||String(p.telefono).includes(q));
+  setTimeout(()=>{const i=$("#busca");if(i){i.oninput=()=>{S.busca=i.value;const pos=i.selectionStart;pinta();const j=$("#busca");j.focus();j.setSelectionRange(pos,pos);};}},0);
+  return '<header class="fila"><div class="crece"><h1>Pacientes</h1><div class="sub">'+S.pacientes.length+' en tu consultorio</div></div><button class="btn pri" type="button" data-accion="nuevo-paciente">+ Nuevo paciente</button></header>'+
+    '<label style="max-width:420px">Buscar<input id="busca" type="search" value="'+esc(S.busca||"")+'" placeholder="Nombre o teléfono" autocomplete="off"></label>'+
+    '<section class="tarjeta lista">'+(L.length?L.map(p=>'<button class="renglon" type="button" data-accion="paciente" data-id="'+esc(p.id)+'"><span class="avatar">'+esc(iniciales(p.nombre))+'</span><span class="crece"><b>'+esc(p.nombre)+'</b><br><small style="color:var(--tinta2)">'+esc(p.telefono||"Sin teléfono")+'</small></span>'+
+      (p.consentimiento_en?'<span class="etiqueta e-ok">Consentimiento firmado</span>':'<span class="etiqueta e-pend">Falta consentimiento</span>')+'</button>').join(""):'<div class="vacio">No hay pacientes con esa búsqueda.</div>')+'</section>';
+}
+
+const fechaCorta=iso=>new Intl.DateTimeFormat("es-MX",{timeZone:ZONA,day:"numeric",month:"short",year:"numeric"}).format(new Date(iso));
+function vExpediente(){
+  const p=S.pacientes.find(x=>x.id===S.pacienteSel);if(!p)return '<div class="tarjeta">No encontré a ese paciente.</div>';
+  const cab='<header class="fila"><button class="btn" type="button" data-ir="pacientes" aria-label="Regresar a pacientes">‹</button><span class="avatar" style="width:52px;height:52px;font-size:20px">'+esc(iniciales(p.nombre))+'</span><div class="crece"><h1>'+esc(p.nombre)+'</h1><div class="sub">'+esc(p.telefono||"Sin teléfono")+'</div></div><button class="btn pri" type="button" data-accion="nueva-cita" data-paciente="'+esc(p.id)+'">Agendar cita</button></header>'+
+    '<div class="fila">'+(p.consentimiento_en?'<span class="etiqueta e-ok">Consentimiento firmado · '+esc(fechaCorta(p.consentimiento_en))+' · '+esc({papel:"en papel",firma_electronica:"firma electrónica",whatsapp:"por WhatsApp"}[p.consentimiento_medio]||"")+'</span>':'<span class="etiqueta e-pend">Falta el consentimiento firmado</span> <button class="btn chico" type="button" data-accion="consentimiento" data-id="'+esc(p.id)+'">Registrar consentimiento</button>')+'</div>';
+  if(!VE_EXP)return cab+'<div class="aviso oscuro">El expediente sólo lo ven el dueño y los profesionales del consultorio. Desde aquí puedes agendar y ver sus datos de contacto.</div>';
+  if(!p.consentimiento_en)return cab+'<div class="aviso">Antes de guardar mediciones o notas, registra que el paciente firmó el consentimiento para tratar sus datos de salud. Lo pide la ley de datos personales para datos sensibles.</div>';
+  const N=(S.exp&&S.exp.notas)||[];const corregidas=new Set(N.filter(n=>n.corrige_a).map(n=>n.corrige_a));
+  const tabs=[["mediciones","Mediciones"],["plan","Plan de alimentación"],["notas","Notas de consulta"],["bitacora","Quién lo abrió"]];
+  let cuerpo="";
+  if(S.tab==="mediciones"){const M=N.filter(n=>n.tipo==="medicion").map(n=>({...n.cuerpo,f:n.creado}));
+    cuerpo='<div class="fila"><h2 class="crece">Avance de peso</h2><button class="btn" type="button" data-accion="medicion">+ Nueva medición</button></div>'+(M.length?grafica(M)+
+      '<div class="tabla-caja"><table class="tabla"><thead><tr><th>Fecha</th><th>Peso</th><th>% grasa</th><th>Cintura</th><th>IMC</th></tr></thead><tbody>'+M.slice().reverse().map(m=>'<tr><td>'+esc(fechaCorta(m.f))+'</td><td>'+esc(m.peso)+' kg</td><td>'+(m.grasa??"—")+(m.grasa!=null?"%":"")+'</td><td>'+(m.cintura??"—")+(m.cintura!=null?" cm":"")+'</td><td>'+(m.talla?(m.peso/(m.talla*m.talla)).toFixed(1):"—")+'</td></tr>').join("")+'</tbody></table></div>':'<div class="vacio">Sin mediciones todavía.</div>');}
+  else if(S.tab==="plan"){const P=N.filter(n=>n.tipo==="plan").slice(-1)[0];
+    cuerpo='<div class="fila"><h2 class="crece">'+(P?"Plan de alimentación · "+esc(P.cuerpo.kcal||"")+" kcal":"Plan de alimentación")+'</h2><button class="btn" type="button" data-accion="plan">'+(P?"Hacer plan nuevo":"+ Plan de alimentación")+'</button></div>'+
+      (P?'<div class="tabla-caja"><table class="tabla"><tbody>'+(P.cuerpo.comidas||[]).map(([c,d])=>'<tr><td style="width:130px;font-weight:650">'+esc(c)+'</td><td>'+esc(d)+'</td></tr>').join("")+'</tbody></table></div><div class="vacio">Hecho el '+esc(fechaCorta(P.creado))+' por '+esc(P.autor_nombre)+'. Los planes anteriores quedan guardados.</div>':'<div class="vacio">Todavía no hay plan.</div>');}
+  else if(S.tab==="notas"){const T=N.filter(n=>n.tipo==="nota"||n.tipo==="correccion").slice().reverse();
+    cuerpo='<div class="fila"><h2 class="crece">Notas de consulta</h2><button class="btn" type="button" data-accion="nota">+ Nota de hoy</button></div><div class="vacio">Una nota guardada ya no se edita ni se borra; para corregirla se agrega una corrección.</div>'+
+      (T.length?T.map(n=>'<div class="nota'+(corregidas.has(n.id)?" corregida":"")+'"><small>'+esc(fechaCorta(n.creado))+' · '+esc(n.autor_nombre||"")+(n.tipo==="correccion"?" · corrección":"")+(corregidas.has(n.id)?" · tiene corrección":"")+'</small>'+
+        (n.cuerpo.subjetivo?'<b>Lo que cuenta:</b> '+esc(n.cuerpo.subjetivo)+'\n':"")+(n.cuerpo.plan?'<b>Plan y acuerdos:</b> '+esc(n.cuerpo.plan):"")+(n.cuerpo.texto?esc(n.cuerpo.texto):"")+
+        (n.tipo==="nota"&&!corregidas.has(n.id)?'<div><button class="btn chico" type="button" data-accion="corregir" data-id="'+esc(n.id)+'">Agregar corrección</button></div>':"")+'</div>').join(""):'<div class="vacio">Sin notas todavía.</div>');}
+  else{const A=(S.exp&&S.exp.accesos)||[];cuerpo='<h2>Quién abrió este expediente</h2><div class="vacio">Cada vez que alguien lo abre o escribe, queda anotado. Recepción no lo puede abrir.</div>'+
+      '<div class="tabla-caja"><table class="tabla"><tbody>'+A.map(a=>'<tr><td>'+esc(a.quien)+'</td><td>'+(a.accion==="abrir"?"Lo abrió":"Escribió")+'</td><td>'+esc(fechaCorta(a.creado))+' '+esc(horaLocal(a.creado))+'</td></tr>').join("")+'</tbody></table></div>';}
+  return cab+'<div class="tabs" role="tablist">'+tabs.map(([k,t])=>'<button class="tab" type="button" role="tab" aria-selected="'+(S.tab===k)+'" data-accion="tab" data-v="'+k+'">'+t+'</button>').join("")+'</div><section class="tarjeta" style="display:flex;flex-direction:column;gap:12px">'+cuerpo+'</section>';
+}
+function grafica(M){
+  const W=640,H=180,ps=M.map(m=>Number(m.peso)),mx=Math.max(...ps)+0.5,mn=Math.min(...ps)-0.5,n=M.length;
+  const x=i=>n===1?W/2:50+i*(W-100)/(n-1),y=v=>24+(mx-v)/(mx-mn||1)*(H-60);
+  const pts=M.map((m,i)=>x(i)+","+y(m.peso)).join(" ");
+  return '<svg class="grafica" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Peso de '+ps[0]+' a '+ps[n-1]+' kilos en '+n+' mediciones">'+
+    '<line x1="30" x2="'+(W-20)+'" y1="'+(H-30)+'" y2="'+(H-30)+'" stroke="currentColor" opacity=".15"/>'+
+    '<polyline points="'+pts+'" fill="none" stroke="#2B3C86" stroke-width="3"/>'+M.map((m,i)=>'<circle cx="'+x(i)+'" cy="'+y(m.peso)+'" r="5" fill="#C5F04A" stroke="#2B3C86" stroke-width="2"/><text x="'+x(i)+'" y="'+(y(m.peso)-11)+'" text-anchor="middle">'+esc(m.peso)+' kg</text><text class="eje" x="'+x(i)+'" y="'+(H-12)+'" text-anchor="middle">'+esc(fechaCorta(m.f))+'</text>').join("")+'</svg>';
+}
+
+function vAjustes(){
+  const hs=p=>S.horarios.filter(h=>h.profesional_id===p).sort((a,b)=>a.dia-b.dia||a.desde.localeCompare(b.desde));
+  return '<header class="fila"><div class="crece"><h1>Ajustes del consultorio</h1><div class="sub">Profesionales, horarios y servicios. Nexus y la agenda usan estos datos.</div></div></header>'+
+    '<section class="tarjeta" style="display:flex;flex-direction:column;gap:12px"><div class="fila"><h2 class="crece">Profesionales y horarios</h2><button class="btn" type="button" data-accion="profesional">+ Profesional</button></div>'+
+    (S.profesionales.length?S.profesionales.map(p=>'<div style="border-top:1px solid var(--linea2);padding-top:12px"><div class="fila"><b class="crece">'+esc(p.nombre)+' <small style="color:var(--tinta2);font-weight:400">'+esc(p.especialidad)+(p.activo?"":" · pausado")+(p.usuario_id?" · ve expedientes":"")+'</small></b><button class="btn chico" type="button" data-accion="profesional" data-id="'+esc(p.id)+'">Editar</button><button class="btn chico" type="button" data-accion="horario" data-prof="'+esc(p.id)+'">+ Horario</button></div>'+
+      '<div class="chips" style="margin-top:8px">'+(hs(p.id).map(h=>'<span class="etiqueta e-info">'+DIAS[h.dia]+' '+esc(h.desde.slice(0,5))+' a '+esc(h.hasta.slice(0,5))+' <button type="button" data-accion="borra-horario" data-id="'+esc(h.id)+'" aria-label="Quitar horario" style="border:0;background:none;cursor:pointer;margin-left:4px">✕</button></span>').join("")||'<span class="vacio">Sin horario: no se le pueden agendar citas.</span>')+'</div></div>').join(""):'<div class="vacio">Agrega a quien da consulta.</div>')+'</section>'+
+    '<section class="tarjeta" style="display:flex;flex-direction:column;gap:8px"><div class="fila"><h2 class="crece">Servicios</h2><button class="btn" type="button" data-accion="servicio">+ Servicio</button></div>'+
+    '<div class="tabla-caja"><table class="tabla"><thead><tr><th>Servicio</th><th>Duración</th><th>Precio</th><th>IVA</th><th></th></tr></thead><tbody>'+S.servicios.map(s=>'<tr><td>'+esc(s.nombre)+(s.en_linea?' <span class="etiqueta e-info">En línea</span>':"")+(s.activo?"":' <span class="etiqueta e-no">Pausado</span>')+'</td><td>'+s.minutos+' min</td><td>'+dinero(s.precio)+'</td><td>'+(Number(s.iva_tasa)?"16%":"Exento")+'</td><td><button class="btn chico" type="button" data-accion="servicio" data-id="'+esc(s.id)+'">Editar</button></td></tr>').join("")+'</tbody></table></div>'+
+    '<div class="vacio">Las consultas de nutrición llevan IVA 16%. Lo confirma tu contador.</div></section>';
+}
+
+/* ================= Ventanas ================= */
+function abre(html,alGuardar){const f=$("#dlgForm");f.innerHTML=html;const d=$("#dlg");
+  f.onsubmit=async ev=>{if(ev.submitter&&ev.submitter.value==="cancelar")return;ev.preventDefault();const btn=f.querySelector('[value="guardar"]');btn.disabled=true;
+    try{await alGuardar(new FormData(f));d.close();}catch(e){toast(errorBonito(e));}finally{btn.disabled=false;}};
+  d.showModal();const p=f.querySelector("input,select,textarea");if(p)p.focus();return f;}
+const pie=(t)=>'<div class="dlg-pie"><button class="btn" type="submit" value="cancelar" formnovalidate>Cancelar</button><button class="btn pri" type="submit" value="guardar">'+t+'</button></div>';
+const opciones=(L,sel)=>L.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===sel?" selected":"")+'>'+esc(x.nombre)+'</option>').join("");
+
+function dlgCita(pacienteId){
+  const servs=S.servicios.filter(s=>s.activo),profs=S.profesionales.filter(p=>p.activo);
+  if(!servs.length||!profs.length){toast("Primero agrega profesionales, horarios y servicios en Ajustes.");return;}
+  const st={dia:S.dia<fechaLocal(new Date())?fechaLocal(new Date()):S.dia,hora:null,libres:[]};
+  const f=abre('<h2>Nueva cita</h2><label>Paciente<select name="paciente" required><option value="">Escoge…</option>'+opciones(S.pacientes,pacienteId)+'</select></label>'+
+    '<div class="rejilla"><label>Servicio<select name="servicio">'+servs.map(s=>'<option value="'+esc(s.id)+'">'+esc(s.nombre)+' · '+s.minutos+' min · '+dinero(s.precio)+'</option>').join("")+'</select></label><label>Profesional<select name="profesional">'+opciones(profs)+'</select></label><label>Día<input type="date" name="dia" value="'+st.dia+'" min="'+fechaLocal(new Date())+'"></label></div>'+
+    '<div><div style="font-size:13px;font-weight:600;margin-bottom:6px" id="libresTit">Horarios libres</div><div class="chips" id="libres"></div></div>'+
+    '<label>Nota para la agenda (no clínica)<input name="nota" maxlength="280" placeholder="Por ejemplo: trae estudios de laboratorio"></label>'+pie("Agendar cita"),
+    async fd=>{if(!st.hora)throw new Error("Escoge un horario libre.");if(!fd.get("paciente"))throw new Error("Escoge al paciente.");
+      const s=servs.find(x=>x.id===fd.get("servicio"));
+      await api.crearCita({paciente_id:fd.get("paciente"),profesional_id:fd.get("profesional"),servicio_id:s.id,inicia:st.hora.inicia,termina:st.hora.termina,precio:s.precio,origen:"nuvoor",nota:String(fd.get("nota")||"").trim()});
+      S.dia=fechaLocal(new Date(st.hora.inicia));S.citas=await api.citas(S.dia);S.vista="agenda";pinta();toast("Cita agendada");});
+  const carga=async()=>{st.hora=null;const box=f.querySelector("#libres");box.innerHTML='<span class="vacio">Buscando…</span>';
+    try{const E=f.elements;st.libres=await api.libres(E.profesional.value,E.servicio.value,E.dia.value);
+      f.querySelector("#libresTit").textContent=st.libres.length?st.libres.length+" horarios libres":"Horarios libres";
+      box.innerHTML=st.libres.length?st.libres.map((h,i)=>'<button class="chip" type="button" aria-pressed="false" data-i="'+i+'">'+esc(horaLocal(h.inicia))+'</button>').join(""):'<span class="vacio">No hay horarios libres ese día con ese profesional.</span>';}
+    catch(e){box.innerHTML='<span class="vacio">'+esc(errorBonito(e))+'</span>';}};
+  f.querySelector("#libres").addEventListener("click",e=>{const b=e.target.closest("[data-i]");if(!b)return;st.hora=st.libres[Number(b.dataset.i)];f.querySelectorAll("#libres .chip").forEach(c=>c.setAttribute("aria-pressed",String(c===b)));});
+  for(const n of ["servicio","profesional","dia"])f.elements[n].addEventListener("change",carga);carga();
+}
+function dlgPaciente(){abre('<h2>Nuevo paciente</h2><label>Nombre completo<input name="nombre" required minlength="2" maxlength="120" autocomplete="off"></label><div class="rejilla"><label>WhatsApp<input name="telefono" inputmode="tel" maxlength="30" autocomplete="off"></label><label>Correo<input name="correo" type="email" maxlength="160" autocomplete="off"></label><label>Nacimiento<input name="nacimiento" type="date"></label></div>'+
+  '<div class="vacio">Aquí sólo van datos de contacto. Medidas y notas van en el expediente, después de que firme el consentimiento.</div>'+pie("Guardar paciente"),
+  async fd=>{const p=await api.crearPaciente({nombre:String(fd.get("nombre")).trim(),telefono:String(fd.get("telefono")||"").trim(),correo:String(fd.get("correo")||"").trim(),nacimiento:fd.get("nacimiento")||null});S.pacientes=await api.pacientes();await abreExpediente(p.id);toast("Paciente guardado");});}
+function dlgConsentimiento(id){abre('<h2>Registrar consentimiento</h2><div class="vacio">Registra que el paciente firmó el aviso de privacidad y el consentimiento para tratar sus datos de salud. Guarda el papel firmado o la constancia de firma.</div><label>¿Cómo lo firmó?<select name="medio"><option value="papel">En papel, en el consultorio</option><option value="firma_electronica">Con firma electrónica</option></select></label>'+pie("Registrar"),
+  async fd=>{await api.consentimiento(id,fd.get("medio"));S.pacientes=await api.pacientes();await abreExpediente(id);toast("Consentimiento registrado");});}
+function dlgMedicion(){const P=(S.exp.notas||[]).filter(n=>n.tipo==="medicion").slice(-1)[0];
+  abre('<h2>Nueva medición</h2><div class="rejilla"><label>Peso (kg)<input name="peso" type="number" step="0.1" min="2" max="400" required></label><label>Estatura (m)<input name="talla" type="number" step="0.01" min="0.4" max="2.5" value="'+esc(P&&P.cuerpo.talla||"")+'"></label><label>% de grasa<input name="grasa" type="number" step="0.1" min="1" max="80"></label><label>Cintura (cm)<input name="cintura" type="number" step="0.5" min="20" max="250"></label></div>'+pie("Guardar medición"),
+  async fd=>{const num=k=>fd.get(k)===""?null:Number(fd.get(k));await api.nota(S.pacienteSel,"medicion",{peso:num("peso"),talla:num("talla"),grasa:num("grasa"),cintura:num("cintura")});await abreExpediente(S.pacienteSel);toast("Medición guardada");});}
+function dlgPlan(){const base=[["Desayuno",""],["Colación",""],["Comida",""],["Colación",""],["Cena",""]];
+  abre('<h2>Plan de alimentación</h2><label>Calorías al día<input name="kcal" type="number" min="800" max="6000" step="50"></label>'+base.map(([c],i)=>'<label>'+c+'<input name="c'+i+'" maxlength="240"></label>').join("")+pie("Guardar plan"),
+  async fd=>{await api.nota(S.pacienteSel,"plan",{kcal:Number(fd.get("kcal"))||null,comidas:base.map(([c],i)=>[c,String(fd.get("c"+i)||"").trim()]).filter(x=>x[1])});await abreExpediente(S.pacienteSel);toast("Plan guardado");});}
+function dlgNota(corrige){abre('<h2>'+(corrige?"Corrección":"Nota de hoy")+'</h2><div class="vacio">Se guarda con la fecha, la hora y tu nombre. Ya guardada, no se edita ni se borra.</div>'+(corrige?'<label>Qué se corrige<textarea name="texto" required maxlength="4000"></textarea></label>':'<label>Lo que cuenta el paciente<textarea name="subjetivo" maxlength="4000"></textarea></label><label>Plan y acuerdos<textarea name="plan" maxlength="4000"></textarea></label>')+pie("Guardar y firmar"),
+  async fd=>{const c=corrige?{texto:String(fd.get("texto")).trim()}:{subjetivo:String(fd.get("subjetivo")||"").trim(),plan:String(fd.get("plan")||"").trim()};
+    if(!corrige&&!c.subjetivo&&!c.plan)throw new Error("Escribe la nota.");await api.nota(S.pacienteSel,corrige?"correccion":"nota",c,corrige);await abreExpediente(S.pacienteSel);toast("Nota guardada");});}
+function dlgProfesional(id){const p=S.profesionales.find(x=>x.id===id)||{nombre:"",especialidad:"",activo:true};
+  abre('<h2>'+(id?"Editar profesional":"Nuevo profesional")+'</h2><label>Nombre<input name="nombre" required minlength="2" maxlength="80" value="'+esc(p.nombre)+'"></label><label>Especialidad<input name="especialidad" maxlength="80" value="'+esc(p.especialidad)+'"></label><label style="flex-direction:row;align-items:center"><input type="checkbox" name="activo"'+(p.activo?" checked":"")+'> Da consulta (aparece en la agenda)</label>'+pie("Guardar"),
+  async fd=>{await api.guardar("salud_profesionales",{...(id?{id}:{}),nombre:String(fd.get("nombre")).trim(),especialidad:String(fd.get("especialidad")||"").trim(),activo:!!fd.get("activo")});await recarga();pinta();});}
+function dlgServicio(id){const s=S.servicios.find(x=>x.id===id)||{nombre:"",minutos:40,precio:0,iva_tasa:.16,en_linea:false,activo:true};
+  abre('<h2>'+(id?"Editar servicio":"Nuevo servicio")+'</h2><label>Nombre<input name="nombre" required minlength="2" maxlength="80" value="'+esc(s.nombre)+'"></label><div class="rejilla"><label>Minutos<input name="minutos" type="number" min="5" max="480" step="5" value="'+esc(s.minutos)+'" required></label><label>Precio<input name="precio" type="number" min="0" step="1" value="'+esc(s.precio)+'"></label><label>IVA<select name="iva"><option value="0.16"'+(Number(s.iva_tasa)?" selected":"")+'>16%</option><option value="0"'+(Number(s.iva_tasa)?"":" selected")+'>Exento</option></select></label></div>'+
+  '<label style="flex-direction:row;align-items:center"><input type="checkbox" name="en_linea"'+(s.en_linea?" checked":"")+'> Es en línea</label><label style="flex-direction:row;align-items:center"><input type="checkbox" name="activo"'+(s.activo?" checked":"")+'> Se puede agendar</label>'+pie("Guardar"),
+  async fd=>{await api.guardar("salud_servicios",{...(id?{id}:{}),nombre:String(fd.get("nombre")).trim(),minutos:Number(fd.get("minutos")),precio:Number(fd.get("precio"))||0,iva_tasa:Number(fd.get("iva")),en_linea:!!fd.get("en_linea"),activo:!!fd.get("activo")});await recarga();pinta();});}
+function dlgHorario(prof){abre('<h2>Horario de '+esc(nombreDe("profesionales",prof))+'</h2><div class="rejilla"><label>Día<select name="dia">'+DIAS.map((d,i)=>'<option value="'+i+'"'+(i===1?" selected":"")+'>'+d+'</option>').join("")+'</select></label><label>Desde<input name="desde" type="time" value="09:00" required></label><label>Hasta<input name="hasta" type="time" value="14:00" required></label></div><div class="vacio">Para horario partido, agrega otro bloque el mismo día.</div>'+pie("Agregar"),
+  async fd=>{if(fd.get("desde")>=fd.get("hasta"))throw new Error("La hora de salida va después de la de entrada.");await api.guardar("salud_horarios",{profesional_id:prof,dia:Number(fd.get("dia")),desde:fd.get("desde"),hasta:fd.get("hasta")});await recarga();pinta();});}
+
+arranca();
+})();
+</script>
+</body>
+</html>
