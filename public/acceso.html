@@ -12,6 +12,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./acceso.css?v=20261215-0325">
 <link rel="stylesheet" href="nuvoor-letra.css?v=20261207-1400">
+<link rel="stylesheet" href="./acceso-ola.css?v=20261220-2042">
 </head>
 <body>
 <header class="top">
@@ -25,6 +26,16 @@
   <div class="accessWrap">
     <div class="accessCard" id="accessCard" data-screen="cover" data-phase="initial" data-form-ready="false">
       <div class="sweepPanel" aria-hidden="true">
+      <div class="ola" aria-hidden="true">
+        <div class="olaMarca"><span class="olaN"><img src="./img/marca/n-body.png" alt=""><img class="olaEstrella" src="./img/marca/star.png" alt=""></span><span class="olaPalabra"></span></div>
+        <div class="olaCarga"><i></i></div>
+        <div class="olaCintas">
+          <div class="cinta c1"><svg viewBox="0 0 1200 120" preserveAspectRatio="none" focusable="false"><defs><linearGradient id="olaG1" x1="0" x2="1"><stop offset="0" stop-color="#9b93e3"/><stop offset=".5" stop-color="#6f7fd6"/><stop offset="1" stop-color="#9b93e3"/></linearGradient></defs><path d="M0 42 C150 8 450 76 600 42 C750 8 1050 76 1200 42 V120 H0 Z" fill="url(#olaG1)"/></svg></div>
+          <div class="cinta c2"><svg viewBox="0 0 1200 120" preserveAspectRatio="none" focusable="false"><path d="M0 62 C150 32 450 92 600 62 C750 32 1050 92 1200 62" fill="none" stroke="#c5f04a" stroke-width="2.4" vector-effect="non-scaling-stroke"/></svg></div>
+          <div class="cinta c3"><svg viewBox="0 0 1200 120" preserveAspectRatio="none" focusable="false"><defs><linearGradient id="olaG3" x1="0" x2="1"><stop offset="0" stop-color="#79cce0"/><stop offset=".5" stop-color="#3d97d3"/><stop offset="1" stop-color="#79cce0"/></linearGradient></defs><path d="M0 80 C150 54 450 106 600 80 C750 54 1050 106 1200 80 V120 H0 Z" fill="url(#olaG3)"/></svg></div>
+          <div class="cinta c4"><svg viewBox="0 0 1200 120" preserveAspectRatio="none" focusable="false"><path d="M0 104 C150 92 450 116 600 104 C750 92 1050 116 1200 104 V120 H0 Z" class="olaFondo"/></svg></div>
+        </div>
+      </div>
         <div class="panelMessage" id="panelMessage">
           <span class="panelEyebrow">UN ACCESO PARA TU NEGOCIO</span>
           <h1 id="panelTitle">¡Qué gusto verte!</h1>
@@ -76,7 +87,9 @@
           </div>
           <p class="msg" id="msg" role="status" aria-live="polite"></p>
           <button class="btn" id="submit" type="submit">Iniciar sesión <span aria-hidden="true">→</span></button>
-          <button class="textButton" id="useEmailCode" type="button">Entrar con un código por correo</button>
+          <div class="oDivisor" aria-hidden="true"><span>o entra con</span></div>
+          <button class="googleBtn" id="googleSignIn" type="button" hidden><svg class="gLogo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg><span id="googleSignInText">Continuar con Google</span></button>
+          <button class="textButton" id="useEmailCode" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="3"></rect><path d="m5 7 7 5 7-5"></path></svg>Entrar con un código por correo</button>
           <p class="footnote">Tus datos de acceso se protegen con Supabase.</p>
         </form>
         <form id="emailCodeForm" autocomplete="off" hidden>
@@ -135,6 +148,29 @@
           <p class="msg" id="completeMsg" role="status" aria-live="polite"></p>
           <button class="btn" id="completeSubmit" type="submit">Guardar y abrir mi prueba <span aria-hidden="true">→</span></button>
           <p class="footnote" id="completeNote">La prueba no incluye timbres de factura. Se activan cuando contratas un plan.</p>
+        </form>
+      </section>
+      <section class="pane accountPane completePane" id="googlePanel" hidden>
+        <div class="accountTop"><div><span class="eyebrow">CUENTA NUEVA CON GOOGLE</span><h2>Crea tu negocio</h2><p class="sub" id="googleEmail"></p></div><button class="logout" id="googleLogout" type="button">Cerrar sesión</button></div>
+        <p class="sub completeIntro">Ya entraste con Google. Para abrir tu prueba de 15 días falta tu negocio y aceptar el aviso de privacidad.</p>
+        <form id="googleForm" autocomplete="on" novalidate>
+          <div class="two">
+            <div class="field"><label for="googleNombre">Tu nombre</label><input id="googleNombre" autocomplete="name" maxlength="100" required placeholder="Nombre completo"></div>
+            <div class="field"><label for="googleNegocio">Negocio</label><input id="googleNegocio" autocomplete="organization" maxlength="100" required placeholder="Nombre del negocio"></div>
+          </div>
+          <div class="pickProducts">
+            <span class="groupTitle">¿Qué quieres probar?</span>
+            <div class="choices">
+              <label class="choice"><input type="radio" name="googleProducto" value="taller" checked><span><i>✂</i>Nuvoor Imprenta</span></label>
+              <label class="choice"><input type="radio" name="googleProducto" value="restaurant"><span><i>♨</i>Nuvoor Restaurant</span></label>
+              <label class="choice"><input type="radio" name="googleProducto" value="tiendita"><span><i>▤</i>Nuvoor Store</span></label>
+            </div>
+          </div>
+          <div class="field" id="googleCodeRow" hidden><label for="googleCode">Código de invitación</label><input id="googleCode" maxlength="64" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="HM-XXXXXX"></div>
+          <label class="privacyCheck" for="googlePrivacy" id="googlePrivacyRow"><input type="checkbox" id="googlePrivacy"><span>Leí y acepto el <a href="./aviso-de-privacidad.html" target="_blank" rel="noopener">Aviso de Privacidad</a> de Nuvoor.</span></label>
+          <p class="msg" id="googleMsg" role="status" aria-live="polite"></p>
+          <button class="btn" id="googleSubmit" type="submit">Crear mi negocio <span aria-hidden="true">→</span></button>
+          <p class="footnote">La prueba no incluye timbres de factura. Se activan cuando contratas un plan.</p>
         </form>
       </section>
       <noscript><div class="sinJs" role="alert"><b>Activa JavaScript para entrar</b><span>Nuvoor necesita JavaScript. Actívalo en tu navegador y vuelve a cargar esta página.</span></div></noscript>
@@ -287,6 +323,6 @@
 </script>
 <script defer src="./config.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
-<script defer src="./acceso.js?v=20261218-1012"></script>
+<script defer src="./acceso.js?v=20261220-2042"></script>
 </body>
 </html>
