@@ -11,8 +11,8 @@ android {
         applicationId = "mx.nuvoor.app"
         minSdk = 23
         targetSdk = 37
-        versionCode = 14
-        versionName = "0.2.0"
+        versionCode = 15
+        versionName = "0.2.1"
     }
 
     // El APK de prueba se firma con la llave de depuración de la computadora de Carlos cuando

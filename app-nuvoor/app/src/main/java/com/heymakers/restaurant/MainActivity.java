@@ -1,6 +1,7 @@
 package com.heymakers.restaurant;
 
 import android.app.Activity;
+import android.content.ClipData;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
@@ -35,11 +36,16 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 import mx.nuvoor.app.R;
 
@@ -335,6 +341,96 @@ public final class MainActivity extends Activity {
         @JavascriptInterface
         public void share(String text, String url) {
             runOnUiThread(() -> compartir(text, url));
+        }
+
+        /** El PDF de la cotización, la nota o la factura (y su XML) para mandarlo por WhatsApp.
+         *  json: {"archivos":[{"nombre","mime","base64"}],"texto":"…","tel":"52…"} */
+        @JavascriptInterface
+        public void shareFiles(String json) {
+            compartirArchivos(json);
+        }
+    }
+
+    private void compartirArchivos(String json) {
+        fileQueue.execute(() -> {
+            try {
+                JSONObject datos = new JSONObject(json);
+                JSONArray lista = datos.getJSONArray("archivos");
+                if (lista.length() == 0 || lista.length() > 4) throw new IOException("archivos");
+                File dir = new File(getCacheDir(), ArchivoCompartido.CARPETA);
+                File[] viejos = dir.listFiles();
+                if (viejos != null) for (File f : viejos) f.delete();
+                if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("carpeta");
+                ArrayList<Uri> uris = new ArrayList<>();
+                String mime = null;
+                for (int i = 0; i < lista.length(); i++) {
+                    JSONObject a = lista.getJSONObject(i);
+                    String nombre = safeFileName(a.optString("nombre", "documento.pdf"));
+                    String tipo = a.optString("mime", "application/pdf");
+                    if (!tipo.equals("application/pdf") && !tipo.equals("application/xml") && !tipo.equals("text/xml"))
+                        tipo = "application/octet-stream";
+                    byte[] bytes = Base64.decode(a.getString("base64"), Base64.DEFAULT);
+                    try (FileOutputStream out = new FileOutputStream(new File(dir, nombre))) { out.write(bytes); }
+                    uris.add(ArchivoCompartido.uri(MainActivity.this, nombre));
+                    mime = mime == null ? tipo : (mime.equals(tipo) ? mime : "*/*");
+                }
+                String texto = datos.optString("texto", "");
+                String tel = datos.optString("tel", "").replaceAll("\\D", "");
+                String tipoFinal = mime;
+                runOnUiThread(() -> lanzarCompartir(uris, tipoFinal, texto, tel));
+            } catch (Exception e) {
+                showToast("No se pudo preparar el PDF.");
+            }
+        });
+    }
+
+    private void lanzarCompartir(ArrayList<Uri> uris, String mime, String texto, String tel) {
+        if (webView == null || !isNuvoorPage(Uri.parse(String.valueOf(webView.getUrl())))) return;
+        Intent intent;
+        if (uris.size() == 1) {
+            intent = new Intent(Intent.ACTION_SEND);
+            intent.putExtra(Intent.EXTRA_STREAM, uris.get(0));
+        } else {
+            intent = new Intent(Intent.ACTION_SEND_MULTIPLE);
+            intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+        }
+        intent.setType(mime);
+        if (texto != null && !texto.trim().isEmpty()) intent.putExtra(Intent.EXTRA_TEXT, texto);
+        ClipData clip = ClipData.newRawUri("", uris.get(0));
+        for (int i = 1; i < uris.size(); i++) clip.addItem(new ClipData.Item(uris.get(i)));
+        intent.setClipData(clip);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        // Con el teléfono del cliente y un solo WhatsApp en el aparato, se abre directo su chat.
+        String whatsapp = whatsappInstalado();
+        if (!tel.isEmpty() && whatsapp != null) {
+            Intent directo = new Intent(intent);
+            directo.setPackage(whatsapp);
+            directo.putExtra("jid", tel + "@s.whatsapp.net");
+            try {
+                startActivity(directo);
+                return;
+            } catch (Exception ignored) { }
+        }
+        try {
+            startActivity(Intent.createChooser(intent, "Mandar el PDF"));
+        } catch (Exception e) {
+            showToast("No hay una aplicación para compartir.");
+        }
+    }
+
+    /** WhatsApp o WhatsApp Business. Si están los dos, se deja elegir en el menú de compartir. */
+    private String whatsappInstalado() {
+        boolean normal = instalada("com.whatsapp"), negocio = instalada("com.whatsapp.w4b");
+        if (normal && negocio) return null;
+        return normal ? "com.whatsapp" : negocio ? "com.whatsapp.w4b" : null;
+    }
+
+    private boolean instalada(String paquete) {
+        try {
+            getPackageManager().getPackageInfo(paquete, 0);
+            return true;
+        } catch (Exception e) {
+            return false;
         }
     }
 

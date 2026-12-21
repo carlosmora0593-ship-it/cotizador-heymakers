@@ -5,7 +5,7 @@ name: App móvil · compilar y capturas
 
 on:
   push:
-    branches: ["app-movil"]
+    branches: ["app-movil", "app-movil-pdf"]
     paths:
       - "app-ios/**"
       - "app-nuvoor/**"
@@ -111,7 +111,9 @@ jobs:
   guardar:
     name: Guardar las capturas en la rama app-movil-capturas
     needs: [ios, android]
-    if: always()
+    # Sólo la rama app-movil reemplaza la rama de capturas; las ramas de prueba dejan sus capturas
+    # y su APK en Artifacts de la corrida.
+    if: always() && github.ref == 'refs/heads/app-movil'
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -21,6 +21,12 @@
     <uses-feature android:name="android.hardware.camera.front" android:required="false" />
     <uses-feature android:name="android.hardware.wifi" android:required="false" />
 
+    <!-- Para saber si está WhatsApp o WhatsApp Business al mandar un PDF (Android 11+). -->
+    <queries>
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+    </queries>
+
     <application
         android:allowBackup="false"
         android:hardwareAccelerated="true"
@@ -37,6 +43,11 @@
         <service android:name="com.heymakers.restaurant.RedLocalService"
             android:exported="false" android:foregroundServiceType="connectedDevice" />
         <activity android:name="com.heymakers.restaurant.RedLocalCameraActivity" android:exported="false" />
+        <provider
+            android:name="com.heymakers.restaurant.ArchivoCompartido"
+            android:authorities="${applicationId}.archivos"
+            android:exported="false"
+            android:grantUriPermissions="true" />
         <activity
             android:name="com.heymakers.restaurant.MainActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
