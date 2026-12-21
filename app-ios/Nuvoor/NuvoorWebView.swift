@@ -116,6 +116,10 @@ final class ModeloWeb: NSObject, ObservableObject {
             if let texto = datos["texto"] as? String, !texto.isEmpty { cosas.append(texto) }
             if let enlace = datos["url"] as? String, let url = URL(string: enlace) { cosas.append(url) }
             if !cosas.isEmpty { compartir = ElementoCompartir(elementos: cosas) }
+        case "compartirArchivos":
+            // El PDF de la cotización, la nota o la factura (y su XML): se abre el menú de compartir
+            // con los archivos para elegir WhatsApp y al cliente. El mensaje ya va copiado desde la página.
+            compartirArchivos(datos["archivos"] as? [[String: Any]] ?? [])
         case "archivo":
             guardarArchivo(nombre: datos["nombre"] as? String ?? "archivo",
                            base64: datos["base64"] as? String ?? "")
@@ -144,6 +148,28 @@ final class ModeloWeb: NSObject, ObservableObject {
             compartir = ElementoCompartir(elementos: [url])
         } catch {
             avisar("No se pudo preparar el archivo.")
+        }
+    }
+
+    private func compartirArchivos(_ lista: [[String: Any]]) {
+        guard !lista.isEmpty, lista.count <= 4 else { return }
+        let carpeta = FileManager.default.temporaryDirectory.appendingPathComponent("compartir", isDirectory: true)
+        try? FileManager.default.removeItem(at: carpeta)
+        do {
+            try FileManager.default.createDirectory(at: carpeta, withIntermediateDirectories: true)
+            var urls: [URL] = []
+            for a in lista {
+                guard let b64 = a["base64"] as? String, let datos = Data(base64Encoded: b64) else { continue }
+                var nombre = (a["nombre"] as? String ?? "documento.pdf")
+                    .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: ":", with: "_")
+                if nombre.isEmpty || nombre.hasPrefix(".") { nombre = "documento.pdf" }
+                let url = carpeta.appendingPathComponent(nombre)
+                try datos.write(to: url, options: .atomic)
+                urls.append(url)
+            }
+            if !urls.isEmpty { compartir = ElementoCompartir(elementos: urls) }
+        } catch {
+            avisar("No se pudo preparar el PDF.")
         }
     }
 
@@ -181,7 +207,8 @@ final class ModeloWeb: NSObject, ObservableObject {
       window.NuvoorApp = {
         plataforma: 'ios',
         imprimir: function(t){ enviar({tipo:'imprimir', titulo: t || document.title}); },
-        compartir: function(texto, url){ enviar({tipo:'compartir', texto: texto || '', url: url || ''}); }
+        compartir: function(texto, url){ enviar({tipo:'compartir', texto: texto || '', url: url || ''}); },
+        compartirArchivos: function(lista, texto){ enviar({tipo:'compartirArchivos', archivos: lista || [], texto: texto || ''}); }
       };
       window.print = function(){ enviar({tipo:'imprimir', titulo: document.title}); };
       if (!navigator.share) {
