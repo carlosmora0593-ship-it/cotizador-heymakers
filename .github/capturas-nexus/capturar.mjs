@@ -67,9 +67,9 @@ try {
   // Teléfono
   ({ page, ctx } = await pagina({ w: 390, h: 844 }));
   await foto(page, 'telefono-1-bandeja');
-  await page.click('#mcMenuBtn'); await page.waitForTimeout(700);
+  await page.evaluate(() => { if (window.NuvoorMenuCajon) NuvoorMenuCajon.abre(); }); await page.waitForTimeout(800);
   await foto(page, 'telefono-0-menu-con-mensajes');
-  await page.keyboard.press('Escape'); await page.waitForTimeout(400); await page.evaluate(() => { const v = document.getElementById('mcVelo'); if (v && !v.hidden) v.click(); }); await page.waitForTimeout(300);
+  await page.evaluate(() => { try { NuvoorMenuCajon.cierra && NuvoorMenuCajon.cierra(); } catch (e) {} const v = document.getElementById('mcVelo'); if (v && !v.hidden) v.click(); }); await page.waitForTimeout(400);
   await abre(page, 'Laura');
   await foto(page, 'telefono-2-conversacion');
   await page.click('[data-nxm="lista"]'); await page.waitForTimeout(200);
