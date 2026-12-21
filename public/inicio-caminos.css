@@ -1,0 +1,29 @@
+/* Nuvoor Imprenta · «El camino de un trabajo» en Inicio (21 dic 2026). Usa los colores del Tablero. */
+.nvCaminos{margin:0 0 18px;background:var(--nvSurface);border:1px solid var(--nvLine);border-radius:15px;box-shadow:var(--nvShadow);padding:16px 18px 18px}
+.nvCaminos[hidden]{display:none}
+.nvCamCab h2{margin:0;font-size:16px;color:var(--nvInk)}
+.nvCamCab p{margin:2px 0 14px;font-size:12px;color:var(--nvMuted)}
+.nvCamPasos{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;counter-reset:cam}
+.nvCamPaso{position:relative;display:flex;flex-direction:column;gap:8px;min-width:0}
+/* Flecha entre pasos */
+.nvCamPaso:not(:last-child)::after{content:"";position:absolute;top:50%;right:-12px;width:10px;height:10px;border-top:2px solid var(--nvAccent);border-right:2px solid var(--nvAccent);transform:translateY(-50%) rotate(45deg);opacity:.7;pointer-events:none}
+.nvCamAbre{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:auto 1fr;grid-template-areas:"num t" "ico dato" "ico det";column-gap:12px;row-gap:2px;align-items:center;width:100%;min-height:118px;padding:14px;border-radius:13px;border:1px solid var(--nvLine);background:var(--nvSoft);color:var(--nvInk);transition:border-color .2s,transform .2s}
+.nvCamAbre:hover{border-color:var(--nvAccent);transform:translateY(-1px)}
+.nvCamAbre:focus-visible{outline:2px solid var(--nvAccent);outline-offset:2px}
+.nvCamNum{grid-area:num;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;background:var(--nvAccent);color:#fff}
+.nvCamIco{grid-area:ico;width:30px;height:30px;color:var(--nvAccent);align-self:start;margin-top:4px}
+.nvCamT{grid-area:t;font-size:14px;font-weight:800;letter-spacing:.01em}
+.nvCamDato{grid-area:dato;font-size:24px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}
+.nvCamAbre small{grid-area:det;font-size:11.5px;color:var(--nvMuted);line-height:1.35}
+/* En computadora la barra de arriba ya trae Vender y Cotizar: el encabezado de Inicio no los repite. */
+@media(min-width:1100px){#tab-inicio #nvAcciones{display:none}}
+@media(max-width:900px){.nvCamPasos{grid-template-columns:repeat(2,minmax(0,1fr))}.nvCamPaso:nth-child(2)::after{display:none}}
+@media(max-width:520px){
+  .nvCaminos{padding:14px 12px 14px}
+  .nvCamPasos{gap:10px}
+  .nvCamAbre{min-height:0;grid-template-columns:auto 1fr;grid-template-areas:"num t" "dato dato" "det det";padding:12px}
+  .nvCamIco{display:none}
+  .nvCamDato{font-size:21px}
+  .nvCamPaso::after{display:none}
+}
+@media(prefers-reduced-motion:reduce){.nvCamAbre{transition:none}.nvCamAbre:hover{transform:none}}

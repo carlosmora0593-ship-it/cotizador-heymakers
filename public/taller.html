@@ -3882,6 +3882,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <link rel="stylesheet" href="variantes.css?v=20261104-1712">
 <link rel="stylesheet" href="clientes-selector.css?v=20261104-1712">
 <link rel="stylesheet" href="tablero.css?v=20261104-1712">
+<link rel="stylesheet" href="inicio-caminos.css?v=20261220-1900">
 <link rel="stylesheet" href="bloqueo.css?v=20261104-1712">
 <link rel="stylesheet" href="pliego.css?v=20261214-1735">
 <style id="mvEstilo">
@@ -6242,6 +6243,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <script src="conteo.js?v=20261104-1712"></script>
 <script src="config-nube.js?v=20261205-2330"></script>
 <script src="tablero.js?v=20261104-1712"></script>
+<script src="inicio-caminos.js?v=20261220-1900"></script>
 <script src="pliego-motor.js?v=20261214-1735"></script>
 <script src="pliego.js?v=20261214-1735"></script>
 <script src="pliego-prepress.js?v=20261214-1735"></script>
@@ -13253,7 +13255,7 @@ document.addEventListener("keydown", e=>{ if(e.key==="Escape" && !document.body.
 
 /* ---------- menú lateral ---------- */
 /* Los botones originales se mueven, no se copian: conservan permisos,
-   contadores y sus manejadores. Los grupos empiezan todos abiertos. */
+   contadores y sus manejadores. Sólo Pedidos empieza abierto (21 dic 2026: menú más corto para entenderlo a la primera). */
 const GRUPOS_BARRA = [
   ["Pedidos",["sav","cli","dis","pro","arc"]],
   ["Dinero",["caj","ven","com","val"]],
@@ -13278,7 +13280,7 @@ function agrupaBarra(){
   const agrupados=new Set(["inicio","cot","mos","set"]);
   const sueltos=Object.keys(botones).filter(t=>!agrupados.has(t)&&!GRUPOS_BARRA.some(g=>g[1].includes(t)));
   GRUPOS_BARRA.concat(sueltos.length?[["Otros",sueltos]]:[]).forEach(([nombre,miembros],i)=>{
-    const grupo=document.createElement("section");grupo.className="nvNavGrupo";grupo.dataset.navAbierto="1";
+    const grupo=document.createElement("section");grupo.className="nvNavGrupo";grupo.dataset.navAbierto=nombre==="Pedidos"?"1":"0";
     const h=document.createElement("button");h.type="button";h.className="nvNavTitulo";h.dataset.navGrupo=nombre;
     h.setAttribute("aria-expanded","true");h.setAttribute("aria-controls","nvNavLista"+i);
     h.innerHTML=nvNavIcono(NV_NAV_ICONOS[nombre]||"inicio")+'<b>'+esc(nombre)+'</b><svg class="nvNavFlecha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
@@ -14778,6 +14780,7 @@ function nvAbreIndicador(clave){
 }
 function renderTablero(){
   if(!$("#tab-inicio") || !window.NuvoorTablero) return;
+  try{ if(window.NuvoorCaminos) window.NuvoorCaminos.pinta(); }catch(e){ console.warn(e); }
   if(!nvTablero) nvTablero = window.NuvoorTablero.crea({
     puede: nvPuedeTablero,
     abrir: nvAbreIndicador,
@@ -19715,7 +19718,7 @@ const PASOS_TOUR = [
    txt:"En dos minutos te enseño el camino completo de un trabajo: cotizarlo, confirmarlo, producirlo y cobrarlo. Puedes salirte cuando quieras con la ✕, y volver a verlo desde el botón de Ayuda."},
 
   {tab:"inicio", sel:"#tabs", tit:"Todo está aquí",
-   txt:"Cotizar y Vender están arriba. Debajo encuentras Pedidos, Dinero, Materiales y Equipo. Los grupos empiezan abiertos; puedes plegarlos tocando su nombre."},
+   txt:"Cotizar y Vender están arriba. Debajo encuentras Pedidos, Dinero, Materiales y Equipo. Pedidos empieza abierto; los demás se abren tocando su nombre."},
 
   {tab:"inicio", sel:"#inVista", tit:"Tu pantalla de inicio",
    txt:"Dos vistas del mismo Inicio: el Tablero, con lo que urge y tus números del día, o las Aplicaciones, la rejilla de iconos. La que escojas se queda puesta."},
@@ -29217,10 +29220,10 @@ async function accionAyuda(e) {
 }
 </script>
 
-<script>window.BUILD="20261219-2110";</script>
+<script>window.BUILD="20261220-1900";</script>
 <script>
 (function(){
-  var mio = "20261219-2110";
+  var mio = "20261220-1900";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
