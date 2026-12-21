@@ -1,0 +1,29 @@
+name: Capturas de Mensajes · Nexus (solo rama de capturas)
+on:
+  push:
+    branches: ["nexus-mensajes-capturas"]
+    paths: [".github/capturas-nexus/**", ".github/workflows/capturas-nexus.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: {group: capturas-nexus, cancel-in-progress: true}
+jobs:
+  capturas:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Playwright sin descargar navegador
+        run: mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright-core@1.49.1 >/dev/null
+      - name: Capturas con datos de ejemplo
+        env: {PLAYWRIGHT_MODULE: /tmp/pw/node_modules/playwright-core/index.mjs, CHROME_PATH: /usr/bin/google-chrome}
+        run: node .github/capturas-nexus/capturar.mjs capturas-nexus
+      - name: Subir capturas a esta misma rama
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898732+github-actions[bot]@users.noreply.github.com"
+          git add capturas-nexus
+          git commit -m "Capturas de Mensajes (Nexus fase 1) [skip ci]" || exit 0
+          git push origin HEAD:nexus-mensajes-capturas
