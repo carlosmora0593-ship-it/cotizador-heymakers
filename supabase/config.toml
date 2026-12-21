@@ -41,3 +41,8 @@ verify_jwt = false
 # también la sesión vigente y la membresía/rol de cada negocio en el servidor.
 [functions.facturacion-ventas]
 verify_jwt = true
+
+# Nexus (SQL 72): Meta llama sin sesión (webhook con firma X-Hub-Signature-256) y la app
+# manda su sesión; la función revisa las dos cosas por sí misma.
+[functions.nexus-meta]
+verify_jwt = false

@@ -3939,6 +3939,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
         <button role="menuitem" data-tab="cot" aria-selected="false"><b>Cotizar</b><small>Armar una cotización nueva</small></button>
         <button role="menuitem" data-tab="mos" aria-selected="false"><b>Vender</b><small>Vender y cobrar en el momento</small></button>
         <button role="menuitem" data-tab="sav" aria-selected="false"><b>Cotizaciones y pedidos</b><small>Guardadas, confirmadas y por facturar</small></button>
+        <button role="menuitem" data-tab="msj" aria-selected="false"><b>Mensajes <span class="mbadge malo" id="msjBadge" hidden>0</span></b><small>WhatsApp, Messenger e Instagram en una bandeja</small></button>
         <button role="menuitem" data-tab="dis" aria-selected="false"><b>Diseño y archivos</b><small>Archivos de impresión de cada orden</small></button>
         <button role="menuitem" data-tab="pro" aria-selected="false"><b>Producción</b><small>Tablero de órdenes y su estatus</small></button>
         <button role="menuitem" data-tab="cli" aria-selected="false"><b>Clientes</b><small>Datos fiscales y expedientes</small></button>
@@ -4653,6 +4654,9 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
     <div class="body"><div class="saved" id="savedList"></div></div>
   </div>
 </section>
+
+<!-- ============ MENSAJES (Nexus fase 1: nexus-mensajes.js, SQL 72) ============ -->
+<section id="tab-msj" hidden></section>
 
 <!-- ============ PRODUCCIÓN ============ -->
 <section id="tab-pro" hidden>
@@ -6241,6 +6245,33 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <script src="bloqueo.js?v=20261104-1712"></script>
 <script src="variantes.js?v=20261104-1712"></script>
 <script src="importar-articulos.js?v=20261219-2110"></script>
+<link rel="stylesheet" href="nexus-mensajes.css?v=20261221-1600">
+<script src="nexus-mensajes.js?v=20261221-1600"></script>
+<script>/* Mensajes (Nexus fase 1): la bandeja vive en nexus-mensajes.js; aquí sólo se conecta con la app. */
+(function(){
+  const root=document.getElementById("tab-msj");if(!window.NuvoorMensajes||!root)return;
+  const urlSB=()=>String((window.CONFIG&&CONFIG.SUPABASE_URL)||"").trim().replace(/\/+$/,"");
+  async function cotizarDesdeMensaje(c){
+    const guardada=(guardadas||[]).some(g=>g.folio===cot.folio);
+    const sinGuardar=guardada?(typeof sbSucia==="function"&&sbSucia()):!!String(cot.cliente||"").trim();
+    if(sinGuardar&&!await nConfirma("La cotización abierta tiene cambios sin guardar. ¿Empezar una nueva para "+(c.nombre||"este cliente")+" y dejarla así?"))return;
+    const antes=cot;cotizacionNueva(false);if(!cot||cot===antes)return;
+    cot.cliente=c.nombre||"";cot.contacto=c.tel||"";if(c.clienteId)cot.clienteId=c.clienteId;if(c.ref&&!cot.ref)cot.ref=c.ref;
+    const tab=document.querySelector('#tabs [data-tab="cot"]');if(tab)tab.click();
+    try{const a=$("#c_cliente"),b=$("#c_contacto");if(a)a.value=cot.cliente;if(b)b.value=cot.contacto;if(typeof pintaSelectClientes==="function")pintaSelectClientes();if(typeof persist==="function")persist();if(typeof renderCot==="function")renderCot();}catch(e){}
+    toast("Cotización nueva para "+(c.nombre||"el cliente"));
+  }
+  window.__msj=NuvoorMensajes.crear({root,
+    cliente:()=>(typeof SB!=="undefined"?SB:null),
+    cuenta:()=>(typeof CUENTA!=="undefined"&&CUENTA?CUENTA.id:null),
+    rol:()=>rolActual(), persona:()=>(usuarioActual()||{}).nombre||"",
+    funciones:()=>urlSB()?urlSB()+"/functions/v1":"", anon:()=>String((window.CONFIG&&CONFIG.SUPABASE_ANON_KEY)||""),
+    clientes:()=>(typeof clientes!=="undefined"?clientes:[]), cotizar:cotizarDesdeMensaje, toast:m=>toast(m),
+    badge:n=>{const b=document.getElementById("msjBadge");if(b){b.hidden=!n;b.textContent=n>99?"99+":String(n);}},
+    demo:()=>!!window.NuvoorDemo||window.__nxmDemo===true});
+  /* El número de «Mensajes» en el menú se mantiene al día aunque no esté abierta la sección. */
+  setTimeout(function vigila(){try{if(puedeVer("msj")&&root.hidden&&(window.NuvoorDemo||window.__nxmDemo||(typeof CUENTA!=="undefined"&&CUENTA)))window.__msj.refresca();}catch(e){}setTimeout(vigila,60000);},6000);
+})();</script>
 <script src="conteo.js?v=20261104-1712"></script>
 <script src="config-nube.js?v=20261205-2330"></script>
 <script src="tablero.js?v=20261104-1712"></script>
@@ -13262,7 +13293,7 @@ document.addEventListener("keydown", e=>{ if(e.key==="Escape" && !document.body.
 /* Los botones originales se mueven, no se copian: conservan permisos,
    contadores y sus manejadores. Sólo Pedidos empieza abierto (21 dic 2026: menú más corto para entenderlo a la primera). */
 const GRUPOS_BARRA = [
-  ["Pedidos",["sav","cli","dis","pro","arc"]],
+  ["Pedidos",["sav","msj","cli","dis","pro","arc"]],
   ["Dinero",["caj","ven","com","val"]],
   ["Materiales",["inv","cat","calc"]],
   ["Equipo",["asi","nom"]]
@@ -14083,6 +14114,7 @@ $("#tabs").addEventListener("click", e=>{
   if(b.dataset.tab==="sav") renderSaved();
   if(b.dataset.tab==="ven"){ renderVentas(); renderCobranza(); }
   if(b.dataset.tab==="set") renderSet();
+  if(b.dataset.tab==="msj" && window.__msj) window.__msj.mostrar();
 });
 
 function refrescaCostos(){
@@ -14835,6 +14867,8 @@ function ponIconos(){
   cot:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/>'+
       '<path d="M14 3v5h5"/><path d="M12 11.5v6M9 14.5h6"/>',
   /* cotizaciones y pedidos: una hoja con renglones */
+  /* mensajes: un globo de conversación (Nexus fase 1) */
+  msj:'<path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 3.5V16A2.5 2.5 0 0 1 4 13.5Z"/><path d="M8.5 9h7M8.5 12h4.5"/>',
   sav:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/>'+
       '<path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>',
   /* clientes: dos personas */
@@ -18457,7 +18491,7 @@ $("#modalNom").addEventListener("click", e=>{
 
 /* Todas las secciones que existen. Vivir en un solo lado evita el error de
    crear una pestaña y que se quede visible encima de otra. */
-const TABS_TODAS = ["inicio","cot","mos","cat","calc","inv","com","val","cli","arc","caj","pro","dis","sav","ven","asi","nom","set"];
+const TABS_TODAS = ["inicio","cot","mos","cat","calc","inv","com","val","cli","arc","caj","pro","dis","sav","msj","ven","asi","nom","set"];
 
 /* ====================== tablero: accesos, anillos y lo tuyo ====================== */
 
@@ -21035,8 +21069,8 @@ async function bajaCarpeta(cliente, mes, boton){
 
 /* ============ EQUIPO Y ROLES ============ */
 const ROLES = {
-  admin:      {nombre:"Administrador", ve:["inicio","cot","mos","sav","pro","dis","cli","arc","caj","ven","cat","inv","com","val","asi","nom","set"]},
-  ventas:     {nombre:"Ventas",        ve:["inicio","cot","mos","sav","pro","dis","cli","arc","com","val","asi"]},
+  admin:      {nombre:"Administrador", ve:["inicio","cot","mos","sav","msj","pro","dis","cli","arc","caj","ven","cat","inv","com","val","asi","nom","set"]},
+  ventas:     {nombre:"Ventas",        ve:["inicio","cot","mos","sav","msj","pro","dis","cli","arc","com","val","asi"]},
   diseno:     {nombre:"Diseño",        ve:["inicio","dis","pro","val","asi"]},
   produccion: {nombre:"Producción",    ve:["inicio","pro","inv","com","val","asi"]}
 };
@@ -29245,10 +29279,10 @@ async function accionAyuda(e) {
 }
 </script>
 
-<script>window.BUILD="20261220-2045";</script>
+<script>window.BUILD="20261221-1600";</script>
 <script>
 (function(){
-  var mio = "20261220-2045";
+  var mio = "20261221-1600";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
