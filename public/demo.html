@@ -7,6 +7,7 @@
 <title>Modo Demo · Nuvoor</title>
 <link rel="icon" type="image/png" href="marca/n-512.png">
 <script src="demo-sandbox.js"></script>
+<script src="demo-imprenta.js?v=20261220-1900"></script>
 <style>
 :root{--ink:#0a0e1a;--ink2:#44516b;--line:#d9e1ef;--bg:#f3f5fb;--card:#fff;--ac:#4458a4;--ac2:#49a6de;--ok:#0e7c57}
 *{box-sizing:border-box}
@@ -36,6 +37,7 @@ button.b{border:0;border-radius:12px;padding:13px 18px;font:700 15px system-ui,s
 .lista li{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fafbfe}
 .lista .av{width:34px;height:34px;border-radius:50%;background:var(--ac);color:#fff;display:grid;place-items:center;font-weight:800;flex:none}
 .lista small{color:var(--ink2);margin-left:auto}
+.ejemplos{display:flex;gap:10px;align-items:flex-start;margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#f6f8ff;font-weight:600;color:var(--ink);font-size:14px}.ejemplos input{width:18px;height:18px;margin-top:2px;flex:none;accent-color:var(--ac)}
 .hecho{text-align:center;padding:10px 0}.hecho .gr{font-size:54px}
 @media(max-width:560px){.giros{grid-template-columns:1fr}.campos{grid-template-columns:1fr}}
 </style>
@@ -90,6 +92,7 @@ button.b{border:0;border-radius:12px;padding:13px 18px;font:700 15px system-ui,s
         <button class="b aut" type="button" id="aut">✨ Autocompletar negocio de prueba</button>
         <button class="b pri" type="button" id="crea">Crear cuenta demo</button>
       </div>
+      ${giro==='taller'&&window.NuvoorDemoImprenta?'<label class="ejemplos"><input type="checkbox" id="ej" checked> Con 8 trabajos de ejemplo: cotizaciones, pedidos en producción, cobros y clientes (recomendado para presentar)</label>':''}
       <p class="nota">Tip de presentación: tras crear la cuenta usa la barra superior para cambiar de giro, de rol (“Ver como:”) y seguir el checklist de Primer Día.</p>
     </div>`));
     $('#cambia').onclick=e=>{e.preventDefault();paso0();};
@@ -97,7 +100,7 @@ button.b{border:0;border-radius:12px;padding:13px 18px;font:700 15px system-ui,s
     $('#crea').onclick=()=>{
       if(!$('#n').value.trim()||!$('#b').value.trim())$('#aut').click();
       D.crear({giro,nombre:$('#n').value.trim(),correo:$('#c').value.trim()||'dueno@demo.nuvoor.mx',negocio:$('#b').value.trim()});
-      if(giro==='taller')location.href=D.urlGiro('taller');   /* Imprenta ya trae su asistente de bienvenida real */
+      if(giro==='taller'){const ej=$('#ej');if(ej&&ej.checked&&window.NuvoorDemoImprenta)window.NuvoorDemoImprenta.siembra(D,$('#b').value.trim());location.href=D.urlGiro('taller');}   /* Imprenta ya trae su asistente de bienvenida real */
       else asistente(0);
     };
   }
@@ -118,7 +121,7 @@ button.b{border:0;border-radius:12px;padding:13px 18px;font:700 15px system-ui,s
     $('#sig').onclick=()=>{if(ult)location.href=D.urlGiro(g);else asistente(i+1);};
   }
   /* «Reiniciar Demo» pasa por aquí para limpiar sin que la app anterior vuelva a guardar su estado al cerrarse. */
-  if(new URLSearchParams(location.search).get('reiniciar')==='1'&&D.cfg()){const g=D.cfg().giro;D.reiniciar();location.replace(D.urlGiro(g));return;}
+  if(new URLSearchParams(location.search).get('reiniciar')==='1'&&D.cfg()){const g=D.cfg().giro,ej=!!D.cfg().ejemplos;D.reiniciar();if(ej&&window.NuvoorDemoImprenta)window.NuvoorDemoImprenta.siembra(D);location.replace(D.urlGiro(g));return;}
   paso0();
 })();
 </script>
