@@ -27,3 +27,5 @@
   .nvCamPaso::after{display:none}
 }
 @media(prefers-reduced-motion:reduce){.nvCamAbre{transition:none}.nvCamAbre:hover{transform:none}}
+/* 21 dic 2026: Inicio ya no cambia a la rejilla de Aplicaciones. */
+#tab-inicio .inicioSeg[hidden],#tab-inicio #lanzador{display:none!important}

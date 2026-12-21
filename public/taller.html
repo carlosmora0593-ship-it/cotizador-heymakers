@@ -3882,7 +3882,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <link rel="stylesheet" href="variantes.css?v=20261104-1712">
 <link rel="stylesheet" href="clientes-selector.css?v=20261104-1712">
 <link rel="stylesheet" href="tablero.css?v=20261104-1712">
-<link rel="stylesheet" href="inicio-caminos.css?v=20261220-1900">
+<link rel="stylesheet" href="inicio-caminos.css?v=20261220-1955">
 <link rel="stylesheet" href="bloqueo.css?v=20261104-1712">
 <link rel="stylesheet" href="pliego.css?v=20261214-1735">
 <style id="mvEstilo">
@@ -4081,7 +4081,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
     <div class="nvHeading"><img class="nvLogo" src="marca/n-64.png" alt="Nuvoor"><div><p class="nvDate" id="nvFecha"></p><h1>Tu taller hoy</h1><p class="nvSub">Primero lo que necesita tu atención.</p></div></div>
     <div class="nvHeadTools"><div class="nvActions" id="nvAcciones"></div><button type="button" class="nvTheme" id="nvTema" role="switch" aria-checked="false" aria-label="Cambiar a modo nocturno"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 13.2A8.8 8.8 0 0 1 10.8 3.3a8.8 8.8 0 1 0 9.9 9.9Z"/></svg></button></div>
   </header>
-  <div class="inicioSeg"><div class="seg" id="inVista"><button data-inv="tablero" aria-pressed="true">Tablero</button><button data-inv="apps" aria-pressed="false">Aplicaciones</button></div></div>
+  <div class="inicioSeg" hidden><div class="seg" id="inVista"><button data-inv="tablero" aria-pressed="true">Tablero</button><button data-inv="apps" aria-pressed="false">Aplicaciones</button></div></div>
   <div id="lanzador" class="lanzador" hidden></div>
   <div id="nvDashboard">
     <div class="nvMetrics" id="nvMetricas"></div>
@@ -6243,7 +6243,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <script src="conteo.js?v=20261104-1712"></script>
 <script src="config-nube.js?v=20261205-2330"></script>
 <script src="tablero.js?v=20261104-1712"></script>
-<script src="inicio-caminos.js?v=20261220-1900"></script>
+<script src="inicio-caminos.js?v=20261220-1955"></script>
 <script src="pliego-motor.js?v=20261214-1735"></script>
 <script src="pliego.js?v=20261214-1735"></script>
 <script src="pliego-prepress.js?v=20261214-1735"></script>
@@ -19658,10 +19658,9 @@ function appsDelRol(){
     return true;
   });
 }
-function vistaInicio(){
-  try{ return localStorage.getItem("cotizador_inicio") === "apps" ? "apps" : "tablero"; }
-  catch(e){ return "tablero"; }
-}
+/* 21 dic 2026 (Carlos): Inicio es uno solo, el camino de un trabajo y los números. Se quitó el selector
+   Tablero / Aplicaciones; la rejilla de iconos ya no se enseña aunque alguien la haya dejado escogida. */
+function vistaInicio(){ return "tablero"; }
 function ponVistaInicio(v){
   try{ localStorage.setItem("cotizador_inicio", v); }catch(e){}
   aplicaVistaInicio();
@@ -19720,8 +19719,8 @@ const PASOS_TOUR = [
   {tab:"inicio", sel:"#tabs", tit:"Todo está aquí",
    txt:"Cotizar y Vender están arriba. Debajo encuentras Pedidos, Dinero, Materiales y Equipo. Pedidos empieza abierto; los demás se abren tocando su nombre."},
 
-  {tab:"inicio", sel:"#inVista", tit:"Tu pantalla de inicio",
-   txt:"Dos vistas del mismo Inicio: el Tablero, con lo que urge y tus números del día, o las Aplicaciones, la rejilla de iconos. La que escojas se queda puesta."},
+  {tab:"inicio", sel:"#nvCaminos", tit:"Tu pantalla de inicio",
+   txt:"Arriba ves el camino de un trabajo: cotiza, produce, cobra y entrega, factura. Cada paso dice cuánto hay ahí y lo abre con un toque. Abajo, lo que urge y tus números del día."},
 
   {tab:"cot", sel:'[data-paso="cliente"]', tit:"1 · De quién es el trabajo",
    txt:"Cada cotización empieza con el cliente. El folio se pone solo y ya no se cambia: es el número con el que vas a encontrar este trabajo en todos lados."},
@@ -29220,10 +29219,10 @@ async function accionAyuda(e) {
 }
 </script>
 
-<script>window.BUILD="20261220-1900";</script>
+<script>window.BUILD="20261220-1955";</script>
 <script>
 (function(){
-  var mio = "20261220-1900";
+  var mio = "20261220-1955";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
