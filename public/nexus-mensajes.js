@@ -23,6 +23,7 @@ const ICO={
   foto:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m21 16-5-5-8 8"/>',
   archivo:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
   lugar:'<path d="M12 21s-6.5-5.6-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/>',
+  persona:'<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/>',
   candado:'<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/>'
 };
 const ico=(n,cl)=>'<svg class="nxmIco'+(cl?' '+cl:'')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ICO[n]||'')+'</svg>';
@@ -30,7 +31,8 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const H=24*3600e3;
 const soloDig=s=>String(s||'').replace(/\D/g,'');
 const mismoTel=(a,b)=>{a=soloDig(a);b=soloDig(b);return a.length>=10&&b.length>=10&&a.slice(-10)===b.slice(-10);};
-const iniciales=n=>{const p=String(n||'').trim().split(/\s+/).filter(Boolean);return ((p[0]||'?')[0]+((p[1]||'')[0]||'')).toUpperCase();};
+const iniciales=n=>{const p=String(n||'').trim().split(/\s+/).filter(w=>/\p{L}/u.test(w));return p.length?((p[0].match(/\p{L}/u)||[''])[0]+((p[1]||'').match(/\p{L}/u)||[''])[0]).toUpperCase():'';};
+const avatar=c=>{const i=iniciales(nombreDe(c));return i?esc(i):ico('persona','nxmPersona');};
 function nombreDe(c){
   if(c.nombre)return c.nombre;
   if(c.tipo==='whatsapp'&&c.telefono)return c.telefono;
@@ -255,7 +257,7 @@ function crear(o){
   function fila(c){
     const tu=c.ultimo_de!=='cliente'?'<span class="nxmTu">'+(c.ultimo_de==='nexus'?'Nexus: ':'Tú: ')+'</span>':'';
     return '<button type="button" role="listitem" class="nxmFila'+(c.id===E.abierta?' on':'')+(c.sin_leer?' nueva':'')+'" data-nxm-abre="'+esc(c.id)+'">'+
-      '<span class="nxmAv">'+esc(iniciales(nombreDe(c)))+'<span class="nxmAvCanal" title="'+TIPOS[c.tipo]+'">'+ico(c.tipo)+'</span></span>'+
+      '<span class="nxmAv">'+avatar(c)+'<span class="nxmAvCanal" title="'+TIPOS[c.tipo]+'">'+ico(c.tipo)+'</span></span>'+
       '<span class="nxmFilaTxt"><span class="nxmFilaArr"><b>'+esc(nombreDe(c))+'</b><time>'+esc(cuando(c.ultimo_mensaje))+'</time></span>'+
       '<span class="nxmFilaAbj"><span class="nxmPrev">'+tu+esc(c.ultimo_texto||'')+'</span>'+(c.sin_leer?'<i class="nxmNum" aria-label="'+c.sin_leer+' sin leer">'+c.sin_leer+'</i>':'')+'</span>'+
       '<span class="nxmEtiq">'+(c.estado==='te_necesita'?'<em class="nxmTe">Te necesita'+(c.motivo?' · '+esc(c.motivo):'')+'</em>':'')+
@@ -275,7 +277,7 @@ function crear(o){
     const sub=[TIPOS[c.tipo],c.tipo==='whatsapp'?c.telefono:'',cli?'Cliente: '+(cli.nombre||cli.razon||''):''].filter(Boolean).join(' · ');
     const asignado=c.asignado_nombre?'<span class="nxmQuien">Atiende <b>'+esc(c.asignado_nombre)+'</b></span>':'<span class="nxmQuien">Sin asignar</span>';
     return '<header class="nxmChatCab"><button type="button" class="nxmAtras" data-nxm="lista" aria-label="Regresar a la bandeja">'+ico('atras')+'</button>'+
-      '<span class="nxmAv">'+esc(iniciales(nombreDe(c)))+'<span class="nxmAvCanal">'+ico(c.tipo)+'</span></span>'+
+      '<span class="nxmAv">'+avatar(c)+'<span class="nxmAvCanal">'+ico(c.tipo)+'</span></span>'+
       '<span class="nxmChatTit"><b>'+esc(nombreDe(c))+'</b><small>'+esc(sub)+'</small></span>'+
       '<span class="nxmAcc">'+asignado+
         (c.asignado_nombre!==persona()?'<button type="button" class="btn sm" data-nxm-acc="tomar">Tomar</button>':'<button type="button" class="btn sm" data-nxm-acc="soltar">Soltar</button>')+

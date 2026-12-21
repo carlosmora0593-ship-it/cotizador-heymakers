@@ -12,16 +12,15 @@
 .nxmAviso{margin-bottom:14px}.nxmAviso b{display:block;font-size:15px;margin-bottom:4px}.nxmAviso p{margin:0;color:var(--ink-2);font-size:13px;line-height:1.5}
 
 /* ---------- Caja de dos columnas ---------- */
-.nxmCaja{display:grid;grid-template-columns:minmax(290px,360px) 1fr;gap:0;height:max(520px,var(--nxm-alto));
+.nxmCaja{display:grid;grid-template-columns:minmax(290px,360px) minmax(0,1fr);gap:0;height:max(520px,var(--nxm-alto));
   background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--shadow)}
-.nxmLista{display:flex;flex-direction:column;border-right:1px solid var(--line);min-height:0;background:var(--surface)}
-.nxmCanales{display:flex;gap:6px;padding:12px 12px 8px;overflow-x:auto;scrollbar-width:none}
-.nxmCanales::-webkit-scrollbar{display:none}
-.nxmChip{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);font:inherit;font-size:12.5px;font-weight:600;white-space:nowrap;cursor:pointer}
+.nxmLista{display:flex;flex-direction:column;border-right:1px solid var(--line);min-height:0;min-width:0;background:var(--surface)}
+.nxmCanales{display:flex;flex-wrap:wrap;gap:6px;padding:12px 12px 8px}
+.nxmChip{display:inline-flex;align-items:center;gap:5px;padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink-2);font:inherit;font-size:12.5px;font-weight:600;white-space:nowrap;cursor:pointer}
 .nxmChip .nxmIco{width:15px;height:15px}
 .nxmChip.on{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
 .nxmChip i{font-style:normal;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--accent);color:var(--accent-ink);font-size:11px;display:inline-grid;place-items:center}
-.nxmBusca{margin:0 12px 8px;width:auto;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font:inherit;font-size:13px}
+.nxmBusca{margin:0 12px 8px;width:auto;min-width:0;box-sizing:border-box;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font:inherit;font-size:13px}
 .nxmSolos{display:flex;gap:4px;padding:0 12px 10px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
 .nxmSolo{border:0;background:none;color:var(--ink-3);font:inherit;font-size:12px;font-weight:600;padding:5px 8px;border-radius:8px;cursor:pointer}
 .nxmSolo.on{background:var(--surface-2);color:var(--ink)}
@@ -30,6 +29,7 @@
 .nxmFila{display:flex;gap:11px;width:100%;text-align:left;padding:11px 9px;border:0;border-radius:11px;background:none;color:var(--ink);font:inherit;cursor:pointer;align-items:flex-start}
 .nxmFila:hover{background:var(--surface-2)}
 .nxmFila.on{background:var(--accent-soft)}
+.nxmAv .nxmIco.nxmPersona{width:20px;height:20px}
 .nxmAv{position:relative;width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13.5px;
   background:color-mix(in srgb,var(--accent) 16%,var(--surface));color:color-mix(in srgb,var(--accent) 80%,var(--ink))}
 .nxmAvCanal{position:absolute;right:-3px;bottom:-3px;width:19px;height:19px;border-radius:50%;background:var(--surface);border:1px solid var(--line);display:grid;place-items:center;color:var(--ink-2)}
@@ -117,8 +117,9 @@
 
 /* ---------- Teléfono: una cosa a la vez ---------- */
 @media (max-width:899px){
-  #tab-msj.nxm{--nxm-alto:calc(100dvh - 150px)}
-  .nxmCaja{grid-template-columns:1fr;border-radius:12px}
+  #tab-msj.nxm{--nxm-alto:calc(100dvh - 160px)}
+  #tab-msj.nxm[data-vista="chat"]{--nxm-alto:calc(100dvh - 228px)}
+  .nxmCaja{grid-template-columns:minmax(0,1fr);border-radius:12px;height:max(440px,var(--nxm-alto))}
   .nxm[data-vista="lista"] .nxmChat{display:none}
   .nxm[data-vista="chat"] .nxmLista{display:none}
   .nxm[data-vista="chat"] .nxmCab{display:none}
