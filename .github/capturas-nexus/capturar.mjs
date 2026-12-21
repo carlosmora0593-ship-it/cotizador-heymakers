@@ -57,7 +57,7 @@ try {
   await abre(page, 'Diego');
   await foto(page, 'computadora-4-te-necesita');
   await page.click('[data-nxm="ajustes"]'); await page.waitForSelector('.nxmLlaves ul'); await page.waitForTimeout(300);
-  await foto(page, 'computadora-5-ajustes');
+  await page.screenshot({ path: path.join(SALIDA, 'computadora-5-ajustes.png'), fullPage: true });
   await page.click('[data-nxm="bandeja"]'); await page.waitForTimeout(200);
   await abre(page, 'Diego');
   await page.click('[data-nxm="cotizar"]'); await page.waitForTimeout(800);
@@ -67,6 +67,9 @@ try {
   // Teléfono
   ({ page, ctx } = await pagina({ w: 390, h: 844 }));
   await foto(page, 'telefono-1-bandeja');
+  await page.click('#menuBtn'); await page.waitForTimeout(500);
+  await foto(page, 'telefono-0-menu-con-mensajes');
+  await page.keyboard.press('Escape'); await page.evaluate(() => { try { abreMenu(false); } catch (e) {} }); await page.waitForTimeout(300);
   await abre(page, 'Laura');
   await foto(page, 'telefono-2-conversacion');
   await page.click('[data-nxm="lista"]'); await page.waitForTimeout(200);

@@ -1,6 +1,0 @@
-Menú:  |  |  | 
-Número en Mensajes: 2
-Cotizar desde el chat: cliente=Diego Ruiz · pestaña cot visible=true
-
-Errores de la página:
-(ninguno)
