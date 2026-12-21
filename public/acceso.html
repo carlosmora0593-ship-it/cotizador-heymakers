@@ -124,7 +124,7 @@
             <p class="msg" id="redeemMessage" role="status" aria-live="polite"></p>
           </form>
         </section>
-        <section class="addBusiness" id="addBusinessPanel" hidden><h3>Agregar un negocio</h3><p>Elige su sistema y asígnale un nombre. Tendrá su propia cuenta y sus propios datos.</p><form id="addBusinessForm"><div class="field"><label for="newBusinessProduct">Sistema</label><select id="newBusinessProduct"><option value="taller">Nuvoor Imprenta</option><option value="restaurant">Nuvoor Restaurant</option><option value="tiendita">Nuvoor Store</option></select></div><div class="field"><label for="newBusinessName">Nombre del negocio</label><input id="newBusinessName" maxlength="100" required placeholder="Mi nuevo negocio"></div><button class="btn" id="createBusiness" type="submit">Crear negocio</button><p class="msg" id="newBusinessMessage" role="status" aria-live="polite"></p></form></section>
+        <section class="addBusiness" id="addBusinessPanel" hidden><h3>Agregar un negocio</h3><p>Elige su sistema y asígnale un nombre. Tendrá su propia cuenta y sus propios datos.</p><form id="addBusinessForm"><div class="field"><label for="newBusinessProduct">Sistema</label><select id="newBusinessProduct"><option value="taller">Nuvoor Imprenta</option><option value="restaurant">Nuvoor Restaurant</option><option value="tiendita">Nuvoor Store</option><option value="salud">Nuvoor Salud</option></select></div><div class="field"><label for="newBusinessName">Nombre del negocio</label><input id="newBusinessName" maxlength="100" required placeholder="Mi nuevo negocio"></div><button class="btn" id="createBusiness" type="submit">Crear negocio</button><p class="msg" id="newBusinessMessage" role="status" aria-live="polite"></p></form></section>
         <section class="license" id="licensePanel" hidden><h3>Licencias del negocio</h3><p id="licenseIntro">Cada licencia cubre un sistema.</p><label class="licenseCycleLabel" for="licenseCycle">Periodo de pago</label><select id="licenseCycle"><option value="mensual">Mensual</option><option value="anual">Anual · paga 10 meses</option></select><div class="licProducts" id="licenseProducts"></div><div class="licGrid" id="licenseCards"></div><div class="notice" id="paymentNotice" hidden></div></section>
         <a class="backLink" href="https://nuvoor.mx">Ver todos los productos de Nuvoor</a>
       </section>
@@ -323,6 +323,6 @@
 </script>
 <script defer src="./config.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
-<script defer src="./acceso.js?v=20261220-2042"></script>
+<script defer src="./acceso.js?v=20261221-1700"></script>
 </body>
 </html>
