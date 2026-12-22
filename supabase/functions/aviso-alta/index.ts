@@ -76,7 +76,7 @@ function correo(d, prueba) {
   if (d.registro && (d.registro.ciudad || d.registro.estado)) filas.push(["Dónde", [d.registro.ciudad, d.registro.estado].filter(Boolean).join(", ")]);
   filas.push(["Fecha", fecha(d.creada, true)]);
   const asunto = (prueba ? "[Prueba] " : "") + "Nuevo registro en Nuvoor: " + String(d.negocio || "Sin nombre").slice(0, 80) + " (" + sistemaDe(d) + ")";
-  const html = '<!doctype html><html lang="es-MX"><body style="margin:0;padding:24px 12px;background:#eef1f8;color:#0a0e1a;font:15px/1.55 Arial,Helvetica,sans-serif">' +
+  const html = '<!doctype html><html lang="es-MX"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:24px 12px;background:#eef1f8;color:#0a0e1a;font:15px/1.55 Arial,Helvetica,sans-serif">' +
     '<div style="max-width:520px;margin:auto;background:#fff;border-radius:18px;border:1px solid #dfe3ee;overflow:hidden">' +
     '<div style="padding:18px 26px;background:#4458a4;color:#fff;font-weight:bold;letter-spacing:3px;font-size:12px">NUVOOR · NUEVO REGISTRO</div>' +
     '<div style="padding:24px 26px 8px">' +
