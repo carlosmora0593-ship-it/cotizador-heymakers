@@ -1,0 +1,6 @@
+version.json publicado: {"build":"20261221-1900","cotizador":"20261220-2045","lab":"20261221-1900","restaurant":"20261218-1012"}
+lab.html sello: window.BUILD="20261221-1900"
+lab.html trae SQL 74: 1
+lab.html trae Registros nuevos: 1
+lab.html igual al de main: sí
+lab-altas.js igual al de main: sí

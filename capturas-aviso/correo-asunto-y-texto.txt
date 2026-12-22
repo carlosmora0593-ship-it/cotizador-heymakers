@@ -9,6 +9,6 @@ Correo: maria.ruiz@ejemplo.com
 Cómo entró: Con correo y contraseña, con el código HM-CURSO
 Tipo: Usuario nuevo
 Dónde: Morelia, Michoacán
-Fecha: 21 de diciembre de 2026 a las 6:58 p.m.
+Fecha: 21 de diciembre de 2026 a las 7:04 p.m.
 
 Ver en el Lab: https://app.nuvoor.mx/lab.html
