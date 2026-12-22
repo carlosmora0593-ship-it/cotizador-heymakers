@@ -28,7 +28,7 @@ para que publicar Nexus privado no publique también los Mensajes.
 - **Sin IA todavía:** lo que no está en la base dice que lo contestaría la IA o una persona. Los canales y los pagos
   dicen «al lanzar».
 - **El equipo** (rol equipo) ve la Bandeja y Mi negocio, pero no cambia la base ni ve Canales y plan.
-- Con `?demo=1` la página muestra un negocio de ejemplo (Expos Lumen) en memoria; `&rol=equipo` lo muestra como empleado.
+- Con `?demo=1` (sólo en una copia local o de pruebas, nunca en app.nuvoor.mx) la página muestra un negocio de ejemplo (Expos Lumen) en memoria; `&rol=equipo` lo muestra como empleado.
 
 ## Lo que hace Carlos (en este orden)
 

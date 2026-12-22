@@ -172,6 +172,14 @@ await t('el SQL 75 está igual en Lab → Base de datos y con su señal', async 
   const v = JSON.parse(fs.readFileSync('public/version.json', 'utf8')); assert.ok(lab.includes(`window.BUILD="${v.lab}"`));
 });
 
+await t('en app.nuvoor.mx el ejemplo no abre: pide entrar', async () => {
+  const dom = new JSDOM('<!doctype html><body><div id="nexus"></div></body>', { runScripts: 'outside-only', url: 'https://app.nuvoor.mx/nexus/?demo=1' });
+  const w = dom.window; falsoSB({ nexus_mis_negocios: { acceso: false, negocios: [] } })(w);
+  for (const f of ['ajustes.js', 'respuestas.js', 'nexus.js']) w.eval(fs.readFileSync('public/nexus/' + f, 'utf8'));
+  await hasta(() => w.document.querySelector('form[data-f="entrar"]'));
+  assert.doesNotMatch(w.document.body.textContent, /Expos Lumen/);
+});
+
 await t('la página de Nexus no se indexa', async () => {
   const h = fs.readFileSync('public/nexus/index.html', 'utf8');
   assert.match(h, /noindex, nofollow/); assert.match(h, /\.\.\/config\.js/);

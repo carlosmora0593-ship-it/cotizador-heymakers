@@ -7,7 +7,9 @@
   const A = window.NEXUS_AJUSTES || { NOMBRE: "Nexus", PLANES: {}, PAQUETES: [], AVISO_PAQUETES: 0.9 };
   const R = window.NexusRespuestas;
   const NOMBRE = A.NOMBRE || "Nexus";
-  const DEMO = /[?&]demo=1\b/.test(location.search);
+  // El ejemplo (?demo=1) sólo abre en una copia local o de pruebas: en app.nuvoor.mx Nexus es privado.
+  const LOCAL = location.protocol === "file:" || /^(localhost|127\.0\.0\.1|qa\.invalid)$/.test(location.hostname);
+  const DEMO = LOCAL && /[?&]demo=1\b/.test(location.search);
   const raiz = document.getElementById("nexus");
   const TIPOS = [
     ["producto", "Productos"], ["servicio", "Servicios"], ["paquete", "Paquetes"], ["fecha", "Fechas y sedes"],
