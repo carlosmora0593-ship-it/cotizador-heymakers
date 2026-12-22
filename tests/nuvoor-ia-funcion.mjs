@@ -43,7 +43,7 @@ async function postgrest(nombre, args, token) {
 }
 
 /* ---------- Meta, IA y Storage de mentira ---------- */
-const enviados = [], storage = new Map(), iaPedidos = []; let iaRespuestas = [], metaFalla = null, metaN = 0, sinInstagram = false; const metaRechaza = new Set();
+const enviados = [], storage = new Map(), iaPedidos = []; let iaRespuestas = [], metaFalla = null, metaN = 0, sinInstagram = false; const retirados = new Set(['meta/llama-3.3-70b-instruct']); const metaRechaza = new Set();
 const ENV = { SUPABASE_URL: 'https://sb.invalid', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'servicio', META_APP_ID: '111', META_APP_SECRET: 'secreto-app',
   META_VERIFY_TOKEN: 'verifica', META_ES_CONFIG_ID: '222', NUVOOR_IA_LLAVE: 'una-llave-de-prueba-de-32-letras-o-mas!!', NVIDIA_API_KEY: 'nv-prueba', WHATSAPP_TOKEN: 'EAAprueba' };
 globalThis.__NUVOOR_IA_ENV = ENV;
@@ -57,7 +57,7 @@ globalThis.fetch = async (url, o = {}) => {
   if (u.host === 'sb.invalid' && u.pathname === '/auth/v1/user') return resp(200, { id: auth });
   if (u.host === 'sb.invalid' && u.pathname.startsWith('/storage/v1/object/sign/')) return resp(200, { signedURL: '/object/sign/' + u.pathname.split('/sign/')[1] + '?token=firmado' });
   if (u.host === 'sb.invalid' && u.pathname.startsWith('/storage/v1/object/')) { storage.set(u.pathname, new Uint8Array(o.body)); return resp(200, { Key: u.pathname }); }
-  if (u.host === 'integrate.api.nvidia.com') { iaPedidos.push(JSON.parse(o.body)); return resp(200, { choices: [{ message: { content: iaRespuestas.shift() || '{}' } }] }); }
+  if (u.host === 'integrate.api.nvidia.com') { const pb = JSON.parse(o.body); if (retirados.has(pb.model)) return resp(410, { status: 410, title: 'Gone', detail: 'end of life' }); iaPedidos.push(pb); return resp(200, { choices: [{ message: { content: iaRespuestas.shift() || '{}' } }] }); }
   if (u.host === 'graph.facebook.com') {
     const ruta = u.pathname.replace(/^\/v\d+\.\d\//, '');
     if (ruta === 'oauth/access_token') return resp(200, { access_token: u.searchParams.get('code') ? 'EAAnegocio' : 'EAAlarga' });
@@ -178,7 +178,8 @@ await t('IA con revisor: contesta lo que está en la base y cotiza con PDF', asy
                   '{"ok": true, "motivo": ""}'];
   await llegaWA(3, 'Necesito 2 stands chicos para mi empresa y 4 gafetes extra, ¿me cotizas?');
   assert.equal(iaPedidos.length, 2, 'una llamada para contestar y otra para revisar');
-  assert.match(iaPedidos[0].messages[0].content, /Stand 3x3 · precio \$18,000 \+ IVA \[id /);
+  assert.equal(iaPedidos[0].model, 'openai/gpt-oss-20b'); assert.equal(iaPedidos[0].messages[0].content, 'Reasoning: low');
+  assert.match(iaPedidos[0].messages[1].content, /Stand 3x3 · precio \$18,000 \+ IVA \[id /);
   const doc = enviados.at(-1).body; assert.equal(doc.type, 'document'); assert.equal(doc.to, '524430000001'); assert.match(doc.document.filename, /^COT-0001\.pdf$/);
   assert.match(doc.document.link, /^https:\/\/sb\.invalid\/storage\/v1\/object\/sign\/nuvoor-ia\/.+COT-0001-.+\.pdf\?token=/);
   assert.match(doc.document.caption, /\$42,920 con IVA/);
@@ -295,6 +296,18 @@ await t('si Meta no acepta el número, prueba la otra forma del mismo celular y 
   await app(eva, { accion: 'enviar', platica: pl.id, texto: 'Hola otra vez' });
   assert.equal(enviados.length - antes, 1);
   metaFalla = null;
+});
+
+await t('si NVIDIA retiró el modelo (410), prueba el de respaldo y contesta', async () => {
+  ENV.IA_MODELO = 'meta/llama-3.3-70b-instruct'; iaPedidos.length = 0;
+  iaRespuestas = [JSON.stringify({ respuesta: 'Sí, el salón tiene aire acondicionado.', persona: false }), JSON.stringify({ ok: true, motivo: '' })];
+  const p = await (await app(ana, { accion: 'probar', negocio: neg, texto: '¿El salón tiene aire acondicionado?' })).json();
+  delete ENV.IA_MODELO;
+  assert.equal(p.texto, 'Sí, el salón tiene aire acondicionado.', JSON.stringify(p)); assert.equal(iaPedidos[0].model, 'openai/gpt-oss-20b');
+  retirados.add('openai/gpt-oss-20b'); retirados.add('openai/gpt-oss-120b');
+  const q = await (await app(ana, { accion: 'probar', negocio: neg, texto: '¿El salón tiene aire acondicionado?' })).json();
+  retirados.delete('openai/gpt-oss-20b'); retirados.delete('openai/gpt-oss-120b');
+  assert.equal(q.retener, true); assert.match(q.motivo, /retiró el modelo/);
 });
 
 await t('sin llave de IA: contesta lo repetido y lo demás pasa a una persona', async () => {

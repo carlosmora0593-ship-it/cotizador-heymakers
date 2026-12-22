@@ -370,22 +370,36 @@ export function revisaReglas(respuesta, base, extra = []) {
   return { ok: true };
 }
 
+// NVIDIA retira modelos sin aviso (llama-3.3-70b regresa 410 desde el 26 ago 2026).
+// Se prueba IA_MODELO si lo pusiste y luego los de respaldo; el que contesta se recuerda mientras viva la función.
+export const MODELOS_RESPALDO = ["openai/gpt-oss-20b", "openai/gpt-oss-120b"];
 const iaConfig = () => ({
   url: env("IA_URL") || "https://integrate.api.nvidia.com/v1/chat/completions",
   llave: env("NVIDIA_API_KEY") || env("IA_LLAVE"),
-  modelo: env("IA_MODELO") || "meta/llama-3.3-70b-instruct",
+  modelo: env("IA_MODELO") || MODELOS_RESPALDO[0],
   revisor: env("IA_REVISOR") !== "0",
 });
+let modeloQueSirve = "";
 
 async function pideIA(cfg, mensajes, f = fetch) {
-  const r = await f(cfg.url, {
-    method: "POST", headers: { Authorization: "Bearer " + cfg.llave, "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ model: cfg.modelo, messages: mensajes, temperature: 0.2, max_tokens: 500 }),
-    signal: AbortSignal.timeout(25000),
-  });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Falla("La IA no contestó (" + r.status + ")", 502);
-  return String(j?.choices?.[0]?.message?.content || "");
+  const lista = [...new Set([modeloQueSirve, cfg.modelo, ...(env("IA_URL") ? [] : MODELOS_RESPALDO)].filter(Boolean))];
+  let ultimo = 0;
+  for (const modelo of lista) {
+    // gpt-oss piensa antes de contestar: se le pide pensar poco para que no se acaben los tokens.
+    const msgs = /gpt-oss/.test(modelo) ? [{ role: "system", content: "Reasoning: low" }, ...mensajes] : mensajes;
+    const r = await f(cfg.url, {
+      method: "POST", headers: { Authorization: "Bearer " + cfg.llave, "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ model: modelo, messages: msgs, temperature: 0.2, max_tokens: 1500 }),
+      signal: AbortSignal.timeout(25000),
+    });
+    const j = await r.json().catch(() => ({}));
+    ultimo = r.status;
+    if (r.status === 404 || r.status === 410) { console.warn("nuvoor-ia modelo retirado", modelo, r.status); if (modeloQueSirve === modelo) modeloQueSirve = ""; continue; }
+    if (!r.ok) throw new Falla("La IA no contestó (" + r.status + ")", 502);
+    modeloQueSirve = modelo;
+    return String(j?.choices?.[0]?.message?.content || "");
+  }
+  throw new Falla("La IA no contestó (" + ultimo + ": NVIDIA retiró el modelo)", 502);
 }
 
 async function revisorIA(cfg, base, pregunta, respuesta, f) {
