@@ -1,0 +1,11 @@
+/* Nuvoor Lab · Nexus privado (SQL 75) · 22 dic 2026. Usa las variables del Lab (día y noche). */
+.lnNexus{overflow:hidden}
+.lnNota{padding:12px 16px 0;font-size:13px;color:var(--ink-3)}
+.lnForm{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px}
+.lnForm input{font:inherit;font-size:13px;padding:8px 10px;border-radius:9px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink);min-width:200px;flex:1}
+.lnLista{list-style:none;margin:0;padding:4px 16px 14px}
+.lnLista li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.lnLista li:last-child{border-bottom:0}
+.lnLista li div{flex:1;min-width:0}
+.lnLista b{display:block;font-size:13.5px;color:var(--ink)}
+.lnLista small{font-size:12px;color:var(--ink-3)}
