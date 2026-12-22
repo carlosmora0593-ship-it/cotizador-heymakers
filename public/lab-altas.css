@@ -1,0 +1,44 @@
+/* Nuvoor Lab · Registros nuevos (SQL 74) · 22 dic 2026. Usa las variables del Lab: se ve bien de día y de noche. */
+.laAltas{overflow:hidden}
+.laMsg{margin:14px 16px 0;padding:10px 12px;border-radius:9px;background:var(--bien-suave);color:var(--bien);font-size:13px;font-weight:600}
+.laMsg.mal{background:var(--critico-suave);color:var(--critico)}
+.laTiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:16px 16px 4px}
+.laTile{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:2px}
+.laTile span{font-size:12px;color:var(--ink-3);font-weight:600}
+.laTile b{font-size:26px;line-height:1.15;color:var(--ink);font-variant-numeric:tabular-nums}
+.laTile small{font-size:11.5px;color:var(--ink-3)}
+.laTile.aviso{border-color:color-mix(in srgb,var(--aviso) 45%,var(--line));background:var(--aviso-suave)}
+.laTile.aviso b{color:var(--aviso)}
+.laTile.mal{border-color:color-mix(in srgb,var(--critico) 45%,var(--line));background:var(--critico-suave)}
+.laTile.mal b{color:var(--critico)}
+.laTile.bien b{color:var(--bien)}
+.laAcciones{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px 14px;border-bottom:1px solid var(--line)}
+.laBtn{font:inherit;font-size:13px;font-weight:600;padding:8px 13px;border-radius:9px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink);cursor:pointer}
+.laBtn:hover{background:var(--surface-2)}
+.laBtn.fuerte{background:var(--acento);border-color:var(--acento);color:#fff}
+.laBtn.fuerte:hover{background:var(--acento-2)}
+.laBtn[disabled]{opacity:.55;cursor:default}
+.laSwitch{display:inline-flex;align-items:center;gap:7px;margin-left:auto;font-size:13px;color:var(--ink-2);cursor:pointer}
+.laSwitch input{width:17px;height:17px;accent-color:var(--acento)}
+.laLista{list-style:none;margin:0;padding:0}
+.laFila{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) auto;gap:6px 16px;align-items:center;padding:13px 16px;border-bottom:1px solid var(--line)}
+.laFila.nuevo{background:color-mix(in srgb,var(--acento) 6%,transparent);box-shadow:inset 3px 0 0 var(--acento)}
+.laQuien{display:flex;flex-direction:column;gap:2px;min-width:0}
+.laQuien b{font-size:14.5px;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
+.laQuien span{font-size:12.5px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.laQuien a{color:var(--acento)}
+.laQuien .laLugar{color:var(--ink-3)}
+.laNuevo{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;background:var(--acento);color:#fff!important;font-size:10.5px!important;font-weight:700;letter-spacing:.3px;vertical-align:2px}
+.laDatos{display:flex;flex-wrap:wrap;gap:5px}
+.laSis{padding:3px 9px;border-radius:99px;background:var(--acento-suave);color:var(--acento-2);font-size:12px;font-weight:700}
+.laChip{padding:3px 9px;border-radius:99px;background:var(--surface-3);color:var(--ink-2);font-size:12px;font-weight:600;white-space:nowrap}
+.laChip.suave{background:transparent;border:1px solid var(--line)}
+.laChip.bien{background:var(--bien-suave);color:var(--bien)}
+.laChip.mal{background:var(--critico-suave);color:var(--critico)}
+.laCuando{display:flex;flex-direction:column;align-items:flex-end;gap:5px;font-size:12px;color:var(--ink-3);white-space:nowrap}
+.laNota{margin:0;padding:12px 16px 16px;font-size:12px;color:var(--ink-3)}
+@media (max-width:760px){
+  .laFila{grid-template-columns:minmax(0,1fr) auto}
+  .laDatos{grid-column:1 / -1;order:3}
+  .laSwitch{margin-left:0;width:100%}
+}
