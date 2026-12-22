@@ -83,7 +83,7 @@ function fila(f){
   const lugar = f.registro && (f.registro.ciudad || f.registro.estado) ? [f.registro.ciudad, f.registro.estado].filter(Boolean).join(", ") : "";
   return '<li class="laFila' + (nuevo ? " nuevo" : "") + '">' +
     '<div class="laQuien">' +
-      '<b>' + esc(f.negocio || "Sin nombre") + '</b>' + (nuevo ? ' <span class="laNuevo">Nuevo</span>' : '') +
+      '<div class="laNombre"><b>' + esc(f.negocio || "Sin nombre") + '</b>' + (nuevo ? '<em class="laNuevo">Nuevo</em>' : '') + '</div>' +
       '<span>' + esc(f.nombre || "Sin nombre") + (f.correo ? ' · <a href="mailto:' + esc(f.correo) + '">' + esc(f.correo) + '</a>' : '') + '</span>' +
       (lugar ? '<span class="laLugar">' + esc(lugar) + '</span>' : (f.alta_completa === false ? '<span class="laLugar">Todavía no termina su registro</span>' : '')) +
     '</div>' +
