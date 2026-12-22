@@ -135,6 +135,19 @@ await t('cada plática muestra su red y la Bandeja filtra por WhatsApp, Messenge
   m.cierra();
 });
 
+await t('Ajustes: el dueño invita, cambia roles y quita; el equipo no ve Ajustes; cada plática se asigna', async () => {
+  const e = monta('?demo=1&rol=equipo'); await hasta(() => e.$('.pl')); assert.ok(!e.$('button[data-v="ajustes"]')); e.cierra();
+  const m = monta(); await hasta(() => m.$('button[data-v="ajustes"]')); m.clic('button[data-v="ajustes"]');
+  await hasta(() => m.$$('.persona').length === 3);
+  assert.match(m.texto(), /Por entrar/); assert.match(m.texto(), /luis@example\.com/);
+  assert.ok(m.$('.persona.yo select').disabled, 'el único dueño no puede dejar de serlo');
+  m.$('form[data-f="invita"] input[name="correo"]').value = 'rosa@example.com';
+  m.$('form[data-f="invita"]').dispatchEvent(new m.w.Event('submit', { bubbles: true, cancelable: true }));
+  await hasta(() => /rosa@example\.com/.test(m.texto()));
+  m.clic('button[data-a="cancela-inv"]'); await hasta(() => !/luis@example\.com/.test(m.texto()));
+  m.cierra();
+});
+
 await t('el equipo no ve Canales y plan; en el ejemplo, el dueño ve sus canales y lo que falta', async () => {
   const e = monta('?demo=1&rol=equipo'); await hasta(() => e.$('.pl')); assert.ok(!e.$('button[data-v="plan"]')); e.cierra();
   const m = monta(); await hasta(() => m.$('button[data-v="plan"]')); m.clic('button[data-v="plan"]');

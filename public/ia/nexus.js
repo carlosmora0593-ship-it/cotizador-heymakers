@@ -21,7 +21,7 @@
 
   const S = { modo: "cargando", vista: "bandeja", negocios: [], negocio: null, base: [], uso: null,
               tipo: "todo", editando: null, msg: "", mal: false, chat: [], ocupado: false, usoDemo: 0,
-              sub: "platicas", bandeja: null, filtro: "todas", red: "todas", abierta: null, hilo: null, falta76: false,
+              sub: "platicas", bandeja: null, filtro: "todas", red: "todas", equipo: null, falta78: false, personas: null, abierta: null, hilo: null, falta76: false,
               borrador: "", cotizando: false, cot: {}, notasCot: "", canales: null, meta: null, enviando: false };
   const RED = { whatsapp: ["WhatsApp", "WA", "#1f9d6b"], messenger: ["Messenger", "MS", "#2f6fe4"], instagram: ["Instagram", "IG", "#c2367a"], tiktok: ["TikTok", "TT", "#0a0e1a"] };
   // Íconos propios y genéricos (teléfono, globo, cámara, video): no usamos logotipos de otras marcas.
@@ -105,6 +105,15 @@
     throw new Error("En el ejemplo no se conecta Meta. Con tu cuenta se abre la ventana de Meta.");
   }
 
+  // Equipo de ejemplo (correos de example.com, inventados).
+  const DEMO_EQUIPO = {
+    miembros: [
+      { usuario: "u1", nombre: "Ana (ejemplo)", correo: "ana@example.com", rol: "dueno", soy_yo: true, platicas: 2 },
+      { usuario: "u2", nombre: "Jorge (ejemplo)", correo: "jorge@example.com", rol: "equipo", soy_yo: false, platicas: 1 },
+      { usuario: "u3", nombre: "Sofía (ejemplo)", correo: "sofia@example.com", rol: "equipo", soy_yo: false, platicas: 0 }],
+    invitaciones: [{ id: "i1", correo: "luis@example.com", nombre: "Luis (ejemplo)", rol: "equipo" }] };
+  const DEMO_ASIGNADAS = { p1: "u1", p2: "u1", p4: "u2" };
+
   /* ---------- servidor ---------- */
   async function rpc(nombre, args) {
     if (DEMO) return demoRpc(nombre, args || {});
@@ -129,6 +138,29 @@
     if (n === "nexus_ia_canales") return { ia_sola: demoIaSola, es_equipo_nuvoor: true, canales: DEMO_CANALES.map((c) => Object.assign({}, c)) };
     if (n === "nexus_ia_ajusta") { demoIaSola = !!a.p_ia_sola; return { ok: true }; }
     if (n === "nexus_ia_canal_estado") { const c = DEMO_CANALES.find((x) => x.id === a.p_canal); if (a.p_estado === "quitar") DEMO_CANALES.splice(DEMO_CANALES.indexOf(c), 1); else c.estado = a.p_estado; return { ok: true }; }
+    if (n === "nexus_ia_equipo") return JSON.parse(JSON.stringify(DEMO_EQUIPO));
+    if (n === "nexus_ia_personas") return { personas: DEMO_EQUIPO.miembros.map((m) => ({ usuario: m.usuario, nombre: m.nombre, soy_yo: m.soy_yo })), asignadas: Object.assign({}, DEMO_ASIGNADAS) };
+    if (n === "nexus_ia_asigna") { if (a.p_usuario) DEMO_ASIGNADAS[a.p_platica] = a.p_usuario; else delete DEMO_ASIGNADAS[a.p_platica];
+      DEMO_EQUIPO.miembros.forEach((m) => { m.platicas = Object.values(DEMO_ASIGNADAS).filter((u) => u === m.usuario).length; }); return { ok: true }; }
+    if (n === "nexus_ia_invita") {
+      const correo = String(a.p_correo || "").trim().toLowerCase();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(correo)) throw new Error("Escribe un correo válido.");
+      if (DEMO_EQUIPO.miembros.some((m) => m.correo === correo)) throw new Error("Esa persona ya está en tu equipo.");
+      DEMO_EQUIPO.invitaciones = DEMO_EQUIPO.invitaciones.filter((i) => i.correo !== correo).concat({ id: "i" + Date.now(), correo, nombre: a.p_nombre || "", rol: a.p_rol === "dueno" ? "dueno" : "equipo" });
+      return { ok: true, estado: "invitado" };
+    }
+    if (n === "nexus_ia_cancela_invitacion") { DEMO_EQUIPO.invitaciones = DEMO_EQUIPO.invitaciones.filter((i) => i.id !== a.p_id); return { ok: true }; }
+    if (n === "nexus_ia_cambia_rol") {
+      const m = DEMO_EQUIPO.miembros.find((x) => x.usuario === a.p_usuario);
+      if (a.p_rol !== "dueno" && !DEMO_EQUIPO.miembros.some((x) => x !== m && x.rol === "dueno")) throw new Error("El negocio necesita al menos un dueño.");
+      m.rol = a.p_rol === "dueno" ? "dueno" : "equipo"; return { ok: true };
+    }
+    if (n === "nexus_ia_quita_miembro") {
+      const m = DEMO_EQUIPO.miembros.find((x) => x.usuario === a.p_usuario);
+      if (m.rol === "dueno" && DEMO_EQUIPO.miembros.filter((x) => x.rol === "dueno").length <= 1) throw new Error("El negocio necesita al menos un dueño.");
+      DEMO_EQUIPO.miembros = DEMO_EQUIPO.miembros.filter((x) => x !== m); return { ok: true };
+    }
+    if (n === "nexus_ia_mi_nombre") { DEMO_EQUIPO.miembros.find((x) => x.soy_yo).nombre = a.p_nombre; return { ok: true }; }
     if (n === "nexus_crea_negocio") { S.negocios = [{ id: "n1", nombre: a.p_nombre, giro: a.p_giro, plan: "pro", rol: "dueno" }]; return { ok: true, id: "n1" }; }
     return null;
   }
@@ -161,6 +193,13 @@
     } catch (e) {
       if (esFalta76(e)) { S.falta76 = true; S.bandeja = null; } else if (!silencio) { S.msg = leeError(e); S.mal = true; }
     }
+  }
+  async function cargaEquipo() {
+    try { S.equipo = await rpc("nexus_ia_equipo", { p_negocio: S.negocio.id }); S.falta78 = false; }
+    catch (e) { if (esFalta76(e)) S.falta78 = true; else aviso(leeError(e), true); }
+  }
+  async function cargaPersonas() {
+    try { S.personas = await rpc("nexus_ia_personas", { p_negocio: S.negocio.id }); } catch (e) { S.personas = null; }
   }
   async function cargaCanales() {
     try { S.canales = await rpc("nexus_ia_canales", { p_negocio: S.negocio.id }); S.falta76 = false; }
@@ -243,6 +282,8 @@
 
   async function abre() {
     try {
+      // Si alguien te invitó a su equipo (SQL 78), entras a su negocio. Sin el SQL 78 no pasa nada.
+      if (!DEMO) { try { await rpc("nexus_ia_acepta_invitaciones"); } catch (e) { /* sin SQL 78 */ } }
       const r = await rpc("nexus_mis_negocios");
       if (!r || !r.acceso) { S.modo = "sin_acceso"; return pinta(); }
       S.negocios = r.negocios || [];
@@ -258,9 +299,11 @@
       S.base = await rpc("nexus_base_de", { p_negocio: S.negocio.id }) || [];
       S.uso = esDueno() ? await rpc("nexus_uso_de", { p_negocio: S.negocio.id }) : null;
     } catch (e) { aviso(leeError(e), true); return; }
-    if (!esDueno() && S.vista === "plan") S.vista = "bandeja";
+    if (!esDueno() && (S.vista === "plan" || S.vista === "ajustes")) S.vista = "bandeja";
     await cargaBandeja();
+    await cargaPersonas();
     if (S.vista === "plan") await cargaCanales();
+    if (S.vista === "ajustes") await cargaEquipo();
     vigila();
     pinta();
   }
@@ -305,11 +348,12 @@
   const vError = () => puerta(`<h1>No pude abrir ${esc(NOMBRE)}</h1><div class="msg mal">${esc(S.error || "")}</div><button class="btn" data-a="recarga">Intentar de nuevo</button>`);
 
   function vApp() {
-    const nav = [["bandeja", "Bandeja"], ["negocio", "Mi negocio"]].concat(esDueno() ? [["plan", "Canales y plan"]] : []);
-    const cuerpo = S.vista === "negocio" ? vNegocio() : S.vista === "plan" ? vPlan() : vBandeja();
+    const nav = [["bandeja", "Bandeja"], ["negocio", "Mi negocio"]].concat(esDueno() ? [["plan", "Canales y plan"], ["ajustes", "Ajustes"]] : []);
+    const cuerpo = S.vista === "negocio" ? vNegocio() : S.vista === "plan" ? vPlan() : S.vista === "ajustes" ? vAjustes() : vBandeja();
     // La entrada animada sólo cuando cambia de pantalla (no cada vez que llega un mensaje).
     const entra = S.vista !== ultimaVista; ultimaVista = S.vista;
-    const iconos = { bandeja: "M4 13h4l2 3h4l2-3h4M4 13l2.5-7h11L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z", negocio: "M4 20V9l8-5 8 5v11M9 20v-6h6v6", plan: "M8 12h8M12 8v8M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0" };
+    const iconos = { bandeja: "M4 13h4l2 3h4l2-3h4M4 13l2.5-7h11L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z", negocio: "M4 20V9l8-5 8 5v11M9 20v-6h6v6", plan: "M8 12h8M12 8v8M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0",
+      ajustes: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" };
     return `<div class="nx"><nav class="lado" aria-label="Menú de ${esc(NOMBRE)}">${logo()}
       <div class="menu">${nav.map(([v, t]) => `<button class="nav" data-v="${v}" ${S.vista === v ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${iconos[v]}"/></svg><span>${t}</span>${v === "bandeja" && S.bandeja && S.bandeja.cuentas && S.bandeja.cuentas.persona ? `<i class="cuenta">${S.bandeja.cuentas.persona}</i>` : ""}</button>`).join("")}</div>
       <div class="privado"><b>Privado.</b> Sólo lo ven las cuentas que autoriza Nuvoor mientras lo probamos.${DEMO ? " Datos de ejemplo." : ""}
@@ -350,7 +394,7 @@
     const lista = todas.filter((p) => S.red === "todas" || p.red === S.red).map((p) => `<button class="pl${S.abierta === p.id ? " sel" : ""}" data-pl="${esc(p.id)}">
         <span class="av" style="background:${(RED[p.red] || [])[2] || "#6b7290"}">${esc(iniciales(p.nombre || p.telefono))}${icono(p.red, "mini")}</span>
         <span class="tx"><b>${esc(p.nombre || p.telefono || "Cliente de " + ((RED[p.red] || [])[0] || ""))}</b><small>${esc(p.ultimo_texto)}</small>
-          <span class="et">${fuente(p.red)}${p.necesita_persona ? '<span class="pill aviso">Necesita persona</span>' : ""}<span class="pill${p.etiqueta === "solo_info" ? "" : p.etiqueta === "cotizado" ? " ia" : " ok"}">${ETIQUETA[p.etiqueta] || p.etiqueta}</span>${p.ia_activa ? "" : '<span class="pill">La tomó tu equipo</span>'}</span></span>
+          <span class="et">${fuente(p.red)}${atiende(p.id) ? `<span class="pill quien">${atiende(p.id) === "tú" ? "La atiendes tú" : "Atiende " + esc(atiende(p.id))}</span>` : ""}${p.necesita_persona ? '<span class="pill aviso">Necesita persona</span>' : ""}<span class="pill${p.etiqueta === "solo_info" ? "" : p.etiqueta === "cotizado" ? " ia" : " ok"}">${ETIQUETA[p.etiqueta] || p.etiqueta}</span>${p.ia_activa ? "" : '<span class="pill">La tomó tu equipo</span>'}</span></span>
         <span class="hr">${esc(cuando(p.ultimo_mensaje))}${p.no_leidos ? `<i>${p.no_leidos}</i>` : ""}</span></button>`).join("");
     return `<div class="cifras" role="group" aria-label="Filtro de prospectos">${filtros.map(([k, t, n]) => `<button class="cifra c-${k}" data-fil="${k}" aria-pressed="${S.filtro === k}"><b>${n || 0}</b><span>${t}</span></button>`).join("")}</div>${redes}
       <div class="bandeja${S.hilo ? " abierta" : ""}"><section class="tarj lista" aria-label="Pláticas">${lista || `<div class="sub">${S.red !== "todas" && S.filtro === "todas" ? "Todavía no hay pláticas de " + RED[S.red][0] + "." : S.filtro === "todas" ? "Cuando te escriban por WhatsApp, Messenger o Instagram, las pláticas aparecen aquí." : "No hay pláticas con este filtro."}</div>`}</section>
@@ -378,7 +422,9 @@
     const p = S.hilo.platica, red = RED[p.red] || ["", "", ""];
     const animar = vistosDe === p.id; if (!animar) { vistos.clear(); vistosDe = p.id; }
     const viejo = p.ultimo_cliente && Date.now() - new Date(p.ultimo_cliente) > 864e5;
-    const etiqueta = `<select data-et="1" aria-label="Etiqueta">${Object.entries(ETIQUETA).map(([k, t]) => `<option value="${k}" ${p.etiqueta === k ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+    const per = S.personas && S.personas.personas;
+    const asig = per ? `<select data-asigna="1" aria-label="Quién atiende esta plática"><option value="">Sin asignar</option>${per.map((x) => `<option value="${esc(x.usuario)}" ${(S.personas.asignadas || {})[p.id] === x.usuario ? "selected" : ""}>${esc(x.soy_yo ? "Yo" : x.nombre || "Sin nombre")}</option>`).join("")}</select>` : "";
+    const etiqueta = asig + `<select data-et="1" aria-label="Etiqueta">${Object.entries(ETIQUETA).map(([k, t]) => `<option value="${k}" ${p.etiqueta === k ? "selected" : ""}>${t}</option>`).join("")}</select>`;
     return `<div class="hcab"><button class="btn atras" data-a="cierra" aria-label="Volver a las pláticas">‹</button>${icono(p.red)}<div><b>${esc(p.nombre || p.telefono || "Cliente de " + red[0])}</b><small>${esc(red[0])}${p.telefono ? " · " + esc(p.telefono) : ""}</small></div>
         ${etiqueta}<button class="btn" data-a="toma">${p.ia_activa ? "La tomo yo" : "Que siga " + esc(NOMBRE)}</button></div>
       ${p.necesita_persona ? `<div class="msg aviso">Necesita a una persona: ${esc(p.motivo || "la IA no estaba segura")}.</div>` : ""}
@@ -490,6 +536,59 @@
       </div>`;
   }
 
+  // Quién atiende una plática (nombre corto), si el SQL 78 ya corrió.
+  function atiende(id) {
+    const a = S.personas && S.personas.asignadas && S.personas.asignadas[id]; if (!a) return "";
+    const x = (S.personas.personas || []).find((y) => y.usuario === a); if (!x) return "";
+    return x.soy_yo ? "tú" : String(x.nombre || "").replace(/\s*\(ejemplo\)/, "").split(" ")[0];
+  }
+
+  const ROL = { dueno: ["Dueño", "Administra todo: canales, plan, usuarios y la base."], equipo: ["Equipo", "Atiende pláticas, contesta, cotiza y ve Mi negocio."] };
+
+  function vAjustes() {
+    const cab = `<div class="cab"><div><h1>Ajustes</h1><div class="sub">Administra quién entra a ${esc(NOMBRE)} en ${esc(S.negocio.nombre)} y qué puede hacer.</div></div></div>`;
+    if (S.falta78) return cab + `<section class="tarj"><h2>Usuarios</h2><div class="sub">Falta correr el SQL 78 en Lab → Base de datos para administrar usuarios.</div></section>` + vMiCuenta(null);
+    const e = S.equipo; if (!e) return cab + `<section class="tarj sub">Abriendo…</section>`;
+    const duenos = (e.miembros || []).filter((m) => m.rol === "dueno").length;
+    const tarjeta = (m) => `<div class="persona${m.soy_yo ? " yo" : ""}">
+        <span class="avg">${esc(iniciales(m.nombre || m.correo))}</span>
+        <b>${esc(m.nombre || "Sin nombre")}${m.soy_yo ? ' <span class="pill">Tú</span>' : ""}</b><small>${esc(m.correo || "")}</small>
+        <select data-rol="${esc(m.usuario)}" aria-label="Rol de ${esc(m.nombre || m.correo)}" ${m.rol === "dueno" && duenos <= 1 ? "disabled" : ""}>${Object.entries(ROL).map(([k, [t]]) => `<option value="${k}" ${m.rol === k ? "selected" : ""}>${t}</option>`).join("")}</select>
+        <div class="cuantas"><b>${m.platicas || 0}</b><span>${m.platicas === 1 ? "plática asignada" : "pláticas asignadas"}</span></div>
+        <button class="btn mal" data-a="quita-u" data-id="${esc(m.usuario)}" ${m.rol === "dueno" && duenos <= 1 ? 'disabled title="El negocio necesita al menos un dueño"' : ""}>Quitar acceso</button></div>`;
+    const pend = (e.invitaciones || []).map((i) => `<div class="pend"><span class="avg chico">${esc(iniciales(i.nombre || i.correo))}</span>
+        <div><b>${esc(i.nombre || i.correo)}</b><small>${esc(i.correo)} · ${ROL[i.rol] ? ROL[i.rol][0] : ""} · entra sola cuando inicie sesión con ese correo</small></div>
+        <button class="btn" data-a="cancela-inv" data-id="${esc(i.id)}">Cancelar</button></div>`).join("");
+    return cab + `
+      <section class="tarj" aria-label="Usuarios"><div class="cabtarj"><h2>Usuarios</h2><span class="sub">${(e.miembros || []).length} con acceso${(e.invitaciones || []).length ? " · " + e.invitaciones.length + " por entrar" : ""}</span></div>
+        <form data-f="invita" class="invita">
+          <input name="correo" type="email" required maxlength="160" placeholder="Correo de su cuenta de Nuvoor" aria-label="Correo">
+          <input name="nombre" maxlength="60" placeholder="Nombre (opcional)" aria-label="Nombre">
+          <select name="rol" aria-label="Rol"><option value="equipo">Equipo</option><option value="dueno">Dueño</option></select>
+          <button class="btn pri" ${S.ocupado ? "disabled" : ""}>Añadir usuario</button></form>
+        <div class="sub" style="margin:-2px 0 12px">Si ya tiene cuenta de Nuvoor entra de inmediato. Si no, entra sola la primera vez que inicie sesión con ese correo. No mandamos correo de invitación: avísale tú.</div>
+        <div class="personas">${(e.miembros || []).map(tarjeta).join("")}</div>
+        ${pend ? `<h3>Por entrar</h3>${pend}` : ""}
+      </section>
+      <div class="dos">
+        <section class="tarj" aria-label="Roles"><h2>Qué puede hacer cada rol</h2>
+          ${Object.entries(ROL).map(([k, [t, d]]) => `<div class="paso"><span class="pill${k === "dueno" ? " ia" : ""}">${t}</span><div><div class="sub">${d}</div></div></div>`).join("")}
+          <div class="sub" style="margin-top:6px">El equipo no ve Canales y plan ni Ajustes. Cada negocio siempre tiene al menos un dueño.</div></section>
+        ${vMiCuenta(e)}
+      </div>`;
+  }
+
+  function vMiCuenta(e) {
+    const yo = e && (e.miembros || []).find((m) => m.soy_yo);
+    const correo = DEMO ? (yo && yo.correo) || "" : (S.sesion && S.sesion.user && S.sesion.user.email) || "";
+    return `<section class="tarj" aria-label="Tu cuenta"><h2>Tu cuenta</h2>
+        ${yo ? `<form data-f="minombre" class="minombre"><label>Tu nombre<input name="nombre" maxlength="60" value="${esc(yo.nombre || "")}" aria-label="Tu nombre"></label><button class="btn">Guardar</button></form>
+          <div class="sub">Así te ve tu equipo cuando contestas o asignas una plática.</div>` : ""}
+        <div class="fila"><span class="sub">Correo</span><b>${esc(correo || "—")}</b></div>
+        <div class="fila"><span class="sub">Rol</span><b>${esc((ROL[S.negocio.rol] || [""])[0])}</b></div>
+        ${DEMO ? "" : '<button class="btn" data-a="salir">Salir</button>'}</section>`;
+  }
+
   function vCanales() {
     if (S.falta76) return `<section class="tarj" aria-label="Canales"><h2>Canales</h2><div class="sub">Falta correr el SQL 76 en Lab → Base de datos para conectar WhatsApp, Messenger e Instagram.</div></section>`;
     const k = S.canales; if (!k) return `<section class="tarj" aria-label="Canales"><h2>Canales</h2><div class="sub">Abriendo…</div></section>`;
@@ -543,7 +642,7 @@
   /* ---------- acciones ---------- */
   raiz.addEventListener("click", async (e) => {
     const b = e.target.closest("button"); if (!b) return;
-    if (b.dataset.v) { S.vista = b.dataset.v; S.msg = ""; S.editando = null; if (S.vista === "plan") { pinta(); await cargaCanales(); } else if (S.vista === "bandeja") await cargaBandeja(true); return pinta(); }
+    if (b.dataset.v) { S.vista = b.dataset.v; S.msg = ""; S.editando = null; if (S.vista === "plan") { pinta(); await cargaCanales(); } else if (S.vista === "ajustes") { pinta(); await cargaEquipo(); } else if (S.vista === "bandeja") await cargaBandeja(true); return pinta(); }
     if (b.dataset.sub) { S.sub = b.dataset.sub; return pinta(); }
     if (b.dataset.red) { S.red = b.dataset.red; return pinta(); }
     if (b.dataset.fil) { S.filtro = b.dataset.fil; await cargaBandeja(); return pinta(); }
@@ -595,6 +694,16 @@
     }
     if (a === "paquete") return aviso(`Las compras se activan cuando lancemos ${NOMBRE}. Por ahora es una prueba.`);
     if (a === "recarga") { S.modo = "cargando"; pinta(); return abre(); }
+    if (a === "quita-u") {
+      const m = ((S.equipo && S.equipo.miembros) || []).find((x) => x.usuario === b.dataset.id);
+      if (!m || !confirm("¿Quitar el acceso de " + (m.nombre || m.correo) + "? Sus pláticas asignadas quedan sin asignar.")) return;
+      try { await rpc("nexus_ia_quita_miembro", { p_negocio: S.negocio.id, p_usuario: m.usuario }); await cargaEquipo(); await cargaPersonas(); return aviso("Listo, quitaste el acceso de " + (m.nombre || m.correo) + "."); }
+      catch (er) { return aviso(leeError(er), true); }
+    }
+    if (a === "cancela-inv") {
+      try { await rpc("nexus_ia_cancela_invitacion", { p_id: b.dataset.id }); await cargaEquipo(); return aviso("Listo, cancelaste la invitación."); }
+      catch (er) { return aviso(leeError(er), true); }
+    }
     if (a === "salir") { if (sb) await sb.auth.signOut(); S.modo = "entrar"; S.negocio = null; S.msg = ""; return pinta(); }
   });
 
@@ -606,6 +715,15 @@
   });
 
   raiz.addEventListener("change", async (e) => {
+    if (e.target.dataset && e.target.dataset.asigna) {
+      try { await rpc("nexus_ia_asigna", { p_platica: S.abierta, p_usuario: e.target.value || null }); await cargaPersonas(); aviso(e.target.value ? "Listo, quedó asignada." : "Listo, quedó sin asignar."); } catch (er) { aviso(leeError(er), true); }
+      return;
+    }
+    if (e.target.dataset && e.target.dataset.rol) {
+      try { await rpc("nexus_ia_cambia_rol", { p_negocio: S.negocio.id, p_usuario: e.target.dataset.rol, p_rol: e.target.value }); await cargaEquipo(); aviso("Listo, cambié el rol."); }
+      catch (er) { await cargaEquipo(); aviso(leeError(er), true); }
+      return;
+    }
     if (e.target.dataset && e.target.dataset.et) {
       try { await rpc("nexus_ia_etiqueta", { p_platica: S.abierta, p_etiqueta: e.target.value }); await cargaBandeja(); aviso("Listo."); } catch (er) { aviso(leeError(er), true); }
       return;
@@ -625,6 +743,18 @@
       S.ocupado = false;
       if (error) return aviso("El correo o la contraseña no coinciden.", true);
       S.sesion = data.session; S.msg = ""; return abre();
+    }
+    if (f.dataset.f === "invita") {
+      S.ocupado = true; pinta();
+      try {
+        const r = await rpc("nexus_ia_invita", { p_negocio: S.negocio.id, p_correo: d.correo, p_nombre: d.nombre || "", p_rol: d.rol });
+        S.ocupado = false; await cargaEquipo(); await cargaPersonas();
+        return aviso(r && r.estado === "agregado" ? "Listo, ya tiene acceso. Avísale que entre a " + NOMBRE + "." : "Listo, quedó invitado. Entra solo cuando inicie sesión con ese correo; avísale tú.");
+      } catch (er) { S.ocupado = false; return aviso(leeError(er), true); }
+    }
+    if (f.dataset.f === "minombre") {
+      try { await rpc("nexus_ia_mi_nombre", { p_negocio: S.negocio.id, p_nombre: d.nombre || "" }); await cargaEquipo(); await cargaPersonas(); return aviso("Listo, guardé tu nombre."); }
+      catch (er) { return aviso(leeError(er), true); }
     }
     if (f.dataset.f === "crear") {
       S.ocupado = true; pinta();
