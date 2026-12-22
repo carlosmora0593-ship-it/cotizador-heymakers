@@ -2,7 +2,7 @@ name: Capturas del aviso de registros (solo rama de capturas)
 on:
   push:
     branches: ["aviso-registros-capturas"]
-    paths: [".github/capturas-aviso/**", ".github/workflows/capturas-aviso.yml", "public/lab-altas.*", "supabase/functions/aviso-alta/**"]
+    paths: ["capturas-aviso/verificar.txt", ".github/capturas-aviso/**", ".github/workflows/capturas-aviso.yml", "public/lab-altas.*", "supabase/functions/aviso-alta/**"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -16,6 +16,16 @@ jobs:
         with: {node-version: 22}
       - name: Playwright sin descargar navegador
         run: mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright-core@1.49.1 >/dev/null
+      - name: Lo publicado en app.nuvoor.mx
+        run: |
+          mkdir -p capturas-aviso
+          { echo "version.json publicado: $(curl -fsS "https://app.nuvoor.mx/version.json?x=$(date +%s)" | tr -d '\n ')";
+            curl -fsS "https://app.nuvoor.mx/lab.html?x=$(date +%s)" -o /tmp/lab-vivo.html
+            echo "lab.html sello: $(grep -o 'window.BUILD="[0-9-]*"' /tmp/lab-vivo.html)";
+            echo "lab.html trae SQL 74: $(grep -c 'data-sql74' /tmp/lab-vivo.html)";
+            echo "lab.html trae Registros nuevos: $(grep -c 'data-v="altas"' /tmp/lab-vivo.html)";
+            echo "lab.html igual al de main: $(cmp -s /tmp/lab-vivo.html public/lab.html && echo sí || echo NO)";
+            curl -fsS "https://app.nuvoor.mx/lab-altas.js?x=$(date +%s)" -o /tmp/la.js && echo "lab-altas.js igual al de main: $(cmp -s /tmp/la.js public/lab-altas.js && echo sí || echo NO)"; } | tee capturas-aviso/publicado.txt
       - name: Capturas
         env: {PLAYWRIGHT_MODULE: /tmp/pw/node_modules/playwright-core/index.mjs, CHROME_PATH: /usr/bin/google-chrome}
         run: node .github/capturas-aviso/capturar.mjs capturas-aviso
