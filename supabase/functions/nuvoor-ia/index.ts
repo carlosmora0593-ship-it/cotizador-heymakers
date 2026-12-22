@@ -163,9 +163,18 @@ function destino(tipo, canal, contacto, version) {
   return "https://graph.facebook.com/" + versionOk(version) + "/me/messages";   // con la llave de la página
 }
 
+// WhatsApp manda los celulares de México con el «1» viejo (521 + 10 dígitos), pero para escribirles
+// Meta los espera sin él (52 + 10 dígitos). Con el «1», el número de prueba falla con el error 131030.
+export function numeroWhatsApp(contacto) {
+  const s = String(contacto ?? "");
+  const mx = s.match(/^521(\d{10})$/);
+  return mx ? "52" + mx[1] : s;
+}
+
 // Mensaje de texto, con botones (hasta 3) o un documento.
 export function armaEnvio(tipo, canal, contacto, m, version) {
   const url = destino(tipo, canal, contacto, version);
+  if (tipo === "whatsapp") contacto = numeroWhatsApp(contacto);
   const t = String(m.texto || "").trim();
   if (m.documento) {
     const d = m.documento;

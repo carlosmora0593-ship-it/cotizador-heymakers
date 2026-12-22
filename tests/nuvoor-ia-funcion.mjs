@@ -101,6 +101,19 @@ await t('la lógica sin IA de la función contesta igual que la de la página', 
   }
 });
 
+await t('WhatsApp: a los celulares de México se les escribe sin el «1» viejo (error 131030 de Meta)', async () => {
+  assert.equal(F.numeroWhatsApp('5214435317945'), '524435317945');
+  assert.equal(F.numeroWhatsApp('524435317945'), '524435317945');
+  assert.equal(F.numeroWhatsApp('14155550100'), '14155550100', 'otros países igual');
+  assert.equal(F.numeroWhatsApp('52144353179450'), '52144353179450', 'sólo 521 + 10 dígitos');
+  const txt = F.armaEnvio('whatsapp', '700800900', '5214435317945', { texto: 'Hola' });
+  const bot = F.armaEnvio('whatsapp', '700800900', '5214435317945', { texto: 'Hola', botones: ['A', 'B'] });
+  const doc = F.armaEnvio('whatsapp', '700800900', '5214435317945', { texto: 'PDF', documento: { url: 'https://sb.invalid/x.pdf', nombre: 'COT-0001.pdf' } });
+  for (const e of [txt, bot, doc]) assert.equal(e.body.to, '524435317945');
+  // Messenger e Instagram usan su propio id: no se toca.
+  assert.equal(F.armaEnvio('messenger', '5550001', '5214435317945', { texto: 'Hola' }).body.recipient.id, '5214435317945');
+});
+
 await t('webhook: Meta comprueba la dirección; sin firma válida no entra nada', async () => {
   const g = await F.atiende(new Request('https://sb.invalid/functions/v1/nuvoor-ia?hub.mode=subscribe&hub.verify_token=verifica&hub.challenge=123'));
   assert.equal(await g.text(), '123');
@@ -127,6 +140,7 @@ await t('«quiero más información»: el filtro manda el saludo con 3 botones y
   assert.equal(r.status, 200);
   const e = enviados.at(-1);
   assert.equal(e.token, 'EAAnegocio'); assert.equal(e.body.type, 'interactive'); assert.equal(e.body.interactive.action.buttons.length, 3);
+  assert.equal(e.body.to, '524430000001', 'llegó como 521…, se contesta a 52…');
   const u = await como(ana, 'nexus_uso_de', { p_negocio: neg }); assert.equal(u.filtro, 1); assert.equal(u.platicas, 0);
   const b = await como(eva, 'nexus_ia_bandeja', { p_negocio: neg, p_filtro: 'solo_info' }); assert.equal(b.platicas.length, 1);
   // Meta reintenta el mismo aviso: no se contesta dos veces.
@@ -147,7 +161,7 @@ await t('IA con revisor: contesta lo que está en la base y cotiza con PDF', asy
   await llegaWA(3, 'Necesito 2 stands chicos para mi empresa y 4 gafetes extra, ¿me cotizas?');
   assert.equal(iaPedidos.length, 2, 'una llamada para contestar y otra para revisar');
   assert.match(iaPedidos[0].messages[0].content, /Stand 3x3 · precio \$18,000 \+ IVA \[id /);
-  const doc = enviados.at(-1).body; assert.equal(doc.type, 'document'); assert.match(doc.document.filename, /^COT-0001\.pdf$/);
+  const doc = enviados.at(-1).body; assert.equal(doc.type, 'document'); assert.equal(doc.to, '524430000001'); assert.match(doc.document.filename, /^COT-0001\.pdf$/);
   assert.match(doc.document.link, /^https:\/\/sb\.invalid\/storage\/v1\/object\/sign\/nuvoor-ia\/.+COT-0001-.+\.pdf\?token=/);
   assert.match(doc.document.caption, /\$42,920 con IVA/);
   const pdf = [...storage.values()].at(-1); assert.equal(Buffer.from(pdf.slice(0, 8)).toString('latin1'), '%PDF-1.4');
