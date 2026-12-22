@@ -709,24 +709,32 @@ async function conectarPaginas(sesion, d) {
   let corto = String(d.token || "");
   if (d.code) corto = await canjeaCodigo(String(d.code).slice(0, 1000));
   if (!corto) throw new Falla("Meta no terminó el inicio. Intenta otra vez", 400);
+  // solo: "messenger" o "instagram" (botones separados); vacío conecta los dos, como antes.
+  const solo = d.solo === "messenger" || d.solo === "instagram" ? d.solo : "";
   // Llave larga de la persona → llaves de sus páginas (no vencen mientras la persona no cambie su contraseña).
   const largo = await graph("GET", "oauth/access_token", "", null, { grant_type: "fb_exchange_token", client_id: env("META_APP_ID"), client_secret: env("META_APP_SECRET"), fb_exchange_token: corto });
   const paginas = await graph("GET", "me/accounts", largo.access_token || corto, null, { fields: "id,name,access_token,instagram_business_account{id,username}", limit: 25 });
   const hechos = [];
+  let sinIg = 0;
   for (const pg of (paginas.data || []).slice(0, 10)) {
     if (!soloNumeros(pg.id) || !pg.access_token) continue;
+    const ig = pg.instagram_business_account;
+    const hayIg = !!(ig && soloNumeros(ig.id));
+    if (solo === "instagram" && !hayIg) { sinIg++; continue; }
     await graph("POST", pg.id + "/subscribed_apps", pg.access_token, null, { subscribed_fields: "messages,messaging_postbacks,message_echoes" });
     const cifrado = await cifra({ t: pg.access_token }, env("NUVOOR_IA_LLAVE"));
-    await rpc("nexus_ia_registra_canal", { p_negocio: d.negocio, p_usuario: usuario, p_red: "messenger", p_cuenta: pg.id, p_nombre: txt(pg.name, 80),
-      p_extra: {}, p_cifrado: cifrado, p_prueba: false });
-    hechos.push("Messenger · " + txt(pg.name, 60));
-    const ig = pg.instagram_business_account;
-    if (ig && soloNumeros(ig.id)) {
+    if (solo !== "instagram") {
+      await rpc("nexus_ia_registra_canal", { p_negocio: d.negocio, p_usuario: usuario, p_red: "messenger", p_cuenta: pg.id, p_nombre: txt(pg.name, 80),
+        p_extra: {}, p_cifrado: cifrado, p_prueba: false });
+      hechos.push("Messenger · " + txt(pg.name, 60));
+    }
+    if (solo !== "messenger" && hayIg) {
       await rpc("nexus_ia_registra_canal", { p_negocio: d.negocio, p_usuario: usuario, p_red: "instagram", p_cuenta: ig.id, p_nombre: txt(ig.username ? "@" + ig.username : pg.name, 80),
         p_extra: { pagina: pg.id }, p_cifrado: cifrado, p_prueba: false });
       hechos.push("Instagram · " + txt(ig.username ? "@" + ig.username : pg.name, 60));
     }
   }
+  if (!hechos.length && solo === "instagram" && sinIg) throw new Falla("Esa página no tiene una cuenta de Instagram profesional vinculada. Vincula tu Instagram a la página en Meta y vuelve a intentar", 409);
   if (!hechos.length) throw new Falla("Meta no regresó páginas. Al conectar, elige la página de tu negocio", 409);
   return json(200, { ok: true, conectados: hechos });
 }

@@ -212,12 +212,13 @@
         return "Listo, conecté WhatsApp: " + r.nombre + "." + (r.aviso ? " " + r.aviso : "");
       }), { config_id: m.config_id, response_type: "code", override_default_response_type: true, extras: { setup: {}, featureType: "", sessionInfoVersion: "3" } });
     } else {
+      const ig = cual === "instagram";
       const opciones = m.login_config_id ? { config_id: m.login_config_id, response_type: "code", override_default_response_type: true }
-        : { scope: "pages_show_list,pages_messaging,pages_manage_metadata,instagram_basic,instagram_manage_messages,business_management" };
+        : { scope: "pages_show_list,pages_messaging,pages_manage_metadata,business_management" + (ig ? ",instagram_basic,instagram_manage_messages" : "") };
       window.FB.login((resp) => termina(async () => {
         const a = resp && resp.authResponse;
-        if (!a) throw new Error("No se terminó la conexión con Meta. Puedes intentar otra vez.");
-        const r = await funcion("conectar_paginas", { negocio: S.negocio.id, token: a.accessToken || "", code: a.code || "" });
+        if (!a) throw new Error("No se terminó la conexión con " + (ig ? "Instagram" : "Messenger") + ". Puedes intentar otra vez.");
+        const r = await funcion("conectar_paginas", { negocio: S.negocio.id, token: a.accessToken || "", code: a.code || "", solo: cual });
         return "Listo, conecté: " + r.conectados.join(", ") + ".";
       }), opciones);
     }
@@ -491,8 +492,9 @@
         ${lista || '<div class="sub" style="margin-bottom:6px">Todavía no conectas canales.</div>'}
         <div class="conecta">
           <button class="btn pri" data-a="con-wa" ${puede && m.config_id && !S.ocupado ? "" : "disabled"}>Conectar WhatsApp</button>
-          <button class="btn pri" data-a="con-fb" ${puede && !S.ocupado ? "" : "disabled"}>Conectar Messenger e Instagram</button></div>
-        <div class="sub">${pista || "Se abre la ventana oficial de Meta. Ahí eliges tu número de WhatsApp Business, tu página y tu Instagram."}</div>
+          <button class="btn pri con-ms" data-a="con-ms" ${puede && !S.ocupado ? "" : "disabled"}>Conectar Messenger</button>
+          <button class="btn pri con-ig" data-a="con-ig" ${puede && !S.ocupado ? "" : "disabled"}>Conectar Instagram</button></div>
+        <div class="sub">${pista || "Se abre la ventana oficial de Meta. Para Messenger eliges tu página de Facebook; para Instagram, la página que tiene tu Instagram profesional vinculado."}</div>
         ${[["TikTok", "TT", "#0a0e1a"], ["Correo", "@", "#7a5af8"]].map(([n, kk, c]) => `<div class="canal"><span class="ic" style="background:${c}">${kk}</span><div><b>${n}</b><div class="sub">Después de Meta</div></div><span class="pill">Pronto</span></div>`).join("")}
         ${k.es_equipo_nuvoor ? `<form data-f="prueba-wa" class="pruebawa"><b>Número de prueba de Meta</b><span class="sub">Sólo para el equipo de Nuvoor. Usa la llave WHATSAPP_TOKEN de los secretos.</span>
           <input name="cuenta" inputmode="numeric" pattern="[0-9]{5,30}" placeholder="Phone number ID" aria-label="Phone number ID" required><input name="nombre" maxlength="80" placeholder="Nombre (opcional)" aria-label="Nombre del número">
@@ -571,7 +573,7 @@
       catch (er) { if (w) w.close(); aviso(er.message, true); }
       return;
     }
-    if (a === "con-wa" || a === "con-fb") return conectaMeta(a === "con-wa" ? "whatsapp" : "paginas");
+    if (a === "con-wa" || a === "con-ms" || a === "con-ig") return conectaMeta({ "con-wa": "whatsapp", "con-ms": "messenger", "con-ig": "instagram" }[a]);
     if (a === "canal") {
       if (b.dataset.estado === "quitar" && !DEMO && !window.confirm("¿Quitar este canal? Se borran sus pláticas en " + NOMBRE + ".")) return;
       try { await rpc("nexus_ia_canal_estado", { p_canal: b.dataset.id, p_estado: b.dataset.estado }); await cargaCanales(); aviso("Listo."); } catch (er) { aviso(leeError(er), true); }

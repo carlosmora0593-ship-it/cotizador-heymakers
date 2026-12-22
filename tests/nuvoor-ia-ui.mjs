@@ -131,6 +131,9 @@ await t('el equipo no ve Canales y plan; en el ejemplo, el dueño ve sus canales
   assert.match(m.texto(), /@expos\.lumen\.ejemplo/); assert.match(m.texto(), /En pausa/);
   assert.match(m.texto(), /Lo que falta en Supabase/); assert.match(m.texto(), /NUVOOR_IA_LLAVE/);
   assert.ok(m.$('button[data-a="con-wa"]').disabled, 'sin app de Meta no se puede conectar');
+  assert.equal(m.$('button[data-a="con-ms"]').textContent.trim(), 'Conectar Messenger');
+  assert.equal(m.$('button[data-a="con-ig"]').textContent.trim(), 'Conectar Instagram');
+  assert.ok(!m.$('button[data-a="con-fb"]'), 'ya no hay botón junto de Messenger e Instagram');
   m.clic('button[data-iasola="false"]'); await hasta(() => /alguien de tu equipo la manda/.test(m.texto()));
   m.cierra();
 });

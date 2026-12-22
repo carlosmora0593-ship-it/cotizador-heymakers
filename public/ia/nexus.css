@@ -263,3 +263,7 @@ main.entra>*:nth-child(2){animation-delay:.06s}main.entra>*:nth-child(3){animati
   .compone .acc{justify-content:flex-end}
   .msgs{max-height:none}
 }
+.conecta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.conecta .btn{justify-content:center;text-align:center;padding-left:10px;padding-right:10px}
+.canal div{min-width:0}
+@media (max-width:820px){.conecta{grid-template-columns:1fr}.canal{flex-wrap:wrap}.canal>div{flex:1 1 calc(100% - 44px)}.canal .pill{margin-left:40px}}

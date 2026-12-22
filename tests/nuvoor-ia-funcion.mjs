@@ -43,7 +43,7 @@ async function postgrest(nombre, args, token) {
 }
 
 /* ---------- Meta, IA y Storage de mentira ---------- */
-const enviados = [], storage = new Map(), iaPedidos = []; let iaRespuestas = [], metaFalla = null, metaN = 0; const metaRechaza = new Set();
+const enviados = [], storage = new Map(), iaPedidos = []; let iaRespuestas = [], metaFalla = null, metaN = 0, sinInstagram = false; const metaRechaza = new Set();
 const ENV = { SUPABASE_URL: 'https://sb.invalid', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'servicio', META_APP_ID: '111', META_APP_SECRET: 'secreto-app',
   META_VERIFY_TOKEN: 'verifica', META_ES_CONFIG_ID: '222', NUVOOR_IA_LLAVE: 'una-llave-de-prueba-de-32-letras-o-mas!!', NVIDIA_API_KEY: 'nv-prueba', WHATSAPP_TOKEN: 'EAAprueba' };
 globalThis.__NUVOOR_IA_ENV = ENV;
@@ -63,7 +63,7 @@ globalThis.fetch = async (url, o = {}) => {
     if (ruta === 'oauth/access_token') return resp(200, { access_token: u.searchParams.get('code') ? 'EAAnegocio' : 'EAAlarga' });
     if (ruta === '700800900') return resp(200, { display_phone_number: '+52 443 000 0000', verified_name: 'Expos Lumen' });
     if (/subscribed_apps$|\/register$/.test(ruta)) return resp(200, { success: true });
-    if (ruta === 'me/accounts') return resp(200, { data: [{ id: '5550001', name: 'Expos Lumen', access_token: 'EAApagina', instagram_business_account: { id: '1784000', username: 'exposlumen' } }] });
+    if (ruta === 'me/accounts') return resp(200, { data: [{ id: '5550001', name: 'Expos Lumen', access_token: 'EAApagina', ...(sinInstagram ? {} : { instagram_business_account: { id: '1784000', username: 'exposlumen' } }) }] });
     if (/messages$/.test(ruta)) {
       const body = JSON.parse(o.body); enviados.push({ ruta, token: auth, body });
       if (metaFalla) return resp(400, { error: metaFalla });
@@ -236,6 +236,17 @@ await t('Messenger e Instagram con la página; el eco de nuestra app no se guard
   const eco = JSON.stringify({ object: 'page', entry: [{ id: '5550001', messaging: [{ sender: { id: '5550001' }, recipient: { id: '9002' }, timestamp: 1766350000000, message: { mid: 'm_eco', is_echo: true, app_id: 111, text: 'hola' } }] }] });
   await F.atiende(new Request('https://sb.invalid/f', { method: 'POST', headers: { 'x-hub-signature-256': firma(eco) }, body: eco }));
   assert.equal(Number((await uno("select count(*) n from nexus_mensajes where id_meta = 'm_eco'")).n), 0);
+});
+
+await t('botones separados: Messenger solo, Instagram solo, y aviso si la página no tiene Instagram', async () => {
+  const m = await (await app(ana, { accion: 'conectar_paginas', negocio: neg, token: 'corto', solo: 'messenger' })).json();
+  assert.deepEqual(m.conectados, ['Messenger · Expos Lumen']);
+  const i = await (await app(ana, { accion: 'conectar_paginas', negocio: neg, token: 'corto', solo: 'instagram' })).json();
+  assert.deepEqual(i.conectados, ['Instagram · @exposlumen']);
+  sinInstagram = true;
+  const n = await (await app(ana, { accion: 'conectar_paginas', negocio: neg, token: 'corto', solo: 'instagram' })).json();
+  sinInstagram = false;
+  assert.equal(n.ok, false); assert.match(n.error, /no tiene una cuenta de Instagram/);
 });
 
 await t('número de prueba de Meta: sólo el equipo de Nuvoor; «Pruébalo» con la IA no manda nada', async () => {
