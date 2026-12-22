@@ -4,7 +4,7 @@
 window.NEXUS_AJUSTES = {
   NOMBRE: "Nuvoor IA",      // decidido por Carlos el 22 dic 2026 (antes «Nexus», que ya está registrado en el IMPI)
   SIGLAS: "ia",            // letras de respaldo si no carga el logo
-  // Logo de Carlos (22 dic 2026), dentro del recuadro animado. Rutas desde /nexus/.
+  // Logo de Carlos (22 dic 2026), dentro del recuadro animado. Rutas desde /ia/.
   // El GIF original pesaba 17 MB; este WebP animado pesa unos 110 KB.
   LOGO: "img/nuvoor-ia.webp",
   LOGO_QUIETO: "img/nuvoor-ia-quieto.webp",  // para quien pide menos movimiento

@@ -5,7 +5,7 @@
 import fs from 'node:fs'; import assert from 'node:assert/strict'; import crypto from 'node:crypto'; import { execFileSync } from 'node:child_process';
 const { PGlite } = await import(process.env.PGLITE_MODULE || '../tmp/stripe/qa/package/dist/index.js');
 const F = await import('../supabase/functions/nuvoor-ia/index.ts');
-const R = (await import('../public/nexus/respuestas.js')).default;
+const R = (await import('../public/ia/respuestas.js')).default;
 let ok = 0; const t = async (n, f) => { await f(); ok++; console.log('OK   ', n); };
 
 /* ---------- la base ---------- */

@@ -1,7 +1,7 @@
 # Nuvoor IA con Meta y WhatsApp · lo que hace Carlos · 22 dic 2026
 
 Nuvoor IA (antes Nexus) ya recibe y contesta WhatsApp, Messenger e Instagram desde
-app.nuvoor.mx/nexus/ (privado). Lo de abajo sólo lo puede hacer el dueño de las cuentas.
+app.nuvoor.mx/ia/ (privado). Lo de abajo sólo lo puede hacer el dueño de las cuentas.
 Las llaves se pegan en Supabase → Edge Functions → Secrets; **nunca** en el repo ni en un mensaje.
 
 ## A. Supabase (una vez)
@@ -35,7 +35,7 @@ Las llaves se pegan en Supabase → Edge Functions → Secrets; **nunca** en el 
 
 ## C. Probar de punta a punta
 
-1. app.nuvoor.mx/nexus/ → **Mi negocio**: productos con precio, respuestas frecuentes y el **saludo** con sus botones.
+1. app.nuvoor.mx/ia/ → **Mi negocio**: productos con precio, respuestas frecuentes y el **saludo** con sus botones.
 2. **Canales y plan** → «Lo que falta en Supabase» todo en **Listo** (sólo lo ve el equipo de Nuvoor) → conecta el número de prueba o tu WhatsApp con el botón.
 3. Desde uno de los números permitidos escribe:
    - «Hola, quiero más información» → llega el saludo con 3 botones; en la Bandeja queda como **Sólo info** y no cuenta en el límite.

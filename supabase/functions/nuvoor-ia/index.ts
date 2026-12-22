@@ -14,7 +14,7 @@
                                    3) un revisor checa la respuesta antes de mandarla: precios
                                       que no están en la base, ligas o datos inventados, o si la
                                       IA no estaba segura → no se manda y pasa a una persona.
-   · POST con la sesión de la app  {accion: ...} desde app.nuvoor.mx/nexus/:
+   · POST con la sesión de la app  {accion: ...} desde app.nuvoor.mx/ia/:
        estado · conectar_whatsapp · conectar_paginas · conectar_prueba · enviar · cotizar · pdf · probar
 
    Secretos (los pega Carlos en Supabase → Edge Functions → Secrets; nunca en el repo):
@@ -228,7 +228,7 @@ export async function descifra(texto, secreto) {
 }
 
 /* ==================================================================
-   3. Contestar lo repetido sin IA (misma lógica que public/nexus/respuestas.js;
+   3. Contestar lo repetido sin IA (misma lógica que public/ia/respuestas.js;
       tests/nuvoor-ia-funcion.mjs revisa que contesten igual)
    ================================================================== */
 const VACIAS = new Set("a al algo alguna alguno ante con como cual cuales de del el ella en es esa ese eso esta este esto ha hay la las le les lo los mas me mi mis muy no nos o para pero por que se si sin son su sus te tengo tiene tienen tu tus un una uno unos y ya yo hola buenas buenos dias tardes noches favor gracias quiero quisiera queria saber me gustaria podrian puedo pueden".split(" "));

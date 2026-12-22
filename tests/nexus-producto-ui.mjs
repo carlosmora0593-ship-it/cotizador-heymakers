@@ -8,13 +8,13 @@ const { JSDOM } = require(process.env.JSDOM_MODULE || 'jsdom');
 let ok = 0; const t = async (n, f) => { await f(); ok++; console.log('OK   ', n); };
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 async function hasta(fn, ms = 3000) { const t0 = Date.now(); for (;;) { const v = fn(); if (v) return v; if (Date.now() - t0 > ms) throw Error('No llegó: ' + fn); await espera(15); } }
-const R = require('../public/nexus/respuestas.js');
+const R = require('../public/ia/respuestas.js');
 
 function monta(query = '?demo=1', antes) {
-  const dom = new JSDOM('<!doctype html><body><div id="nexus"></div></body>', { runScripts: 'outside-only', url: 'https://qa.invalid/nexus/' + query, pretendToBeVisual: true });
+  const dom = new JSDOM('<!doctype html><body><div id="nexus"></div></body>', { runScripts: 'outside-only', url: 'https://qa.invalid/ia/' + query, pretendToBeVisual: true });
   const w = dom.window;
   if (antes) antes(w);
-  for (const f of ['ajustes.js', 'respuestas.js', 'nexus.js']) w.eval(fs.readFileSync('public/nexus/' + f, 'utf8'));
+  for (const f of ['ajustes.js', 'respuestas.js', 'nexus.js']) w.eval(fs.readFileSync('public/ia/' + f, 'utf8'));
   const $ = (s) => w.document.querySelector(s), $$ = (s) => [...w.document.querySelectorAll(s)];
   const clic = (s) => { const el = typeof s === 'string' ? $(s) : s; assert.ok(el, 'falta ' + s); el.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); };
   const envia = (s) => $(s).dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
@@ -46,11 +46,11 @@ await t('el nombre del agente sale de ajustes.js', async () => {
   // El logo de Carlos va dentro del recuadro animado, ligero y con versión quieta.
   assert.equal(m.$('.lado .orb img').getAttribute('src'), 'img/nuvoor-ia.webp');
   assert.equal(m.$('.lado .orb source').getAttribute('srcset'), 'img/nuvoor-ia-quieto.webp');
-  assert.ok(fs.statSync('public/nexus/img/nuvoor-ia.webp').size < 200 * 1024, 'el logo animado debe pesar menos de 200 KB');
+  assert.ok(fs.statSync('public/ia/img/nuvoor-ia.webp').size < 200 * 1024, 'el logo animado debe pesar menos de 200 KB');
   // Con el nombre cambiado en ajustes.js, toda la página dice el nuevo nombre.
-  const dom = new JSDOM('<!doctype html><body><div id="nexus"></div></body>', { runScripts: 'outside-only', url: 'https://qa.invalid/nexus/?demo=1' });
-  dom.window.eval(fs.readFileSync('public/nexus/ajustes.js', 'utf8') + ';window.NEXUS_AJUSTES.NOMBRE="Torio";window.NEXUS_AJUSTES.SIGLAS="to";');
-  dom.window.eval(fs.readFileSync('public/nexus/respuestas.js', 'utf8')); dom.window.eval(fs.readFileSync('public/nexus/nexus.js', 'utf8'));
+  const dom = new JSDOM('<!doctype html><body><div id="nexus"></div></body>', { runScripts: 'outside-only', url: 'https://qa.invalid/ia/?demo=1' });
+  dom.window.eval(fs.readFileSync('public/ia/ajustes.js', 'utf8') + ';window.NEXUS_AJUSTES.NOMBRE="Torio";window.NEXUS_AJUSTES.SIGLAS="to";');
+  dom.window.eval(fs.readFileSync('public/ia/respuestas.js', 'utf8')); dom.window.eval(fs.readFileSync('public/ia/nexus.js', 'utf8'));
   await hasta(() => dom.window.document.querySelector('main'));
   assert.equal(dom.window.document.title, 'Torio');
   assert.match(dom.window.document.body.textContent, /Torio contesta sola/);
@@ -154,10 +154,10 @@ await t('Lab: lista de acceso a Nexus privado', async () => {
     if (n === 'nexus_lab_acceso_quita') { correos = correos.filter((c) => c.correo !== a.p_correo); return { data: { ok: true } }; }
   } };
   w.eval('SB = window.SB'); w.confirm = () => true;
-  w.eval(fs.readFileSync('public/nexus/ajustes.js', 'utf8')); w.eval(fs.readFileSync('public/lab-nexus.js', 'utf8'));
+  w.eval(fs.readFileSync('public/ia/ajustes.js', 'utf8')); w.eval(fs.readFileSync('public/lab-nexus.js', 'utf8'));
   w.pinta(); await hasta(() => /ana@qa\.invalid/.test(w.document.body.textContent));
   assert.match(w.document.body.textContent, /1 negocio creado/);
-  assert.equal(w.document.querySelector('.lnOrb img').getAttribute('src'), 'nexus/img/nuvoor-ia.webp');
+  assert.equal(w.document.querySelector('.lnOrb img').getAttribute('src'), 'ia/img/nuvoor-ia.webp');
   const f = w.document.querySelector('form[data-ln="agrega"]'); f.elements.correo.value = 'beto@qa.invalid'; f.elements.nota.value = '';
   f.dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
   await hasta(() => /beto@qa\.invalid ya puede entrar/.test(w.document.body.textContent));
@@ -178,15 +178,15 @@ await t('el SQL 75 está igual en Lab → Base de datos y con su señal', async 
 });
 
 await t('en app.nuvoor.mx el ejemplo no abre: pide entrar', async () => {
-  const dom = new JSDOM('<!doctype html><body><div id="nexus"></div></body>', { runScripts: 'outside-only', url: 'https://app.nuvoor.mx/nexus/?demo=1' });
+  const dom = new JSDOM('<!doctype html><body><div id="nexus"></div></body>', { runScripts: 'outside-only', url: 'https://app.nuvoor.mx/ia/?demo=1' });
   const w = dom.window; falsoSB({ nexus_mis_negocios: { acceso: false, negocios: [] } })(w);
-  for (const f of ['ajustes.js', 'respuestas.js', 'nexus.js']) w.eval(fs.readFileSync('public/nexus/' + f, 'utf8'));
+  for (const f of ['ajustes.js', 'respuestas.js', 'nexus.js']) w.eval(fs.readFileSync('public/ia/' + f, 'utf8'));
   await hasta(() => w.document.querySelector('form[data-f="entrar"]'));
   assert.doesNotMatch(w.document.body.textContent, /Expos Lumen/);
 });
 
 await t('la página de Nexus no se indexa', async () => {
-  const h = fs.readFileSync('public/nexus/index.html', 'utf8');
+  const h = fs.readFileSync('public/ia/index.html', 'utf8');
   assert.match(h, /noindex, nofollow/); assert.match(h, /\.\.\/config\.js/);
 });
 

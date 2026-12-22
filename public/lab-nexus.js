@@ -1,5 +1,5 @@
 /* Nuvoor Lab · Nexus privado (SQL 75) · 22 dic 2026.
-   Nexus se publica dentro de Nuvoor (app.nuvoor.mx/nexus/) pero oculto: sólo entran los correos de esta lista
+   Nexus se publica dentro de Nuvoor (app.nuvoor.mx/ia/) pero oculto: sólo entran los correos de esta lista
    y el equipo de Nuvoor. El equipo ve la lista; sólo el dueño de Nuvoor la cambia.
    Lee nexus_lab_acceso_lista(); agrega con nexus_lab_acceso_agrega(); quita con nexus_lab_acceso_quita(). */
 (function(){
@@ -11,12 +11,12 @@ const hayCliente = () => { try{ return typeof SB !== "undefined" && SB && typeof
 const DIA = new Intl.DateTimeFormat("es-MX", {day:"numeric", month:"short", timeZone:"America/Mexico_City"});
 const dia = t => { const d = new Date(t); return isNaN(d) ? "" : DIA.format(d); };
 const nombre = () => (window.NEXUS_AJUSTES && window.NEXUS_AJUSTES.NOMBRE) || "Nexus";
-// El logo de Nuvoor IA en su recuadro animado; las rutas de ajustes.js son desde /nexus/.
+// El logo de Nuvoor IA en su recuadro animado; las rutas de ajustes.js son desde /ia/.
 const marca = () => {
   const A = window.NEXUS_AJUSTES || {};
   if(!A.LOGO) return "";
-  const quieto = A.LOGO_QUIETO ? '<source srcset="nexus/' + esc(A.LOGO_QUIETO) + '" media="(prefers-reduced-motion: reduce)">' : "";
-  return '<span class="lnOrb" aria-hidden="true"><picture>' + quieto + '<img src="nexus/' + esc(A.LOGO) + '" alt="" width="128" height="128" decoding="async"></picture></span>';
+  const quieto = A.LOGO_QUIETO ? '<source srcset="ia/' + esc(A.LOGO_QUIETO) + '" media="(prefers-reduced-motion: reduce)">' : "";
+  return '<span class="lnOrb" aria-hidden="true"><picture>' + quieto + '<img src="ia/' + esc(A.LOGO) + '" alt="" width="128" height="128" decoding="async"></picture></span>';
 };
 
 async function carga(){
@@ -39,7 +39,7 @@ async function accion(fn, args, ok){
 
 function pantalla(){
   if(!S.datos && !S.error && !S.cargando) carga();
-  const cabeza = '<header>' + marca() + '<h2>' + esc(nombre()) + ' privado</h2><span class="pista">Quién puede entrar a app.nuvoor.mx/nexus/ mientras lo probamos</span></header>';
+  const cabeza = '<header>' + marca() + '<h2>' + esc(nombre()) + ' privado</h2><span class="pista">Quién puede entrar a app.nuvoor.mx/ia/ mientras lo probamos</span></header>';
   if(S.error === "sql") return '<section class="tarjeta lnNexus">' + cabeza + '<div class="vacio">Falta correr el <b>SQL 75 · Nexus como producto aparte</b> en Base de datos.</div></section>';
   if(S.error === "permiso") return '<section class="tarjeta lnNexus">' + cabeza + '<div class="vacio">Esta lista sólo la ve el equipo de Nuvoor.</div></section>';
   if(S.error) return '<section class="tarjeta lnNexus">' + cabeza + '<div class="vacio">No se pudo traer la lista. <button type="button" class="laBtn" data-ln="recarga">Intentar de nuevo</button></div></section>';

@@ -10,10 +10,10 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 async function hasta(fn, ms = 3000) { const t0 = Date.now(); for (;;) { const v = fn(); if (v) return v; if (Date.now() - t0 > ms) throw Error('No llegó: ' + fn); await espera(15); } }
 
 function monta(query = '?demo=1', antes) {
-  const dom = new JSDOM('<!doctype html><body><div id="nexus"></div></body>', { runScripts: 'outside-only', url: 'https://qa.invalid/nexus/' + query, pretendToBeVisual: true });
+  const dom = new JSDOM('<!doctype html><body><div id="nexus"></div></body>', { runScripts: 'outside-only', url: 'https://qa.invalid/ia/' + query, pretendToBeVisual: true });
   const w = dom.window;
   if (antes) antes(w);
-  for (const f of ['ajustes.js', 'respuestas.js', 'nexus.js']) w.eval(fs.readFileSync('public/nexus/' + f, 'utf8'));
+  for (const f of ['ajustes.js', 'respuestas.js', 'nexus.js']) w.eval(fs.readFileSync('public/ia/' + f, 'utf8'));
   const $ = (s) => w.document.querySelector(s), $$ = (s) => [...w.document.querySelectorAll(s)];
   const clic = (s) => { const el = typeof s === 'string' ? $(s) : s; assert.ok(el, 'falta ' + s); el.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); };
   const escribe = (s, v) => { const el = $(s); el.value = v; el.dispatchEvent(new w.Event('input', { bubbles: true })); };
@@ -143,6 +143,16 @@ await t('el SQL 76 está igual en Lab → Base de datos y con su señal', async 
   assert.equal(mig.archivo, '76-nuvoor-ia-canales.sql');
   assert.equal(mig.sql, fs.readFileSync('sql/76-nuvoor-ia-canales.sql', 'utf8'));
   assert.match(lab, /"76-nuvoor-ia-canales\.sql":\s*"nuvoor_ia_canales_disponible"/);
+});
+
+await t('la dirección vieja /nexus/ reenvía a /ia/ con lo que traiga después', async () => {
+  const html = fs.readFileSync('public/nexus/index.html', 'utf8');
+  assert.match(html, /noindex/); assert.match(html, /url=\.\.\/ia\//);
+  let a = null;
+  const js = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  new Function('location', js)({ search: '?x=1', hash: '#y', replace: (u) => { a = u; } });
+  assert.equal(a, '../ia/?x=1#y');
+  assert.ok(fs.existsSync('public/ia/index.html') && fs.existsSync('public/ia/img/nuvoor-ia.webp'));
 });
 
 console.log(`\n${ok} pruebas OK`);
