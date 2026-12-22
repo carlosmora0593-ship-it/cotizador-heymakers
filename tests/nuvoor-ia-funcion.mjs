@@ -115,6 +115,11 @@ await t('WhatsApp: a los celulares de México se les escribe sin el «1» viejo 
   assert.equal(F.armaEnvio('messenger', '5550001', '5214435317945', { texto: 'Hola' }).body.recipient.id, '5214435317945');
 });
 
+await t('precios con centavos completos: $214.60, no $214.6', () => {
+  assert.equal(F.dinero(214.6), '$214.60'); assert.equal(F.dinero(18000), '$18,000'); assert.equal(F.dinero(42920.5), '$42,920.50');
+  assert.equal(R.responde('¿cuánto cuesta el llavero?', [{ tipo: 'producto', titulo: 'Llavero', precio: 18.5, claves: 'llavero' }]).texto, 'Llavero cuesta $18.50 + IVA.');
+});
+
 await t('formas del mismo celular por país: México, Argentina y Brasil; los demás tal cual', async () => {
   assert.deepEqual(F.formasWhatsApp('5214435317945'), ['524435317945', '5214435317945']);
   assert.deepEqual(F.formasWhatsApp('524435317945'), ['524435317945', '5214435317945']);

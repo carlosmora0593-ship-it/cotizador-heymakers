@@ -266,7 +266,7 @@ const normaliza = (s) => String(s == null ? "" : s).toLowerCase().normalize("NFD
   .replace(/(\d)\s*[x×]\s*(\d)/g, "$1x$2").replace(/[^a-z0-9ñ]+/g, " ").trim();
 const palabras = (s) => normaliza(s).split(" ").filter((w) => w && (w.length > 2 || /\d/.test(w)) && !VACIAS.has(w));
 const raizDe = (w) => (w.length > 4 ? w.replace(/(es|s)$/, "") : w);
-export const dinero = (n) => "$" + Number(n).toLocaleString("es-MX", { maximumFractionDigits: 2 });
+export const dinero = (n) => "$" + Number(n).toLocaleString("es-MX", { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 });   // $214.60, no $214.6
 function coincide(preg, pieza) {
   const claves = new Set(palabras(pieza.titulo + " " + (pieza.claves || "")).map(raizDe));
   let n = 0; for (const w of preg) if (claves.has(raizDe(w))) n++;

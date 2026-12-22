@@ -26,9 +26,12 @@
   const RED = { whatsapp: ["WhatsApp", "WA", "#1f9d6b"], instagram: ["Instagram", "IG", "#c2367a"], messenger: ["Messenger", "MS", "#2f6fe4"] };
   const ETIQUETA = { nueva: "Nueva", solo_info: "Sólo info", prospecto: "Prospecto", cotizado: "Cotizado", cliente: "Cliente" };
   let sb = null;
+  let ultimaVista = null;            // para animar la entrada sólo al cambiar de pantalla
+  const vistos = new Set();          // mensajes ya pintados: sólo los nuevos entran con animación
+  let vistosDe = null;               // de qué plática son
 
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const dinero = (n) => "$" + Number(n).toLocaleString("es-MX", { maximumFractionDigits: 2 });
+  const dinero = (n) => "$" + Number(n).toLocaleString("es-MX", { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 });   // $214.60, no $214.6
   const FECHA = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "long", timeZone: "America/Mexico_City" });
   const esDueno = () => S.negocio && S.negocio.rol === "dueno";
   const aviso = (m, mal) => { S.msg = m || ""; S.mal = !!mal; pinta(); };
@@ -297,11 +300,15 @@
   function vApp() {
     const nav = [["bandeja", "Bandeja"], ["negocio", "Mi negocio"]].concat(esDueno() ? [["plan", "Canales y plan"]] : []);
     const cuerpo = S.vista === "negocio" ? vNegocio() : S.vista === "plan" ? vPlan() : vBandeja();
+    // La entrada animada sólo cuando cambia de pantalla (no cada vez que llega un mensaje).
+    const entra = S.vista !== ultimaVista; ultimaVista = S.vista;
+    const iconos = { bandeja: "M4 13h4l2 3h4l2-3h4M4 13l2.5-7h11L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z", negocio: "M4 20V9l8-5 8 5v11M9 20v-6h6v6", plan: "M8 12h8M12 8v8M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0" };
     return `<div class="nx"><nav class="lado" aria-label="Menú de ${esc(NOMBRE)}">${logo()}
-      ${nav.map(([v, t]) => `<button class="nav" data-v="${v}" ${S.vista === v ? 'aria-current="page"' : ""}>${t}</button>`).join("")}
+      <div class="menu">${nav.map(([v, t]) => `<button class="nav" data-v="${v}" ${S.vista === v ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${iconos[v]}"/></svg><span>${t}</span>${v === "bandeja" && S.bandeja && S.bandeja.cuentas && S.bandeja.cuentas.persona ? `<i class="cuenta">${S.bandeja.cuentas.persona}</i>` : ""}</button>`).join("")}</div>
       <div class="privado"><b>Privado.</b> Sólo lo ven las cuentas que autoriza Nuvoor mientras lo probamos.${DEMO ? " Datos de ejemplo." : ""}
         ${DEMO ? "" : '<br><button class="salir" data-a="salir">Salir</button>'}</div>
-    </nav><main>${S.msg ? `<div class="msg${S.mal ? " mal" : ""}" role="status">${esc(S.msg)}</div>` : ""}${cuerpo}</main></div>`;
+      <div class="olas" aria-hidden="true"><svg viewBox="0 0 440 120" preserveAspectRatio="none"><path class="o1" d="M0 60 C55 30 110 30 165 60 S275 90 330 60 S440 30 440 60 V120 H0Z"/><path class="o2" d="M0 75 C55 50 110 100 165 75 S275 50 330 75 S440 100 440 75 V120 H0Z"/></svg></div>
+    </nav><main class="${entra ? "entra" : ""}">${S.msg ? `<div class="msg${S.mal ? " mal" : ""}" role="status">${esc(S.msg)}</div>` : ""}${cuerpo}</main></div>`;
   }
 
   const HORA = new Intl.DateTimeFormat("es-MX", { hour: "numeric", minute: "2-digit", timeZone: "America/Mexico_City" });
@@ -331,35 +338,38 @@
         <span class="tx"><b>${esc(p.nombre || p.telefono || "Cliente de " + ((RED[p.red] || [])[0] || ""))}</b><small>${esc(p.ultimo_texto)}</small>
           <span class="et">${p.necesita_persona ? '<span class="pill aviso">Necesita persona</span>' : ""}<span class="pill${p.etiqueta === "solo_info" ? "" : p.etiqueta === "cotizado" ? " ia" : " ok"}">${ETIQUETA[p.etiqueta] || p.etiqueta}</span>${p.ia_activa ? "" : '<span class="pill">La tomó tu equipo</span>'}</span></span>
         <span class="hr">${esc(cuando(p.ultimo_mensaje))}${p.no_leidos ? `<i>${p.no_leidos}</i>` : ""}</span></button>`).join("");
-    return `<div class="chips" role="group" aria-label="Filtro de prospectos">${filtros.map(([k, t, n]) => `<button class="chip" data-fil="${k}" aria-pressed="${S.filtro === k}">${t} · ${n || 0}</button>`).join("")}</div>
-      <div class="bandeja"><section class="tarj lista" aria-label="Pláticas">${lista || `<div class="sub">${S.filtro === "todas" ? "Cuando te escriban por WhatsApp, Messenger o Instagram, las pláticas aparecen aquí." : "No hay pláticas con este filtro."}</div>`}</section>
+    return `<div class="cifras" role="group" aria-label="Filtro de prospectos">${filtros.map(([k, t, n]) => `<button class="cifra c-${k}" data-fil="${k}" aria-pressed="${S.filtro === k}"><b>${n || 0}</b><span>${t}</span></button>`).join("")}</div>
+      <div class="bandeja${S.hilo ? " abierta" : ""}"><section class="tarj lista" aria-label="Pláticas">${lista || `<div class="sub">${S.filtro === "todas" ? "Cuando te escriban por WhatsApp, Messenger o Instagram, las pláticas aparecen aquí." : "No hay pláticas con este filtro."}</div>`}</section>
       <section class="tarj hilo" aria-label="Plática">${S.hilo ? vHilo() : '<div class="sub vacio">Elige una plática para verla y contestar.</div>'}</section></div>`;
   }
 
-  function vMensaje(m) {
+  function vMensaje(m, animar) {
+    const nuevo = animar && !vistos.has(m.id) ? " nuevo" : "";
+    vistos.add(m.id);
     const t = esc(m.texto);
     const que = { imagen: "Foto", audio: "Audio", video: "Video", documento: "Archivo", ubicacion: "Ubicación", sticker: "Sticker", contacto: "Contacto", reaccion: "Reacción", otro: "Mensaje" }[m.clase];
     const estado = m.de === "cliente" ? "" : m.estado === "fallo" ? `<em class="mal">No se mandó: ${esc(m.error || "Meta no lo aceptó")}</em>`
       : { pendiente: "<em>Mandando…</em>", enviado: "<em>Enviado</em>", entregado: "<em>Entregado</em>", leido: "<em>Leído</em>" }[m.estado] || "";
     const hora = `<em>${esc(cuando(m.creado))}</em>`;
-    if (m.de === "cliente") return `<div class="m cli">${que && m.clase !== "texto" ? `<span class="pill">${que}</span> ` : ""}${t}<div class="pie">${hora}</div></div>`;
-    if (m.estado === "retenido") return `<div class="m ret"><small>${m.media && m.media.propuesta ? "Propuesta de la IA · no se mandó" : "No se mandó"}</small>${t}
+    if (m.de === "cliente") return `<div class="m cli${nuevo}">${que && m.clase !== "texto" ? `<span class="pill">${que}</span> ` : ""}${t}<div class="pie">${hora}</div></div>`;
+    if (m.estado === "retenido") return `<div class="m ret${nuevo}"><small>${m.media && m.media.propuesta ? "Propuesta de la IA · no se mandó" : "No se mandó"}</small>${t}
       <div class="pie"><button class="btn" data-a="usar" data-id="${esc(m.id)}">Usar esta respuesta</button>${hora}</div></div>`;
     const quien = m.de === "persona" ? esc(m.autor_nombre || "Tu equipo") : m.de === "filtro" ? `${esc(NOMBRE)} · filtro, no cuenta en tu límite` : m.de === "base" ? `${esc(NOMBRE)} · desde tu base, sin IA` : `${esc(NOMBRE)} · IA revisada`;
     const botones = m.media && m.media.botones && m.media.botones.length ? `<div class="botones">${m.media.botones.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : "";
     const pdf = m.media && m.media.cotizacion ? `<button class="btn pdf" data-a="pdf" data-id="${esc(m.media.cotizacion)}">Ver PDF ${esc(m.media.folio || "")}</button>` : "";
-    return `<div class="m ${m.de === "persona" ? "per" : "nexo"}"><small>${quien}</small>${t}${botones}${pdf}<div class="pie">${estado}${hora}</div></div>`;
+    return `<div class="m ${m.de === "persona" ? "per" : "nexo"}${nuevo}"><small>${quien}</small>${t}${botones}${pdf}<div class="pie">${estado}${hora}</div></div>`;
   }
 
   function vHilo() {
     const p = S.hilo.platica, red = RED[p.red] || ["", "", ""];
+    const animar = vistosDe === p.id; if (!animar) { vistos.clear(); vistosDe = p.id; }
     const viejo = p.ultimo_cliente && Date.now() - new Date(p.ultimo_cliente) > 864e5;
     const etiqueta = `<select data-et="1" aria-label="Etiqueta">${Object.entries(ETIQUETA).map(([k, t]) => `<option value="${k}" ${p.etiqueta === k ? "selected" : ""}>${t}</option>`).join("")}</select>`;
-    return `<div class="hcab">${icono(p.red)}<div><b>${esc(p.nombre || p.telefono || "Cliente de " + red[0])}</b><small>${esc(red[0])}${p.telefono ? " · " + esc(p.telefono) : ""}</small></div>
+    return `<div class="hcab"><button class="btn atras" data-a="cierra" aria-label="Volver a las pláticas">‹</button>${icono(p.red)}<div><b>${esc(p.nombre || p.telefono || "Cliente de " + red[0])}</b><small>${esc(red[0])}${p.telefono ? " · " + esc(p.telefono) : ""}</small></div>
         ${etiqueta}<button class="btn" data-a="toma">${p.ia_activa ? "La tomo yo" : "Que siga " + esc(NOMBRE)}</button></div>
       ${p.necesita_persona ? `<div class="msg aviso">Necesita a una persona: ${esc(p.motivo || "la IA no estaba segura")}.</div>` : ""}
       ${viejo ? '<div class="sub" style="color:#7a4300">Pasaron más de 24 horas desde el último mensaje del cliente: Meta no deja contestar hasta que vuelva a escribir.</div>' : ""}
-      <div class="msgs">${(S.hilo.mensajes || []).map(vMensaje).join("") || '<div class="sub">Sin mensajes.</div>'}</div>
+      <div class="msgs">${(S.hilo.mensajes || []).map((m) => vMensaje(m, animar)).join("") || '<div class="sub">Sin mensajes.</div>'}</div>
       ${S.cotizando ? vCotiza() : ""}
       <div class="compone"><textarea data-k="borrador" rows="2" maxlength="4096" placeholder="Escribe tu respuesta…" aria-label="Respuesta">${esc(S.borrador)}</textarea>
         <div class="acc"><button class="btn" data-a="cotizar" aria-pressed="${S.cotizando}">Cotizar</button><button class="btn pri" data-a="enviar" ${S.enviando ? "disabled" : ""}>${S.enviando ? "Mandando…" : "Enviar"}</button></div></div>
@@ -539,6 +549,7 @@
     if (a === "toma") { try { await rpc("nexus_ia_toma", { p_platica: S.abierta, p_ia: !S.hilo.platica.ia_activa }); await cargaBandeja(); aviso(S.hilo.platica.ia_activa ? `Listo, ${NOMBRE} sigue con esta plática.` : "Listo, la tomas tú. La IA ya no contesta esta plática."); } catch (er) { aviso(leeError(er), true); } return; }
     if (a === "usar") { const m = (S.hilo.mensajes || []).find((x) => String(x.id) === b.dataset.id); S.borrador = m ? m.texto : S.borrador; pinta(); const t = raiz.querySelector('[data-k="borrador"]'); if (t) t.focus(); return; }
     if (a === "cotizar") { S.cotizando = !S.cotizando; return pinta(); }
+    if (a === "cierra") { S.abierta = null; S.hilo = null; S.cotizando = false; return pinta(); }
     if (a === "enviar" || a === "manda-cot") {
       const datos = a === "enviar" ? { platica: S.abierta, texto: S.borrador.trim() }
         : { platica: S.abierta, partidas: vendibles().filter((p) => Number(S.cot[p.id]) > 0).map((p) => ({ id: p.id, cantidad: Number(S.cot[p.id]) })), notas: S.notasCot };
