@@ -124,6 +124,17 @@ await t('Canales y plan: conectar WhatsApp con la ventana oficial de Meta (regis
   m.cierra();
 });
 
+await t('cada plática muestra su red y la Bandeja filtra por WhatsApp, Messenger e Instagram', async () => {
+  const m = monta(); await hasta(() => m.$$('.pl').length === 4);
+  assert.equal(m.$$('.pl .pill.fuente').length, 4); assert.match(m.$('.pl').textContent, /WhatsApp/);
+  m.clic('button[data-red="instagram"]'); await hasta(() => m.$$('.pl').length === 1);
+  assert.match(m.$('.pl').textContent, /Instagram/);
+  m.clic('button[data-red="whatsapp"]'); await hasta(() => m.$$('.pl').length === 2);
+  assert.ok(m.$('.redes button[disabled]').textContent.includes('TikTok'), 'TikTok aparece como pronto');
+  m.clic('button[data-red="todas"]'); await hasta(() => m.$$('.pl').length === 4);
+  m.cierra();
+});
+
 await t('el equipo no ve Canales y plan; en el ejemplo, el dueño ve sus canales y lo que falta', async () => {
   const e = monta('?demo=1&rol=equipo'); await hasta(() => e.$('.pl')); assert.ok(!e.$('button[data-v="plan"]')); e.cierra();
   const m = monta(); await hasta(() => m.$('button[data-v="plan"]')); m.clic('button[data-v="plan"]');

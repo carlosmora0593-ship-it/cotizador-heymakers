@@ -21,9 +21,15 @@
 
   const S = { modo: "cargando", vista: "bandeja", negocios: [], negocio: null, base: [], uso: null,
               tipo: "todo", editando: null, msg: "", mal: false, chat: [], ocupado: false, usoDemo: 0,
-              sub: "platicas", bandeja: null, filtro: "todas", abierta: null, hilo: null, falta76: false,
+              sub: "platicas", bandeja: null, filtro: "todas", red: "todas", abierta: null, hilo: null, falta76: false,
               borrador: "", cotizando: false, cot: {}, notasCot: "", canales: null, meta: null, enviando: false };
-  const RED = { whatsapp: ["WhatsApp", "WA", "#1f9d6b"], instagram: ["Instagram", "IG", "#c2367a"], messenger: ["Messenger", "MS", "#2f6fe4"] };
+  const RED = { whatsapp: ["WhatsApp", "WA", "#1f9d6b"], messenger: ["Messenger", "MS", "#2f6fe4"], instagram: ["Instagram", "IG", "#c2367a"], tiktok: ["TikTok", "TT", "#0a0e1a"] };
+  // Íconos propios y genéricos (teléfono, globo, cámara, video): no usamos logotipos de otras marcas.
+  const GLIFO = { whatsapp: "M8.5 4h2l1.5 4-2 1.3a10 10 0 0 0 4.7 4.7L16 12l4 1.5v2.2a2 2 0 0 1-2.1 2A14 14 0 0 1 6.3 6.1 2 2 0 0 1 8.5 4z",
+    messenger: "M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 4v-4A2.5 2.5 0 0 1 4 13.5zM8 9h8M8 12h5",
+    instagram: "M4 8.5A2.5 2.5 0 0 1 6.5 6H8l1.5-2h5L16 6h1.5A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5zM12 9.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+    tiktok: "M5 6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 17.5zM10 9l5 3-5 3z" };
+  const glifo = (red) => GLIFO[red] ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${GLIFO[red]}"/></svg>` : "?";
   const ETIQUETA = { nueva: "Nueva", solo_info: "Sólo info", prospecto: "Prospecto", cotizado: "Cotizado", cliente: "Cliente" };
   let sb = null;
   let ultimaVista = null;            // para animar la entrada sólo al cambiar de pantalla
@@ -318,7 +324,8 @@
   const iniciales = (n) => { const w = String(n || "").replace(/\(.*?\)/g, "").trim().split(/\s+/).filter(Boolean);
     const largas = w.filter((x) => x.length > 2 || /^\+?\d/.test(x));
     return ((largas.length ? largas : w).map((x) => x.replace(/^\+/, "")[0] || "").join("").slice(0, 2) || "?").toUpperCase(); };
-  const icono = (red, extra) => { const r = RED[red] || ["", "?", "#6b7290"]; return `<span class="ic${extra ? " " + extra : ""}" style="background:${r[2]}" title="${esc(r[0])}">${r[1]}</span>`; };
+  const icono = (red, extra) => { const r = RED[red] || ["", "?", "#6b7290"]; return `<span class="ic${extra ? " " + extra : ""}" style="background:${r[2]}" title="${esc(r[0])}" aria-label="${esc(r[0])}">${glifo(red)}</span>`; };
+  const fuente = (red) => RED[red] ? `<span class="pill fuente" style="--rc:${RED[red][2]}">${glifo(red)}${RED[red][0]}</span>` : "";
 
   function vBandeja() {
     const b = S.bandeja;
@@ -334,13 +341,19 @@
     const b = S.bandeja; if (!b) return `<div class="tarj sub">Abriendo la bandeja…</div>`;
     const c = b.cuentas || {};
     const filtros = [["todas", "Todas", c.todas], ["prospecto", "Prospectos", c.prospecto], ["solo_info", "Sólo info", c.solo_info], ["persona", "Necesitan persona", c.persona]];
-    const lista = (b.platicas || []).map((p) => `<button class="pl${S.abierta === p.id ? " sel" : ""}" data-pl="${esc(p.id)}">
+    const todas = b.platicas || [];
+    const porRed = (k) => todas.filter((p) => p.red === k).length;
+    if (S.red !== "todas" && !RED[S.red]) S.red = "todas";
+    const redes = `<div class="redes" role="group" aria-label="Filtrar por red social"><button class="red" data-red="todas" aria-pressed="${S.red === "todas"}"><span class="nom">Todas las redes</span><span class="cor">Todas</span> <b>${todas.length}</b></button>${
+      Object.keys(RED).map((k) => k === "tiktok" ? `<button class="red" style="--rc:${RED[k][2]}" disabled title="${RED[k][0]}: pronto" aria-label="${RED[k][0]}: pronto">${icono(k)}<span class="nom">${RED[k][0]}</span> <small>Pronto</small></button>`
+        : `<button class="red" data-red="${k}" style="--rc:${RED[k][2]}" aria-pressed="${S.red === k}" aria-label="${RED[k][0]}: ${porRed(k)}">${icono(k)}<span class="nom">${RED[k][0]}</span> <b>${porRed(k)}</b></button>`).join("")}</div>`;
+    const lista = todas.filter((p) => S.red === "todas" || p.red === S.red).map((p) => `<button class="pl${S.abierta === p.id ? " sel" : ""}" data-pl="${esc(p.id)}">
         <span class="av" style="background:${(RED[p.red] || [])[2] || "#6b7290"}">${esc(iniciales(p.nombre || p.telefono))}${icono(p.red, "mini")}</span>
         <span class="tx"><b>${esc(p.nombre || p.telefono || "Cliente de " + ((RED[p.red] || [])[0] || ""))}</b><small>${esc(p.ultimo_texto)}</small>
-          <span class="et">${p.necesita_persona ? '<span class="pill aviso">Necesita persona</span>' : ""}<span class="pill${p.etiqueta === "solo_info" ? "" : p.etiqueta === "cotizado" ? " ia" : " ok"}">${ETIQUETA[p.etiqueta] || p.etiqueta}</span>${p.ia_activa ? "" : '<span class="pill">La tomó tu equipo</span>'}</span></span>
+          <span class="et">${fuente(p.red)}${p.necesita_persona ? '<span class="pill aviso">Necesita persona</span>' : ""}<span class="pill${p.etiqueta === "solo_info" ? "" : p.etiqueta === "cotizado" ? " ia" : " ok"}">${ETIQUETA[p.etiqueta] || p.etiqueta}</span>${p.ia_activa ? "" : '<span class="pill">La tomó tu equipo</span>'}</span></span>
         <span class="hr">${esc(cuando(p.ultimo_mensaje))}${p.no_leidos ? `<i>${p.no_leidos}</i>` : ""}</span></button>`).join("");
-    return `<div class="cifras" role="group" aria-label="Filtro de prospectos">${filtros.map(([k, t, n]) => `<button class="cifra c-${k}" data-fil="${k}" aria-pressed="${S.filtro === k}"><b>${n || 0}</b><span>${t}</span></button>`).join("")}</div>
-      <div class="bandeja${S.hilo ? " abierta" : ""}"><section class="tarj lista" aria-label="Pláticas">${lista || `<div class="sub">${S.filtro === "todas" ? "Cuando te escriban por WhatsApp, Messenger o Instagram, las pláticas aparecen aquí." : "No hay pláticas con este filtro."}</div>`}</section>
+    return `<div class="cifras" role="group" aria-label="Filtro de prospectos">${filtros.map(([k, t, n]) => `<button class="cifra c-${k}" data-fil="${k}" aria-pressed="${S.filtro === k}"><b>${n || 0}</b><span>${t}</span></button>`).join("")}</div>${redes}
+      <div class="bandeja${S.hilo ? " abierta" : ""}"><section class="tarj lista" aria-label="Pláticas">${lista || `<div class="sub">${S.red !== "todas" && S.filtro === "todas" ? "Todavía no hay pláticas de " + RED[S.red][0] + "." : S.filtro === "todas" ? "Cuando te escriban por WhatsApp, Messenger o Instagram, las pláticas aparecen aquí." : "No hay pláticas con este filtro."}</div>`}</section>
       <section class="tarj hilo" aria-label="Plática">${S.hilo ? vHilo() : '<div class="sub vacio">Elige una plática para verla y contestar.</div>'}</section></div>`;
   }
 
@@ -532,6 +545,7 @@
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.v) { S.vista = b.dataset.v; S.msg = ""; S.editando = null; if (S.vista === "plan") { pinta(); await cargaCanales(); } else if (S.vista === "bandeja") await cargaBandeja(true); return pinta(); }
     if (b.dataset.sub) { S.sub = b.dataset.sub; return pinta(); }
+    if (b.dataset.red) { S.red = b.dataset.red; return pinta(); }
     if (b.dataset.fil) { S.filtro = b.dataset.fil; await cargaBandeja(); return pinta(); }
     if (b.dataset.pl) { S.abierta = b.dataset.pl; S.cotizando = false; S.cot = {}; S.notasCot = ""; S.borrador = ""; S.msg = ""; await cargaBandeja(); return pinta(); }
     if (b.dataset.iasola) { try { await rpc("nexus_ia_ajusta", { p_negocio: S.negocio.id, p_ia_sola: b.dataset.iasola === "true" }); await cargaCanales(); aviso("Listo."); } catch (er) { aviso(leeError(er), true); } return; }
