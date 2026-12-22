@@ -163,4 +163,24 @@ await t('la IA sólo propone si el dueño lo pide; canal pausado o quitado', asy
   assert.equal(Number((await uno('select count(*) n from nexus_platicas')).n), 0);
 });
 
-console.log(`\nSQL 76 Nuvoor IA (${ok} pruebas): OK`);
+await t('SQL 77: sólo la función recuerda el número que funcionó; se puede correr dos veces', async () => {
+  await db.exec('reset role');
+  const s77 = lee('77-nuvoor-ia-numeros.sql'); await db.exec(s77); await db.exec(s77);
+  await como('servicio');
+  const r = await rpc('select public.nexus_ia_recibe($1::jsonb)', [msg(30, { canal: '100200300401', contacto: '5491123456789' })]);
+  await db.exec('reset role');
+  const canal2 = (await uno("insert into nexus_canales(negocio_id, red, cuenta) values($1,'whatsapp','100200300401') returning id", [neg])).id;
+  await como('servicio');
+  const r2 = await rpc('select public.nexus_ia_recibe($1::jsonb)', [msg(31, { canal: '100200300401', contacto: '5491123456789' })]);
+  assert.equal(r.motivo, 'canal_desconocido'); assert.ok(r2.platica_id);
+  await rpc("select public.nexus_ia_recuerda_envio($1, 'no es numero')", [r2.platica_id]);
+  assert.equal(await rpc('select public.nexus_ia_envio_a($1)', [r2.platica_id]), null);
+  await rpc("select public.nexus_ia_recuerda_envio($1, '541123456789')", [r2.platica_id]);
+  assert.equal(await rpc('select public.nexus_ia_envio_a($1)', [r2.platica_id]), '541123456789');
+  await como(ana);
+  await falla('select public.nexus_ia_envio_a($1)', [r2.platica_id], /permission denied/);
+  await falla("select public.nexus_ia_recuerda_envio($1, '1')", [r2.platica_id], /permission denied/);
+  assert.equal(canal2.length, 36);
+});
+
+console.log(`\nSQL 76 y 77 Nuvoor IA (${ok} pruebas): OK`);

@@ -307,7 +307,9 @@
   const HORA = new Intl.DateTimeFormat("es-MX", { hour: "numeric", minute: "2-digit", timeZone: "America/Mexico_City" });
   const DIA = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: "America/Mexico_City" });
   const cuando = (t) => { if (!t) return ""; const d = new Date(t); return Date.now() - d < 864e5 ? HORA.format(d) : DIA.format(d); };
-  const iniciales = (n) => (String(n || "").replace(/\(.*?\)/g, "").trim().split(/\s+/).filter((w) => w.length > 2 || /^\+?\d/.test(w)).map((w) => w[0]).join("").slice(0, 2) || "?").toUpperCase();
+  const iniciales = (n) => { const w = String(n || "").replace(/\(.*?\)/g, "").trim().split(/\s+/).filter(Boolean);
+    const largas = w.filter((x) => x.length > 2 || /^\+?\d/.test(x));
+    return ((largas.length ? largas : w).map((x) => x.replace(/^\+/, "")[0] || "").join("").slice(0, 2) || "?").toUpperCase(); };
   const icono = (red, extra) => { const r = RED[red] || ["", "?", "#6b7290"]; return `<span class="ic${extra ? " " + extra : ""}" style="background:${r[2]}" title="${esc(r[0])}">${r[1]}</span>`; };
 
   function vBandeja() {

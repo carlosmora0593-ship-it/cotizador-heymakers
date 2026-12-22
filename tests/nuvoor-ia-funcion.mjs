@@ -43,7 +43,7 @@ async function postgrest(nombre, args, token) {
 }
 
 /* ---------- Meta, IA y Storage de mentira ---------- */
-const enviados = [], storage = new Map(), iaPedidos = []; let iaRespuestas = [], metaFalla = null, metaN = 0;
+const enviados = [], storage = new Map(), iaPedidos = []; let iaRespuestas = [], metaFalla = null, metaN = 0; const metaRechaza = new Set();
 const ENV = { SUPABASE_URL: 'https://sb.invalid', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'servicio', META_APP_ID: '111', META_APP_SECRET: 'secreto-app',
   META_VERIFY_TOKEN: 'verifica', META_ES_CONFIG_ID: '222', NUVOOR_IA_LLAVE: 'una-llave-de-prueba-de-32-letras-o-mas!!', NVIDIA_API_KEY: 'nv-prueba', WHATSAPP_TOKEN: 'EAAprueba' };
 globalThis.__NUVOOR_IA_ENV = ENV;
@@ -67,6 +67,7 @@ globalThis.fetch = async (url, o = {}) => {
     if (/messages$/.test(ruta)) {
       const body = JSON.parse(o.body); enviados.push({ ruta, token: auth, body });
       if (metaFalla) return resp(400, { error: metaFalla });
+      if (metaRechaza.has(body.to)) return resp(400, { error: { code: 131030, message: 'Recipient phone number not in allowed list' } });
       metaN++; return resp(200, ruta.startsWith('me/') ? { recipient_id: body.recipient.id, message_id: 'm_' + metaN } : { messages: [{ id: 'wamid.out' + metaN }] });
     }
   }
@@ -76,8 +77,8 @@ globalThis.fetch = async (url, o = {}) => {
 const firma = (cuerpo) => 'sha256=' + crypto.createHmac('sha256', ENV.META_APP_SECRET).update(cuerpo).digest('hex');
 const llegaWA = async (n, texto, extra = {}) => {
   const cuerpo = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ id: '9', changes: [{ field: 'messages', value: {
-    messaging_product: 'whatsapp', metadata: { phone_number_id: extra.canal || '700800900' }, contacts: [{ profile: { name: 'Laura Prueba' }, wa_id: '5214430000001' }],
-    messages: [Object.assign({ from: '5214430000001', id: 'wamid.in' + n, timestamp: '1766350000', type: 'text', text: { body: texto } }, extra.msg || {})] } }] }] });
+    messaging_product: 'whatsapp', metadata: { phone_number_id: extra.canal || '700800900' }, contacts: [{ profile: { name: 'Laura Prueba' }, wa_id: extra.de || '5214430000001' }],
+    messages: [Object.assign({ from: extra.de || '5214430000001', id: 'wamid.in' + n, timestamp: '1766350000', type: 'text', text: { body: texto } }, extra.msg || {})] } }] }] });
   return F.atiende(new Request('https://sb.invalid/functions/v1/nuvoor-ia', { method: 'POST', headers: { 'x-hub-signature-256': firma(cuerpo), 'content-type': 'application/json' }, body: cuerpo }));
 };
 const app = (token, d) => F.atiende(new Request('https://sb.invalid/functions/v1/nuvoor-ia', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify(d) }));
@@ -112,6 +113,18 @@ await t('WhatsApp: a los celulares de México se les escribe sin el «1» viejo 
   for (const e of [txt, bot, doc]) assert.equal(e.body.to, '524435317945');
   // Messenger e Instagram usan su propio id: no se toca.
   assert.equal(F.armaEnvio('messenger', '5550001', '5214435317945', { texto: 'Hola' }).body.recipient.id, '5214435317945');
+});
+
+await t('formas del mismo celular por país: México, Argentina y Brasil; los demás tal cual', async () => {
+  assert.deepEqual(F.formasWhatsApp('5214435317945'), ['524435317945', '5214435317945']);
+  assert.deepEqual(F.formasWhatsApp('524435317945'), ['524435317945', '5214435317945']);
+  assert.deepEqual(F.formasWhatsApp('5491123456789'), ['5491123456789', '541123456789']);
+  assert.deepEqual(F.formasWhatsApp('541123456789'), ['541123456789', '5491123456789']);
+  assert.deepEqual(F.formasWhatsApp('5511987654321'), ['5511987654321', '551187654321']);
+  assert.deepEqual(F.formasWhatsApp('553587654321'), ['553587654321', '5535987654321']);
+  assert.deepEqual(F.formasWhatsApp('551132654321'), ['551132654321'], 'un fijo de Brasil no lleva el 9');
+  assert.deepEqual(F.formasWhatsApp('14155550100'), ['14155550100']);
+  assert.deepEqual(F.formasWhatsApp('34612345678'), ['34612345678']);
 });
 
 await t('webhook: Meta comprueba la dirección; sin firma válida no entra nada', async () => {
@@ -229,6 +242,43 @@ await t('número de prueba de Meta: sólo el equipo de Nuvoor; «Pruébalo» con
   const p2 = await (await app(ana, { accion: 'probar', negocio: neg, texto: '¿hay estacionamiento?' })).json();
   assert.equal(p2.de, 'base');
   assert.equal(enviados.length, antes);
+});
+
+await t('si Meta no acepta el número, prueba la otra forma del mismo celular y la recuerda (SQL 77)', async () => {
+  await db.exec(fs.readFileSync(new URL('../sql/77-nuvoor-ia-numeros.sql', import.meta.url), 'utf8'));
+  const wa = (await uno("select id from nexus_canales where red = 'whatsapp'")).id;
+  await como(ana, 'nexus_ia_canal_estado', { p_canal: wa, p_estado: 'activo' });   // la prueba de la llave vencida lo dejó en error
+  // Argentina: llega 549…, pero en Meta está agregado como 54… (sin el 9).
+  metaRechaza.add('5491123456789');
+  let antes = enviados.length;
+  await llegaWA(20, 'Hola, quiero más información', { de: '5491123456789' });
+  assert.deepEqual(enviados.slice(antes).map((e) => e.body.to), ['5491123456789', '541123456789']);
+  const pl = (await uno("select id, envio_a from nexus_platicas where contacto = '5491123456789'"));
+  assert.equal(pl.envio_a, '541123456789');
+  let m = (await uno("select estado from nexus_mensajes where platica_id = $1 and de = 'filtro'", [pl.id]));
+  assert.equal(m.estado, 'enviado');
+  // La siguiente sale a la primera con la forma que funcionó, también desde la bandeja.
+  antes = enviados.length;
+  await llegaWA(21, '¿Hay estacionamiento?', { de: '5491123456789' });
+  assert.deepEqual(enviados.slice(antes).map((e) => e.body.to), ['541123456789']);
+  antes = enviados.length;
+  const r = await (await app(eva, { accion: 'enviar', platica: pl.id, texto: 'Te esperamos' })).json();
+  assert.equal(r.ok, true); assert.deepEqual(enviados.slice(antes).map((e) => e.body.to), ['541123456789']);
+  // Brasil: llega sin el 9 extra y Meta lo quiere con el 9.
+  metaRechaza.add('553587654321'); antes = enviados.length;
+  await llegaWA(22, 'Hola, quiero más información', { de: '553587654321' });
+  assert.deepEqual(enviados.slice(antes).map((e) => e.body.to), ['553587654321', '5535987654321']);
+  // Si ninguna forma sirve, se dice en palabras y no se repite sin fin.
+  metaRechaza.add('5535912345678'); metaRechaza.add('553512345678'); antes = enviados.length;
+  await llegaWA(23, 'Hola, quiero más información', { de: '5535912345678' });
+  assert.equal(enviados.length - antes, 2);
+  const f = await uno("select m.estado, m.error from nexus_mensajes m join nexus_platicas p on p.id = m.platica_id where p.contacto = '5535912345678' and m.de = 'filtro'");
+  assert.equal(f.estado, 'fallo'); assert.match(f.error, /número de prueba/);
+  // Un error que no es del número (24 horas) no se reintenta.
+  metaFalla = { code: 131047, message: 'Re-engagement message' }; antes = enviados.length;
+  await app(eva, { accion: 'enviar', platica: pl.id, texto: 'Hola otra vez' });
+  assert.equal(enviados.length - antes, 1);
+  metaFalla = null;
 });
 
 await t('sin llave de IA: contesta lo repetido y lo demás pasa a una persona', async () => {

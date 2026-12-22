@@ -143,6 +143,10 @@ await t('el SQL 76 está igual en Lab → Base de datos y con su señal', async 
   assert.equal(mig.archivo, '76-nuvoor-ia-canales.sql');
   assert.equal(mig.sql, fs.readFileSync('sql/76-nuvoor-ia-canales.sql', 'utf8'));
   assert.match(lab, /"76-nuvoor-ia-canales\.sql":\s*"nuvoor_ia_canales_disponible"/);
+  const t77 = lab.match(/<script data-sql77>window\.__MIGRACIONES\.push\(([\s\S]*?)\);<\/script>/);
+  assert.ok(t77, 'falta el SQL 77 en el Lab');
+  assert.equal(JSON.parse(t77[1].replace(/<\\\//g, '</')).sql, fs.readFileSync('sql/77-nuvoor-ia-numeros.sql', 'utf8'));
+  assert.match(lab, /"77-nuvoor-ia-numeros\.sql":\s*"nuvoor_ia_numeros_disponible"/);
 });
 
 await t('la dirección vieja /nexus/ reenvía a /ia/ con lo que traiga después', async () => {

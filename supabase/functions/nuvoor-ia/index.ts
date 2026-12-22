@@ -163,18 +163,35 @@ function destino(tipo, canal, contacto, version) {
   return "https://graph.facebook.com/" + versionOk(version) + "/me/messages";   // con la llave de la página
 }
 
-// WhatsApp manda los celulares de México con el «1» viejo (521 + 10 dígitos), pero para escribirles
-// Meta los espera sin él (52 + 10 dígitos). Con el «1», el número de prueba falla con el error 131030.
-export function numeroWhatsApp(contacto) {
-  const s = String(contacto ?? "");
-  const mx = s.match(/^521(\d{10})$/);
-  return mx ? "52" + mx[1] : s;
+// Formas de escribir el mismo celular en WhatsApp. El número que manda Meta (wa_id) a veces no es el que
+// Meta acepta para contestar (sobre todo con el número de prueba, que sólo deja escribir a los números
+// tal como se agregaron). Mismo celular, otra forma; nunca otra persona:
+//  · México:    521 + 10 dígitos (el «1» viejo) ↔ 52 + 10 dígitos. Primero sin el «1» (así funcionó con Carlos).
+//  · Argentina: 549 + 10 dígitos (el «9» de celular) ↔ 54 + 10 dígitos. Primero tal como llegó.
+//  · Brasil:    55 + lada + 9 + 8 dígitos ↔ 55 + lada + 8 dígitos (el «9» extra). Primero tal como llegó.
+//  · Los demás países: sólo como llegó (Meta dice que el wa_id es el bueno).
+export function formasWhatsApp(contacto) {
+  const s = String(contacto ?? ""), out = [];
+  const agrega = (x) => { if (x && !out.includes(x)) out.push(x); };
+  let m;
+  if ((m = s.match(/^521(\d{10})$/))) { agrega("52" + m[1]); agrega(s); }
+  else if ((m = s.match(/^52(\d{10})$/))) { agrega(s); agrega("521" + m[1]); }
+  else if ((m = s.match(/^549(\d{10})$/))) { agrega(s); agrega("54" + m[1]); }
+  else if ((m = s.match(/^54(\d{10})$/))) { agrega(s); agrega("549" + m[1]); }
+  else if ((m = s.match(/^55([1-9]\d)9(\d{8})$/))) { agrega(s); agrega("55" + m[1] + m[2]); }
+  else if ((m = s.match(/^55([1-9]\d)([6-9]\d{7})$/))) { agrega(s); agrega("55" + m[1] + "9" + m[2]); }
+  else agrega(s);
+  return out;
 }
+export const numeroWhatsApp = (contacto) => formasWhatsApp(contacto)[0];
 
-// Mensaje de texto, con botones (hasta 3) o un documento.
-export function armaEnvio(tipo, canal, contacto, m, version) {
+// Errores de Meta que pueden ser por la forma del número: se reintenta con la otra forma.
+export const REINTENTA_NUMERO = new Set([131030, 131026, 131009]);
+
+// Mensaje de texto, con botones (hasta 3) o un documento. Con «exacto», el número va tal cual.
+export function armaEnvio(tipo, canal, contacto, m, version, exacto = false) {
   const url = destino(tipo, canal, contacto, version);
-  if (tipo === "whatsapp") contacto = numeroWhatsApp(contacto);
+  if (tipo === "whatsapp" && !exacto) contacto = numeroWhatsApp(contacto);
   const t = String(m.texto || "").trim();
   if (m.documento) {
     const d = m.documento;
@@ -530,18 +547,35 @@ async function llaveDe(canal) {
   return (await descifra(cif, env("NUVOOR_IA_LLAVE"))).t;
 }
 
+// A qué formas del número se intenta mandar: primero la que ya funcionó con esa plática (SQL 77).
+async function formasDe(canal) {
+  const formas = formasWhatsApp(canal.contacto);
+  if (!canal.platica_id) return formas;
+  const ya = await rpc("nexus_ia_envio_a", { p_platica: canal.platica_id }).catch(() => null);
+  return typeof ya === "string" && soloNumeros(ya) ? [ya].concat(formas.filter((x) => x !== ya)) : formas;
+}
+
 async function manda(canal, m) {
   const token = await llaveDe(canal);
-  const envio = armaEnvio(canal.red, canal.cuenta, canal.contacto, m, VERSION());
-  const r = await fetch(envio.url, { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-    body: JSON.stringify(envio.body), signal: AbortSignal.timeout(15000) });
-  const res = await r.json().catch(() => ({}));
-  if (!r.ok) {
-    if (Number(res?.error?.code) === 190 && !canal.prueba) await rpc("nexus_ia_canal_error", { p_canal: canal.canal_id, p_error: errorMeta(res) }).catch(() => {});
-    return { error: errorMeta(res) };
+  const formas = canal.red === "whatsapp" ? await formasDe(canal) : [canal.contacto];
+  for (let i = 0; i < formas.length; i++) {
+    const envio = armaEnvio(canal.red, canal.cuenta, formas[i], m, VERSION(), true);
+    const r = await fetch(envio.url, { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify(envio.body), signal: AbortSignal.timeout(15000) });
+    const res = await r.json().catch(() => ({}));
+    if (r.ok) {
+      const id = idEnviado(canal.red, res);
+      if (!id) return { error: "Meta no confirmó el envío" };
+      // Si funcionó otra forma del número, se recuerda para esa plática.
+      if (i > 0 && canal.platica_id)
+        await rpc("nexus_ia_recuerda_envio", { p_platica: canal.platica_id, p_numero: formas[i] }).catch(() => {});
+      return { id, numero: formas[i] };
+    }
+    const code = Number(res?.error?.code);
+    if (code === 190 && !canal.prueba) await rpc("nexus_ia_canal_error", { p_canal: canal.canal_id, p_error: errorMeta(res) }).catch(() => {});
+    if (!(canal.red === "whatsapp" && REINTENTA_NUMERO.has(code) && i < formas.length - 1)) return { error: errorMeta(res) };
   }
-  const id = idEnviado(canal.red, res);
-  return id ? { id } : { error: "Meta no confirmó el envío" };
+  return { error: "Meta no aceptó el mensaje" };
 }
 
 // PDF a la carpeta privada y liga firmada (24 h) para que Meta lo baje.
@@ -561,7 +595,7 @@ async function subePDF(c) {
 
 // ---------- Meta → Nuvoor IA ----------
 async function procesa(r) {
-  const canal = { canal_id: r.canal_id, red: r.red, cuenta: r.cuenta, contacto: r.contacto, prueba: r.prueba };
+  const canal = { canal_id: r.canal_id, red: r.red, cuenta: r.cuenta, contacto: r.contacto, prueba: r.prueba, platica_id: r.platica_id };
   const d = await decide(r);
   if (r.propone && !d.retener) {
     // La IA sólo propone: una persona la manda desde la bandeja.
@@ -711,7 +745,7 @@ async function conectarPrueba(sesion, d) {
 async function enviar(sesion, d) {
   const p = await rpc("nexus_ia_prepara_envio", { p_platica: d.platica, p_texto: d.texto, p_nombre: txt(d.nombre, 60) }, sesion);
   let res;
-  try { res = await manda(p, { texto: p.texto }); } catch (e) { res = { error: e instanceof Falla ? e.message : "No se pudo hablar con Meta" }; }
+  try { res = await manda({ ...p, platica_id: d.platica }, { texto: p.texto }); } catch (e) { res = { error: e instanceof Falla ? e.message : "No se pudo hablar con Meta" }; }
   await rpc("nexus_ia_resultado_envio", { p_mensaje: p.mensaje_id, p_id_meta: res.id || "", p_error: res.error || "" });
   return json(200, { ok: !res.error, mensaje_id: p.mensaje_id, estado: res.error ? "fallo" : "enviado", error: res.error || "" });
 }
@@ -722,7 +756,7 @@ async function cotizar(sesion, d) {
   const cap = "Te mando la cotización " + c.folio + " por " + dinero(c.total) + " con IVA.";
   const p = await rpc("nexus_ia_prepara_envio", { p_platica: d.platica, p_texto: cap, p_nombre: txt(d.nombre, 60) }, sesion);
   let res;
-  try { res = await manda(p, { texto: cap, documento: { url: pdf.url, nombre: c.folio + ".pdf" } }); } catch (e) { res = { error: e instanceof Falla ? e.message : "No se pudo hablar con Meta" }; }
+  try { res = await manda({ ...p, platica_id: d.platica }, { texto: cap, documento: { url: pdf.url, nombre: c.folio + ".pdf" } }); } catch (e) { res = { error: e instanceof Falla ? e.message : "No se pudo hablar con Meta" }; }
   await rpc("nexus_ia_resultado_envio", { p_mensaje: p.mensaje_id, p_id_meta: res.id || "", p_error: res.error || "", p_media: { cotizacion: c.id, folio: c.folio } });
   await rpc("nexus_ia_cotizacion_lista", { p_id: c.id, p_ruta: pdf.ruta, p_estado: res.error ? "fallo" : "enviada" });
   return json(200, { ok: !res.error, folio: c.folio, total: c.total, cotizacion: c.id, error: res.error || "" });
