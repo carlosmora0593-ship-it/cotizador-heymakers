@@ -2,8 +2,8 @@
    El nombre del agente puede cambiar (por ejemplo a «Torio» después de revisar la marca en el IMPI):
    se cambia aquí y toda la página de Nexus lo toma. Precios decididos por Carlos, todos más IVA. */
 window.NEXUS_AJUSTES = {
-  NOMBRE: "Nexus",
-  SIGLAS: "nx",            // las letras del logo animado
+  NOMBRE: "Nuvoor IA",      // decidido por Carlos el 22 dic 2026 (antes «Nexus», que ya está registrado en el IMPI)
+  SIGLAS: "ia",            // las letras del logo animado
   PLANES: {
     pro:     { nombre: "Pro",     precio: 899,  usuarios: 1, texto: "Bandeja, clientes, cotizaciones, citas y campañas en tus redes y tu correo." },
     empresa: { nombre: "Empresa", precio: 2500, usuarios: 6, extra: 250, texto: "Bandeja por áreas, permisos por persona y tablero del jefe." },
