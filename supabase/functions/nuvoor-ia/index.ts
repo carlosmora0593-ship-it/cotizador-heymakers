@@ -1,0 +1,763 @@
+/* ------------------------------------------------------------------
+   nuvoor-ia · Nuvoor IA (antes Nexus) · 22 dic 2026 (SQL 75 y 76)
+
+   Una sola dirección para todo:
+     https://<proyecto>.supabase.co/functions/v1/nuvoor-ia
+
+   · GET  ?hub.mode=subscribe…    Meta comprueba el webhook (META_VERIFY_TOKEN).
+   · POST con X-Hub-Signature-256  Meta avisa de mensajes y palomitas de WhatsApp,
+                                   Messenger e Instagram. Se revisa la firma con META_APP_SECRET.
+                                   Se guarda el mensaje y se contesta en segundo plano:
+                                   1) lo repetido, sin IA, desde la base del negocio (el saludo
+                                      del filtro no cuenta en el límite);
+                                   2) lo demás, con la IA (NVIDIA u otra compatible);
+                                   3) un revisor checa la respuesta antes de mandarla: precios
+                                      que no están en la base, ligas o datos inventados, o si la
+                                      IA no estaba segura → no se manda y pasa a una persona.
+   · POST con la sesión de la app  {accion: ...} desde app.nuvoor.mx/nexus/:
+       estado · conectar_whatsapp · conectar_paginas · conectar_prueba · enviar · cotizar · pdf · probar
+
+   Secretos (los pega Carlos en Supabase → Edge Functions → Secrets; nunca en el repo):
+     META_APP_ID, META_APP_SECRET, META_VERIFY_TOKEN       (la app de Meta)
+     META_ES_CONFIG_ID                                     (registro integrado de WhatsApp)
+     META_LOGIN_CONFIG_ID                                  (opcional: inicio con Facebook para Messenger e Instagram)
+     META_GRAPH_VERSION                                    (opcional, v26.0 si no se pone)
+     NUVOOR_IA_LLAVE                                       (32 letras o más al azar: cifra las llaves de cada canal)
+     NVIDIA_API_KEY                                        (la IA; sin ella contesta sólo lo repetido)
+     IA_MODELO, IA_URL, IA_REVISOR                         (opcionales: modelo, dirección compatible con OpenAI, revisor con IA 1/0)
+     WHATSAPP_TOKEN                                        (opcional: el número de prueba de Meta, sólo para el equipo de Nuvoor)
+   SUPABASE_URL, SUPABASE_ANON_KEY y SUPABASE_SERVICE_ROLE_KEY las pone Supabase sola.
+   Publicar con «Verify JWT» apagado: Meta no manda sesión; la función revisa las dos cosas.
+
+   Va en un solo archivo, sin importar nada, para poder pegarla en el tablero.
+   Las pruebas (tests/nuvoor-ia-funcion.mjs) importan este mismo archivo.
+   ------------------------------------------------------------------ */
+
+// @ts-nocheck
+const DENO = typeof Deno !== "undefined" ? Deno : null;
+const env = (k) => (DENO ? DENO.env.get(k) || "" : (globalThis.__NUVOOR_IA_ENV || {})[k] || "");
+
+const txt = (v, max) => String(v ?? "").slice(0, max);
+const soloNumeros = (v) => /^[0-9]{1,30}$/.test(String(v ?? ""));
+const RED_NOMBRE = { whatsapp: "WhatsApp", messenger: "Messenger", instagram: "Instagram" };
+
+/* ==================================================================
+   1. Meta: firma, lectura del webhook y armado de envíos
+   ================================================================== */
+
+export async function firmaValida(secreto, cuerpo, encabezado) {
+  if (!secreto || !encabezado || !/^sha256=[0-9a-f]{64}$/i.test(String(encabezado).trim())) return false;
+  const llave = await crypto.subtle.importKey("raw", new TextEncoder().encode(secreto), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const firma = new Uint8Array(await crypto.subtle.sign("HMAC", llave, cuerpo));
+  const esperado = [...firma].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const recibido = String(encabezado).trim().slice(7).toLowerCase();
+  let dif = 0;
+  for (let i = 0; i < 64; i++) dif |= esperado.charCodeAt(i) ^ recibido.charCodeAt(i);
+  return dif === 0;
+}
+
+function claseWhatsApp(m) {
+  const t = String(m?.type || "");
+  const med = (o, extra = {}) => ({ id: txt(o?.id, 80), mime: txt(o?.mime_type, 80), ...extra });
+  switch (t) {
+    case "text": return { clase: "texto", texto: txt(m.text?.body, 4096), media: {} };
+    case "image": return { clase: "imagen", texto: txt(m.image?.caption, 1024), media: med(m.image) };
+    case "sticker": return { clase: "sticker", texto: "", media: med(m.sticker) };
+    case "audio": return { clase: "audio", texto: "", media: med(m.audio, { voz: !!m.audio?.voice }) };
+    case "video": return { clase: "video", texto: txt(m.video?.caption, 1024), media: med(m.video) };
+    case "document": return { clase: "documento", texto: txt(m.document?.caption, 1024), media: med(m.document, { nombre: txt(m.document?.filename, 120) }) };
+    case "location": {
+      const l = m.location || {};
+      return { clase: "ubicacion", texto: txt([l.name, l.address].filter(Boolean).join(" · "), 300), media: { lat: Number(l.latitude) || 0, lng: Number(l.longitude) || 0 } };
+    }
+    case "contacts": {
+      const c = (m.contacts || [])[0] || {};
+      return { clase: "contacto", texto: txt([c.name?.formatted_name, c.phones?.[0]?.phone].filter(Boolean).join(" · "), 200), media: {} };
+    }
+    case "reaction": return { clase: "reaccion", texto: txt(m.reaction?.emoji, 16), media: { a: txt(m.reaction?.message_id, 200) } };
+    case "button": return { clase: "texto", texto: txt(m.button?.text, 1024), media: {} };
+    case "interactive": {
+      const r = m.interactive?.button_reply || m.interactive?.list_reply || {};
+      return { clase: "texto", texto: txt(r.title, 1024), media: {} };
+    }
+    default: return { clase: "otro", texto: "", media: {} };
+  }
+}
+const ESTADO_WA = { sent: "enviado", delivered: "entregado", read: "leido", failed: "fallo" };
+
+function leeWhatsApp(body, out) {
+  for (const e of body.entry || []) for (const ch of e.changes || []) {
+    if (ch.field !== "messages") continue;
+    const v = ch.value || {}, canal = String(v.metadata?.phone_number_id || "");
+    if (!soloNumeros(canal)) continue;
+    const nombres = {};
+    for (const c of v.contacts || []) nombres[String(c.wa_id)] = txt(c.profile?.name, 80);
+    for (const m of v.messages || []) {
+      const contacto = String(m.from || "");
+      if (!soloNumeros(contacto) || !m.id) continue;
+      const k = claseWhatsApp(m);
+      out.push({ kind: "mensaje", tipo: "whatsapp", canal, contacto, nombre: nombres[contacto] || "", telefono: "+" + contacto,
+        id_meta: txt(m.id, 200), clase: k.clase, texto: k.texto, media: k.media, instante: Number(m.timestamp) || 0, eco: false });
+    }
+    for (const s of v.statuses || []) {
+      const estado = ESTADO_WA[String(s.status)];
+      if (!estado || !s.id) continue;
+      const er = (s.errors || [])[0];
+      out.push({ kind: "estado", id_meta: txt(s.id, 200), estado, error: er ? txt(er.error_data?.details || er.message || er.title, 300) : "" });
+    }
+  }
+}
+
+function claseAdjunto(a) {
+  const t = String(a?.type || ""), url = txt(a?.payload?.url, 2000);
+  if (t === "image") return { clase: a?.payload?.sticker_id ? "sticker" : "imagen", media: { url } };
+  if (t === "audio") return { clase: "audio", media: { url } };
+  if (t === "video") return { clase: "video", media: { url } };
+  if (t === "file") return { clase: "documento", media: { url } };
+  if (t === "location") return { clase: "ubicacion", media: { lat: Number(a?.payload?.coordinates?.lat) || 0, lng: Number(a?.payload?.coordinates?.long) || 0 } };
+  return { clase: "otro", media: url ? { url } : {} };
+}
+
+function leeMessaging(tipo, cuenta, ev, out) {
+  const msg = ev?.message, postback = ev?.postback;
+  if (!msg && !postback) return;                        // leídos y entregas: no son mensajes
+  if (msg?.is_deleted || msg?.is_unsupported) return;
+  const eco = !!msg?.is_echo;
+  const contacto = String(eco ? ev.recipient?.id : ev.sender?.id || "");
+  const canal = String(cuenta || (eco ? ev.sender?.id : ev.recipient?.id) || "");
+  if (!soloNumeros(contacto) || !soloNumeros(canal)) return;
+  const id = txt(msg?.mid || postback?.mid || "", 200);
+  if (!id) return;
+  let clase = "texto", texto = txt(msg?.text ?? postback?.title ?? "", 4096), media = {};
+  const adj = (msg?.attachments || [])[0];
+  if (adj && !msg?.text) { const k = claseAdjunto(adj); clase = k.clase; media = k.media; }
+  else if (msg?.quick_reply && !texto) texto = txt(msg.quick_reply.payload, 1024);
+  const ms = Number(ev.timestamp) || 0;
+  out.push({ kind: "mensaje", tipo, canal, contacto, nombre: "", telefono: "", id_meta: id, clase, texto, media,
+    instante: ms > 1e12 ? Math.floor(ms / 1000) : ms, eco, app_id: txt(msg?.app_id, 40) });
+}
+
+function leePagina(tipo, body, out) {
+  for (const e of body.entry || []) {
+    const cuenta = String(e.id || "");
+    for (const ev of e.messaging || []) leeMessaging(tipo, cuenta, ev, out);
+    for (const ch of e.changes || []) if (ch.field === "messages" && ch.value) leeMessaging(tipo, cuenta, ch.value, out);
+  }
+}
+
+export function leeWebhook(body) {
+  const out = [];
+  if (!body || typeof body !== "object") return out;
+  if (body.object === "whatsapp_business_account") leeWhatsApp(body, out);
+  else if (body.object === "page") leePagina("messenger", body, out);
+  else if (body.object === "instagram") leePagina("instagram", body, out);
+  return out;
+}
+
+export const LIMITE = { whatsapp: 4096, messenger: 2000, instagram: 1000 };
+const versionOk = (v) => (/^v\d{1,2}\.\d$/.test(v || "") ? v : "v26.0");
+
+function destino(tipo, canal, contacto, version) {
+  if (!soloNumeros(canal) || !soloNumeros(contacto)) throw new Falla("El canal o el contacto no son válidos");
+  if (tipo === "whatsapp") return "https://graph.facebook.com/" + versionOk(version) + "/" + canal + "/messages";
+  return "https://graph.facebook.com/" + versionOk(version) + "/me/messages";   // con la llave de la página
+}
+
+// Mensaje de texto, con botones (hasta 3) o un documento.
+export function armaEnvio(tipo, canal, contacto, m, version) {
+  const url = destino(tipo, canal, contacto, version);
+  const t = String(m.texto || "").trim();
+  if (m.documento) {
+    const d = m.documento;
+    if (!/^https:\/\//.test(d.url || "")) throw new Falla("El PDF no tiene liga");
+    if (tipo === "whatsapp") return { url, body: { messaging_product: "whatsapp", recipient_type: "individual", to: contacto, type: "document",
+      document: { link: d.url, filename: txt(d.nombre || "cotizacion.pdf", 120), caption: txt(t, 1024) } } };
+    return { url, body: { recipient: { id: contacto }, messaging_type: "RESPONSE", message: { attachment: { type: "file", payload: { url: d.url, is_reusable: false } } } } };
+  }
+  if (!t) throw new Falla("Escribe el mensaje");
+  if (t.length > LIMITE[tipo]) throw new Falla("El mensaje es muy largo para " + RED_NOMBRE[tipo] + " (máximo " + LIMITE[tipo] + " letras)");
+  const botones = (m.botones || []).map((b) => txt(String(b).trim(), 20)).filter(Boolean).slice(0, 3);
+  if (botones.length && tipo === "whatsapp") return { url, body: { messaging_product: "whatsapp", recipient_type: "individual", to: contacto, type: "interactive",
+    interactive: { type: "button", body: { text: txt(t, 1024) }, action: { buttons: botones.map((b, i) => ({ type: "reply", reply: { id: "b" + (i + 1), title: b } })) } } } };
+  if (botones.length) return { url, body: { recipient: { id: contacto }, messaging_type: "RESPONSE",
+    message: { text: t, quick_replies: botones.map((b, i) => ({ content_type: "text", title: b, payload: "b" + (i + 1) })) } } };
+  if (tipo === "whatsapp") return { url, body: { messaging_product: "whatsapp", recipient_type: "individual", to: contacto, type: "text", text: { preview_url: false, body: t } } };
+  return { url, body: { recipient: { id: contacto }, messaging_type: "RESPONSE", message: { text: t } } };
+}
+
+export const idEnviado = (tipo, r) => txt(tipo === "whatsapp" ? r?.messages?.[0]?.id : r?.message_id, 200);
+
+export function errorMeta(r) {
+  const e = r?.error || {};
+  const code = Number(e.code), sub = Number(e.error_subcode);
+  if (code === 190) return "La llave de Meta venció o no es válida. Vuelve a conectar el canal en Canales y plan";
+  if (code === 10 || code === 200) return "Meta no dio permiso para mandar este mensaje. Revisa los permisos de la app";
+  if (code === 131047 || sub === 2018278 || code === 551) return "Pasaron más de 24 horas desde el último mensaje del cliente. Meta sólo deja contestar dentro de ese tiempo";
+  if (code === 131026) return "Ese número no puede recibir mensajes de WhatsApp";
+  if (code === 131030) return "Con el número de prueba sólo puedes escribir a los números que agregaste en Meta";
+  if (code === 131056 || code === 4 || code === 80007 || code === 130429) return "Van demasiados mensajes seguidos; Meta pidió esperar";
+  return txt(String(e.message || "Meta no aceptó el mensaje").replace(/(EAA|IG)[A-Za-z0-9]{10,}/g, "[oculta]"), 240);
+}
+
+/* ==================================================================
+   2. Llaves de cada canal, cifradas (AES-GCM con NUVOOR_IA_LLAVE)
+   ================================================================== */
+const b64 = (u) => { let s = ""; for (const x of u) s += String.fromCharCode(x); return btoa(s); };
+const deb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+async function llaveAES(secreto) {
+  if (!secreto || secreto.length < 32) throw new Falla("Falta el secreto NUVOOR_IA_LLAVE (32 letras o más) en Supabase", 503);
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(secreto));
+  return crypto.subtle.importKey("raw", h, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+export async function cifra(datos, secreto) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await llaveAES(secreto), new TextEncoder().encode(JSON.stringify(datos))));
+  return "v1." + b64(iv) + "." + b64(ct);
+}
+export async function descifra(texto, secreto) {
+  const [v, iv, ct] = String(texto || "").split(".");
+  if (v !== "v1" || !iv || !ct) throw new Falla("La llave del canal está dañada. Vuelve a conectarlo", 409);
+  try {
+    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: deb64(iv) }, await llaveAES(secreto), deb64(ct));
+    return JSON.parse(new TextDecoder().decode(pt));
+  } catch (e) {
+    if (e instanceof Falla) throw e;
+    throw new Falla("No pude abrir la llave del canal (¿cambió NUVOOR_IA_LLAVE?). Vuelve a conectarlo", 409);
+  }
+}
+
+/* ==================================================================
+   3. Contestar lo repetido sin IA (misma lógica que public/nexus/respuestas.js;
+      tests/nuvoor-ia-funcion.mjs revisa que contesten igual)
+   ================================================================== */
+const VACIAS = new Set("a al algo alguna alguno ante con como cual cuales de del el ella en es esa ese eso esta este esto ha hay la las le les lo los mas me mi mis muy no nos o para pero por que se si sin son su sus te tengo tiene tienen tu tus un una uno unos y ya yo hola buenas buenos dias tardes noches favor gracias quiero quisiera queria saber me gustaria podrian puedo pueden".split(" "));
+const PRECIO = /\b(cuanto|cuesta|cuestan|precio|precios|costo|costos|vale|valen|cobran|tarifa)\b/;
+const FECHA = /\b(cuando|fecha|fechas|dia|dias|donde|sede|sedes|lugar|calendario)\b/;
+const COTIZA = /\b(cotiza|cotizar|cotizas|cotizame|cotizacion|cotizaciones|presupuesto)\b/;   // pedir cotización lo arma la IA con cantidades
+const INFO = /^(hola\s*)?(quiero |me das |me pasas |me mandas |mas |me interesa |solicito )?(mas )?(info|informacion|informes|detalles)( por favor| porfa| porfavor)?$/;
+const normaliza = (s) => String(s == null ? "" : s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+  .replace(/(\d)\s*[x×]\s*(\d)/g, "$1x$2").replace(/[^a-z0-9ñ]+/g, " ").trim();
+const palabras = (s) => normaliza(s).split(" ").filter((w) => w && (w.length > 2 || /\d/.test(w)) && !VACIAS.has(w));
+const raizDe = (w) => (w.length > 4 ? w.replace(/(es|s)$/, "") : w);
+export const dinero = (n) => "$" + Number(n).toLocaleString("es-MX", { maximumFractionDigits: 2 });
+function coincide(preg, pieza) {
+  const claves = new Set(palabras(pieza.titulo + " " + (pieza.claves || "")).map(raizDe));
+  let n = 0; for (const w of preg) if (claves.has(raizDe(w))) n++;
+  return n;
+}
+export function respondeSinIA(texto, piezas) {
+  const lista = (piezas || []).filter((p) => p && p.activo !== false);
+  const norm = normaliza(texto);
+  if (!norm) return { tipo: "ia", motivo: "vacio" };
+  const preg = palabras(texto);
+  if (INFO.test(norm) || preg.length === 0) {
+    const s = lista.find((p) => p.tipo === "saludo");
+    if (s) return { tipo: "sin_ia", filtro: true, pieza: s, texto: s.detalle || s.titulo,
+                    botones: String(s.claves || "").split("|").map((b) => b.trim()).filter(Boolean).slice(0, 3) };
+    return { tipo: "ia", motivo: "sin_saludo" };
+  }
+  if (COTIZA.test(norm)) return { tipo: "ia", motivo: "cotizacion" };
+  let mejor = null, puntos = 0;
+  for (const p of lista.filter((x) => x.tipo === "respuesta" || x.tipo === "regla")) {
+    const n = coincide(preg, p); if (n > puntos) { mejor = p; puntos = n; }
+  }
+  let venta = null, pv = 0;
+  for (const p of lista.filter((x) => ["producto", "servicio", "paquete"].includes(x.tipo))) {
+    const n = coincide(preg, p); if (n > pv) { venta = p; pv = n; }
+  }
+  if (venta && (PRECIO.test(norm) || pv >= puntos)) {
+    const precio = venta.precio != null && venta.precio !== "" ? dinero(venta.precio) + " + IVA" : "";
+    const t = precio ? `${venta.titulo} cuesta ${precio}.${venta.detalle ? " " + venta.detalle : ""}`
+                     : `${venta.titulo}: ${venta.detalle || "te paso el precio en un momento."}`;
+    return { tipo: "sin_ia", pieza: venta, texto: t.trim() };
+  }
+  if (mejor) return { tipo: "sin_ia", pieza: mejor, texto: mejor.detalle || mejor.titulo };
+  if (FECHA.test(norm)) {
+    const f = lista.filter((x) => x.tipo === "fecha");
+    if (f.length) return { tipo: "sin_ia", pieza: f[0], texto: f.map((x) => x.titulo + (x.detalle ? ": " + x.detalle : "")).join(". ") + "." };
+  }
+  return { tipo: "ia", motivo: "no_esta_en_la_base" };
+}
+
+/* ==================================================================
+   4. La IA y su revisor
+   ================================================================== */
+const TIPO_BASE = { producto: "Producto", servicio: "Servicio", paquete: "Paquete", fecha: "Fecha o sede", regla: "Regla", respuesta: "Pregunta frecuente", saludo: "Saludo" };
+
+export function baseEnTexto(base) {
+  return (base || []).filter((p) => p && p.activo !== false && p.tipo !== "saludo").slice(0, 120).map((p) => {
+    const precio = p.precio != null && p.precio !== "" ? " · precio " + dinero(p.precio) + " + IVA" : "";
+    const id = ["producto", "servicio", "paquete"].includes(p.tipo) && p.precio != null ? " [id " + p.id + "]" : "";
+    return "- " + (TIPO_BASE[p.tipo] || p.tipo) + ": " + txt(p.titulo, 120) + precio + id + (p.detalle ? " — " + txt(p.detalle, 400) : "");
+  }).join("\n");
+}
+
+export function armaMensajesIA(negocio, base, historial, red) {
+  const sistema = [
+    `Eres Nuvoor IA y contestas los mensajes de ${RED_NOMBRE[red] || "redes"} del negocio «${txt(negocio?.nombre, 80)}»${negocio?.giro ? " (" + txt(negocio.giro, 60) + ")" : ""}, en español de México, amable y breve (máximo 4 renglones).`,
+    "Reglas que no se rompen:",
+    "1. Usa SÓLO lo que dice la base del negocio. No inventes precios, fechas, promociones, ligas, teléfonos ni datos.",
+    "2. Los precios van tal cual están en la base y siempre con «+ IVA».",
+    "3. Si la respuesta no está en la base, si piden algo fuera de lo normal, si están molestos o piden hablar con alguien, pon persona=true.",
+    "4. Nunca pidas datos de tarjeta, contraseñas ni códigos.",
+    "5. Si el cliente pide cotización con productos y cantidades que sí están en la base con [id], pon cotizar con esos ids y cantidades. Si falta la cantidad, pregúntala.",
+    "Contesta SÓLO con un JSON así: {\"respuesta\": \"...\", \"persona\": false, \"motivo\": \"\", \"cotizar\": [{\"id\": \"...\", \"cantidad\": 1}]}",
+    "",
+    "Base del negocio:",
+    baseEnTexto(base) || "(vacía)",
+  ].join("\n");
+  const m = [{ role: "system", content: sistema }];
+  for (const h of (historial || []).slice(-12)) {
+    if (!h.texto) continue;
+    m.push({ role: h.de === "cliente" ? "user" : "assistant", content: txt(h.texto, 1500) });
+  }
+  return m;
+}
+
+export function leeJSON(t) {
+  const s = String(t || "").replace(/```(json)?/gi, "");
+  const a = s.indexOf("{"), b = s.lastIndexOf("}");
+  if (a < 0 || b <= a) return null;
+  try { return JSON.parse(s.slice(a, b + 1)); } catch { return null; }
+}
+
+// Revisor sin IA: precios, ligas, teléfonos y correos sólo si están en la base.
+export function revisaReglas(respuesta, base, extra = []) {
+  const r = String(respuesta || "").trim();
+  if (!r) return { ok: false, motivo: "La IA no dio respuesta" };
+  if (r.length > 1200) return { ok: false, motivo: "La respuesta salió muy larga" };
+  const textoBase = (base || []).map((p) => p.titulo + " " + (p.detalle || "") + " " + (p.claves || "")).join(" ");
+  const cifra = (s) => Number(String(s).replace(/[$,\s]/g, ""));
+  const permitidos = new Set((base || []).filter((p) => p.precio != null && p.precio !== "").map((p) => Number(p.precio)).concat(extra.map(Number)));
+  for (const m of textoBase.matchAll(/\$\s?[\d,]+(\.\d+)?/g)) permitidos.add(cifra(m[0]));
+  for (const m of r.matchAll(/\$\s?[\d,]+(\.\d+)?/g)) {
+    if (!permitidos.has(cifra(m[0]))) return { ok: false, motivo: "La IA dio un precio que no está en tu base (" + m[0].trim() + ")" };
+  }
+  for (const m of r.matchAll(/(https?:\/\/|www\.)\S+/gi)) if (!textoBase.includes(m[0].replace(/[.,)]+$/, ""))) return { ok: false, motivo: "La IA puso una liga que no está en tu base" };
+  for (const m of r.matchAll(/[\w.+-]+@[\w-]+\.[\w.]+/g)) if (!textoBase.includes(m[0])) return { ok: false, motivo: "La IA puso un correo que no está en tu base" };
+  for (const m of r.matchAll(/(\+?\d[\d\s-]{8,}\d)/g)) {
+    const d = m[0].replace(/\D/g, "");
+    if (d.length >= 10 && !textoBase.replace(/\D/g, " ").split(/\s+/).some((x) => x.length >= 10 && x.endsWith(d.slice(-10)))) return { ok: false, motivo: "La IA puso un teléfono que no está en tu base" };
+  }
+  if (/(tarjeta|cvv|contraseñ|nip\b|c[oó]digo de verificaci)/i.test(r) && /(manda|env[ií]a|pasa|comparte|dame|dime)/i.test(r)) return { ok: false, motivo: "La IA pidió datos que no se piden por mensaje" };
+  return { ok: true };
+}
+
+const iaConfig = () => ({
+  url: env("IA_URL") || "https://integrate.api.nvidia.com/v1/chat/completions",
+  llave: env("NVIDIA_API_KEY") || env("IA_LLAVE"),
+  modelo: env("IA_MODELO") || "meta/llama-3.3-70b-instruct",
+  revisor: env("IA_REVISOR") !== "0",
+});
+
+async function pideIA(cfg, mensajes, f = fetch) {
+  const r = await f(cfg.url, {
+    method: "POST", headers: { Authorization: "Bearer " + cfg.llave, "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ model: cfg.modelo, messages: mensajes, temperature: 0.2, max_tokens: 500 }),
+    signal: AbortSignal.timeout(25000),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Falla("La IA no contestó (" + r.status + ")", 502);
+  return String(j?.choices?.[0]?.message?.content || "");
+}
+
+async function revisorIA(cfg, base, pregunta, respuesta, f) {
+  const m = [{ role: "system", content: "Revisas respuestas de un asistente de ventas antes de mandarlas. Base del negocio:\n" + (baseEnTexto(base) || "(vacía)") +
+      "\nAprueba sólo si todo lo que afirma está en la base, es amable y no promete nada fuera de la base. Contesta SÓLO JSON: {\"ok\": true, \"motivo\": \"\"}" },
+    { role: "user", content: "Cliente: " + txt(pregunta, 1500) + "\nRespuesta propuesta: " + txt(respuesta, 1500) }];
+  const j = leeJSON(await pideIA(cfg, m, f));
+  if (!j) return { ok: false, motivo: "El revisor no pudo revisar la respuesta" };
+  return { ok: j.ok === true, motivo: txt(j.motivo || (j.ok === true ? "" : "El revisor no la aprobó"), 200) };
+}
+
+// Decide qué contestar. Nunca manda nada: regresa la decisión.
+export async function decide(d, f = fetch, cfg = iaConfig()) {
+  const texto = String(d.texto || "").trim();
+  if (!texto) {
+    const que = { imagen: "una foto", audio: "un audio", video: "un video", documento: "un archivo", ubicacion: "su ubicación", sticker: "un sticker" }[d.clase] || "algo que no es texto";
+    return { retener: true, motivo: "El cliente mandó " + que + ". Lo ve una persona" };
+  }
+  const s = respondeSinIA(texto, d.base);
+  if (s.tipo === "sin_ia") return { de: s.filtro ? "filtro" : "base", texto: s.texto, botones: s.botones || [] };
+  if (d.tope && d.usadas >= d.tope && !d.ya_contada) return { retener: true, motivo: "Llegaste al límite de pláticas del mes. Contesta una persona" };
+  if (!cfg.llave) return { retener: true, motivo: "No está en tu base y la IA todavía no está conectada" };
+  let j;
+  try { j = leeJSON(await pideIA(cfg, armaMensajesIA(d.negocio, d.base, d.historial && d.historial.length ? d.historial : [{ de: "cliente", texto }], d.red), f)); }
+  catch (e) { return { retener: true, motivo: e instanceof Falla ? e.message : "La IA no contestó" }; }
+  if (!j || typeof j.respuesta !== "string") return { retener: true, motivo: "La IA no dio una respuesta clara" };
+  if (j.persona === true) return { retener: true, motivo: txt(j.motivo || "La IA prefirió que conteste una persona", 200), propuesta: txt(j.respuesta, 1200) };
+  const ids = new Map((d.base || []).filter((p) => ["producto", "servicio", "paquete"].includes(p.tipo) && p.precio != null).map((p) => [String(p.id), p]));
+  const cotizar = (Array.isArray(j.cotizar) ? j.cotizar : [])
+    .map((x) => ({ id: String(x?.id || ""), cantidad: Number(x?.cantidad) }))
+    .filter((x) => ids.has(x.id) && x.cantidad > 0 && x.cantidad <= 100000).slice(0, 30);
+  const extra = [];
+  if (cotizar.length) {
+    const sub = cotizar.reduce((a, x) => a + Number(ids.get(x.id).precio) * x.cantidad, 0);
+    extra.push(sub, Math.round(sub * 16) / 100, sub + Math.round(sub * 16) / 100);
+    for (const x of cotizar) extra.push(Number(ids.get(x.id).precio) * x.cantidad);
+  }
+  const reglas = revisaReglas(j.respuesta, d.base, extra);
+  if (!reglas.ok) return { retener: true, motivo: reglas.motivo, propuesta: txt(j.respuesta, 1200) };
+  if (cfg.revisor) {
+    let rv;
+    try { rv = await revisorIA(cfg, d.base, texto, j.respuesta, f); } catch { rv = { ok: false, motivo: "El revisor no contestó" }; }
+    if (!rv.ok) return { retener: true, motivo: rv.motivo, propuesta: txt(j.respuesta, 1200) };
+  }
+  return { de: "ia", texto: txt(j.respuesta.trim(), 1200), botones: [], cotizar };
+}
+
+/* ==================================================================
+   5. PDF de la cotización (sin librerías: texto en Helvetica)
+   ================================================================== */
+const WIN = { "€": 128, "‚": 130, "„": 132, "…": 133, "‘": 145, "’": 146, "“": 147, "”": 148, "•": 149, "–": 150, "—": 151 };
+function pdfTexto(s) {
+  let out = "";
+  for (const ch of String(s ?? "")) {
+    let c = WIN[ch] ?? ch.codePointAt(0);
+    if (c > 255) c = 63;                                   // «?» para lo que no cabe en WinAnsi
+    const k = String.fromCharCode(c);
+    out += k === "(" || k === ")" || k === "\\" ? "\\" + k : c < 32 ? " " : k;
+  }
+  return out;
+}
+const ANCHO = { " ": 278, ".": 278, ",": 278, "$": 556, "-": 333, ":": 278, "/": 278, "(": 333, ")": 333, "+": 584 };
+const anchoTexto = (s, tam) => [...String(s)].reduce((a, ch) => a + (ANCHO[ch] ?? (/[0-9]/.test(ch) ? 556 : /[A-Z]/.test(ch) ? 667 : 520)), 0) * tam / 1000;
+
+export function pdfCotizacion(c) {
+  const ops = [];
+  const T = (x, y, s, tam = 10, negrita = false) => ops.push(`BT /${negrita ? "F2" : "F1"} ${tam} Tf ${x.toFixed(1)} ${y.toFixed(1)} Td (${pdfTexto(s)}) Tj ET`);
+  const D = (x, y, s, tam = 10, negrita = false) => T(x - anchoTexto(s, tam), y, s, tam, negrita);   // a la derecha
+  const L = (x1, y1, x2, y2) => ops.push(`${x1} ${y1} m ${x2} ${y2} l S`);
+  const fecha = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Mexico_City" }).format(new Date(c.creado || Date.now()));
+  ops.push("0.27 0.35 0.64 rg 0 742 612 50 re f 1 1 1 rg");
+  T(40, 760, txt(c.negocio?.nombre || "Cotización", 60), 18, true);
+  ops.push("0 0 0 rg");
+  T(40, 712, "Cotización " + c.folio, 14, true);
+  D(572, 712, fecha, 10);
+  if (c.cliente) T(40, 694, "Para: " + txt(c.cliente, 60), 10);
+  let y = 664;
+  ops.push("0.5 w 0.75 0.78 0.85 RG");
+  T(40, y, "Concepto", 9, true); D(360, y, "Cantidad", 9, true); D(460, y, "Precio", 9, true); D(572, y, "Importe", 9, true);
+  L(40, y - 6, 572, y - 6); y -= 22;
+  for (const p of (c.partidas || []).slice(0, 30)) {
+    T(40, y, txt(p.titulo, 58), 10);
+    D(360, y, Number(p.cantidad).toLocaleString("es-MX"), 10);
+    D(460, y, dinero(p.precio), 10);
+    D(572, y, dinero(p.importe), 10);
+    y -= 18;
+  }
+  L(320, y + 8, 572, y + 8); y -= 8;
+  D(460, y, "Subtotal", 10); D(572, y, dinero(c.subtotal), 10); y -= 16;
+  D(460, y, "IVA 16%", 10); D(572, y, dinero(c.iva), 10); y -= 18;
+  D(460, y, "Total", 12, true); D(572, y, dinero(c.total), 12, true); y -= 34;
+  if (c.notas) { T(40, y, "Notas", 9, true); y -= 14;
+    for (const r of String(c.notas).match(/.{1,95}(\s|$)/g) || []) { T(40, y, r.trim(), 9); y -= 12; } y -= 8; }
+  ops.push("0.4 0.43 0.5 rg");
+  T(40, 40, "Precios en pesos mexicanos. Cotización hecha con Nuvoor IA.", 8);
+  const contenido = ops.join("\n");
+  const objs = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
+    `<< /Length ${contenido.length} >>\nstream\n${contenido}\nendstream`,
+  ];
+  let pdf = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n"; const pos = [];
+  objs.forEach((o, i) => { pos.push(pdf.length); pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + pos.map((p) => String(p).padStart(10, "0") + " 00000 n \n").join("");
+  pdf += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Uint8Array.from(pdf, (ch) => ch.charCodeAt(0) & 255);
+}
+
+/* ==================================================================
+   6. La función
+   ================================================================== */
+class Falla extends Error { constructor(m, status = 400) { super(m); this.status = status; } }
+export { Falla };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization,content-type,apikey,x-client-info", "Access-Control-Allow-Methods": "GET,POST,OPTIONS" };
+const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+const SB = () => env("SUPABASE_URL").replace(/\/+$/, "");
+const SERVICIO = () => env("SUPABASE_SERVICE_ROLE_KEY");
+const ANON = () => env("SUPABASE_ANON_KEY") || SERVICIO();
+const VERSION = () => versionOk(env("META_GRAPH_VERSION"));
+
+async function rpc(nombre, datos, sesion) {
+  const r = await fetch(SB() + "/rest/v1/rpc/" + nombre, {
+    method: "POST",
+    headers: { apikey: sesion ? ANON() : SERVICIO(), Authorization: "Bearer " + (sesion || SERVICIO()), "Content-Type": "application/json" },
+    body: JSON.stringify(datos || {}), signal: AbortSignal.timeout(12000),
+  });
+  const d = r.status === 204 ? null : await r.json().catch(() => null);
+  if (!r.ok) {
+    const sinPermiso = r.status === 401 || r.status === 403 || d?.code === "42501";
+    if (d?.code === "PGRST202") throw new Falla("Falta correr el SQL 76 en Lab → Base de datos", 503);
+    throw new Falla(String(d?.message || "No se pudo consultar la base").slice(0, 240), sinPermiso ? 403 : 409);
+  }
+  return d;
+}
+
+async function graph(metodo, ruta, token, cuerpo, query) {
+  const u = new URL("https://graph.facebook.com/" + VERSION() + "/" + ruta.replace(/^\/+/, ""));
+  for (const [k, v] of Object.entries(query || {})) u.searchParams.set(k, String(v));
+  const r = await fetch(u, { method: metodo, headers: { ...(token ? { Authorization: "Bearer " + token } : {}), ...(cuerpo ? { "Content-Type": "application/json" } : {}) },
+    body: cuerpo ? JSON.stringify(cuerpo) : undefined, signal: AbortSignal.timeout(15000) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Falla(errorMeta(j), 409); e.meta = j; throw e; }
+  return j;
+}
+
+// La llave para mandar por un canal.
+async function llaveDe(canal) {
+  if (canal.prueba) {
+    const t = env("WHATSAPP_TOKEN");
+    if (!t) throw new Falla("Falta WHATSAPP_TOKEN (número de prueba) en los secretos de Supabase", 503);
+    return t;
+  }
+  const cif = await rpc("nexus_ia_llave", { p_canal: canal.canal_id });
+  if (!cif) throw new Falla("Ese canal no tiene llave. Vuelve a conectarlo en Canales y plan", 409);
+  return (await descifra(cif, env("NUVOOR_IA_LLAVE"))).t;
+}
+
+async function manda(canal, m) {
+  const token = await llaveDe(canal);
+  const envio = armaEnvio(canal.red, canal.cuenta, canal.contacto, m, VERSION());
+  const r = await fetch(envio.url, { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify(envio.body), signal: AbortSignal.timeout(15000) });
+  const res = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    if (Number(res?.error?.code) === 190 && !canal.prueba) await rpc("nexus_ia_canal_error", { p_canal: canal.canal_id, p_error: errorMeta(res) }).catch(() => {});
+    return { error: errorMeta(res) };
+  }
+  const id = idEnviado(canal.red, res);
+  return id ? { id } : { error: "Meta no confirmó el envío" };
+}
+
+// PDF a la carpeta privada y liga firmada (24 h) para que Meta lo baje.
+async function subePDF(c) {
+  const ruta = c.negocio.id + "/" + c.folio + "-" + String(c.id).slice(0, 8) + ".pdf";
+  const r = await fetch(SB() + "/storage/v1/object/nuvoor-ia/" + ruta, {
+    method: "POST", headers: { apikey: SERVICIO(), Authorization: "Bearer " + SERVICIO(), "Content-Type": "application/pdf", "x-upsert": "true" },
+    body: pdfCotizacion(c), signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Falla("No pude guardar el PDF (¿corriste el SQL 76?)", 503);
+  const f = await fetch(SB() + "/storage/v1/object/sign/nuvoor-ia/" + ruta, {
+    method: "POST", headers: { apikey: SERVICIO(), Authorization: "Bearer " + SERVICIO(), "Content-Type": "application/json" },
+    body: JSON.stringify({ expiresIn: 86400 }), signal: AbortSignal.timeout(10000) });
+  const j = await f.json().catch(() => ({}));
+  if (!f.ok || !j.signedURL) throw new Falla("No pude preparar la liga del PDF", 503);
+  return { ruta, url: SB() + "/storage/v1" + (String(j.signedURL).startsWith("/") ? "" : "/") + j.signedURL };
+}
+
+// ---------- Meta → Nuvoor IA ----------
+async function procesa(r) {
+  const canal = { canal_id: r.canal_id, red: r.red, cuenta: r.cuenta, contacto: r.contacto, prueba: r.prueba };
+  const d = await decide(r);
+  if (r.propone && !d.retener) {
+    // La IA sólo propone: una persona la manda desde la bandeja.
+    await rpc("nexus_ia_guarda_salida", { p_platica: r.platica_id, p_de: d.de, p_texto: d.texto, p_estado: "retenido", p_id_meta: "", p_error: "",
+      p_media: { propuesta: true, botones: d.botones || [] }, p_clase: "texto", p_necesita: true, p_motivo: "Respuesta de la IA lista para revisar" });
+    return;
+  }
+  if (d.retener) {
+    await rpc("nexus_ia_guarda_salida", { p_platica: r.platica_id, p_de: "ia", p_texto: d.propuesta || "", p_estado: "retenido", p_id_meta: "", p_error: "",
+      p_media: d.propuesta ? { propuesta: true } : {}, p_clase: "texto", p_necesita: true, p_motivo: d.motivo });
+    return;
+  }
+  let res;
+  try { res = await manda(canal, { texto: d.texto, botones: d.botones }); } catch (e) { res = { error: e instanceof Falla ? e.message : "No se pudo hablar con Meta" }; }
+  await rpc("nexus_ia_guarda_salida", { p_platica: r.platica_id, p_de: d.de, p_texto: d.texto, p_estado: res.error ? "fallo" : "enviado",
+    p_id_meta: res.id || "", p_error: res.error || "", p_media: d.botones && d.botones.length ? { botones: d.botones } : {}, p_clase: "texto",
+    p_necesita: !!res.error, p_motivo: res.error ? "No se pudo mandar: " + res.error : "" });
+  if (res.error || !(d.cotizar && d.cotizar.length)) return;
+  // La IA armó una cotización: precios de la base, PDF y se manda.
+  try {
+    const c = await rpc("nexus_ia_cotiza_servicio", { p_platica: r.platica_id, p_partidas: d.cotizar, p_notas: "" });
+    const pdf = await subePDF(c);
+    const cap = "Cotización " + c.folio + " por " + dinero(c.total) + " con IVA";
+    const e = await manda(canal, { texto: cap, documento: { url: pdf.url, nombre: c.folio + ".pdf" } });
+    await rpc("nexus_ia_cotizacion_lista", { p_id: c.id, p_ruta: pdf.ruta, p_estado: e.error ? "fallo" : "enviada" });
+    await rpc("nexus_ia_guarda_salida", { p_platica: r.platica_id, p_de: "ia", p_texto: cap, p_estado: e.error ? "fallo" : "enviado", p_id_meta: e.id || "",
+      p_error: e.error || "", p_media: { cotizacion: c.id, folio: c.folio }, p_clase: "documento", p_necesita: !!e.error, p_motivo: e.error ? "No se pudo mandar la cotización" : "" });
+  } catch (e) {
+    await rpc("nexus_ia_guarda_salida", { p_platica: r.platica_id, p_de: "ia", p_texto: "", p_estado: "retenido", p_id_meta: "", p_error: "",
+      p_media: {}, p_clase: "texto", p_necesita: true, p_motivo: "No se pudo armar la cotización: " + (e instanceof Falla ? e.message : "error") }).catch(() => {});
+  }
+}
+
+const enFondo = (p) => {
+  const t = p.catch((e) => console.error("nuvoor-ia", e?.message));
+  if (globalThis.EdgeRuntime?.waitUntil) globalThis.EdgeRuntime.waitUntil(t); else return t;
+};
+
+export async function webhook(req) {
+  const bytes = new Uint8Array(await req.arrayBuffer());
+  if (bytes.byteLength > 1_000_000) return new Response("grande", { status: 413 });
+  if (!(await firmaValida(env("META_APP_SECRET"), bytes, req.headers.get("x-hub-signature-256")))) return new Response("firma", { status: 401 });
+  let body;
+  try { body = JSON.parse(new TextDecoder().decode(bytes)); } catch { return new Response("ok", { status: 200 }); }
+  let fallo = false; const pendientes = [];
+  for (const ev of leeWebhook(body)) {
+    try {
+      if (ev.kind === "estado") { await rpc("nexus_ia_estado_envio", { p_id_meta: ev.id_meta, p_estado: ev.estado, p_error: ev.error }); continue; }
+      // Un eco de lo que mandó esta misma función no se guarda dos veces; el resto lo escribió una persona.
+      if (ev.eco && ev.app_id && ev.app_id === env("META_APP_ID")) continue;
+      const { kind: _k, app_id: _a, ...p } = ev;
+      const r = await rpc("nexus_ia_recibe", { p });
+      if (r && (r.contestar || r.propone)) pendientes.push(r);
+    } catch (e) { console.error("nuvoor-ia", e?.message); fallo = true; }
+  }
+  for (const r of pendientes) { const w = enFondo(procesa(r)); if (w) await w; }
+  return new Response(fallo ? "reintenta" : "EVENT_RECEIVED", { status: fallo ? 500 : 200 });
+}
+
+// ---------- La app → Nuvoor IA ----------
+async function usuarioDe(sesion) {
+  const r = await fetch(SB() + "/auth/v1/user", { headers: { apikey: ANON(), Authorization: "Bearer " + sesion }, signal: AbortSignal.timeout(8000) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j?.id) throw new Falla("Inicia sesión otra vez", 401);
+  return j.id;
+}
+
+async function dueno(sesion, negocio) {
+  const p = await rpc("nexus_ia_puedo_conectar", { p_negocio: negocio }, sesion);
+  if (!p?.dueno) throw new Falla("Sólo el dueño conecta canales", 403);
+  return p;
+}
+
+async function estado(sesion, d) {
+  const p = await dueno(sesion, d.negocio);
+  return json(200, { ok: true, app_id: env("META_APP_ID"), config_id: env("META_ES_CONFIG_ID"), login_config_id: env("META_LOGIN_CONFIG_ID"),
+    version: VERSION(), webhook: SB() + "/functions/v1/nuvoor-ia",
+    listo: { app: !!(env("META_APP_ID") && env("META_APP_SECRET")), webhook: !!env("META_VERIFY_TOKEN"), whatsapp: !!env("META_ES_CONFIG_ID"),
+             cifrado: env("NUVOOR_IA_LLAVE").length >= 32, ia: !!(env("NVIDIA_API_KEY") || env("IA_LLAVE")), prueba: p.equipo_nuvoor && !!env("WHATSAPP_TOKEN") } });
+}
+
+async function canjeaCodigo(code) {
+  if (!env("META_APP_ID") || !env("META_APP_SECRET")) throw new Falla("Faltan META_APP_ID y META_APP_SECRET en los secretos de Supabase", 503);
+  const j = await graph("GET", "oauth/access_token", "", null, { client_id: env("META_APP_ID"), client_secret: env("META_APP_SECRET"), code });
+  if (!j.access_token) throw new Falla("Meta no regresó la llave. Intenta conectar otra vez", 409);
+  return j.access_token;
+}
+
+async function conectarWhatsApp(sesion, d) {
+  await dueno(sesion, d.negocio);
+  const usuario = await usuarioDe(sesion);
+  if (!d.code || !soloNumeros(d.waba_id) || !soloNumeros(d.phone_number_id)) throw new Falla("Meta no terminó el registro. Intenta otra vez", 400);
+  const token = await canjeaCodigo(String(d.code).slice(0, 1000));
+  const num = await graph("GET", d.phone_number_id, token, null, { fields: "display_phone_number,verified_name" });
+  await graph("POST", d.waba_id + "/subscribed_apps", token);
+  // El número queda listo para la API de la nube con un PIN de 6 cifras que guardamos cifrado.
+  const pin = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
+  let aviso = "";
+  try { await graph("POST", d.phone_number_id + "/register", token, { messaging_product: "whatsapp", pin }); }
+  catch (e) { aviso = "Meta dijo: " + e.message + ". Si el número ya estaba registrado, no pasa nada."; }
+  const cifrado = await cifra({ t: token, pin }, env("NUVOOR_IA_LLAVE"));
+  const nombre = txt([num.verified_name, num.display_phone_number].filter(Boolean).join(" · "), 80);
+  const r = await rpc("nexus_ia_registra_canal", { p_negocio: d.negocio, p_usuario: usuario, p_red: "whatsapp", p_cuenta: d.phone_number_id,
+    p_nombre: nombre, p_extra: { waba: d.waba_id }, p_cifrado: cifrado, p_prueba: false });
+  return json(200, { ok: true, canal: r.id, nombre, aviso });
+}
+
+async function conectarPaginas(sesion, d) {
+  await dueno(sesion, d.negocio);
+  const usuario = await usuarioDe(sesion);
+  let corto = String(d.token || "");
+  if (d.code) corto = await canjeaCodigo(String(d.code).slice(0, 1000));
+  if (!corto) throw new Falla("Meta no terminó el inicio. Intenta otra vez", 400);
+  // Llave larga de la persona → llaves de sus páginas (no vencen mientras la persona no cambie su contraseña).
+  const largo = await graph("GET", "oauth/access_token", "", null, { grant_type: "fb_exchange_token", client_id: env("META_APP_ID"), client_secret: env("META_APP_SECRET"), fb_exchange_token: corto });
+  const paginas = await graph("GET", "me/accounts", largo.access_token || corto, null, { fields: "id,name,access_token,instagram_business_account{id,username}", limit: 25 });
+  const hechos = [];
+  for (const pg of (paginas.data || []).slice(0, 10)) {
+    if (!soloNumeros(pg.id) || !pg.access_token) continue;
+    await graph("POST", pg.id + "/subscribed_apps", pg.access_token, null, { subscribed_fields: "messages,messaging_postbacks,message_echoes" });
+    const cifrado = await cifra({ t: pg.access_token }, env("NUVOOR_IA_LLAVE"));
+    await rpc("nexus_ia_registra_canal", { p_negocio: d.negocio, p_usuario: usuario, p_red: "messenger", p_cuenta: pg.id, p_nombre: txt(pg.name, 80),
+      p_extra: {}, p_cifrado: cifrado, p_prueba: false });
+    hechos.push("Messenger · " + txt(pg.name, 60));
+    const ig = pg.instagram_business_account;
+    if (ig && soloNumeros(ig.id)) {
+      await rpc("nexus_ia_registra_canal", { p_negocio: d.negocio, p_usuario: usuario, p_red: "instagram", p_cuenta: ig.id, p_nombre: txt(ig.username ? "@" + ig.username : pg.name, 80),
+        p_extra: { pagina: pg.id }, p_cifrado: cifrado, p_prueba: false });
+      hechos.push("Instagram · " + txt(ig.username ? "@" + ig.username : pg.name, 60));
+    }
+  }
+  if (!hechos.length) throw new Falla("Meta no regresó páginas. Al conectar, elige la página de tu negocio", 409);
+  return json(200, { ok: true, conectados: hechos });
+}
+
+async function conectarPrueba(sesion, d) {
+  const p = await dueno(sesion, d.negocio);
+  if (!p.equipo_nuvoor) throw new Falla("El número de prueba sólo lo conecta el equipo de Nuvoor", 403);
+  if (!soloNumeros(d.cuenta)) throw new Falla("Pega el «Phone number ID» del número de prueba (sólo números)", 400);
+  if (!env("WHATSAPP_TOKEN")) throw new Falla("Primero pega WHATSAPP_TOKEN en los secretos de Supabase", 503);
+  const usuario = await usuarioDe(sesion);
+  const r = await rpc("nexus_ia_registra_canal", { p_negocio: d.negocio, p_usuario: usuario, p_red: "whatsapp", p_cuenta: d.cuenta,
+    p_nombre: txt(d.nombre || "Número de prueba de Meta", 80), p_extra: {}, p_cifrado: "", p_prueba: true });
+  return json(200, { ok: true, canal: r.id });
+}
+
+async function enviar(sesion, d) {
+  const p = await rpc("nexus_ia_prepara_envio", { p_platica: d.platica, p_texto: d.texto, p_nombre: txt(d.nombre, 60) }, sesion);
+  let res;
+  try { res = await manda(p, { texto: p.texto }); } catch (e) { res = { error: e instanceof Falla ? e.message : "No se pudo hablar con Meta" }; }
+  await rpc("nexus_ia_resultado_envio", { p_mensaje: p.mensaje_id, p_id_meta: res.id || "", p_error: res.error || "" });
+  return json(200, { ok: !res.error, mensaje_id: p.mensaje_id, estado: res.error ? "fallo" : "enviado", error: res.error || "" });
+}
+
+async function cotizar(sesion, d) {
+  const c = await rpc("nexus_ia_cotiza", { p_platica: d.platica, p_partidas: d.partidas, p_notas: txt(d.notas, 500) }, sesion);
+  const pdf = await subePDF(c);
+  const cap = "Te mando la cotización " + c.folio + " por " + dinero(c.total) + " con IVA.";
+  const p = await rpc("nexus_ia_prepara_envio", { p_platica: d.platica, p_texto: cap, p_nombre: txt(d.nombre, 60) }, sesion);
+  let res;
+  try { res = await manda(p, { texto: cap, documento: { url: pdf.url, nombre: c.folio + ".pdf" } }); } catch (e) { res = { error: e instanceof Falla ? e.message : "No se pudo hablar con Meta" }; }
+  await rpc("nexus_ia_resultado_envio", { p_mensaje: p.mensaje_id, p_id_meta: res.id || "", p_error: res.error || "", p_media: { cotizacion: c.id, folio: c.folio } });
+  await rpc("nexus_ia_cotizacion_lista", { p_id: c.id, p_ruta: pdf.ruta, p_estado: res.error ? "fallo" : "enviada" });
+  return json(200, { ok: !res.error, folio: c.folio, total: c.total, cotizacion: c.id, error: res.error || "" });
+}
+
+async function pdf(sesion, d) {
+  const c = await rpc("nexus_ia_cotizacion", { p_id: d.cotizacion }, sesion);
+  return new Response(pdfCotizacion(c), { status: 200, headers: { ...CORS, "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${c.folio}.pdf"` } });
+}
+
+// «Pruébalo como cliente» con la IA de verdad (no manda nada).
+async function probar(sesion, d) {
+  const base = await rpc("nexus_base_de", { p_negocio: d.negocio }, sesion);
+  const negocios = await rpc("nexus_mis_negocios", {}, sesion);
+  const negocio = (negocios?.negocios || []).find((n) => n.id === d.negocio) || {};
+  const historial = (Array.isArray(d.historial) ? d.historial : []).slice(-12).map((h) => ({ de: h.de === "cliente" ? "cliente" : "ia", texto: txt(h.texto, 1500) }));
+  const r = await decide({ texto: txt(d.texto, 1500), clase: "texto", base, negocio, red: "whatsapp", historial: historial.concat({ de: "cliente", texto: txt(d.texto, 1500) }) });
+  return json(200, { ok: true, ...r });
+}
+
+export async function atiende(req) {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  try {
+    if (!SB() || !SERVICIO()) throw new Falla("La función no está configurada", 503);
+    if (req.method === "GET") {
+      const u = new URL(req.url), vt = env("META_VERIFY_TOKEN");
+      if (u.searchParams.get("hub.mode") === "subscribe" && vt && u.searchParams.get("hub.verify_token") === vt)
+        return new Response(u.searchParams.get("hub.challenge") || "", { status: 200 });
+      return new Response("no", { status: 403 });
+    }
+    if (req.method !== "POST") return new Response("no", { status: 405 });
+    if (req.headers.has("x-hub-signature-256")) return await webhook(req);
+    const sesion = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+    if (!sesion || sesion === ANON()) throw new Falla("Inicia sesión", 401);
+    const d = await req.json().catch(() => ({}));
+    const acciones = { estado, conectar_whatsapp: conectarWhatsApp, conectar_paginas: conectarPaginas, conectar_prueba: conectarPrueba, enviar, cotizar, pdf, probar };
+    const f = acciones[d.accion];
+    if (!f) throw new Falla("Acción desconocida", 400);
+    return await f(sesion, d);
+  } catch (e) {
+    const f = e instanceof Falla ? e : new Falla("Algo falló. Intenta otra vez", 500);
+    if (!(e instanceof Falla)) console.error("nuvoor-ia", e?.message);
+    return json(f.status, { ok: false, error: f.message });
+  }
+}
+
+if (DENO) DENO.serve(atiende);

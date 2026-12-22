@@ -42,3 +42,14 @@ para que publicar Nexus privado no publique también los Mensajes.
 - Parte 2: la bandeja real de Nexus para negocios sin Nuvoor (canales conectados por negocio, embudo, archivos).
 - Parte 3: la IA en NVIDIA y el filtro de anuncios con botones de verdad.
 - Parte 4: cobro de Pro y Empresa y los paquetes de pláticas (100 $49, 300 $129, 1,000 $399 + IVA, desde 90%).
+
+## Parte 2 · Versión completa con Meta (22 dic 2026, sin publicar)
+
+Pedido de Carlos: «quiero la versión completa para empezar a hacer pruebas y conectarlo con meta y WhatsApp». El agente ahora se llama **Nuvoor IA** (ajustes.js); la dirección sigue en /nexus/.
+
+- **SQL 76** (`sql/76-nuvoor-ia-canales.sql`, también en Lab → Base de datos): canales de Meta con llave cifrada, pláticas con etiqueta del filtro (nueva, sólo info, prospecto, cotizado, cliente), mensajes, cotizaciones con folio y carpeta privada `nuvoor-ia` para los PDF.
+- **Función `nuvoor-ia`** (un solo archivo, Verify JWT apagado): webhook con firma de Meta; contesta lo repetido sin IA, lo demás con la IA de NVIDIA y un revisor (precios, ligas, teléfonos y correos sólo si están en la base; si no, pasa a una persona con la propuesta); cotiza con precios de la base y manda el PDF; conecta WhatsApp con el registro integrado y Messenger e Instagram con la página; número de prueba de Meta sólo para el equipo de Nuvoor.
+- **Página**: Bandeja real (filtro de prospectos, tomar la plática, usar la propuesta de la IA, cotizar), Canales y plan con los botones de Meta, «Lo que falta en Supabase» para el equipo de Nuvoor, y «Pruébalo como cliente» con la IA de verdad.
+- **Pasos de Carlos**: `PASOS-NUVOOR-IA-META.md`.
+- **Pruebas**: `tests/nuvoor-ia-sql.mjs` (7), `tests/nuvoor-ia-funcion.mjs` (12, de punta a punta con Postgres real), `tests/nuvoor-ia-ui.mjs` (7).
+- **Falta después**: plantillas de WhatsApp para escribir fuera de las 24 horas, ver fotos y audios de los clientes en la bandeja, liga de pago, pasar a Producción, cobro de planes y paquetes, TikTok y correo.

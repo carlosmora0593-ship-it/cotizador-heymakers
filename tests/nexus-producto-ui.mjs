@@ -53,12 +53,12 @@ await t('el nombre del agente sale de ajustes.js', async () => {
   dom.window.eval(fs.readFileSync('public/nexus/respuestas.js', 'utf8')); dom.window.eval(fs.readFileSync('public/nexus/nexus.js', 'utf8'));
   await hasta(() => dom.window.document.querySelector('main'));
   assert.equal(dom.window.document.title, 'Torio');
-  assert.match(dom.window.document.body.textContent, /Cómo contesta Torio/);
+  assert.match(dom.window.document.body.textContent, /Torio contesta sola/);
   assert.doesNotMatch(dom.window.document.body.textContent, /Nuvoor IA|Nexus/);
 });
 
 await t('bandeja: probar como cliente', async () => {
-  const m = monta(); await hasta(() => m.$('form[data-f="prueba"]'));
+  const m = monta(); await hasta(() => m.$('button[data-sub="probar"]')); m.clic('button[data-sub="probar"]'); await hasta(() => m.$('form[data-f="prueba"]'));
   m.$('form[data-f="prueba"] input').value = 'quiero más información'; m.envia('form[data-f="prueba"]');
   await hasta(() => m.$$('.burb.nexo').length === 1);
   assert.match(m.texto(), /no cuenta en tu límite/); assert.equal(m.$$('.burb.nexo .botones span').length, 3);
@@ -80,7 +80,7 @@ await t('Mi negocio: agregar, cambiar y borrar piezas', async () => {
   m.envia('form[data-f="pieza"]'); await hasta(() => /Listo, la guardé/.test(m.texto()));
   assert.ok(m.$$('.pieza').some((p) => /¿Hay baños\?/.test(p.textContent)));
   // Ya contesta la pregunta nueva sin IA.
-  m.clic('button[data-v="bandeja"]'); await hasta(() => m.$('form[data-f="prueba"]'));
+  m.clic('button[data-v="bandeja"]'); await hasta(() => m.$('button[data-sub="probar"]')); m.clic('button[data-sub="probar"]'); await hasta(() => m.$('form[data-f="prueba"]'));
   m.$('form[data-f="prueba"] input').value = '¿hay baños?'; m.envia('form[data-f="prueba"]');
   await hasta(() => /Sí, en cada pasillo/.test(m.texto()));
   // Cambiar el tipo en el formulario muestra el precio.

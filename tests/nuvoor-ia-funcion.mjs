@@ -1,0 +1,228 @@
+/* Función nuvoor-ia de punta a punta, sin red: Meta, la IA y Storage son de mentira; la base es Postgres real (PGlite)
+   con los SQL 75 y 76. Correr:
+     PGLITE_MODULE=/ruta/pglite/dist/index.js node --experimental-strip-types --no-warnings tests/nuvoor-ia-funcion.mjs
+   Datos inventados; los formatos siguen la documentación de Meta (WhatsApp Cloud API, Messenger e Instagram). */
+import fs from 'node:fs'; import assert from 'node:assert/strict'; import crypto from 'node:crypto'; import { execFileSync } from 'node:child_process';
+const { PGlite } = await import(process.env.PGLITE_MODULE || '../tmp/stripe/qa/package/dist/index.js');
+const F = await import('../supabase/functions/nuvoor-ia/index.ts');
+const R = (await import('../public/nexus/respuestas.js')).default;
+let ok = 0; const t = async (n, f) => { await f(); ok++; console.log('OK   ', n); };
+
+/* ---------- la base ---------- */
+const db = new PGlite();
+await db.exec(`create role anon; create role authenticated; create role service_role;
+create schema auth; create table auth.users(id uuid primary key default gen_random_uuid(), email text);
+create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+grant usage on schema auth, public to anon, authenticated, service_role;
+grant execute on all functions in schema auth to anon, authenticated, service_role;
+create table staff(id uuid primary key, rol text);
+create function es_staff() returns boolean language sql stable security definer as $$select exists(select 1 from staff where id=auth.uid())$$;
+create function es_super() returns boolean language sql stable security definer as $$select exists(select 1 from staff where id=auth.uid() and rol='dueno')$$;`);
+for (const f of ['75-nexus-producto.sql', '76-nuvoor-ia-canales.sql']) await db.exec(fs.readFileSync(new URL('../sql/' + f, import.meta.url), 'utf8'));
+const uno = async (q, p) => (await db.query(q, p)).rows[0];
+const id = async (e) => (await uno('insert into auth.users(email) values($1) returning id', [e])).id;
+const carlos = await id('dueno@nuvoor.invalid'), ana = await id('ana@expos.invalid'), eva = await id('eva@expos.invalid');
+await db.query("insert into staff values($1,'dueno')", [carlos]);
+await db.query("insert into nexus_acceso(correo) values('ana@expos.invalid'),('eva@expos.invalid')");
+
+// Cómo contesta PostgREST: /rest/v1/rpc/<función> con argumentos por nombre, como el usuario de la sesión o con la llave de servicio.
+let cola = Promise.resolve();
+async function postgrest(nombre, args, token) {
+  const corre = async () => {
+    await db.exec('reset role'); await db.exec('reset request.jwt.claim.sub');
+    if (token === 'servicio') await db.exec('set role service_role');
+    else { await db.exec(`set request.jwt.claim.sub='${token}'`); await db.exec('set role authenticated'); }
+    const ks = Object.keys(args || {}); const vals = ks.map((k) => (args[k] !== null && typeof args[k] === 'object' ? JSON.stringify(args[k]) : args[k]));
+    try {
+      const r = await db.query(`select public.${nombre}(${ks.map((k, i) => `${k} => $${i + 1}`).join(', ')}) as r`, vals);
+      return { status: 200, body: r.rows[0].r };
+    } catch (e) { return { status: 400, body: { message: e.message, code: /permission denied/.test(e.message) ? '42501' : 'P0001' } }; }
+    finally { await db.exec('reset role'); }
+  };
+  const p = cola.then(corre); cola = p.catch(() => {}); return p;
+}
+
+/* ---------- Meta, IA y Storage de mentira ---------- */
+const enviados = [], storage = new Map(), iaPedidos = []; let iaRespuestas = [], metaFalla = null, metaN = 0;
+const ENV = { SUPABASE_URL: 'https://sb.invalid', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'servicio', META_APP_ID: '111', META_APP_SECRET: 'secreto-app',
+  META_VERIFY_TOKEN: 'verifica', META_ES_CONFIG_ID: '222', NUVOOR_IA_LLAVE: 'una-llave-de-prueba-de-32-letras-o-mas!!', NVIDIA_API_KEY: 'nv-prueba', WHATSAPP_TOKEN: 'EAAprueba' };
+globalThis.__NUVOOR_IA_ENV = ENV;
+const resp = (status, body, tipo = 'application/json') => new Response(body instanceof Uint8Array ? body : JSON.stringify(body), { status, headers: { 'Content-Type': tipo } });
+globalThis.fetch = async (url, o = {}) => {
+  const u = new URL(String(url)); const auth = (o.headers?.Authorization || '').replace('Bearer ', '');
+  if (u.host === 'sb.invalid' && u.pathname.startsWith('/rest/v1/rpc/')) {
+    const r = await postgrest(u.pathname.split('/').pop(), JSON.parse(o.body || '{}'), auth === 'servicio' ? 'servicio' : auth);
+    return resp(r.status, r.body);
+  }
+  if (u.host === 'sb.invalid' && u.pathname === '/auth/v1/user') return resp(200, { id: auth });
+  if (u.host === 'sb.invalid' && u.pathname.startsWith('/storage/v1/object/sign/')) return resp(200, { signedURL: '/object/sign/' + u.pathname.split('/sign/')[1] + '?token=firmado' });
+  if (u.host === 'sb.invalid' && u.pathname.startsWith('/storage/v1/object/')) { storage.set(u.pathname, new Uint8Array(o.body)); return resp(200, { Key: u.pathname }); }
+  if (u.host === 'integrate.api.nvidia.com') { iaPedidos.push(JSON.parse(o.body)); return resp(200, { choices: [{ message: { content: iaRespuestas.shift() || '{}' } }] }); }
+  if (u.host === 'graph.facebook.com') {
+    const ruta = u.pathname.replace(/^\/v\d+\.\d\//, '');
+    if (ruta === 'oauth/access_token') return resp(200, { access_token: u.searchParams.get('code') ? 'EAAnegocio' : 'EAAlarga' });
+    if (ruta === '700800900') return resp(200, { display_phone_number: '+52 443 000 0000', verified_name: 'Expos Lumen' });
+    if (/subscribed_apps$|\/register$/.test(ruta)) return resp(200, { success: true });
+    if (ruta === 'me/accounts') return resp(200, { data: [{ id: '5550001', name: 'Expos Lumen', access_token: 'EAApagina', instagram_business_account: { id: '1784000', username: 'exposlumen' } }] });
+    if (/messages$/.test(ruta)) {
+      const body = JSON.parse(o.body); enviados.push({ ruta, token: auth, body });
+      if (metaFalla) return resp(400, { error: metaFalla });
+      metaN++; return resp(200, ruta.startsWith('me/') ? { recipient_id: body.recipient.id, message_id: 'm_' + metaN } : { messages: [{ id: 'wamid.out' + metaN }] });
+    }
+  }
+  throw new Error('fetch inesperado ' + url);
+};
+
+const firma = (cuerpo) => 'sha256=' + crypto.createHmac('sha256', ENV.META_APP_SECRET).update(cuerpo).digest('hex');
+const llegaWA = async (n, texto, extra = {}) => {
+  const cuerpo = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ id: '9', changes: [{ field: 'messages', value: {
+    messaging_product: 'whatsapp', metadata: { phone_number_id: extra.canal || '700800900' }, contacts: [{ profile: { name: 'Laura Prueba' }, wa_id: '5214430000001' }],
+    messages: [Object.assign({ from: '5214430000001', id: 'wamid.in' + n, timestamp: '1766350000', type: 'text', text: { body: texto } }, extra.msg || {})] } }] }] });
+  return F.atiende(new Request('https://sb.invalid/functions/v1/nuvoor-ia', { method: 'POST', headers: { 'x-hub-signature-256': firma(cuerpo), 'content-type': 'application/json' }, body: cuerpo }));
+};
+const app = (token, d) => F.atiende(new Request('https://sb.invalid/functions/v1/nuvoor-ia', { method: 'POST', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify(d) }));
+const como = (token, sqlq, args) => postgrest(sqlq, args, token).then((r) => { if (r.status !== 200) throw new Error(r.body.message); return r.body; });
+
+/* ---------- negocio de ejemplo ---------- */
+const neg = (await como(ana, 'nexus_crea_negocio', { p_nombre: 'Expos Lumen', p_giro: 'expos', p_mi_nombre: 'Ana' })).id;
+await db.query("insert into nexus_miembros(negocio_id, usuario_id, rol) values($1,$2,'equipo')", [neg, eva]);
+const pieza = (tipo, titulo, detalle, precio, claves) => como(ana, 'nexus_guarda_pieza', { p_negocio: neg, p_id: null, p_tipo: tipo, p_titulo: titulo, p_detalle: detalle, p_precio: precio, p_claves: claves }).then((r) => r.id);
+const stand = await pieza('producto', 'Stand 3x3', 'Mampara, antepecho, mesa y 2 sillas.', 18000, 'stand chico');
+const gafete = await pieza('servicio', 'Gafete adicional', '', 250, 'gafete gafetes');
+await pieza('respuesta', '¿Hay estacionamiento?', 'Sí, en la puerta 2, sin costo para expositores.', null, 'estacionamiento coche');
+await pieza('fecha', 'Expo Hogar y Diseño', '12 al 14 de marzo, Morelia', null, '');
+await pieza('saludo', 'Saludo', '¡Hola! Vendemos stands desde $18,000 + IVA. ¿Qué te gustaría saber?', null, '¿Qué tamaño?|¿Para qué expo?|¿Cuántos stands?');
+
+await t('la lógica sin IA de la función contesta igual que la de la página', async () => {
+  const base = (await como(ana, 'nexus_base_de', { p_negocio: neg }));
+  for (const q of ['Hola, quiero más información', 'info', '¿Cuánto cuesta el stand de 3x3?', '¿hay estacionamiento?', '¿cuándo es la expo?', 'quiero 3 gafetes', '¿hacen descuento a escuelas?', '', 'hola', '¿me cotizas 2 stands?']) {
+    const a = F.respondeSinIA(q, base), b = R.responde(q, base);
+    assert.deepEqual({ tipo: a.tipo, texto: a.texto, botones: a.botones, filtro: a.filtro }, { tipo: b.tipo, texto: b.texto, botones: b.botones, filtro: b.filtro }, q);
+  }
+});
+
+await t('webhook: Meta comprueba la dirección; sin firma válida no entra nada', async () => {
+  const g = await F.atiende(new Request('https://sb.invalid/functions/v1/nuvoor-ia?hub.mode=subscribe&hub.verify_token=verifica&hub.challenge=123'));
+  assert.equal(await g.text(), '123');
+  assert.equal((await F.atiende(new Request('https://sb.invalid/f?hub.mode=subscribe&hub.verify_token=otro&hub.challenge=1'))).status, 403);
+  const mala = await F.atiende(new Request('https://sb.invalid/f', { method: 'POST', headers: { 'x-hub-signature-256': 'sha256=' + '0'.repeat(64) }, body: '{}' }));
+  assert.equal(mala.status, 401);
+});
+
+await t('conectar WhatsApp con el registro integrado: sólo el dueño; la llave se guarda cifrada', async () => {
+  assert.equal((await app(eva, { accion: 'conectar_whatsapp', negocio: neg, code: 'c', waba_id: '9', phone_number_id: '700800900' })).status, 403);
+  const e = await (await app(ana, { accion: 'estado', negocio: neg })).json();
+  assert.equal(e.app_id, '111'); assert.equal(e.config_id, '222'); assert.equal(e.listo.ia, true); assert.equal(e.listo.prueba, false, 'Ana no es del equipo de Nuvoor');
+  assert.equal(JSON.stringify(e).includes('secreto-app'), false);
+  const r = await (await app(ana, { accion: 'conectar_whatsapp', negocio: neg, code: 'codigo-de-meta', waba_id: '9', phone_number_id: '700800900' })).json();
+  assert.equal(r.ok, true, JSON.stringify(r)); assert.equal(r.nombre, 'Expos Lumen · +52 443 000 0000');
+  const fila = await uno('select cifrado from nexus_canal_llaves');
+  assert.equal(fila.cifrado.includes('EAAnegocio'), false);
+  assert.equal((await F.descifra(fila.cifrado, ENV.NUVOOR_IA_LLAVE)).t, 'EAAnegocio');
+  await assert.rejects(F.descifra(fila.cifrado, 'otra-llave-distinta-de-32-letras-o-mas!!'), /No pude abrir/);
+});
+
+await t('«quiero más información»: el filtro manda el saludo con 3 botones y no cuenta', async () => {
+  const r = await llegaWA(1, 'Hola, quiero más información');
+  assert.equal(r.status, 200);
+  const e = enviados.at(-1);
+  assert.equal(e.token, 'EAAnegocio'); assert.equal(e.body.type, 'interactive'); assert.equal(e.body.interactive.action.buttons.length, 3);
+  const u = await como(ana, 'nexus_uso_de', { p_negocio: neg }); assert.equal(u.filtro, 1); assert.equal(u.platicas, 0);
+  const b = await como(eva, 'nexus_ia_bandeja', { p_negocio: neg, p_filtro: 'solo_info' }); assert.equal(b.platicas.length, 1);
+  // Meta reintenta el mismo aviso: no se contesta dos veces.
+  await llegaWA(1, 'Hola, quiero más información'); assert.equal(enviados.length, 1);
+});
+
+await t('pregunta con precio en la base: contesta sin IA y ya es prospecto', async () => {
+  await llegaWA(2, '¿Cuánto cuesta el stand de 3x3?');
+  assert.match(enviados.at(-1).body.text.body, /Stand 3x3 cuesta \$18,000 \+ IVA/);
+  const b = await como(eva, 'nexus_ia_bandeja', { p_negocio: neg, p_filtro: 'prospecto' }); assert.equal(b.platicas.length, 1);
+  assert.equal((await como(ana, 'nexus_uso_de', { p_negocio: neg })).platicas, 1);
+  assert.equal(iaPedidos.length, 0, 'lo repetido no gasta IA');
+});
+
+await t('IA con revisor: contesta lo que está en la base y cotiza con PDF', async () => {
+  iaRespuestas = [JSON.stringify({ respuesta: 'Claro, 2 stands de 3x3 y 4 gafetes suman $37,000 + IVA. Te mando la cotización.', persona: false, cotizar: [{ id: stand, cantidad: 2 }, { id: gafete, cantidad: 4 }] }),
+                  '{"ok": true, "motivo": ""}'];
+  await llegaWA(3, 'Necesito 2 stands chicos para mi empresa y 4 gafetes extra, ¿me cotizas?');
+  assert.equal(iaPedidos.length, 2, 'una llamada para contestar y otra para revisar');
+  assert.match(iaPedidos[0].messages[0].content, /Stand 3x3 · precio \$18,000 \+ IVA \[id /);
+  const doc = enviados.at(-1).body; assert.equal(doc.type, 'document'); assert.match(doc.document.filename, /^COT-0001\.pdf$/);
+  assert.match(doc.document.link, /^https:\/\/sb\.invalid\/storage\/v1\/object\/sign\/nuvoor-ia\/.+COT-0001-.+\.pdf\?token=/);
+  assert.match(doc.document.caption, /\$42,920 con IVA/);
+  const pdf = [...storage.values()].at(-1); assert.equal(Buffer.from(pdf.slice(0, 8)).toString('latin1'), '%PDF-1.4');
+  fs.mkdirSync('/tmp/nuvoor-ia', { recursive: true }); fs.writeFileSync('/tmp/nuvoor-ia/COT-0001.pdf', pdf);
+  try { execFileSync('pdftotext', ['/tmp/nuvoor-ia/COT-0001.pdf', '/tmp/nuvoor-ia/cot.txt']); const txt = fs.readFileSync('/tmp/nuvoor-ia/cot.txt', 'utf8');
+        assert.match(txt, /Cotización COT-0001/); assert.match(txt, /\$42,920/); assert.match(txt, /Stand 3x3/); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  const m = await como(ana, 'nexus_ia_mensajes', { p_platica: (await como(ana, 'nexus_ia_bandeja', { p_negocio: neg, p_filtro: 'todas' })).platicas[0].id });
+  assert.equal(m.platica.etiqueta, 'cotizado'); assert.equal(m.cotizaciones[0].estado, 'enviada');
+});
+
+await t('el revisor detiene un precio inventado y pasa la plática a una persona', async () => {
+  const antes = enviados.length;
+  iaRespuestas = [JSON.stringify({ respuesta: 'Para escuelas el stand queda en $12,000 + IVA.', persona: false })];
+  await llegaWA(4, '¿Hacen descuento a escuelas?');
+  assert.equal(enviados.length, antes, 'no se manda');
+  const b = await como(eva, 'nexus_ia_bandeja', { p_negocio: neg, p_filtro: 'persona' });
+  assert.match(b.platicas[0].motivo, /precio que no está en tu base \(\$12,000\)/);
+  const m = await como(eva, 'nexus_ia_mensajes', { p_platica: b.platicas[0].id });
+  assert.equal(m.mensajes.at(-1).estado, 'retenido'); assert.equal(m.mensajes.at(-1).media.propuesta, true);
+});
+
+await t('una persona contesta desde la bandeja y cotiza a mano; la IA deja de contestar esa plática', async () => {
+  const pl = (await como(eva, 'nexus_ia_bandeja', { p_negocio: neg, p_filtro: 'todas' })).platicas[0].id;
+  const r = await (await app(eva, { accion: 'enviar', platica: pl, texto: 'Hola, soy Eva. Te paso el descuento por llamada.', nombre: 'Eva' })).json();
+  assert.equal(r.ok, true); assert.equal(enviados.at(-1).body.text.body, 'Hola, soy Eva. Te paso el descuento por llamada.');
+  const antes = enviados.length;
+  await llegaWA(5, 'Va, gracias'); assert.equal(enviados.length, antes, 'la tomó una persona');
+  const c = await (await app(eva, { accion: 'cotizar', platica: pl, partidas: [{ id: gafete, cantidad: 10 }], notas: 'Vigente 15 días', nombre: 'Eva' })).json();
+  assert.equal(c.ok, true); assert.equal(c.folio, 'COT-0002'); assert.equal(Number(c.total), 2900);
+  const p = await app(eva, { accion: 'pdf', cotizacion: c.cotizacion });
+  assert.equal(p.headers.get('content-type'), 'application/pdf');
+  fs.writeFileSync('/tmp/nuvoor-ia/COT-0002.pdf', new Uint8Array(await p.arrayBuffer()));
+});
+
+await t('error de Meta en palabras (24 horas) y llave vencida marca el canal', async () => {
+  const pl = (await como(eva, 'nexus_ia_bandeja', { p_negocio: neg, p_filtro: 'todas' })).platicas[0].id;
+  metaFalla = { code: 131047, message: 'Re-engagement message' };
+  const r = await (await app(eva, { accion: 'enviar', platica: pl, texto: 'Hola de nuevo' })).json();
+  assert.equal(r.ok, false); assert.match(r.error, /24 horas/);
+  metaFalla = { code: 190, message: 'Error validating access token EAAabcdefghijklmnop' };
+  const r2 = await (await app(eva, { accion: 'enviar', platica: pl, texto: 'Hola' })).json();
+  assert.match(r2.error, /venció/); assert.equal(r2.error.includes('EAAabc'), false);
+  metaFalla = null;
+  assert.equal((await como(ana, 'nexus_ia_canales', { p_negocio: neg })).canales[0].estado, 'error');
+});
+
+await t('Messenger e Instagram con la página; el eco de nuestra app no se guarda dos veces', async () => {
+  const r = await (await app(ana, { accion: 'conectar_paginas', negocio: neg, token: 'corto' })).json();
+  assert.deepEqual(r.conectados, ['Messenger · Expos Lumen', 'Instagram · @exposlumen']);
+  const cuerpo = JSON.stringify({ object: 'instagram', entry: [{ id: '1784000', time: 1766350000000, messaging: [{ sender: { id: '9001' }, recipient: { id: '1784000' }, timestamp: 1766350000000, message: { mid: 'ig.1', text: '¿hay estacionamiento?' } }] }] });
+  await F.atiende(new Request('https://sb.invalid/f', { method: 'POST', headers: { 'x-hub-signature-256': firma(cuerpo) }, body: cuerpo }));
+  const e = enviados.at(-1); assert.equal(e.ruta, 'me/messages'); assert.equal(e.token, 'EAApagina'); assert.equal(e.body.recipient.id, '9001');
+  assert.match(e.body.message.text, /puerta 2/);
+  const eco = JSON.stringify({ object: 'page', entry: [{ id: '5550001', messaging: [{ sender: { id: '5550001' }, recipient: { id: '9002' }, timestamp: 1766350000000, message: { mid: 'm_eco', is_echo: true, app_id: 111, text: 'hola' } }] }] });
+  await F.atiende(new Request('https://sb.invalid/f', { method: 'POST', headers: { 'x-hub-signature-256': firma(eco) }, body: eco }));
+  assert.equal(Number((await uno("select count(*) n from nexus_mensajes where id_meta = 'm_eco'")).n), 0);
+});
+
+await t('número de prueba de Meta: sólo el equipo de Nuvoor; «Pruébalo» con la IA no manda nada', async () => {
+  assert.equal((await app(ana, { accion: 'conectar_prueba', negocio: neg, cuenta: '123' })).status, 403);
+  const antes = enviados.length;
+  iaRespuestas = [JSON.stringify({ respuesta: 'No lo tengo en mi información; te comunico con alguien del equipo.', persona: true, motivo: 'No está en la base' })];
+  const p = await (await app(ana, { accion: 'probar', negocio: neg, texto: '¿Puedo llevar a mi perro?' })).json();
+  assert.equal(p.retener, true); assert.equal(p.motivo, 'No está en la base');
+  const p2 = await (await app(ana, { accion: 'probar', negocio: neg, texto: '¿hay estacionamiento?' })).json();
+  assert.equal(p2.de, 'base');
+  assert.equal(enviados.length, antes);
+});
+
+await t('sin llave de IA: contesta lo repetido y lo demás pasa a una persona', async () => {
+  delete ENV.NVIDIA_API_KEY;
+  const d = await F.decide({ texto: '¿Puedo llevar a mi perro?', base: [], clase: 'texto' });
+  assert.equal(d.retener, true); assert.match(d.motivo, /IA todavía no está conectada/);
+  const a = await F.decide({ texto: '', clase: 'audio', base: [] }); assert.match(a.motivo, /un audio/);
+  ENV.NVIDIA_API_KEY = 'nv-prueba';
+});
+
+console.log(`\nFunción nuvoor-ia de punta a punta (${ok} pruebas): OK`);

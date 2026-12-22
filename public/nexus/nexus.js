@@ -1,7 +1,9 @@
 /* Nexus · producto aparte, alojado y probado dentro de Nuvoor (22 dic 2026). Privado: sólo entran los
    correos que Carlos autoriza en Lab → Nexus privado y el equipo de Nuvoor (SQL 75).
    Usa el mismo Supabase que Nuvoor, pero sus propias tablas (nexus_*), para poder llevarlo aparte después.
-   El nombre del agente sale de ajustes.js. Con ?demo=1 todo vive en memoria con datos de ejemplo. */
+   El nombre del agente sale de ajustes.js. Con ?demo=1 todo vive en memoria con datos de ejemplo.
+   Versión completa (22 dic 2026, SQL 76 y función nuvoor-ia): bandeja real de WhatsApp, Messenger e Instagram,
+   filtro de prospectos, IA con revisor, cotización con PDF y conexión con Meta desde Canales y plan. */
 (function () {
   "use strict";
   const A = window.NEXUS_AJUSTES || { NOMBRE: "Nexus", PLANES: {}, PAQUETES: [], AVISO_PAQUETES: 0.9 };
@@ -16,10 +18,13 @@
     ["regla", "Reglas"], ["respuesta", "Respuestas frecuentes"], ["saludo", "Saludo del filtro"]];
   const NOMBRE_TIPO = Object.fromEntries(TIPOS);
   const CON_PRECIO = new Set(["producto", "servicio", "paquete"]);
-  const CANALES = [["WhatsApp", "WA", "#1f9d6b"], ["Instagram", "IG", "#c2367a"], ["Messenger", "MS", "#2f6fe4"], ["TikTok", "TT", "#0a0e1a"], ["Correo", "@", "#7a5af8"]];
 
   const S = { modo: "cargando", vista: "bandeja", negocios: [], negocio: null, base: [], uso: null,
-              tipo: "todo", editando: null, msg: "", mal: false, chat: [], ocupado: false, usoDemo: 0 };
+              tipo: "todo", editando: null, msg: "", mal: false, chat: [], ocupado: false, usoDemo: 0,
+              sub: "platicas", bandeja: null, filtro: "todas", abierta: null, hilo: null, falta76: false,
+              borrador: "", cotizando: false, cot: {}, notasCot: "", canales: null, meta: null, enviando: false };
+  const RED = { whatsapp: ["WhatsApp", "WA", "#1f9d6b"], instagram: ["Instagram", "IG", "#c2367a"], messenger: ["Messenger", "MS", "#2f6fe4"] };
+  const ETIQUETA = { nueva: "Nueva", solo_info: "Sólo info", prospecto: "Prospecto", cotizado: "Cotizado", cliente: "Cliente" };
   let sb = null;
 
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -51,6 +56,46 @@
     { tipo: "saludo", titulo: "Saludo para quien sólo pide información", detalle: "¡Hola! Vendemos stands para Expo Hogar y Diseño y Expo Negocio Verde, desde $18,000 + IVA. ¿Qué te gustaría saber?", claves: "¿Qué tamaño?|¿Para qué expo?|¿Cuántos stands?" }
   ].map((p, i) => Object.assign({ id: "d" + i, activo: true, orden: i, precio: null, detalle: "", claves: "" }, p));
 
+  const hace = (min) => new Date(Date.now() - min * 60000).toISOString();
+  const DEMO_PLATICAS = [
+    { id: "p1", red: "whatsapp", nombre: "Laura (ejemplo)", telefono: "+52 443 000 0001", etiqueta: "cotizado", ia_activa: true, necesita_persona: false, motivo: "", no_leidos: 0, ultimo_texto: "Cotización COT-0001 por $42,920 con IVA", ultimo_mensaje: hace(4), ultimo_cliente: hace(6),
+      mensajes: [["cliente", "Hola, quiero más información", 9], ["filtro", "¡Hola! Vendemos stands para Expo Hogar y Diseño y Expo Negocio Verde, desde $18,000 + IVA. ¿Qué te gustaría saber?", 9, { botones: ["¿Qué tamaño?", "¿Para qué expo?", "¿Cuántos stands?"] }, "leido"],
+        ["cliente", "Necesito 2 stands chicos y 4 gafetes extra, ¿me cotizas?", 6], ["ia", "Claro. 2 stands de 3x3 y 4 gafetes suman $37,000 + IVA. Te mando la cotización.", 5, {}, "leido"],
+        ["ia", "Cotización COT-0001 por $42,920 con IVA", 4, { cotizacion: "c1", folio: "COT-0001" }, "leido", "documento"]] },
+    { id: "p2", red: "instagram", nombre: "Cliente de Instagram (ejemplo)", telefono: "", etiqueta: "prospecto", ia_activa: true, necesita_persona: true, motivo: "La IA dio un precio que no está en tu base ($12,000)", no_leidos: 1, ultimo_texto: "¿Hacen descuento a escuelas?", ultimo_mensaje: hace(12), ultimo_cliente: hace(12),
+      mensajes: [["cliente", "¿Hacen descuento a escuelas?", 12], ["ia", "Para escuelas el stand queda en $12,000 + IVA.", 12, { propuesta: true }, "retenido"]] },
+    { id: "p3", red: "messenger", nombre: "Jorge (ejemplo)", telefono: "", etiqueta: "solo_info", ia_activa: true, necesita_persona: false, motivo: "", no_leidos: 0, ultimo_texto: "¡Hola! Vendemos stands…", ultimo_mensaje: hace(40), ultimo_cliente: hace(41),
+      mensajes: [["cliente", "info", 41], ["filtro", "¡Hola! Vendemos stands para Expo Hogar y Diseño y Expo Negocio Verde, desde $18,000 + IVA. ¿Qué te gustaría saber?", 40, { botones: ["¿Qué tamaño?", "¿Para qué expo?", "¿Cuántos stands?"] }, "entregado"]] },
+    { id: "p4", red: "whatsapp", nombre: "Marta (ejemplo)", telefono: "+52 443 000 0004", etiqueta: "prospecto", ia_activa: false, necesita_persona: false, motivo: "", no_leidos: 0, ultimo_texto: "Te espero el jueves en la puerta 4", ultimo_mensaje: hace(95), ultimo_cliente: hace(100),
+      mensajes: [["cliente", "¿Puedo meter mi camioneta para descargar?", 100], ["base", "Sí, por la puerta 4, de 7 a 10 de la mañana el día de montaje. Hay que registrar las placas.", 100, {}, "leido"],
+        ["persona", "Te espero el jueves en la puerta 4", 95, {}, "leido", "texto", "Ana"]] }
+  ].map((p) => Object.assign({}, p, { mensajes: p.mensajes.map(([de, texto, min, media, estado, clase, autor], i) => ({ id: p.id + "m" + i, de, texto, creado: hace(min), media: media || {}, estado: estado || "recibido", clase: clase || "texto", autor_nombre: autor || "", error: "" })) }));
+  const DEMO_CANALES = [
+    { id: "k1", red: "whatsapp", cuenta: "100200300400", nombre: "Expos Lumen (ejemplo) · +52 443 000 0000", prueba: false, estado: "activo", error: "", con_llave: true },
+    { id: "k2", red: "messenger", cuenta: "5550001", nombre: "Expos Lumen (ejemplo)", prueba: false, estado: "activo", error: "", con_llave: true },
+    { id: "k3", red: "instagram", cuenta: "1784000", nombre: "@expos.lumen.ejemplo", prueba: false, estado: "pausado", error: "", con_llave: true }];
+  let demoIaSola = true;
+  function demoBandeja(filtro) {
+    const lista = DEMO_PLATICAS.filter((p) => filtro === "todas" || (filtro === "prospecto" && ["prospecto", "cotizado"].includes(p.etiqueta)) || (filtro === "solo_info" && p.etiqueta === "solo_info") || (filtro === "persona" && p.necesita_persona));
+    return { ia_sola: demoIaSola, canales: DEMO_CANALES.filter((c) => c.estado === "activo").length,
+      cuentas: { todas: DEMO_PLATICAS.length, prospecto: DEMO_PLATICAS.filter((p) => ["prospecto", "cotizado"].includes(p.etiqueta)).length, solo_info: DEMO_PLATICAS.filter((p) => p.etiqueta === "solo_info").length, persona: DEMO_PLATICAS.filter((p) => p.necesita_persona).length },
+      platicas: lista.map(({ mensajes, ...p }) => p) };
+  }
+  function demoFuncion(accion, d) {
+    const p = DEMO_PLATICAS.find((x) => x.id === d.platica);
+    if (accion === "estado") return { ok: true, app_id: "", config_id: "", version: "v26.0", webhook: "https://<tu-proyecto>.supabase.co/functions/v1/nuvoor-ia", listo: { app: false, webhook: false, whatsapp: false, cifrado: true, ia: false, prueba: false }, ejemplo: true };
+    if (accion === "enviar") { p.mensajes.push({ id: "n" + Date.now(), de: "persona", texto: d.texto, creado: new Date().toISOString(), media: {}, estado: "enviado", clase: "texto", autor_nombre: "Tú", error: "" }); p.ia_activa = false; p.necesita_persona = false; p.ultimo_texto = d.texto; return { ok: true }; }
+    if (accion === "cotizar") {
+      const sub = (d.partidas || []).reduce((a, x) => a + Number((S.base.find((b) => b.id === x.id) || {}).precio || 0) * x.cantidad, 0);
+      const total = Math.round(sub * 116) / 100, folio = "COT-" + String(1 + DEMO_PLATICAS.reduce((a, x) => a + x.mensajes.filter((m) => m.media.cotizacion).length, 0)).padStart(4, "0");
+      p.mensajes.push({ id: "n" + Date.now(), de: "persona", texto: "Te mando la cotización " + folio + " por " + dinero(total) + " con IVA.", creado: new Date().toISOString(), media: { cotizacion: "c" + Date.now(), folio }, estado: "enviado", clase: "texto", autor_nombre: "Tú", error: "" });
+      p.etiqueta = "cotizado"; return { ok: true, folio, total };
+    }
+    if (accion === "probar") return { ok: true, retener: true, motivo: "No está en tu base. En el ejemplo la IA no está conectada", propuesta: "" };
+    if (accion === "pdf") throw new Error("En el ejemplo no hay PDF. Con tus datos se abre la cotización.");
+    throw new Error("En el ejemplo no se conecta Meta. Con tu cuenta se abre la ventana de Meta.");
+  }
+
   /* ---------- servidor ---------- */
   async function rpc(nombre, args) {
     if (DEMO) return demoRpc(nombre, args || {});
@@ -67,8 +112,112 @@
       S.base = a.p_id ? S.base.map((x) => (x.id === a.p_id ? p : x)) : S.base.concat(p); return { ok: true, id: p.id };
     }
     if (n === "nexus_borra_pieza") { S.base = S.base.filter((x) => x.id !== a.p_id); return { ok: true }; }
+    if (n === "nexus_ia_bandeja") return demoBandeja(a.p_filtro || "todas");
+    if (n === "nexus_ia_mensajes") { const p = DEMO_PLATICAS.find((x) => x.id === a.p_platica); p.no_leidos = 0; const { mensajes, ...pl } = p;
+      return { platica: pl, mensajes: mensajes.map((m) => Object.assign({}, m)), cotizaciones: mensajes.filter((m) => m.media.cotizacion).map((m) => ({ id: m.media.cotizacion, folio: m.media.folio })) }; }
+    if (n === "nexus_ia_toma") { const p = DEMO_PLATICAS.find((x) => x.id === a.p_platica); p.ia_activa = !!a.p_ia; p.necesita_persona = false; p.motivo = ""; return { ok: true }; }
+    if (n === "nexus_ia_etiqueta") { DEMO_PLATICAS.find((x) => x.id === a.p_platica).etiqueta = a.p_etiqueta; return { ok: true }; }
+    if (n === "nexus_ia_canales") return { ia_sola: demoIaSola, es_equipo_nuvoor: true, canales: DEMO_CANALES.map((c) => Object.assign({}, c)) };
+    if (n === "nexus_ia_ajusta") { demoIaSola = !!a.p_ia_sola; return { ok: true }; }
+    if (n === "nexus_ia_canal_estado") { const c = DEMO_CANALES.find((x) => x.id === a.p_canal); if (a.p_estado === "quitar") DEMO_CANALES.splice(DEMO_CANALES.indexOf(c), 1); else c.estado = a.p_estado; return { ok: true }; }
     if (n === "nexus_crea_negocio") { S.negocios = [{ id: "n1", nombre: a.p_nombre, giro: a.p_giro, plan: "pro", rol: "dueno" }]; return { ok: true, id: "n1" }; }
     return null;
+  }
+
+  // La función nuvoor-ia (Supabase): mandar, cotizar, PDF, conectar Meta y probar la IA.
+  async function funcion(accion, datos) {
+    if (DEMO) return demoFuncion(accion, datos || {});
+    const { data } = await sb.auth.getSession();
+    const tok = data && data.session && data.session.access_token;
+    let r;
+    try {
+      r = await fetch(String(window.CONFIG.SUPABASE_URL).replace(/\/+$/, "") + "/functions/v1/nuvoor-ia", { method: "POST",
+        headers: { "Content-Type": "application/json", apikey: window.CONFIG.SUPABASE_ANON_KEY, Authorization: "Bearer " + tok },
+        body: JSON.stringify(Object.assign({ accion }, datos || {})) });
+    } catch (e) { throw new Error("No pude hablar con la función nuvoor-ia. Revisa que esté publicada en Supabase."); }
+    if (r.status === 404) throw new Error("Falta publicar la función nuvoor-ia en Supabase.");
+    if (accion === "pdf" && r.ok) return r.blob();
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || j.message || "Algo falló. Intenta de nuevo.");
+    return j;
+  }
+  const esFalta76 = (e) => /nexus_ia_|PGRST202|Could not find the function|42883/i.test(String((e && (e.message || e.code)) || "") + (e && e.code || ""));
+
+  async function cargaBandeja(silencio) {
+    if (!S.negocio) return;
+    try {
+      S.bandeja = await rpc("nexus_ia_bandeja", { p_negocio: S.negocio.id, p_filtro: S.filtro });
+      S.falta76 = false;
+      if (S.abierta) S.hilo = await rpc("nexus_ia_mensajes", { p_platica: S.abierta });
+    } catch (e) {
+      if (esFalta76(e)) { S.falta76 = true; S.bandeja = null; } else if (!silencio) { S.msg = leeError(e); S.mal = true; }
+    }
+  }
+  async function cargaCanales() {
+    try { S.canales = await rpc("nexus_ia_canales", { p_negocio: S.negocio.id }); S.falta76 = false; }
+    catch (e) { if (esFalta76(e)) S.falta76 = true; else { S.msg = leeError(e); S.mal = true; } }
+    try { S.meta = await funcion("estado", { negocio: S.negocio.id }); } catch (e) { S.meta = { error: e.message }; }
+  }
+  let reloj = null;
+  function vigila() {
+    clearInterval(reloj);
+    if (DEMO) return;   // el ejemplo vive en memoria: no hay nada que revisar
+    reloj = setInterval(async () => {
+      if (DEMO || S.modo !== "app" || S.vista !== "bandeja" || S.sub !== "platicas" || document.hidden || S.enviando) return;
+      const antes = JSON.stringify([S.bandeja, S.hilo]);
+      await cargaBandeja(true);
+      if (JSON.stringify([S.bandeja, S.hilo]) !== antes) pinta();
+    }, 7000);
+  }
+
+  // Ventana oficial de Meta (SDK de Facebook): registro integrado de WhatsApp e inicio para Messenger e Instagram.
+  function cargaFB(appId, version) {
+    if (window.FB) return Promise.resolve();
+    return new Promise((ok, mal) => {
+      window.fbAsyncInit = () => { window.FB.init({ appId, autoLogAppEvents: true, xfbml: false, version: version || "v26.0" }); ok(); };
+      const s = document.createElement("script");
+      s.src = "https://connect.facebook.net/es_LA/sdk.js"; s.async = true; s.defer = true; s.crossOrigin = "anonymous";
+      s.onerror = () => mal(new Error("No pude abrir la ventana de Meta. Revisa tu internet o el bloqueador de anuncios."));
+      document.head.appendChild(s);
+    });
+  }
+  async function conectaMeta(cual) {
+    const m = S.meta || {};
+    if (!m.app_id) return aviso("Falta configurar la app de Meta en Supabase (META_APP_ID y META_APP_SECRET).", true);
+    if (cual === "whatsapp" && !m.config_id) return aviso("Falta el registro integrado de WhatsApp en Supabase (META_ES_CONFIG_ID).", true);
+    try { await cargaFB(m.app_id, m.version); } catch (e) { return aviso(e.message, true); }
+    let wa = null;
+    const oye = (ev) => {
+      if (!/^https:\/\/([a-z0-9-]+\.)?facebook\.com$/.test(ev.origin)) return;
+      try {
+        const d = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data;
+        if (d && d.type === "WA_EMBEDDED_SIGNUP") wa = /^FINISH/.test(d.event) ? (d.data || {}) : { cancelado: true };
+      } catch (e) { /* otros avisos de Meta */ }
+    };
+    const termina = (fn) => setTimeout(async () => {
+      window.removeEventListener("message", oye);
+      S.ocupado = true; pinta();
+      try { aviso(await fn()); } catch (e) { aviso(e.message, true); }
+      S.ocupado = false; await cargaCanales(); pinta();
+    }, 500);
+    if (cual === "whatsapp") {
+      window.addEventListener("message", oye);
+      window.FB.login((resp) => termina(async () => {
+        const code = resp && resp.authResponse && resp.authResponse.code;
+        if (!code || !wa || wa.cancelado || !wa.phone_number_id) throw new Error("No se terminó la conexión con WhatsApp. Puedes intentar otra vez.");
+        const r = await funcion("conectar_whatsapp", { negocio: S.negocio.id, code, waba_id: wa.waba_id, phone_number_id: wa.phone_number_id });
+        return "Listo, conecté WhatsApp: " + r.nombre + "." + (r.aviso ? " " + r.aviso : "");
+      }), { config_id: m.config_id, response_type: "code", override_default_response_type: true, extras: { setup: {}, featureType: "", sessionInfoVersion: "3" } });
+    } else {
+      const opciones = m.login_config_id ? { config_id: m.login_config_id, response_type: "code", override_default_response_type: true }
+        : { scope: "pages_show_list,pages_messaging,pages_manage_metadata,instagram_basic,instagram_manage_messages,business_management" };
+      window.FB.login((resp) => termina(async () => {
+        const a = resp && resp.authResponse;
+        if (!a) throw new Error("No se terminó la conexión con Meta. Puedes intentar otra vez.");
+        const r = await funcion("conectar_paginas", { negocio: S.negocio.id, token: a.accessToken || "", code: a.code || "" });
+        return "Listo, conecté: " + r.conectados.join(", ") + ".";
+      }), opciones);
+    }
   }
 
   async function arranca() {
@@ -100,6 +249,9 @@
       S.uso = esDueno() ? await rpc("nexus_uso_de", { p_negocio: S.negocio.id }) : null;
     } catch (e) { aviso(leeError(e), true); return; }
     if (!esDueno() && S.vista === "plan") S.vista = "bandeja";
+    await cargaBandeja();
+    if (S.vista === "plan") await cargaCanales();
+    vigila();
     pinta();
   }
 
@@ -152,25 +304,98 @@
     </nav><main>${S.msg ? `<div class="msg${S.mal ? " mal" : ""}" role="status">${esc(S.msg)}</div>` : ""}${cuerpo}</main></div>`;
   }
 
+  const HORA = new Intl.DateTimeFormat("es-MX", { hour: "numeric", minute: "2-digit", timeZone: "America/Mexico_City" });
+  const DIA = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short", timeZone: "America/Mexico_City" });
+  const cuando = (t) => { if (!t) return ""; const d = new Date(t); return Date.now() - d < 864e5 ? HORA.format(d) : DIA.format(d); };
+  const iniciales = (n) => (String(n || "").replace(/\(.*?\)/g, "").trim().split(/\s+/).filter((w) => w.length > 2 || /^\+?\d/.test(w)).map((w) => w[0]).join("").slice(0, 2) || "?").toUpperCase();
+  const icono = (red, extra) => { const r = RED[red] || ["", "?", "#6b7290"]; return `<span class="ic${extra ? " " + extra : ""}" style="background:${r[2]}" title="${esc(r[0])}">${r[1]}</span>`; };
+
   function vBandeja() {
+    const b = S.bandeja;
+    const sub = S.falta76 ? `Falta correr el SQL 76 en Lab → Base de datos para recibir mensajes de Meta.`
+      : b && b.canales ? `${b.canales} ${b.canales === 1 ? "canal conectado" : "canales conectados"}. ${b.ia_sola ? esc(NOMBRE) + " contesta sola y te pasa lo que no sabe." : esc(NOMBRE) + " propone y alguien de tu equipo manda."}`
+      : `Todavía no hay canales conectados. ${esDueno() ? "Conéctalos en Canales y plan." : "El dueño los conecta en Canales y plan."}`;
+    const tabs = `<div class="chips" role="group" aria-label="Bandeja">${[["platicas", "Pláticas"], ["probar", "Pruébalo como cliente"]].map(([k, t]) => `<button class="chip" data-sub="${k}" aria-pressed="${S.sub === k}">${t}</button>`).join("")}</div>`;
+    return `<div class="cab"><div><h1>Bandeja</h1><div class="sub">${sub}</div></div>${tabs}</div>${S.sub === "probar" ? vProbar() : vPlaticas()}`;
+  }
+
+  function vPlaticas() {
+    if (S.falta76) return `<div class="tarj sub">Cuando corras el SQL 76, aquí llegan las pláticas de WhatsApp, Messenger e Instagram. Mientras, usa «Pruébalo como cliente».</div>`;
+    const b = S.bandeja; if (!b) return `<div class="tarj sub">Abriendo la bandeja…</div>`;
+    const c = b.cuentas || {};
+    const filtros = [["todas", "Todas", c.todas], ["prospecto", "Prospectos", c.prospecto], ["solo_info", "Sólo info", c.solo_info], ["persona", "Necesitan persona", c.persona]];
+    const lista = (b.platicas || []).map((p) => `<button class="pl${S.abierta === p.id ? " sel" : ""}" data-pl="${esc(p.id)}">
+        <span class="av" style="background:${(RED[p.red] || [])[2] || "#6b7290"}">${esc(iniciales(p.nombre || p.telefono))}${icono(p.red, "mini")}</span>
+        <span class="tx"><b>${esc(p.nombre || p.telefono || "Cliente de " + ((RED[p.red] || [])[0] || ""))}</b><small>${esc(p.ultimo_texto)}</small>
+          <span class="et">${p.necesita_persona ? '<span class="pill aviso">Necesita persona</span>' : ""}<span class="pill${p.etiqueta === "solo_info" ? "" : p.etiqueta === "cotizado" ? " ia" : " ok"}">${ETIQUETA[p.etiqueta] || p.etiqueta}</span>${p.ia_activa ? "" : '<span class="pill">La tomó tu equipo</span>'}</span></span>
+        <span class="hr">${esc(cuando(p.ultimo_mensaje))}${p.no_leidos ? `<i>${p.no_leidos}</i>` : ""}</span></button>`).join("");
+    return `<div class="chips" role="group" aria-label="Filtro de prospectos">${filtros.map(([k, t, n]) => `<button class="chip" data-fil="${k}" aria-pressed="${S.filtro === k}">${t} · ${n || 0}</button>`).join("")}</div>
+      <div class="bandeja"><section class="tarj lista" aria-label="Pláticas">${lista || `<div class="sub">${S.filtro === "todas" ? "Cuando te escriban por WhatsApp, Messenger o Instagram, las pláticas aparecen aquí." : "No hay pláticas con este filtro."}</div>`}</section>
+      <section class="tarj hilo" aria-label="Plática">${S.hilo ? vHilo() : '<div class="sub vacio">Elige una plática para verla y contestar.</div>'}</section></div>`;
+  }
+
+  function vMensaje(m) {
+    const t = esc(m.texto);
+    const que = { imagen: "Foto", audio: "Audio", video: "Video", documento: "Archivo", ubicacion: "Ubicación", sticker: "Sticker", contacto: "Contacto", reaccion: "Reacción", otro: "Mensaje" }[m.clase];
+    const estado = m.de === "cliente" ? "" : m.estado === "fallo" ? `<em class="mal">No se mandó: ${esc(m.error || "Meta no lo aceptó")}</em>`
+      : { pendiente: "<em>Mandando…</em>", enviado: "<em>Enviado</em>", entregado: "<em>Entregado</em>", leido: "<em>Leído</em>" }[m.estado] || "";
+    const hora = `<em>${esc(cuando(m.creado))}</em>`;
+    if (m.de === "cliente") return `<div class="m cli">${que && m.clase !== "texto" ? `<span class="pill">${que}</span> ` : ""}${t}<div class="pie">${hora}</div></div>`;
+    if (m.estado === "retenido") return `<div class="m ret"><small>${m.media && m.media.propuesta ? "Propuesta de la IA · no se mandó" : "No se mandó"}</small>${t}
+      <div class="pie"><button class="btn" data-a="usar" data-id="${esc(m.id)}">Usar esta respuesta</button>${hora}</div></div>`;
+    const quien = m.de === "persona" ? esc(m.autor_nombre || "Tu equipo") : m.de === "filtro" ? `${esc(NOMBRE)} · filtro, no cuenta en tu límite` : m.de === "base" ? `${esc(NOMBRE)} · desde tu base, sin IA` : `${esc(NOMBRE)} · IA revisada`;
+    const botones = m.media && m.media.botones && m.media.botones.length ? `<div class="botones">${m.media.botones.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : "";
+    const pdf = m.media && m.media.cotizacion ? `<button class="btn pdf" data-a="pdf" data-id="${esc(m.media.cotizacion)}">Ver PDF ${esc(m.media.folio || "")}</button>` : "";
+    return `<div class="m ${m.de === "persona" ? "per" : "nexo"}"><small>${quien}</small>${t}${botones}${pdf}<div class="pie">${estado}${hora}</div></div>`;
+  }
+
+  function vHilo() {
+    const p = S.hilo.platica, red = RED[p.red] || ["", "", ""];
+    const viejo = p.ultimo_cliente && Date.now() - new Date(p.ultimo_cliente) > 864e5;
+    const etiqueta = `<select data-et="1" aria-label="Etiqueta">${Object.entries(ETIQUETA).map(([k, t]) => `<option value="${k}" ${p.etiqueta === k ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+    return `<div class="hcab">${icono(p.red)}<div><b>${esc(p.nombre || p.telefono || "Cliente de " + red[0])}</b><small>${esc(red[0])}${p.telefono ? " · " + esc(p.telefono) : ""}</small></div>
+        ${etiqueta}<button class="btn" data-a="toma">${p.ia_activa ? "La tomo yo" : "Que siga " + esc(NOMBRE)}</button></div>
+      ${p.necesita_persona ? `<div class="msg aviso">Necesita a una persona: ${esc(p.motivo || "la IA no estaba segura")}.</div>` : ""}
+      ${viejo ? '<div class="sub" style="color:#7a4300">Pasaron más de 24 horas desde el último mensaje del cliente: Meta no deja contestar hasta que vuelva a escribir.</div>' : ""}
+      <div class="msgs">${(S.hilo.mensajes || []).map(vMensaje).join("") || '<div class="sub">Sin mensajes.</div>'}</div>
+      ${S.cotizando ? vCotiza() : ""}
+      <div class="compone"><textarea data-k="borrador" rows="2" maxlength="4096" placeholder="Escribe tu respuesta…" aria-label="Respuesta">${esc(S.borrador)}</textarea>
+        <div class="acc"><button class="btn" data-a="cotizar" aria-pressed="${S.cotizando}">Cotizar</button><button class="btn pri" data-a="enviar" ${S.enviando ? "disabled" : ""}>${S.enviando ? "Mandando…" : "Enviar"}</button></div></div>
+      <div class="sub">Si contestas tú, ${esc(NOMBRE)} deja de contestar esta plática hasta que pulses «Que siga ${esc(NOMBRE)}».</div>`;
+  }
+
+  const vendibles = () => S.base.filter((p) => CON_PRECIO.has(p.tipo) && p.precio != null && p.precio !== "" && p.activo !== false);
+  const totalCot = () => { const sub = vendibles().reduce((a, p) => a + Number(p.precio) * (Number(S.cot[p.id]) || 0), 0); return { sub, iva: Math.round(sub * 16) / 100, total: sub + Math.round(sub * 16) / 100 }; };
+  function vCotiza() {
+    const v = vendibles(), t = totalCot();
+    return `<div class="cotiza"><b>Cotización</b><div class="sub">Precios de tu base, más IVA. El folio y el PDF los hace ${esc(NOMBRE)}.</div>
+      ${v.map((p) => `<label class="fila"><span>${esc(p.titulo)} <small>${dinero(p.precio)}</small></span><input type="number" min="0" step="1" inputmode="numeric" data-k="cant-${esc(p.id)}" value="${esc(S.cot[p.id] || "")}" aria-label="Cantidad de ${esc(p.titulo)}"></label>`).join("") || '<div class="sub">Agrega productos con precio en Mi negocio.</div>'}
+      <input data-k="notascot" maxlength="500" placeholder="Notas (opcional): vigencia, entrega…" value="${esc(S.notasCot)}" aria-label="Notas">
+      <div class="fila"><span>Total con IVA</span><b data-total>${dinero(t.total)}</b></div>
+      <button class="btn pri" data-a="manda-cot" ${S.enviando ? "disabled" : ""}>Mandar cotización en PDF</button></div>`;
+  }
+
+  function vProbar() {
     const piezas = S.base.filter((p) => p.activo !== false).length;
     const chat = S.chat.map((m) => m.de === "cli"
       ? `<div class="burb cli"><small>Tú, como cliente</small>${esc(m.texto)}</div>`
       : m.tipo === "sin_ia"
         ? `<div class="burb nexo"><small>${esc(NOMBRE)} · sin IA, desde tu base${m.filtro ? " · no cuenta en tu límite" : ""}</small>${esc(m.texto)}${m.botones && m.botones.length ? `<div class="botones">${m.botones.map((b) => `<span>${esc(b)}</span>`).join("")}</div>` : ""}</div>`
-        : `<div class="burb ia"><small>No está en tu base</small>Esta pregunta la contestaría la IA de ${esc(NOMBRE)} o alguien de tu equipo. Si se repite, agrégala en Mi negocio como respuesta frecuente.</div>`).join("");
-    return `<div class="cab"><div><h1>Bandeja</h1><div class="sub">Tus canales se conectan cuando lancemos ${esc(NOMBRE)}. Mientras, prueba cómo contesta lo repetido.</div></div><span class="pill">${piezas} piezas en tu base</span></div>
-      <div class="dos">
+        : m.tipo === "ia_ok"
+          ? `<div class="burb nexo"><small>${esc(NOMBRE)} · IA revisada</small>${esc(m.texto)}</div>`
+          : `<div class="burb ia"><small>Pasaría a una persona</small>${esc(m.motivo || "Esta pregunta no está en tu base.")}${m.propuesta ? `<br><i>La IA proponía: «${esc(m.propuesta)}»</i>` : ""}<br>Si se repite, agrégala en Mi negocio como respuesta frecuente.</div>`).join("");
+    return `<div class="dos">
         <section class="tarj" aria-label="Prueba como cliente"><h2>Pruébalo como cliente</h2>
-          <div class="sub" style="margin-bottom:10px">Escribe lo que preguntaría un cliente. ${esc(NOMBRE)} contesta sin IA lo que ya está en tu base.</div>
+          <div class="sub" style="margin-bottom:10px">Escribe lo que preguntaría un cliente. No se le manda nada a nadie. <span class="pill">${piezas} piezas en tu base</span></div>
           <div class="chat">${chat || '<div class="sub">Por ejemplo: «quiero más información», «¿cuánto cuesta el stand de 3x3?» o «¿hay estacionamiento?».</div>'}</div>
           <form data-f="prueba" class="escribe" style="margin-top:10px"><input name="texto" maxlength="400" placeholder="Escribe como cliente…" aria-label="Pregunta del cliente"><button class="btn pri">Enviar</button></form>
           ${S.chat.length ? '<button class="btn" data-a="limpia" style="margin-top:8px">Empezar de nuevo</button>' : ""}
         </section>
         <section class="tarj" aria-label="Cómo contesta"><h2>Cómo contesta ${esc(NOMBRE)}</h2>
-          <div class="sub">1. Si sólo piden información, manda tu saludo con botones. Esas respuestas no cuentan en tu límite.<br>
-          2. Si preguntan algo que está en tu base (precios, fechas, reglas, respuestas frecuentes), lo contesta sin IA.<br>
-          3. Lo demás lo contesta la IA o pasa a una persona. La IA todavía no está conectada en estas pruebas.</div>
+          <div class="sub">1. Si sólo piden información, manda tu saludo con botones y la plática queda como «Sólo info». Esas respuestas no cuentan en tu límite.<br>
+          2. Si vuelven a escribir, ya son prospectos. Lo que está en tu base (precios, fechas, reglas, respuestas frecuentes) lo contesta sin IA.<br>
+          3. Lo demás lo contesta la IA y un revisor la checa antes de mandarla: si da un precio, una liga o un dato que no está en tu base, no se manda y te la pasa.<br>
+          4. Si piden cotización con cantidades, arma el PDF con folio y precios de tu base.</div>
         </section>
       </div>`;
   }
@@ -228,27 +453,74 @@
     return `<div class="cab"><div><h1>Canales y plan</h1><div class="sub">Precios más IVA. Los mensajes de WhatsApp que cobra Meta van aparte, al costo.</div></div></div>
       <div class="planes">${planes}</div>
       <div class="dos">
+        <div class="col">
         <section class="tarj" aria-label="Tu uso" style="display:flex;flex-direction:column;gap:9px"><h2>Tu uso</h2>${medidor}
           <div class="fila uso"><div class="fila"><b>Respuestas del filtro</b><span class="pill ok">No cuentan</span></div><small>${u.filtro || 0} este mes</small></div>
           ${paquetes}
           ${u.ejemplo ? `<div class="chips" role="group" aria-label="Uso de ejemplo">${["40%", "90%", "100%"].map((t, i) => `<button class="chip" data-u="${i}" aria-pressed="${S.usoDemo === i}">${t}</button>`).join("")}</div><small class="sub">Tope de ejemplo: el de ${esc(NOMBRE)} Pro todavía está por decidir.</small>` : ""}
         </section>
-        <section class="tarj" aria-label="Canales"><h2>Canales</h2>
-          ${CANALES.map(([n, k, c]) => `<div class="canal"><span class="ic" style="background:${c}">${k}</span><div><b>${n}</b><div class="sub">Se conecta con su botón oficial al lanzar</div></div><span class="pill">Pronto</span></div>`).join("")}
-        </section>
+        ${vComo()}</div>
+        ${vCanales()}
       </div>`;
+  }
+
+  function vCanales() {
+    if (S.falta76) return `<section class="tarj" aria-label="Canales"><h2>Canales</h2><div class="sub">Falta correr el SQL 76 en Lab → Base de datos para conectar WhatsApp, Messenger e Instagram.</div></section>`;
+    const k = S.canales; if (!k) return `<section class="tarj" aria-label="Canales"><h2>Canales</h2><div class="sub">Abriendo…</div></section>`;
+    const m = S.meta || {};
+    const lista = (k.canales || []).map((c) => `<div class="canal">${icono(c.red)}<div><b>${esc(c.nombre || (RED[c.red] || [])[0])}</b>
+        <div class="sub">${esc((RED[c.red] || [])[0])}${c.prueba ? " · número de prueba de Meta" : ""}${c.error ? " · " + esc(c.error) : ""}</div></div>
+        <span class="pill${c.estado === "activo" ? " ok" : c.estado === "error" ? " aviso" : ""}">${{ activo: "Conectado", pausado: "En pausa", error: "Revisar" }[c.estado] || c.estado}</span>
+        <button class="btn" data-a="canal" data-id="${esc(c.id)}" data-estado="${c.estado === "activo" ? "pausado" : "activo"}">${c.estado === "activo" ? "Pausar" : "Activar"}</button>
+        <button class="btn mal" data-a="canal" data-id="${esc(c.id)}" data-estado="quitar">Quitar</button></div>`).join("");
+    const puede = !!m.app_id && !m.error;
+    const pista = m.error ? esc(m.error) : !m.app_id ? "Falta configurar la app de Meta en Supabase." : "";
+    return `<section class="tarj" aria-label="Canales"><h2>Canales</h2>
+        ${lista || '<div class="sub" style="margin-bottom:6px">Todavía no conectas canales.</div>'}
+        <div class="conecta">
+          <button class="btn pri" data-a="con-wa" ${puede && m.config_id && !S.ocupado ? "" : "disabled"}>Conectar WhatsApp</button>
+          <button class="btn pri" data-a="con-fb" ${puede && !S.ocupado ? "" : "disabled"}>Conectar Messenger e Instagram</button></div>
+        <div class="sub">${pista || "Se abre la ventana oficial de Meta. Ahí eliges tu número de WhatsApp Business, tu página y tu Instagram."}</div>
+        ${[["TikTok", "TT", "#0a0e1a"], ["Correo", "@", "#7a5af8"]].map(([n, kk, c]) => `<div class="canal"><span class="ic" style="background:${c}">${kk}</span><div><b>${n}</b><div class="sub">Después de Meta</div></div><span class="pill">Pronto</span></div>`).join("")}
+        ${k.es_equipo_nuvoor ? `<form data-f="prueba-wa" class="pruebawa"><b>Número de prueba de Meta</b><span class="sub">Sólo para el equipo de Nuvoor. Usa la llave WHATSAPP_TOKEN de los secretos.</span>
+          <input name="cuenta" inputmode="numeric" pattern="[0-9]{5,30}" placeholder="Phone number ID" aria-label="Phone number ID" required><input name="nombre" maxlength="80" placeholder="Nombre (opcional)" aria-label="Nombre del número">
+          <button class="btn" ${S.ocupado ? "disabled" : ""}>Conectar número de prueba</button></form>` : ""}
+      </section>`;
+  }
+
+  function vComo() {
+    const k = S.canales; if (!k) return "";
+    const m = S.meta || {}, l = m.listo || {};
+    const pasos = [[l.app, "App de Meta", "META_APP_ID y META_APP_SECRET"], [l.webhook, "Aviso de mensajes (webhook)", "META_VERIFY_TOKEN y la dirección de abajo en Meta"],
+      [l.whatsapp, "Registro de WhatsApp", "META_ES_CONFIG_ID"], [l.cifrado, "Llave para guardar las llaves", "NUVOOR_IA_LLAVE"], [l.ia, "IA de NVIDIA", "NVIDIA_API_KEY"]];
+    return `
+      <section class="tarj" aria-label="Cómo contesta"><h2>Cómo contesta ${esc(NOMBRE)}</h2>
+        <div class="chips" role="group" aria-label="Cómo contesta">${[[true, "Contesta sola"], [false, "Sólo propone"]].map(([v, t]) => `<button class="chip" data-iasola="${v}" aria-pressed="${k.ia_sola === v}">${t}</button>`).join("")}</div>
+        <div class="sub" style="margin-top:8px">${k.ia_sola ? "Contesta sola lo que sabe y te pasa lo que no. El saludo del filtro no cuenta en tu límite." : "Deja la respuesta lista en la bandeja y alguien de tu equipo la manda."}</div></section>
+      ${k.es_equipo_nuvoor ? `<section class="tarj" aria-label="Lo que falta"><h2>Lo que falta en Supabase</h2>${m.error ? `<div class="msg mal">${esc(m.error)}</div>` : ""}
+        ${pasos.map(([ok, t, d]) => `<div class="paso"><span class="pill${ok ? " ok" : " aviso"}">${ok ? "Listo" : "Falta"}</span><div><b>${t}</b><div class="sub">${d}</div></div></div>`).join("")}
+        ${m.webhook ? `<div class="sub" style="margin-top:6px">Dirección del webhook para Meta:<br><code>${esc(m.webhook)}</code></div>` : ""}
+        <div class="sub">Sólo lo ve el equipo de Nuvoor.</div></section>` : ""}`;
   }
 
   function pinta() {
     const v = { cargando: () => puerta('<div class="sub">Abriendo…</div>'), entrar: vEntrar, crear: vCrear, sin_acceso: vSinAcceso,
                 falta_sql: vFaltaSql, error: vError, sin_conexion: () => puerta('<div class="msg mal">No pude cargar la conexión. Revisa tu internet.</div>'), app: vApp }[S.modo];
+    const a = document.activeElement, k = a && raiz.contains(a) && a.dataset ? a.dataset.k : null;
+    let pos = null; try { pos = k ? a.selectionStart : null; } catch (e) { pos = null; }
     raiz.innerHTML = (v || vError)();
+    if (k) { const n = raiz.querySelector(`[data-k="${k}"]`); if (n) { n.focus(); try { if (pos != null) n.setSelectionRange(pos, pos); } catch (e) { /* número */ } } }
+    const h = raiz.querySelector(".msgs"); if (h) h.scrollTop = h.scrollHeight;
   }
 
   /* ---------- acciones ---------- */
   raiz.addEventListener("click", async (e) => {
     const b = e.target.closest("button"); if (!b) return;
-    if (b.dataset.v) { S.vista = b.dataset.v; S.msg = ""; S.editando = null; return pinta(); }
+    if (b.dataset.v) { S.vista = b.dataset.v; S.msg = ""; S.editando = null; if (S.vista === "plan") { pinta(); await cargaCanales(); } else if (S.vista === "bandeja") await cargaBandeja(true); return pinta(); }
+    if (b.dataset.sub) { S.sub = b.dataset.sub; return pinta(); }
+    if (b.dataset.fil) { S.filtro = b.dataset.fil; await cargaBandeja(); return pinta(); }
+    if (b.dataset.pl) { S.abierta = b.dataset.pl; S.cotizando = false; S.cot = {}; S.notasCot = ""; S.borrador = ""; S.msg = ""; await cargaBandeja(); return pinta(); }
+    if (b.dataset.iasola) { try { await rpc("nexus_ia_ajusta", { p_negocio: S.negocio.id, p_ia_sola: b.dataset.iasola === "true" }); await cargaCanales(); aviso("Listo."); } catch (er) { aviso(leeError(er), true); } return; }
     if (b.dataset.t) { S.tipo = b.dataset.t; return pinta(); }
     if (b.dataset.u) { S.usoDemo = Number(b.dataset.u); S.uso = await rpc("nexus_uso_de", { p_negocio: S.negocio.id }); return pinta(); }
     const a = b.dataset.a; if (!a) return;
@@ -262,12 +534,53 @@
       return;
     }
     if (a === "limpia") { S.chat = []; return pinta(); }
+    if (a === "toma") { try { await rpc("nexus_ia_toma", { p_platica: S.abierta, p_ia: !S.hilo.platica.ia_activa }); await cargaBandeja(); aviso(S.hilo.platica.ia_activa ? `Listo, ${NOMBRE} sigue con esta plática.` : "Listo, la tomas tú. La IA ya no contesta esta plática."); } catch (er) { aviso(leeError(er), true); } return; }
+    if (a === "usar") { const m = (S.hilo.mensajes || []).find((x) => String(x.id) === b.dataset.id); S.borrador = m ? m.texto : S.borrador; pinta(); const t = raiz.querySelector('[data-k="borrador"]'); if (t) t.focus(); return; }
+    if (a === "cotizar") { S.cotizando = !S.cotizando; return pinta(); }
+    if (a === "enviar" || a === "manda-cot") {
+      const datos = a === "enviar" ? { platica: S.abierta, texto: S.borrador.trim() }
+        : { platica: S.abierta, partidas: vendibles().filter((p) => Number(S.cot[p.id]) > 0).map((p) => ({ id: p.id, cantidad: Number(S.cot[p.id]) })), notas: S.notasCot };
+      if (a === "enviar" && !datos.texto) return aviso("Escribe la respuesta.", true);
+      if (a === "manda-cot" && !datos.partidas.length) return aviso("Pon la cantidad de al menos un producto.", true);
+      datos.nombre = (S.negocio && S.negocio.mi_nombre) || "";
+      S.enviando = true; S.msg = ""; pinta();
+      try {
+        const r = await funcion(a === "enviar" ? "enviar" : "cotizar", datos);
+        if (a === "enviar") S.borrador = ""; else { S.cotizando = false; S.cot = {}; S.notasCot = ""; }
+        S.enviando = false; await cargaBandeja();
+        aviso(r.ok === false ? "No se mandó: " + (r.error || "Meta no lo aceptó") : a === "enviar" ? "Mandado." : `Mandé la cotización ${r.folio} por ${dinero(r.total)} con IVA.`, r.ok === false);
+      } catch (er) { S.enviando = false; aviso(er.message, true); }
+      return;
+    }
+    if (a === "pdf") {
+      const w = DEMO ? null : window.open("", "_blank");
+      try { const blob = await funcion("pdf", { cotizacion: b.dataset.id }); const url = URL.createObjectURL(blob); if (w) w.location.href = url; else window.open(url, "_blank"); }
+      catch (er) { if (w) w.close(); aviso(er.message, true); }
+      return;
+    }
+    if (a === "con-wa" || a === "con-fb") return conectaMeta(a === "con-wa" ? "whatsapp" : "paginas");
+    if (a === "canal") {
+      if (b.dataset.estado === "quitar" && !DEMO && !window.confirm("¿Quitar este canal? Se borran sus pláticas en " + NOMBRE + ".")) return;
+      try { await rpc("nexus_ia_canal_estado", { p_canal: b.dataset.id, p_estado: b.dataset.estado }); await cargaCanales(); aviso("Listo."); } catch (er) { aviso(leeError(er), true); }
+      return;
+    }
     if (a === "paquete") return aviso(`Las compras se activan cuando lancemos ${NOMBRE}. Por ahora es una prueba.`);
     if (a === "recarga") { S.modo = "cargando"; pinta(); return abre(); }
     if (a === "salir") { if (sb) await sb.auth.signOut(); S.modo = "entrar"; S.negocio = null; S.msg = ""; return pinta(); }
   });
 
-  raiz.addEventListener("change", (e) => {
+  raiz.addEventListener("input", (e) => {
+    const k = e.target.dataset && e.target.dataset.k; if (!k) return;
+    if (k === "borrador") S.borrador = e.target.value;
+    else if (k === "notascot") S.notasCot = e.target.value;
+    else if (k.startsWith("cant-")) { S.cot[k.slice(5)] = e.target.value; const t = raiz.querySelector("[data-total]"); if (t) t.textContent = dinero(totalCot().total); }
+  });
+
+  raiz.addEventListener("change", async (e) => {
+    if (e.target.dataset && e.target.dataset.et) {
+      try { await rpc("nexus_ia_etiqueta", { p_platica: S.abierta, p_etiqueta: e.target.value }); await cargaBandeja(); aviso("Listo."); } catch (er) { aviso(leeError(er), true); }
+      return;
+    }
     const f = e.target.closest('form[data-f="pieza"]');
     if (f && e.target.name === "tipo") { S.editando = Object.assign({}, S.editando, leeForm(f), { tipo: e.target.value }); pinta(); }
   });
@@ -301,15 +614,29 @@
       } catch (er) { S.ocupado = false; aviso(leeError(er), true); }
       return;
     }
+    if (f.dataset.f === "prueba-wa") {
+      S.ocupado = true; pinta();
+      try { await funcion("conectar_prueba", { negocio: S.negocio.id, cuenta: String(d.cuenta || "").trim(), nombre: d.nombre || "" }); S.ocupado = false; await cargaCanales(); aviso("Listo, conecté el número de prueba. Escríbele desde un número que agregaste en Meta."); }
+      catch (er) { S.ocupado = false; aviso(er.message, true); }
+      return;
+    }
     if (f.dataset.f === "prueba") {
       const t = String(d.texto || "").trim(); if (!t) return;
       const r = R.responde(t, S.base);
-      S.chat = S.chat.concat({ de: "cli", texto: t }, Object.assign({ de: "nx" }, r)).slice(-12);
+      let resp = Object.assign({ de: "nx" }, r);
+      if (r.tipo === "ia") {
+        try {
+          const historial = S.chat.map((m) => ({ de: m.de === "cli" ? "cliente" : "ia", texto: m.texto || "" }));
+          const x = await funcion("probar", { negocio: S.negocio.id, texto: t, historial });
+          resp = x.retener ? { de: "nx", tipo: "ia", motivo: x.motivo, propuesta: x.propuesta } : { de: "nx", tipo: x.de === "ia" ? "ia_ok" : "sin_ia", texto: x.texto, botones: x.botones, filtro: x.de === "filtro" };
+        } catch (er) { resp = { de: "nx", tipo: "ia", motivo: "Esta pregunta no está en tu base y la IA no está disponible (" + er.message + ")" }; }
+      }
+      S.chat = S.chat.concat({ de: "cli", texto: t }, resp).slice(-12);
       pinta();
       const i = raiz.querySelector('form[data-f="prueba"] input'); if (i) i.focus();
     }
   });
 
-  window.NexusApp = { estado: S, pinta };
+  window.NexusApp = { estado: S, pinta, cargaBandeja, cargaCanales };
   arranca().catch((e) => { S.modo = "error"; S.error = leeError(e); pinta(); });
 })();

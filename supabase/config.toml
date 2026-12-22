@@ -47,3 +47,8 @@ verify_jwt = true
 # nuevo. La prueba del Lab sí revisa que seas del equipo de Nuvoor.
 [functions.aviso-alta]
 verify_jwt = false
+
+# Nuvoor IA (SQL 75 y 76): Meta llama sin sesión (webhook con firma X-Hub-Signature-256)
+# y la página app.nuvoor.mx/nexus/ manda su sesión; la función revisa las dos cosas.
+[functions.nuvoor-ia]
+verify_jwt = false

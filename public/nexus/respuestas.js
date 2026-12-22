@@ -7,6 +7,7 @@
   const VACIAS = new Set("a al algo alguna alguno ante con como cual cuales de del el ella en es esa ese eso esta este esto ha hay la las le les lo los mas me mi mis muy no nos o para pero por que se si sin son su sus te tengo tiene tienen tu tus un una uno unos y ya yo hola buenas buenos dias tardes noches favor gracias quiero quisiera queria saber me gustaria podrian puedo pueden".split(" "));
   const PRECIO = /\b(cuanto|cuesta|cuestan|precio|precios|costo|costos|vale|valen|cobran|tarifa)\b/;
   const FECHA = /\b(cuando|fecha|fechas|dia|dias|donde|sede|sedes|lugar|calendario)\b/;
+  const COTIZA = /\b(cotiza|cotizar|cotizas|cotizame|cotizacion|cotizaciones|presupuesto)\b/;   // pedir cotización lo arma la IA con cantidades
   const INFO = /^(hola\s*)?(quiero |me das |me pasas |me mandas |mas |me interesa |solicito )?(mas )?(info|informacion|informes|detalles)( por favor| porfa| porfavor)?$/;
 
   const normaliza = (s) => String(s == null ? "" : s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
@@ -34,6 +35,7 @@
                       botones: String(s.claves || "").split("|").map((b) => b.trim()).filter(Boolean).slice(0, 3) };
       return { tipo: "ia", motivo: "sin_saludo" };
     }
+    if (COTIZA.test(norm)) return { tipo: "ia", motivo: "cotizacion" };
 
     // 2. Respuestas frecuentes: la que más palabras comparte (al menos una).
     let mejor = null, puntos = 0;
