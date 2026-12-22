@@ -9,3 +9,11 @@
 .lnLista li div{flex:1;min-width:0}
 .lnLista b{display:block;font-size:13.5px;color:var(--ink)}
 .lnLista small{font-size:12px;color:var(--ink-3)}
+
+/* Logo de Nuvoor IA en el recuadro animado (22 dic 2026) */
+.lnOrb{position:relative;overflow:hidden;width:30px;height:30px;border-radius:10px;flex-shrink:0;box-shadow:0 0 16px rgba(121,204,224,.5)}
+.lnOrb::before{content:"";position:absolute;inset:-60%;background:conic-gradient(from 0deg,#79cce0,#4458a4,#a78bfa,#49a6de,#79cce0);animation:lnGira 4s linear infinite}
+.lnOrb picture{display:contents}
+.lnOrb img{position:absolute;inset:2px;width:calc(100% - 4px);height:calc(100% - 4px);border-radius:8px;object-fit:cover}
+@keyframes lnGira{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.lnOrb::before{animation:none}}

@@ -43,6 +43,10 @@ await t('el nombre del agente sale de ajustes.js', async () => {
   const m = monta();
   await hasta(() => m.$('main'));
   assert.equal(m.w.document.title, 'Nuvoor IA');
+  // El logo de Carlos va dentro del recuadro animado, ligero y con versión quieta.
+  assert.equal(m.$('.lado .orb img').getAttribute('src'), 'img/nuvoor-ia.webp');
+  assert.equal(m.$('.lado .orb source').getAttribute('srcset'), 'img/nuvoor-ia-quieto.webp');
+  assert.ok(fs.statSync('public/nexus/img/nuvoor-ia.webp').size < 200 * 1024, 'el logo animado debe pesar menos de 200 KB');
   // Con el nombre cambiado en ajustes.js, toda la página dice el nuevo nombre.
   const dom = new JSDOM('<!doctype html><body><div id="nexus"></div></body>', { runScripts: 'outside-only', url: 'https://qa.invalid/nexus/?demo=1' });
   dom.window.eval(fs.readFileSync('public/nexus/ajustes.js', 'utf8') + ';window.NEXUS_AJUSTES.NOMBRE="Torio";window.NEXUS_AJUSTES.SIGLAS="to";');
@@ -153,6 +157,7 @@ await t('Lab: lista de acceso a Nexus privado', async () => {
   w.eval(fs.readFileSync('public/nexus/ajustes.js', 'utf8')); w.eval(fs.readFileSync('public/lab-nexus.js', 'utf8'));
   w.pinta(); await hasta(() => /ana@qa\.invalid/.test(w.document.body.textContent));
   assert.match(w.document.body.textContent, /1 negocio creado/);
+  assert.equal(w.document.querySelector('.lnOrb img').getAttribute('src'), 'nexus/img/nuvoor-ia.webp');
   const f = w.document.querySelector('form[data-ln="agrega"]'); f.elements.correo.value = 'beto@qa.invalid'; f.elements.nota.value = '';
   f.dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true }));
   await hasta(() => /beto@qa\.invalid ya puede entrar/.test(w.document.body.textContent));

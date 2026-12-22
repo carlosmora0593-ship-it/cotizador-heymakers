@@ -3,7 +3,11 @@
    se cambia aquí y toda la página de Nexus lo toma. Precios decididos por Carlos, todos más IVA. */
 window.NEXUS_AJUSTES = {
   NOMBRE: "Nuvoor IA",      // decidido por Carlos el 22 dic 2026 (antes «Nexus», que ya está registrado en el IMPI)
-  SIGLAS: "ia",            // las letras del logo animado
+  SIGLAS: "ia",            // letras de respaldo si no carga el logo
+  // Logo de Carlos (22 dic 2026), dentro del recuadro animado. Rutas desde /nexus/.
+  // El GIF original pesaba 17 MB; este WebP animado pesa unos 110 KB.
+  LOGO: "img/nuvoor-ia.webp",
+  LOGO_QUIETO: "img/nuvoor-ia-quieto.webp",  // para quien pide menos movimiento
   PLANES: {
     pro:     { nombre: "Pro",     precio: 899,  usuarios: 1, texto: "Bandeja, clientes, cotizaciones, citas y campañas en tus redes y tu correo." },
     empresa: { nombre: "Empresa", precio: 2500, usuarios: 6, extra: 250, texto: "Bandeja por áreas, permisos por persona y tablero del jefe." },

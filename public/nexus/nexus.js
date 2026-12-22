@@ -104,7 +104,10 @@
   }
 
   /* ---------- pantallas ---------- */
-  const logo = () => `<div class="marca"><div class="orb" aria-hidden="true"><span>${esc(A.SIGLAS || NOMBRE.slice(0, 2).toLowerCase())}</span></div><div><b>${esc(NOMBRE)}</b><small>${esc(S.negocio ? S.negocio.nombre : "Privado")}</small></div></div>`;
+  const figura = () => A.LOGO
+    ? `<picture>${A.LOGO_QUIETO ? `<source srcset="${esc(A.LOGO_QUIETO)}" media="(prefers-reduced-motion: reduce)">` : ""}<img src="${esc(A.LOGO)}" alt="" width="128" height="128" decoding="async"></picture>`
+    : `<span>${esc(A.SIGLAS || NOMBRE.slice(0, 2).toLowerCase())}</span>`;
+  const logo = () => `<div class="marca"><div class="orb" aria-hidden="true">${figura()}</div><div><b>${esc(NOMBRE)}</b><small>${esc(S.negocio ? S.negocio.nombre : "Privado")}</small></div></div>`;
 
   function puerta(cuerpo) { return `<div class="puerta"><div class="tarj">${logo()}${cuerpo}</div></div>`; }
 
