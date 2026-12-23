@@ -24,10 +24,14 @@
               sub: "platicas", bandeja: null, filtro: "todas", red: "todas", equipo: null, falta78: false, personas: null, abierta: null, hilo: null, falta76: false,
               borrador: "", cotizando: false, cot: {}, notasCot: "", canales: null, meta: null, enviando: false,
               ajuste: "usuarios", horario: null, resumen: null, dias: 30, medidor: null, falta79: false,
-              personalidad: null, falta81: false, pruebaTono: null,
+              personalidad: null, falta81: false, pruebaTono: null, embudo: null, falta82: false, ficha: null, renombrando: false,
               sonido: (() => { try { return localStorage.getItem("nuvoor-ia-sonido") !== "no"; } catch (e) { return true; } })() };
   // Por qué contestó la IA (SQL 79).
   const MOTIVO = { fuera_horario: "fuera de horario", sin_respuesta: "nadie contestó a tiempo", nadie_hoy: "nadie trabaja hoy" };
+  // Embudo (SQL 82): etapas fijas; el dueño puede cambiarles el nombre.
+  const ETAPAS = ["nuevo", "cotizado", "negociacion", "ganado", "perdido"];
+  const ETAPA_NOMBRE = { nuevo: "Nuevo", cotizado: "Cotizado", negociacion: "Negociación", ganado: "Ganado", perdido: "Perdido" };
+  const ETAPA_COLOR = { nuevo: "#4458a4", cotizado: "#3f8fd0", negociacion: "#c77700", ganado: "#1f9d6b", perdido: "#6b7290" };
   // Personalidad (SQL 81): estilos base y sus barras [formalidad, humor, largo, iniciativa].
   const TONOS = {
     cercano: { nombre: "Cercano", desc: "Tutea, cálido y breve", v: { formalidad: 35, humor: 30, largo: 40, iniciativa: 60 } },
@@ -174,6 +178,34 @@
       { usuario: "u3", nombre: "Sofía (ejemplo)", correo: "sofia@example.com", rol: "equipo", soy_yo: false, platicas: 0 }],
     invitaciones: [{ id: "i1", correo: "luis@example.com", nombre: "Luis (ejemplo)", rol: "equipo" }] };
   const DEMO_ASIGNADAS = { p1: "u1", p2: "u1", p4: "u2" };
+  // Embudo de ejemplo (SQL 82): etapa, valor y datos de la ficha. Clientes y montos inventados.
+  const DEMO_FICHA = {
+    p1: { etapa: "cotizado", folio: "COT-0001", monto: 42920, empresa: "Muebles Laura (ejemplo)", correo: "laura@example.com", notas: "Quiere el stand junto a la entrada." },
+    p5: { etapa: "nuevo", folio: "", monto: 0 }, p2: { etapa: "nuevo", folio: "", monto: 0 }, p3: { etapa: "nuevo", folio: "", monto: 0 },
+    p4: { etapa: "negociacion", folio: "COT-0003", monto: 21460, empresa: "Diseño Marta (ejemplo)", notas: "Pidió pagar en dos partes." } };
+  const DEMO_EXTRA = [
+    { id: "x1", red: "whatsapp", nombre: "Colegio Morelos (ejemplo)", empresa: "", ultimo_texto: "Revisando con dirección la cotización", etapa: "negociacion", folio: "COT-0002", monto: 61500 },
+    { id: "x2", red: "instagram", nombre: "Grupo Alfa (ejemplo)", empresa: "", ultimo_texto: "Listo, ya pagamos el anticipo", etapa: "ganado", folio: "COT-0004", monto: 36540 },
+    { id: "x3", red: "messenger", nombre: "Café Raíces (ejemplo)", empresa: "", ultimo_texto: "Por ahora no, gracias", etapa: "perdido", folio: "COT-0005", monto: 18560 },
+    { id: "x4", red: "tiktok", nombre: "Andrea (ejemplo)", empresa: "", ultimo_texto: "¿Hacen stands para expo de bodas?", etapa: "nuevo", folio: "", monto: 0 }];
+  let demoEtapas = {};
+  function demoEmbudo(red) {
+    const todas0 = DEMO_PLATICAS.map((p) => Object.assign({ id: p.id, red: p.red, nombre: p.nombre, ultimo_texto: p.ultimo_texto, ultimo_mensaje: p.ultimo_mensaje, necesita_persona: p.necesita_persona, empresa: "" }, DEMO_FICHA[p.id] || { etapa: "nuevo", monto: 0, folio: "" }))
+      .concat(DEMO_EXTRA.map((x, i) => Object.assign({ ultimo_mensaje: hace(30 + i * 20), necesita_persona: false }, x)));
+    const todas = !red || red === "todas" ? todas0 : todas0.filter((x) => x.red === red);
+    const cols = ETAPAS.map((k) => { const ps = todas.filter((x) => x.etapa === k); return { etapa: k, cuenta: ps.length, total: ps.reduce((a, x) => a + (x.monto || 0), 0), platicas: ps }; });
+    const suma = (ks) => cols.filter((c) => ks.includes(c.etapa)).reduce((a, c) => a + c.total, 0);
+    return { etapas: Object.assign({}, ETAPA_NOMBRE, demoEtapas), columnas: cols,
+      resumen: { abierto: suma(["cotizado", "negociacion"]), ganado_mes: suma(["ganado"]), ganados_mes: cols[3].cuenta, perdidos_mes: cols[4].cuenta, nuevos_mes: 6, cotizaciones_mes: 5, cotizado_mes: 180980 } };
+  }
+  function demoFichaDe(id) {
+    const p = DEMO_PLATICAS.find((x) => x.id === id), x = DEMO_EXTRA.find((y) => y.id === id), f = DEMO_FICHA[id] || x || {};
+    const b = p || x;
+    return { id, nombre: b.nombre, telefono: b.telefono || "", correo: f.correo || "", empresa: f.empresa || "", notas: f.notas || "", valor: f.valor == null ? null : f.valor,
+      etapa: f.etapa || "nuevo", etapas: Object.assign({}, ETAPA_NOMBRE, demoEtapas), red: b.red, atiende: id === "p4" ? "Jorge (ejemplo)" : id === "p1" ? "Ana (ejemplo)" : null,
+      mensajes: p ? p.mensajes.length : 6, cotizado: f.monto || 0, creado: hace(60 * 24 * 3),
+      cotizaciones: f.folio ? [{ id: "c-" + id, folio: f.folio, total: f.monto, estado: "enviada", creado: hace(200), hecha_por: id === "p1" ? "ia" : "persona" }] : [] };
+  }
 
   /* ---------- servidor ---------- */
   async function rpc(nombre, args) {
@@ -232,6 +264,20 @@
     if (n === "nexus_ia_trabajo_hoy") { DEMO_HORARIO.hoy[a.p_usuario || "u1"] = !!a.p_trabaja; return { ok: true, modo: demoModo() }; }
     if (n === "nexus_ia_resumen") return Object.assign(JSON.parse(JSON.stringify(DEMO_RESUMEN)), { dias: a.p_dias || 30 });
     if (n === "nexus_ia_medidor") return JSON.parse(JSON.stringify(DEMO_MEDIDOR));
+    if (n === "nexus_ia_embudo") return demoEmbudo(a.p_red);
+    if (n === "nexus_ia_ficha") return demoFichaDe(a.p_platica);
+    if (n === "nexus_ia_mueve_etapa") {
+      if (!ETAPAS.includes(a.p_etapa)) throw new Error("Esa etapa no existe.");
+      const x = DEMO_EXTRA.find((y) => y.id === a.p_platica); if (x) x.etapa = a.p_etapa; else DEMO_FICHA[a.p_platica] = Object.assign(DEMO_FICHA[a.p_platica] || { monto: 0, folio: "" }, { etapa: a.p_etapa });
+      return { ok: true };
+    }
+    if (n === "nexus_ia_guarda_ficha") {
+      if (a.p_correo && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a.p_correo)) throw new Error("Escribe un correo válido.");
+      const x = DEMO_EXTRA.find((y) => y.id === a.p_platica), f = x || (DEMO_FICHA[a.p_platica] = DEMO_FICHA[a.p_platica] || { etapa: "nuevo", monto: 0, folio: "" });
+      Object.assign(f, { empresa: a.p_empresa, correo: a.p_correo, notas: a.p_notas, valor: a.p_valor }); if (a.p_valor != null) f.monto = a.p_valor;
+      return { ok: true };
+    }
+    if (n === "nexus_ia_guarda_etapas") { for (const v of Object.values(a.p || {})) if (!String(v).trim() || String(v).length > 24) throw new Error("Cada etapa lleva un nombre de 1 a 24 letras."); demoEtapas = Object.assign({}, a.p); return { ok: true }; }
     if (n === "nexus_ia_personalidad") return { personalidad: JSON.parse(JSON.stringify(demoTono)), nombre: S.negocio.nombre, giro: S.negocio.giro };
     if (n === "nexus_ia_guarda_personalidad") {
       const v = a.p || {};
@@ -306,6 +352,14 @@
   async function cargaMedidor() {
     if (!esDueno()) { S.medidor = null; return; }
     try { S.medidor = await rpc("nexus_ia_medidor", { p_negocio: S.negocio.id }); } catch (e) { S.medidor = null; }
+  }
+  async function cargaEmbudo() {
+    try { S.embudo = await rpc("nexus_ia_embudo", { p_negocio: S.negocio.id, p_red: S.redEmbudo || "todas" }); S.falta82 = false; }
+    catch (e) { if (esFalta76(e)) S.falta82 = true; else aviso(leeError(e), true); }
+  }
+  async function abreFicha(id) {
+    try { S.ficha = await rpc("nexus_ia_ficha", { p_platica: id }); S.falta82 = false; }
+    catch (e) { if (esFalta76(e)) { S.falta82 = true; S.ficha = null; aviso("Falta correr el SQL 82 en Lab → Base de datos para ver la ficha del cliente.", true); } else aviso(leeError(e), true); }
   }
   async function cargaPersonalidad() {
     try { const r = await rpc("nexus_ia_personalidad", { p_negocio: S.negocio.id }); S.personalidad = tonoCompleto(r && r.personalidad); S.falta81 = false; S.pruebaTono = null; }
@@ -475,18 +529,18 @@
   const vError = () => puerta(`<h1>No pude abrir ${esc(NOMBRE)}</h1><div class="msg mal">${esc(S.error || "")}</div><button class="btn" data-a="recarga">Intentar de nuevo</button>`);
 
   function vApp() {
-    const nav = [["bandeja", "Bandeja"], ["negocio", "Mi negocio"]].concat(esDueno() ? [["plan", "Canales y plan"], ["ajustes", "Ajustes"]] : []);
-    const cuerpo = S.vista === "negocio" ? vNegocio() : S.vista === "plan" ? vPlan() : S.vista === "ajustes" ? vAjustes() : vBandeja();
+    const nav = [["bandeja", "Bandeja"], ["embudo", "Embudo"], ["negocio", "Mi negocio"]].concat(esDueno() ? [["plan", "Canales y plan"], ["ajustes", "Ajustes"]] : []);
+    const cuerpo = S.vista === "embudo" ? vEmbudo() : S.vista === "negocio" ? vNegocio() : S.vista === "plan" ? vPlan() : S.vista === "ajustes" ? vAjustes() : vBandeja();
     // La entrada animada sólo cuando cambia de pantalla (no cada vez que llega un mensaje).
     const entra = S.vista !== ultimaVista; ultimaVista = S.vista;
-    const iconos = { bandeja: "M4 13h4l2 3h4l2-3h4M4 13l2.5-7h11L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z", negocio: "M4 20V9l8-5 8 5v11M9 20v-6h6v6", plan: "M8 12h8M12 8v8M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0",
+    const iconos = { embudo: "M4 5h16l-6 7v6l-4 2v-8z", bandeja: "M4 13h4l2 3h4l2-3h4M4 13l2.5-7h11L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z", negocio: "M4 20V9l8-5 8 5v11M9 20v-6h6v6", plan: "M8 12h8M12 8v8M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0",
       ajustes: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" };
     return `<div class="nx"><nav class="lado" aria-label="Menú de ${esc(NOMBRE)}">${logo()}
       <div class="menu">${nav.map(([v, t]) => `<button class="nav" data-v="${v}" ${S.vista === v ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${iconos[v]}"/></svg><span>${t}</span>${v === "bandeja" && S.bandeja && S.bandeja.cuentas && S.bandeja.cuentas.persona ? `<i class="cuenta">${S.bandeja.cuentas.persona}</i>` : ""}</button>`).join("")}</div>
       <div class="privado"><b>Privado.</b> Sólo lo ven las cuentas que autoriza Nuvoor mientras lo probamos.${DEMO ? " Datos de ejemplo." : ""}
         ${DEMO ? "" : '<br><button class="salir" data-a="salir">Salir</button>'}</div>
       <div class="olas" aria-hidden="true"><svg viewBox="0 0 440 120" preserveAspectRatio="none"><path class="o1" d="M0 60 C55 30 110 30 165 60 S275 90 330 60 S440 30 440 60 V120 H0Z"/><path class="o2" d="M0 75 C55 50 110 100 165 75 S275 50 330 75 S440 100 440 75 V120 H0Z"/></svg></div>
-    </nav><main class="${entra ? "entra" : ""}">${S.msg ? `<div class="msg${S.mal ? " mal" : ""}" role="status">${esc(S.msg)}</div>` : ""}${cuerpo}</main></div>`;
+    </nav><main class="${entra ? "entra" : ""}">${S.msg ? `<div class="msg${S.mal ? " mal" : ""}" role="status">${esc(S.msg)}</div>` : ""}${cuerpo}</main>${S.ficha ? vFicha() : ""}</div>`;
   }
 
   const HORA = new Intl.DateTimeFormat("es-MX", { hour: "numeric", minute: "2-digit", timeZone: "America/Mexico_City" });
@@ -583,7 +637,7 @@
     const asig = per ? `<select data-asigna="1" aria-label="Quién atiende esta plática"><option value="">Sin asignar</option>${per.map((x) => `<option value="${esc(x.usuario)}" ${(S.personas.asignadas || {})[p.id] === x.usuario ? "selected" : ""}>${esc(x.soy_yo ? "Yo" : x.nombre || "Sin nombre")}</option>`).join("")}</select>` : "";
     const etiqueta = asig + `<select data-et="1" aria-label="Etiqueta">${Object.entries(ETIQUETA).map(([k, t]) => `<option value="${k}" ${p.etiqueta === k ? "selected" : ""}>${t}</option>`).join("")}</select>`;
     return `<div class="hcab"><button class="btn atras" data-a="cierra" aria-label="Volver a las pláticas">‹</button>${icono(p.red)}<div><b>${esc(p.nombre || p.telefono || "Cliente de " + red[0])}</b><small>${esc(red[0])}${p.telefono ? " · " + esc(p.telefono) : ""}</small></div>
-        ${etiqueta}<button class="btn" data-a="toma">${p.ia_activa ? "La tomo yo" : "Que siga " + esc(NOMBRE)}</button></div>
+        ${etiqueta}<button class="btn" data-ficha="${esc(p.id)}">Ficha</button><button class="btn" data-a="toma">${p.ia_activa ? "La tomo yo" : "Que siga " + esc(NOMBRE)}</button></div>
       ${p.necesita_persona ? `<div class="msg aviso">Necesita a una persona: ${esc(p.motivo || "la IA no estaba segura")}.</div>` : ""}
       ${p.espera_hasta ? `<div class="msg espera">Si nadie contesta, ${esc(NOMBRE)} contesta a las ${esc(HORA.format(new Date(p.espera_hasta)))} con lo que está en tu base.</div>` : ""}
       ${viejo ? '<div class="sub" style="color:#7a4300">Pasaron más de 24 horas desde el último mensaje del cliente: Meta no deja contestar hasta que vuelva a escribir.</div>' : ""}
@@ -791,6 +845,57 @@
       </div></div>`;
   }
 
+  /* ---------- Embudo y ficha del cliente (SQL 82) ---------- */
+  const nombreEtapa = (k, et) => esc((et || ETAPA_NOMBRE)[k] || ETAPA_NOMBRE[k] || k);
+  function vEmbudo() {
+    const cab = (sub) => `<div class="cab"><div><h1>Embudo</h1><div class="sub">${sub}</div></div>
+      <div class="chips" role="group" aria-label="Red">${[["todas", "Todas"], ["whatsapp", "WhatsApp"], ["messenger", "Messenger"], ["instagram", "Instagram"]].map(([k, t]) => `<button class="chip" data-redemb="${k}" aria-pressed="${(S.redEmbudo || "todas") === k}">${t}</button>`).join("")}</div></div>`;
+    if (S.falta82) return cab("") + `<section class="tarj"><div class="sub">Falta correr el SQL 82 en Lab → Base de datos para usar el embudo y la ficha del cliente.</div></section>`;
+    const e = S.embudo; if (!e) return cab("") + `<section class="tarj sub">Abriendo…</section>`;
+    const r = e.resumen || {}, et = e.etapas;
+    const kpi = (t, v, d) => `<div class="kpi"><span>${t}</span><b>${v}</b><small>${d}</small></div>`;
+    const opciones = (k) => ETAPAS.map((x) => `<option value="${x}" ${x === k ? "selected" : ""}>${nombreEtapa(x, et)}</option>`).join("");
+    const tarjeta = (p, k) => `<article class="tcli" draggable="true" data-drag="${esc(p.id)}">
+        <button class="tcli-abre" data-ficha="${esc(p.id)}" aria-label="Abrir ficha de ${esc(p.nombre || "cliente")}">
+          <span class="tcli-n">${icono(p.red, "chico")}<b>${esc(p.nombre || "Cliente")}</b></span>
+          <span class="tcli-t">${esc(p.empresa || p.ultimo_texto || "")}</span>
+          ${p.monto ? `<span class="tcli-m">${dinero(p.monto)}${p.folio ? ` <small>${esc(p.folio)}</small>` : ""}</span>` : ""}
+          ${p.necesita_persona ? '<span class="pill aviso">Pasó a persona</span>' : ""}</button>
+        <select data-mueve="${esc(p.id)}" aria-label="Mover a otra etapa">${opciones(k)}</select></article>`;
+    const col = (c) => `<section class="ecol" data-col="${c.etapa}" aria-label="${nombreEtapa(c.etapa, et)}" style="--ec:${ETAPA_COLOR[c.etapa]}">
+        <header><span class="punto"></span><b>${nombreEtapa(c.etapa, et)}</b><span class="cuenta">${c.cuenta}</span></header>
+        <div class="ecol-total">${dinero(c.total || 0)}</div>
+        <div class="ecol-cards">${(c.platicas || []).map((p) => tarjeta(p, c.etapa)).join("") || '<div class="sub vacio">Nadie aquí todavía.</div>'}</div></section>`;
+    const renombra = S.renombrando ? `<form class="tarj renombra" data-f="etapas"><h2>Nombres de las etapas</h2><div class="renombra-c">${ETAPAS.map((k) => `<label class="campo">${ETAPA_NOMBRE[k]}<input name="${k}" maxlength="24" required value="${nombreEtapa(k, et)}"></label>`).join("")}</div>
+        <div class="acc"><button class="btn pri">Guardar nombres</button><button type="button" class="btn" data-a="renombra-no">Cancelar</button></div></form>` : "";
+    return cab("Cada cliente en su etapa, con lo que vale. Pasa sola a Cotizado cuando le mandas una cotización.")
+      + `<div class="kpis">${kpi("Por cerrar", dinero(r.abierto || 0), `en ${nombreEtapa("cotizado", et)} y ${nombreEtapa("negociacion", et)}`)}${kpi("Ganado este mes", dinero(r.ganado_mes || 0), `${r.ganados_mes || 0} ${r.ganados_mes === 1 ? "cliente" : "clientes"}`)}
+        ${kpi("Cotizaciones del mes", String(r.cotizaciones_mes || 0), dinero(r.cotizado_mes || 0) + " cotizado")}${kpi("Clientes nuevos del mes", String(r.nuevos_mes || 0), `${r.perdidos_mes || 0} ${r.perdidos_mes === 1 ? "perdido" : "perdidos"} este mes`)}</div>`
+      + renombra
+      + `<div class="embudo">${(e.columnas || []).map(col).join("")}</div>
+      <div class="sub embudo-pie">El monto es el valor que escribes en la ficha o, si no hay, la última cotización. Arrastra una tarjeta o usa «Mover» para cambiarla de etapa.${esDueno() && !S.renombrando ? ' <button class="enlace" data-a="renombra">Cambiar nombres de las etapas</button>' : ""}</div>`;
+  }
+
+  function vFicha() {
+    const f = S.ficha, et = f.etapas, red = RED[f.red] || ["", "", ""];
+    return `<div class="capa" data-a="ficha-cierra"><section class="ficha" role="dialog" aria-modal="true" aria-label="Ficha de ${esc(f.nombre || "cliente")}">
+      <div class="ficha-cab">${icono(f.red)}<div><h2>${esc(f.nombre || "Cliente")}</h2><small>${esc(red[0])}${f.telefono ? " · " + esc(f.telefono) : ""}${f.atiende ? " · atiende " + esc(f.atiende) : ""}</small></div>
+        <button class="btn" data-a="ficha-cierra" aria-label="Cerrar ficha">✕</button></div>
+      <div class="ficha-datos"><div><span>Etapa</span><select data-mueve="${esc(f.id)}" aria-label="Etapa">${ETAPAS.map((x) => `<option value="${x}" ${x === f.etapa ? "selected" : ""}>${nombreEtapa(x, et)}</option>`).join("")}</select></div>
+        <div><span>Cotizado</span><b>${dinero(f.cotizado || 0)}</b></div><div><span>Mensajes</span><b>${f.mensajes || 0}</b></div><div><span>Desde</span><b>${esc(DIA.format(new Date(f.creado)))}</b></div></div>
+      <form data-f="ficha" class="ficha-forma">
+        <label class="campo">Nombre<input name="nombre" maxlength="80" value="${esc(f.nombre || "")}"></label>
+        <label class="campo">Empresa<input name="empresa" maxlength="80" value="${esc(f.empresa || "")}"></label>
+        <label class="campo">Correo<input name="correo" type="email" maxlength="120" value="${esc(f.correo || "")}"></label>
+        <label class="campo">Valor de la venta (opcional)<input name="valor" type="number" min="0" step="1" inputmode="decimal" value="${f.valor == null ? "" : esc(f.valor)}" placeholder="Vacío: cuenta la última cotización"></label>
+        <label class="campo ancho">Notas<textarea name="notas" maxlength="1000">${esc(f.notas || "")}</textarea></label>
+        <div class="acc ancho"><button class="btn pri" ${S.ocupado ? "disabled" : ""}>Guardar ficha</button>${String(f.id).startsWith("x") ? "" : `<button type="button" class="btn" data-pl="${esc(f.id)}" data-desde-ficha="1">Abrir plática</button>`}</div>
+      </form>
+      <h3>Cotizaciones</h3>
+      ${(f.cotizaciones || []).length ? `<div class="ficha-cots">${f.cotizaciones.map((c) => `<div class="fila"><b>${esc(c.folio)}</b><span>${dinero(c.total)}</span><small>${esc(DIA.format(new Date(c.creado)))}${c.hecha_por === "ia" ? " · por " + esc(NOMBRE) : ""}</small></div>`).join("")}</div>` : '<div class="sub">Todavía no le mandas cotización.</div>'}
+    </section></div>`;
+  }
+
   /* ---------- Personalidad (SQL 81) ---------- */
   function vPersonalidad() {
     if (S.falta81) return `<section class="tarj"><div class="sub">Falta correr el SQL 81 en Lab → Base de datos para elegir la personalidad.</div></section>`;
@@ -902,8 +1007,13 @@
 
   /* ---------- acciones ---------- */
   raiz.addEventListener("click", async (e) => {
+    if (e.target.classList && e.target.classList.contains("capa")) { S.ficha = null; return pinta(); }
     const b = e.target.closest("button"); if (!b) return;
-    if (b.dataset.v) { S.vista = b.dataset.v; S.msg = ""; S.editando = null; if (S.vista === "plan") { pinta(); await cargaCanales(); } else if (S.vista === "ajustes") { pinta(); await cargaAjuste(); } else if (S.vista === "bandeja") await cargaBandeja(true); return pinta(); }
+    if (b.dataset.ficha) { await abreFicha(b.dataset.ficha); return pinta(); }
+    if (b.dataset.a === "ficha-cierra") { S.ficha = null; return pinta(); }
+    if (b.dataset.redemb) { S.redEmbudo = b.dataset.redemb; await cargaEmbudo(); return pinta(); }
+    if (b.dataset.a === "renombra" || b.dataset.a === "renombra-no") { S.renombrando = b.dataset.a === "renombra"; return pinta(); }
+    if (b.dataset.v) { S.vista = b.dataset.v; S.msg = ""; S.editando = null; S.ficha = null; if (S.vista === "embudo") { pinta(); await cargaEmbudo(); } else if (S.vista === "plan") { pinta(); await cargaCanales(); } else if (S.vista === "ajustes") { pinta(); await cargaAjuste(); } else if (S.vista === "bandeja") await cargaBandeja(true); return pinta(); }
     if (b.dataset.sub) { S.sub = b.dataset.sub; return pinta(); }
     if (b.dataset.aj) { S.ajuste = b.dataset.aj; S.msg = ""; pinta(); await cargaAjuste(); return pinta(); }
     if (b.dataset.dias) { S.dias = Number(b.dataset.dias); await cargaResumen(); return pinta(); }
@@ -923,6 +1033,7 @@
     }
     if (b.dataset.red) { S.red = b.dataset.red; return pinta(); }
     if (b.dataset.fil) { S.filtro = b.dataset.fil; await cargaBandeja(); return pinta(); }
+    if (b.dataset.pl && b.dataset.desdeFicha) { S.ficha = null; S.vista = "bandeja"; S.sub = "platicas"; }
     if (b.dataset.pl) { S.abierta = b.dataset.pl; S.cotizando = false; S.cot = {}; S.notasCot = ""; S.borrador = ""; S.msg = ""; await cargaBandeja(); return pinta(); }
     if (b.dataset.iasola) { try { await rpc("nexus_ia_ajusta", { p_negocio: S.negocio.id, p_ia_sola: b.dataset.iasola === "true" }); await cargaCanales(); aviso("Listo."); } catch (er) { aviso(leeError(er), true); } return; }
     if (b.dataset.t) { S.tipo = b.dataset.t; return pinta(); }
@@ -1010,6 +1121,7 @@
       try { await rpc("nexus_ia_asigna", { p_platica: S.abierta, p_usuario: e.target.value || null }); await cargaPersonas(); aviso(e.target.value ? "Listo, quedó asignada." : "Listo, quedó sin asignar."); } catch (er) { aviso(leeError(er), true); }
       return;
     }
+    if (e.target.dataset && e.target.dataset.mueve) { await mueveEtapa(e.target.dataset.mueve, e.target.value); return; }
     if (e.target.dataset && e.target.dataset.rol) {
       try { await rpc("nexus_ia_cambia_rol", { p_negocio: S.negocio.id, p_usuario: e.target.dataset.rol, p_rol: e.target.value }); await cargaEquipo(); aviso("Listo, cambié el rol."); }
       catch (er) { await cargaEquipo(); aviso(leeError(er), true); }
@@ -1022,6 +1134,21 @@
     const f = e.target.closest('form[data-f="pieza"]');
     if (f && e.target.name === "tipo") { S.editando = Object.assign({}, S.editando, leeForm(f), { tipo: e.target.value }); pinta(); }
   });
+
+  async function mueveEtapa(id, etapa) {
+    try {
+      await rpc("nexus_ia_mueve_etapa", { p_platica: id, p_etapa: etapa });
+      if (S.ficha && S.ficha.id === id) await abreFicha(id);
+      if (S.vista === "embudo") await cargaEmbudo();
+      aviso("Listo, pasó a " + ((S.embudo && S.embudo.etapas) || ETAPA_NOMBRE)[etapa] + ".");
+    } catch (er) { aviso(leeError(er), true); }
+  }
+  // Arrastrar una tarjeta a otra columna (computadora). En celular se usa «Mover».
+  raiz.addEventListener("dragstart", (e) => { const t = e.target.closest && e.target.closest("[data-drag]"); if (t) { e.dataTransfer.setData("text/plain", t.dataset.drag); e.dataTransfer.effectAllowed = "move"; } });
+  raiz.addEventListener("dragover", (e) => { const c = e.target.closest && e.target.closest("[data-col]"); if (c) { e.preventDefault(); c.classList.add("sobre"); } });
+  raiz.addEventListener("dragleave", (e) => { const c = e.target.closest && e.target.closest("[data-col]"); if (c && !c.contains(e.relatedTarget)) c.classList.remove("sobre"); });
+  raiz.addEventListener("drop", async (e) => { const c = e.target.closest && e.target.closest("[data-col]"); if (!c) return; e.preventDefault(); c.classList.remove("sobre");
+    const id = e.dataTransfer.getData("text/plain"); if (id) await mueveEtapa(id, c.dataset.col); });
 
   const leeForm = (f) => Object.fromEntries(new FormData(f).entries());
 
@@ -1052,6 +1179,18 @@
         S.ocupado = false; await cargaHorario(); await cargaBandeja(true);
         return aviso(d.activo ? "Listo, guardé tu horario." : `Listo. Sin horario, ${NOMBRE} contesta de inmediato.`);
       } catch (er) { S.ocupado = false; return aviso(leeError(er), true); }
+    }
+    if (f.dataset.f === "ficha") {
+      const valor = d.valor === undefined || String(d.valor).trim() === "" ? null : Number(d.valor);
+      S.ocupado = true; pinta();
+      try { await rpc("nexus_ia_guarda_ficha", { p_platica: S.ficha.id, p_nombre: d.nombre || "", p_correo: d.correo || "", p_empresa: d.empresa || "", p_notas: d.notas || "", p_valor: valor });
+        S.ocupado = false; await abreFicha(S.ficha.id); if (S.vista === "embudo") await cargaEmbudo(); return aviso("Listo, guardé la ficha."); }
+      catch (er) { S.ocupado = false; return aviso(leeError(er), true); }
+    }
+    if (f.dataset.f === "etapas") {
+      const v = {}; for (const k of ETAPAS) v[k] = String(d[k] || "").trim();
+      try { await rpc("nexus_ia_guarda_etapas", { p_negocio: S.negocio.id, p: v }); S.renombrando = false; await cargaEmbudo(); return aviso("Listo, cambié los nombres."); }
+      catch (er) { return aviso(leeError(er), true); }
     }
     if (f.dataset.f === "personalidad") {
       const p = S.personalidad, v = { estilo: p.estilo };
