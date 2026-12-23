@@ -146,4 +146,23 @@ await t('SQL 89: apaga las ligas iCal y los primeros pasos saben si ya contestó
   await como(ana); assert.equal((await rpc('select public.nexus_ia_primeros_pasos($1)', [neg])).citas, false);
 });
 
+await t('SQL 90: el Lab ve los negocios de Nuvoor IA y sólo el dueño de Nuvoor cambia plan y tope', async () => {
+  const sql90 = lee('90-nuvoor-ia-en-lab.sql'); await db.exec('reset role'); await db.exec(sql90); await db.exec(sql90);
+  await como(ana); await falla('select public.nexus_lab_negocios()', [], /equipo de Nuvoor/);
+  await falla("select public.nexus_lab_negocio_plan($1,'empresa',2000)", [neg], /dueño de Nuvoor/);
+  await como(carlos);
+  const r = await rpc('select public.nexus_lab_negocios()');
+  assert.equal(r.puede_cambiar, true);
+  const n = r.negocios.find((x) => x.id === neg);
+  assert.equal(n.nombre, 'Expos Lumen'); assert.equal(n.dueno, 'ana@expos.invalid'); assert.equal(n.usuarios, 2);
+  assert.deepEqual(n.redes, ['whatsapp']);
+  await rpc("select public.nexus_lab_negocio_plan($1,'empresa',2000)", [neg]);
+  await falla("select public.nexus_lab_negocio_plan($1,'gratis',null)", [neg], /Plan no válido/);
+  await falla("select public.nexus_lab_negocio_plan($1,'pro',0)", [neg], /tope/);
+  const m = (await rpc('select public.nexus_lab_negocios()')).negocios.find((x) => x.id === neg);
+  assert.equal(m.plan, 'empresa'); assert.equal(m.tope, 2000);
+  await rpc("select public.nexus_lab_negocio_plan($1,'pro',null)", [neg]);
+  assert.equal((await rpc('select public.nexus_lab_negocios()')).negocios.find((x) => x.id === neg).tope, null);
+});
+
 console.log(`\n${ok} pruebas OK`);
