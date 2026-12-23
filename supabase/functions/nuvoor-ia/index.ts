@@ -15,7 +15,7 @@
                                       que no están en la base, ligas o datos inventados, o si la
                                       IA no estaba segura → no se manda y pasa a una persona.
    · POST con la sesión de la app  {accion: ...} desde app.nuvoor.mx/ia/:
-       estado · conectar_whatsapp · conectar_paginas · conectar_prueba · enviar · cotizar · pdf · probar · vencidas
+       estado · conectar_whatsapp · conectar_paginas · conectar_prueba · enviar · cotizar · pdf · probar · vencidas · archivo · manda_mockup
    · Horarios (SQL 79): en horario y con alguien trabajando, la IA espera unos minutos.
        Si nadie contestó, entra sólo con lo de la base (y cotiza con sus precios). Las
        pláticas vencidas se contestan cuando llega otro aviso de Meta, cada minuto desde
@@ -198,6 +198,13 @@ export function armaEnvio(tipo, canal, contacto, m, version, exacto = false) {
   const url = destino(tipo, canal, contacto, version);
   if (tipo === "whatsapp" && !exacto) contacto = numeroWhatsApp(contacto);
   const t = String(m.texto || "").trim();
+  if (m.imagen) {
+    const d = m.imagen;
+    if (!/^https:\/\//.test(d.url || "")) throw new Falla("La imagen no tiene liga");
+    if (tipo === "whatsapp") return { url, body: { messaging_product: "whatsapp", recipient_type: "individual", to: contacto, type: "image",
+      image: { link: d.url, caption: txt(t, 1024) } } };
+    return { url, body: { recipient: { id: contacto }, messaging_type: "RESPONSE", message: { attachment: { type: "image", payload: { url: d.url, is_reusable: false } } } } };
+  }
   if (m.documento) {
     const d = m.documento;
     if (!/^https:\/\//.test(d.url || "")) throw new Falla("El PDF no tiene liga");
@@ -837,6 +844,88 @@ async function cotizar(sesion, d) {
   return json(200, { ok: !res.error, folio: c.folio, total: c.total, cotizacion: c.id, error: res.error || "" });
 }
 
+/* ---------- Archivos por plática y mockup (SQL 83) ---------- */
+const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "application/pdf": "pdf", "audio/ogg": "ogg", "audio/mpeg": "mp3",
+  "audio/mp4": "m4a", "audio/aac": "aac", "video/mp4": "mp4", "video/3gpp": "3gp", "text/plain": "txt",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  "application/msword": "doc", "application/vnd.ms-excel": "xls", "application/zip": "zip" };
+export const extDe = (mime) => EXT[String(mime || "").split(";")[0].trim().toLowerCase()] || "bin";
+// Sólo se bajan archivos de los servidores de Meta (las ligas de Messenger e Instagram llegan en el aviso de Meta).
+export const ligaDeMeta = (u) => { try { const x = new URL(u); return x.protocol === "https:" && /(^|\.)(fbcdn\.net|fbsbx\.com|cdninstagram\.com|facebook\.com|whatsapp\.net)$/.test(x.hostname); } catch { return false; } };
+const MAX_ARCHIVO = 25 * 1024 * 1024;
+
+async function firmaRuta(ruta, segundos) {
+  const f = await fetch(SB() + "/storage/v1/object/sign/nuvoor-ia/" + ruta, {
+    method: "POST", headers: { apikey: SERVICIO(), Authorization: "Bearer " + SERVICIO(), "Content-Type": "application/json" },
+    body: JSON.stringify({ expiresIn: segundos }), signal: AbortSignal.timeout(10000) });
+  const j = await f.json().catch(() => ({}));
+  if (!f.ok || !j.signedURL) throw new Falla("No pude preparar la liga del archivo", 503);
+  return SB() + "/storage/v1" + (String(j.signedURL).startsWith("/") ? "" : "/") + j.signedURL;
+}
+async function guardaEnCarpeta(ruta, bytes, mime) {
+  const r = await fetch(SB() + "/storage/v1/object/nuvoor-ia/" + ruta, {
+    method: "POST", headers: { apikey: SERVICIO(), Authorization: "Bearer " + SERVICIO(), "Content-Type": mime || "application/octet-stream", "x-upsert": "true" },
+    body: bytes, signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Falla("No pude guardar el archivo (¿corriste el SQL 76?)", 503);
+}
+async function bajaLimitado(u, headers) {
+  const r = await fetch(u, { headers, signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Falla("Meta ya no tiene ese archivo (" + r.status + ")", 409);
+  const largo = Number(r.headers.get("content-length") || 0);
+  if (largo > MAX_ARCHIVO) throw new Falla("El archivo pesa más de 25 MB", 413);
+  const b = new Uint8Array(await r.arrayBuffer());
+  if (b.byteLength > MAX_ARCHIVO) throw new Falla("El archivo pesa más de 25 MB", 413);
+  return { bytes: b, mime: txt(r.headers.get("content-type") || "", 80) };
+}
+
+// Abre un archivo de la plática: la primera vez lo baja de Meta y lo guarda; después sólo da la liga.
+async function archivo(sesion, d) {
+  const a = await rpc("nexus_ia_archivo_de", { p_mensaje: d.mensaje }, sesion);
+  const m = a.media || {};
+  if (m.ruta) return json(200, { ok: true, url: await firmaRuta(m.ruta, 3600), mime: m.mime || "", nombre: m.nombre || "" });
+  let baj;
+  if (a.red === "whatsapp") {
+    if (!m.id) throw new Falla("Ese archivo no trae datos de Meta", 409);
+    const token = await llaveDe({ canal_id: a.canal_id, prueba: a.prueba });
+    const info = await graph("GET", String(m.id).replace(/[^0-9]/g, ""), token);
+    if (Number(info.file_size) > MAX_ARCHIVO) throw new Falla("El archivo pesa más de 25 MB", 413);
+    if (!ligaDeMeta(info.url)) throw new Falla("Meta dio una liga que no reconozco", 409);
+    baj = await bajaLimitado(info.url, { Authorization: "Bearer " + token });
+    baj.mime = txt(info.mime_type || baj.mime, 80);
+  } else {
+    if (!ligaDeMeta(m.url)) throw new Falla("Ese archivo ya no está en Meta", 409);
+    baj = await bajaLimitado(m.url, {});
+  }
+  const ruta = a.negocio_id + "/archivos/" + a.mensaje_id + "." + extDe(baj.mime || m.mime);
+  await guardaEnCarpeta(ruta, baj.bytes, baj.mime || m.mime);
+  await rpc("nexus_ia_guarda_ruta", { p_mensaje: a.mensaje_id, p_ruta: ruta, p_mime: baj.mime || m.mime || "" });
+  return json(200, { ok: true, url: await firmaRuta(ruta, 3600), mime: baj.mime || m.mime || "", nombre: m.nombre || "" });
+}
+
+// El mockup que armó la app (PNG) se guarda, se manda al cliente como imagen y queda en sus archivos.
+export function pngDeDataURL(u) {
+  const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(String(u || ""));
+  if (!m) throw new Falla("El mockup no es una imagen PNG", 400);
+  const bin = atob(m[1]); const b = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+  if (b.byteLength > 4 * 1024 * 1024) throw new Falla("El mockup pesa más de 4 MB", 413);
+  if (!(b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47)) throw new Falla("El mockup no es una imagen PNG", 400);
+  return b;
+}
+async function mandaMockup(sesion, d) {
+  const png = pngDeDataURL(d.png);
+  const cap = txt(String(d.texto || "").trim() || "Te mando el mockup con tu logo.", 1024);
+  const p = await rpc("nexus_ia_prepara_envio", { p_platica: d.platica, p_texto: cap, p_nombre: txt(d.nombre, 60) }, sesion);
+  // prepara_envio ya revisó que la plática sea de su negocio; la carpeta va por canal.
+  const ruta = p.canal_id + "/mockups/" + p.mensaje_id + ".png";
+  await guardaEnCarpeta(ruta, png, "image/png");
+  const url = await firmaRuta(ruta, 86400);
+  let res;
+  try { res = await manda({ ...p, platica_id: d.platica }, { texto: cap, imagen: { url } }); } catch (e) { res = { error: e instanceof Falla ? e.message : "No se pudo hablar con Meta" }; }
+  await rpc("nexus_ia_resultado_envio", { p_mensaje: p.mensaje_id, p_id_meta: res.id || "", p_error: res.error || "", p_media: { mockup: true, ruta, mime: "image/png", nombre: "mockup.png" } });
+  return json(200, { ok: !res.error, mensaje_id: p.mensaje_id, error: res.error || "" });
+}
+
 async function pdf(sesion, d) {
   const c = await rpc("nexus_ia_cotizacion", { p_id: d.cotizacion }, sesion);
   return new Response(pdfCotizacion(c), { status: 200, headers: { ...CORS, "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${c.folio}.pdf"` } });
@@ -887,7 +976,7 @@ export async function atiende(req) {
     const sesion = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
     if (!sesion || sesion === ANON()) throw new Falla("Inicia sesión", 401);
     const d = await req.json().catch(() => ({}));
-    const acciones = { estado, conectar_whatsapp: conectarWhatsApp, conectar_paginas: conectarPaginas, conectar_prueba: conectarPrueba, enviar, cotizar, pdf, probar, vencidas: vencidasApp };
+    const acciones = { estado, conectar_whatsapp: conectarWhatsApp, conectar_paginas: conectarPaginas, conectar_prueba: conectarPrueba, enviar, cotizar, pdf, probar, vencidas: vencidasApp, archivo, manda_mockup: mandaMockup };
     const f = acciones[d.accion];
     if (!f) throw new Falla("Acción desconocida", 400);
     return await f(sesion, d);

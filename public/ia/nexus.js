@@ -28,6 +28,12 @@
               sonido: (() => { try { return localStorage.getItem("nuvoor-ia-sonido") !== "no"; } catch (e) { return true; } })() };
   // Por qué contestó la IA (SQL 79).
   const MOTIVO = { fuera_horario: "fuera de horario", sin_respuesta: "nadie contestó a tiempo", nadie_hoy: "nadie trabaja hoy" };
+  // Archivos (SQL 83): clases de mensaje que traen archivo.
+  const ARCHIVO = new Set(["imagen", "documento", "audio", "video", "sticker"]);
+  const QUE_ARCHIVO = { imagen: "Foto", documento: "Documento", audio: "Audio", video: "Video", sticker: "Sticker", mockup: "Mockup" };
+  // Mockup con logo: productos dibujados aquí mismo (sin imágenes de terceros) y colores de la prenda.
+  const PRODUCTOS = { playera: "Playera", taza: "Taza", gorra: "Gorra", tarjeta: "Tarjeta", lona: "Lona" };
+  const COLORES = { "#ffffff": "Blanco", "#1d1f27": "Negro", "#9aa0ad": "Gris", "#1f2d5c": "Azul marino", "#b3261e": "Rojo" };
   // Embudo (SQL 82): etapas fijas; el dueño puede cambiarles el nombre.
   const ETAPAS = ["nuevo", "cotizado", "negociacion", "ganado", "perdido"];
   const ETAPA_NOMBRE = { nuevo: "Nuevo", cotizado: "Cotizado", negociacion: "Negociación", ganado: "Ganado", perdido: "Perdido" };
@@ -116,7 +122,7 @@
   const DEMO_PLATICAS = [
     { id: "p1", red: "whatsapp", nombre: "Laura (ejemplo)", telefono: "+52 443 000 0001", etiqueta: "cotizado", ia_activa: true, necesita_persona: false, motivo: "", no_leidos: 0, ultimo_texto: "Cotización COT-0001 por $42,920 con IVA", ultimo_mensaje: hace(4), ultimo_cliente: hace(6),
       mensajes: [["cliente", "Hola, quiero más información", 9], ["filtro", "¡Hola! Vendemos stands para Expo Hogar y Diseño y Expo Negocio Verde, desde $18,000 + IVA. ¿Qué te gustaría saber?", 9, { botones: ["¿Qué tamaño?", "¿Para qué expo?", "¿Cuántos stands?"] }, "leido"],
-        ["cliente", "Necesito 2 stands chicos y 4 gafetes extra, ¿me cotizas?", 6], ["ia", "Claro. 2 stands de 3x3 y 4 gafetes suman $37,000 + IVA. Te mando la cotización.", 5, {}, "leido", "texto", "", "sin_respuesta"],
+        ["cliente", "Necesito 2 stands chicos y 4 gafetes extra, ¿me cotizas?", 6], ["cliente", "Este es mi logo para la mampara", 6, { id: "1", mime: "image/png" }, "recibido", "imagen"], ["ia", "Claro. 2 stands de 3x3 y 4 gafetes suman $37,000 + IVA. Te mando la cotización.", 5, {}, "leido", "texto", "", "sin_respuesta"],
         ["ia", "Cotización COT-0001 por $42,920 con IVA", 4, { cotizacion: "c1", folio: "COT-0001" }, "leido", "documento", "", "sin_respuesta"]] },
     { id: "p5", red: "whatsapp", nombre: "Pedro (ejemplo)", telefono: "+52 443 000 0005", etiqueta: "prospecto", ia_activa: true, necesita_persona: false, motivo: "", no_leidos: 1, ultimo_texto: "¿Tienen stands para Querétaro?", ultimo_mensaje: hace(2), ultimo_cliente: hace(2), espera_hasta: new Date(Date.now() + 3 * 60000).toISOString(),
       mensajes: [["cliente", "¿Tienen stands para Querétaro?", 2]] },
@@ -266,6 +272,8 @@
     if (n === "nexus_ia_medidor") return JSON.parse(JSON.stringify(DEMO_MEDIDOR));
     if (n === "nexus_ia_embudo") return demoEmbudo(a.p_red);
     if (n === "nexus_ia_ficha") return demoFichaDe(a.p_platica);
+    if (n === "nexus_ia_archivos") { const p = DEMO_PLATICAS.find((x) => x.id === a.p_platica);
+      return { archivos: p ? p.mensajes.filter((m) => ARCHIVO.has(m.clase) && !m.media.cotizacion).map((m) => ({ id: m.id, clase: m.clase, nombre: m.media.nombre || "", de: m.de, texto: m.texto, creado: m.creado })) : [], cotizaciones: [] }; }
     if (n === "nexus_ia_mueve_etapa") {
       if (!ETAPAS.includes(a.p_etapa)) throw new Error("Esa etapa no existe.");
       const x = DEMO_EXTRA.find((y) => y.id === a.p_platica); if (x) x.etapa = a.p_etapa; else DEMO_FICHA[a.p_platica] = Object.assign(DEMO_FICHA[a.p_platica] || { monto: 0, folio: "" }, { etapa: a.p_etapa });
@@ -358,7 +366,8 @@
     catch (e) { if (esFalta76(e)) S.falta82 = true; else aviso(leeError(e), true); }
   }
   async function abreFicha(id) {
-    try { S.ficha = await rpc("nexus_ia_ficha", { p_platica: id }); S.falta82 = false; }
+    try { S.ficha = await rpc("nexus_ia_ficha", { p_platica: id }); S.falta82 = false;
+      try { S.ficha.archivos = (await rpc("nexus_ia_archivos", { p_platica: id }) || {}).archivos || []; } catch (e) { S.ficha.archivos = null; } }
     catch (e) { if (esFalta76(e)) { S.falta82 = true; S.ficha = null; aviso("Falta correr el SQL 82 en Lab → Base de datos para ver la ficha del cliente.", true); } else aviso(leeError(e), true); }
   }
   async function cargaPersonalidad() {
@@ -619,14 +628,17 @@
     const estado = m.de === "cliente" ? "" : m.estado === "fallo" ? `<em class="mal">No se mandó: ${esc(m.error || "Meta no lo aceptó")}</em>`
       : { pendiente: "<em>Mandando…</em>", enviado: "<em>Enviado</em>", entregado: "<em>Entregado</em>", leido: "<em>Leído</em>" }[m.estado] || "";
     const hora = `<em>${esc(cuando(m.creado))}</em>`;
-    if (m.de === "cliente") return `<div class="m cli${nuevo}">${que && m.clase !== "texto" ? `<span class="pill">${que}</span> ` : ""}${t}<div class="pie">${hora}</div></div>`;
+    const conArchivo = !(m.media && m.media.cotizacion) && (ARCHIVO.has(m.clase) || (m.media && (m.media.ruta || m.media.mockup)));
+    const ver = conArchivo ? `<button class="btn mini" data-a="archivo" data-id="${esc(m.id)}">Ver${m.media && m.media.mockup ? " mockup" : ""}</button>` : "";
+    const mock = m.de === "cliente" && m.clase === "imagen" ? `<button class="btn mini" data-a="mockup" data-id="${esc(m.id)}">Hacer mockup con este logo</button>` : "";
+    if (m.de === "cliente") return `<div class="m cli${nuevo}">${que && m.clase !== "texto" ? `<span class="pill">${que}</span> ` : ""}${t}${ver || mock ? `<div class="archivo-acc">${ver}${mock}</div>` : ""}<div class="pie">${hora}</div></div>`;
     if (m.estado === "retenido") return `<div class="m ret${nuevo}"><small>${m.media && m.media.propuesta ? "Propuesta de la IA · no se mandó" : "No se mandó"}</small>${t}
       <div class="pie"><button class="btn" data-a="usar" data-id="${esc(m.id)}">Usar esta respuesta</button>${hora}</div></div>`;
     const porque = MOTIVO[m.motivo_ia] ? " · " + MOTIVO[m.motivo_ia] : "";
     const quien = m.de === "persona" ? esc(m.autor_nombre || "Tu equipo") : m.de === "filtro" ? `${esc(NOMBRE)}${porque} · filtro, no cuenta en tu límite` : m.de === "base" ? `${esc(NOMBRE)}${porque} · desde tu base, sin IA` : `${esc(NOMBRE)}${porque} · IA revisada`;
     const botones = m.media && m.media.botones && m.media.botones.length ? `<div class="botones">${m.media.botones.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : "";
     const pdf = m.media && m.media.cotizacion ? `<button class="btn pdf" data-a="pdf" data-id="${esc(m.media.cotizacion)}">Ver PDF ${esc(m.media.folio || "")}</button>` : "";
-    return `<div class="m ${m.de === "persona" ? "per" : "nexo"}${nuevo}"><small>${quien}</small>${t}${botones}${pdf}<div class="pie">${estado}${hora}</div></div>`;
+    return `<div class="m ${m.de === "persona" ? "per" : "nexo"}${nuevo}"><small>${quien}</small>${t}${botones}${pdf}${ver ? `<div class="archivo-acc">${ver}</div>` : ""}<div class="pie">${estado}${hora}</div></div>`;
   }
 
   function vHilo() {
@@ -642,7 +654,7 @@
       ${p.espera_hasta ? `<div class="msg espera">Si nadie contesta, ${esc(NOMBRE)} contesta a las ${esc(HORA.format(new Date(p.espera_hasta)))} con lo que está en tu base.</div>` : ""}
       ${viejo ? '<div class="sub" style="color:#7a4300">Pasaron más de 24 horas desde el último mensaje del cliente: Meta no deja contestar hasta que vuelva a escribir.</div>' : ""}
       <div class="msgs">${(S.hilo.mensajes || []).map((m) => vMensaje(m, animar)).join("") || '<div class="sub">Sin mensajes.</div>'}</div>
-      ${S.cotizando ? vCotiza() : ""}
+      ${S.cotizando ? vCotiza() : ""}${S.mockup ? vMockup() : ""}
       <div class="compone"><textarea data-k="borrador" rows="2" maxlength="4096" placeholder="Escribe tu respuesta…" aria-label="Respuesta">${esc(S.borrador)}</textarea>
         <div class="acc"><button class="btn" data-a="cotizar" aria-pressed="${S.cotizando}">Cotizar</button><button class="btn pri" data-a="enviar" ${S.enviando ? "disabled" : ""}>${S.enviando ? "Mandando…" : "Enviar"}</button></div></div>
       <div class="sub">${S.bandeja && S.bandeja.horario && S.bandeja.horario.activo
@@ -845,6 +857,75 @@
       </div></div>`;
   }
 
+  /* ---------- Mockup con el logo del cliente (SQL 83) ---------- */
+  function vMockup() {
+    const k = S.mockup;
+    const chips = (obj, campo) => Object.entries(obj).map(([v, t]) => `<button type="button" class="chip" data-mk="${campo}" data-val="${v}" aria-pressed="${k[campo] === v}">${t}</button>`).join("");
+    const barra = (campo, t, min, max) => `<label class="tbarra"><span class="top"><b>${t}</b></span><input type="range" min="${min}" max="${max}" value="${k[campo]}" data-k="mk-${campo}" aria-label="${t}"></label>`;
+    return `<section class="mockup" aria-label="Mockup con el logo del cliente">
+      <div class="mockup-lienzo"><canvas id="mkLienzo" width="640" height="640" role="img" aria-label="Mockup de ${esc(PRODUCTOS[k.producto])} con el logo del cliente"></canvas>${k.cargando ? '<div class="sub mk-cargando">Bajando el logo…</div>' : ""}</div>
+      <div class="mockup-ctl">
+        <div class="chips" role="group" aria-label="Producto">${chips(PRODUCTOS, "producto")}</div>
+        <div class="chips" role="group" aria-label="Color">${chips(COLORES, "color")}</div>
+        ${barra("escala", "Tamaño del logo", 15, 95)}${barra("x", "Mover a los lados", 0, 100)}${barra("y", "Mover arriba o abajo", 0, 100)}
+        <label class="campo">Mensaje para el cliente<input data-k="mk-texto" maxlength="300" value="${esc(k.texto)}"></label>
+        <div class="acc"><button class="btn pri" data-a="mk-manda" ${S.enviando || k.cargando || k.error ? "disabled" : ""}>${S.enviando ? "Mandando…" : "Mandar al cliente"}</button>
+          <button class="btn" data-a="mk-baja" ${k.cargando || k.error ? "disabled" : ""}>Descargar</button><button class="btn" data-a="mk-cierra">Cerrar</button></div>
+        <div class="sub">${k.error ? esc(k.error) : "Es una vista aproximada: los colores y la medida final se confirman antes de producir."}</div>
+      </div></section>`;
+  }
+  // El logo de ejemplo (sin datos reales).
+  const LOGO_EJEMPLO = "data:image/svg+xml;charset=utf-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><circle cx="200" cy="200" r="180" fill="#4c4780"/><circle cx="200" cy="200" r="120" fill="#79cce0"/><text x="200" y="228" font-family="Arial" font-size="92" font-weight="700" text-anchor="middle" fill="#120f33">LM</text></svg>');
+  let mkImg = null;
+  async function abreMockup(id) {
+    S.cotizando = false; S.mockup = { mensaje: id, producto: "playera", color: "#ffffff", escala: 70, x: 50, y: 40, texto: "Te mando el mockup con tu logo.", cargando: true, error: "" }; mkImg = null; pinta();
+    try {
+      const url = DEMO ? LOGO_EJEMPLO : (await funcion("archivo", { mensaje: id })).url;
+      await new Promise((ok, mal) => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => { mkImg = im; ok(); }; im.onerror = () => mal(new Error("No pude abrir la imagen del cliente.")); im.src = url; });
+    } catch (e) { S.mockup.error = leeError(e); }
+    S.mockup.cargando = false; pinta(); dibujaMockup();
+  }
+  function dibujaMockup() {
+    const cv = raiz.querySelector("#mkLienzo"); if (!cv || !S.mockup) return;
+    const k = S.mockup, c = cv.getContext("2d"), W = cv.width, H = cv.height;
+    c.clearRect(0, 0, W, H); c.fillStyle = "#eef1f8"; c.fillRect(0, 0, W, H);
+    const tela = k.color, borde = "rgba(20,24,40,.35)";
+    c.lineWidth = 3; c.strokeStyle = borde; c.fillStyle = tela;
+    let area;   // zona donde va el logo: x, y, ancho, alto
+    c.save(); c.shadowColor = "rgba(20,24,60,.25)"; c.shadowBlur = 24; c.shadowOffsetY = 10;
+    if (k.producto === "playera") {
+      c.beginPath(); c.moveTo(220, 90); c.quadraticCurveTo(320, 140, 420, 90); c.lineTo(560, 160); c.lineTo(510, 260); c.lineTo(460, 235); c.lineTo(460, 570);
+      c.lineTo(180, 570); c.lineTo(180, 235); c.lineTo(130, 260); c.lineTo(80, 160); c.closePath(); c.fill(); c.shadowColor = "transparent"; c.stroke();
+      c.beginPath(); c.moveTo(220, 90); c.quadraticCurveTo(320, 160, 420, 90); c.stroke();
+      area = [215, 175, 210, 240];
+    } else if (k.producto === "taza") {
+      c.beginPath(); c.roundRect(150, 170, 290, 340, 26); c.fill(); c.shadowColor = "transparent"; c.stroke();
+      c.lineWidth = 34; c.strokeStyle = tela; c.beginPath(); c.arc(450, 330, 70, -Math.PI / 2.4, Math.PI / 2.4); c.stroke();
+      c.lineWidth = 3; c.strokeStyle = borde; c.beginPath(); c.arc(450, 330, 88, -Math.PI / 2.4, Math.PI / 2.4); c.stroke(); c.beginPath(); c.arc(450, 330, 52, -Math.PI / 2.4, Math.PI / 2.4); c.stroke();
+      c.beginPath(); c.ellipse(295, 170, 145, 18, 0, 0, Math.PI * 2); c.fillStyle = "rgba(0,0,0,.12)"; c.fill(); c.stroke();
+      area = [185, 220, 220, 250];
+    } else if (k.producto === "gorra") {
+      c.beginPath(); c.moveTo(140, 400); c.bezierCurveTo(140, 170, 500, 170, 500, 400); c.closePath(); c.fill(); c.shadowColor = "transparent"; c.stroke();
+      c.beginPath(); c.moveTo(120, 400); c.quadraticCurveTo(320, 470, 560, 410); c.quadraticCurveTo(600, 440, 560, 460); c.quadraticCurveTo(320, 520, 110, 430); c.closePath(); c.fill(); c.stroke();
+      c.beginPath(); c.arc(320, 215, 9, 0, Math.PI * 2); c.stroke();
+      area = [235, 260, 170, 120];
+    } else if (k.producto === "tarjeta") {
+      c.beginPath(); c.roundRect(110, 200, 420, 240, 14); c.fill(); c.shadowColor = "transparent"; c.stroke();
+      area = [130, 220, 380, 200];
+    } else {
+      c.beginPath(); c.rect(50, 190, 540, 270); c.fill(); c.shadowColor = "transparent"; c.stroke();
+      c.fillStyle = "#c9ced9"; [[64, 204], [576, 204], [64, 446], [576, 446], [320, 204], [320, 446]].forEach(([x, y]) => { c.beginPath(); c.arc(x, y, 7, 0, Math.PI * 2); c.fill(); c.stroke(); });
+      area = [80, 215, 480, 220];
+    }
+    c.restore();
+    if (mkImg) {
+      const [ax, ay, aw, ah] = area, prop = mkImg.width / mkImg.height || 1;
+      let w = aw * k.escala / 100, h = w / prop; if (h > ah * k.escala / 100) { h = ah * k.escala / 100; w = h * prop; }
+      const x = ax + (aw - w) * k.x / 100, y = ay + (ah - h) * k.y / 100;
+      c.save(); if (k.producto === "taza") { c.beginPath(); c.roundRect(150, 170, 290, 340, 26); c.clip(); } c.drawImage(mkImg, x, y, w, h); c.restore();
+    }
+  }
+
   /* ---------- Embudo y ficha del cliente (SQL 82) ---------- */
   const nombreEtapa = (k, et) => esc((et || ETAPA_NOMBRE)[k] || ETAPA_NOMBRE[k] || k);
   function vEmbudo() {
@@ -891,6 +972,10 @@
         <label class="campo ancho">Notas<textarea name="notas" maxlength="1000">${esc(f.notas || "")}</textarea></label>
         <div class="acc ancho"><button class="btn pri" ${S.ocupado ? "disabled" : ""}>Guardar ficha</button>${String(f.id).startsWith("x") ? "" : `<button type="button" class="btn" data-pl="${esc(f.id)}" data-desde-ficha="1">Abrir plática</button>`}</div>
       </form>
+      <h3>Archivos</h3>
+      ${f.archivos == null ? '<div class="sub">Falta correr el SQL 83 en Lab → Base de datos para ver los archivos de la plática.</div>'
+        : f.archivos.length ? `<div class="ficha-cots">${f.archivos.map((x) => `<div class="fila"><b>${QUE_ARCHIVO[x.clase] || "Archivo"}</b><span>${esc(x.nombre || x.texto || (x.de === "cliente" ? "lo mandó el cliente" : "lo mandaste tú"))}</span><small>${esc(DIA.format(new Date(x.creado)))}</small><button class="btn mini" data-a="archivo" data-id="${esc(x.id)}">Ver</button></div>`).join("")}</div>`
+        : '<div class="sub">Todavía no hay fotos ni documentos en esta plática.</div>'}
       <h3>Cotizaciones</h3>
       ${(f.cotizaciones || []).length ? `<div class="ficha-cots">${f.cotizaciones.map((c) => `<div class="fila"><b>${esc(c.folio)}</b><span>${dinero(c.total)}</span><small>${esc(DIA.format(new Date(c.creado)))}${c.hecha_por === "ia" ? " · por " + esc(NOMBRE) : ""}</small></div>`).join("")}</div>` : '<div class="sub">Todavía no le mandas cotización.</div>'}
     </section></div>`;
@@ -1003,6 +1088,7 @@
     raiz.innerHTML = (v || vError)();
     if (k) { const n = raiz.querySelector(`[data-k="${k}"]`); if (n) { n.focus(); try { if (pos != null) n.setSelectionRange(pos, pos); } catch (e) { /* número */ } } }
     const h = raiz.querySelector(".msgs"); if (h) h.scrollTop = h.scrollHeight;
+    if (S.mockup) dibujaMockup();
   }
 
   /* ---------- acciones ---------- */
@@ -1010,6 +1096,26 @@
     if (e.target.classList && e.target.classList.contains("capa")) { S.ficha = null; return pinta(); }
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.ficha) { await abreFicha(b.dataset.ficha); return pinta(); }
+    if (b.dataset.a === "archivo") {
+      if (DEMO) return aviso("En el ejemplo no hay archivos reales. Con tus pláticas se abre la foto o el documento.");
+      const w = window.open("", "_blank");
+      try { const r = await funcion("archivo", { mensaje: b.dataset.id }); if (w) w.location = r.url; else location.href = r.url; }
+      catch (er) { if (w) w.close(); aviso(/PGRST202|nexus_ia_archivo/.test(String(er.message)) ? "Falta correr el SQL 83 en Lab → Base de datos para abrir archivos." : leeError(er), true); }
+      return;
+    }
+    if (b.dataset.a === "mockup") return abreMockup(b.dataset.id);
+    if (b.dataset.mk && S.mockup) { S.mockup[b.dataset.mk] = b.dataset.val; pinta(); return; }
+    if (b.dataset.a === "mk-cierra") { S.mockup = null; return pinta(); }
+    if (b.dataset.a === "mk-baja") { const cv = raiz.querySelector("#mkLienzo"); if (!cv) return; const a = document.createElement("a"); a.download = "mockup.png"; a.href = cv.toDataURL("image/png"); a.click(); return; }
+    if (b.dataset.a === "mk-manda") {
+      const cv = raiz.querySelector("#mkLienzo"); if (!cv || !S.mockup) return;
+      if (DEMO) { S.mockup = null; return aviso("En el ejemplo no se manda nada. Con tu cuenta el cliente recibe la imagen en su chat."); }
+      S.enviando = true; pinta();
+      try { const r = await funcion("manda_mockup", { platica: S.abierta, png: cv.toDataURL("image/png"), texto: S.mockup.texto });
+        S.enviando = false; S.mockup = null; await cargaBandeja(); aviso(r.ok ? "Listo, le mandé el mockup." : "No se mandó: " + r.error, !r.ok); }
+      catch (er) { S.enviando = false; aviso(leeError(er), true); }
+      return;
+    }
     if (b.dataset.a === "ficha-cierra") { S.ficha = null; return pinta(); }
     if (b.dataset.redemb) { S.redEmbudo = b.dataset.redemb; await cargaEmbudo(); return pinta(); }
     if (b.dataset.a === "renombra" || b.dataset.a === "renombra-no") { S.renombrando = b.dataset.a === "renombra"; return pinta(); }
@@ -1034,7 +1140,7 @@
     if (b.dataset.red) { S.red = b.dataset.red; return pinta(); }
     if (b.dataset.fil) { S.filtro = b.dataset.fil; await cargaBandeja(); return pinta(); }
     if (b.dataset.pl && b.dataset.desdeFicha) { S.ficha = null; S.vista = "bandeja"; S.sub = "platicas"; }
-    if (b.dataset.pl) { S.abierta = b.dataset.pl; S.cotizando = false; S.cot = {}; S.notasCot = ""; S.borrador = ""; S.msg = ""; await cargaBandeja(); return pinta(); }
+    if (b.dataset.pl) { S.abierta = b.dataset.pl; S.mockup = null; S.cotizando = false; S.cot = {}; S.notasCot = ""; S.borrador = ""; S.msg = ""; await cargaBandeja(); return pinta(); }
     if (b.dataset.iasola) { try { await rpc("nexus_ia_ajusta", { p_negocio: S.negocio.id, p_ia_sola: b.dataset.iasola === "true" }); await cargaCanales(); aviso("Listo."); } catch (er) { aviso(leeError(er), true); } return; }
     if (b.dataset.t) { S.tipo = b.dataset.t; return pinta(); }
     if (b.dataset.u) { S.usoDemo = Number(b.dataset.u); S.uso = await rpc("nexus_uso_de", { p_negocio: S.negocio.id }); return pinta(); }
@@ -1060,7 +1166,7 @@
     if (a === "toma") { try { await rpc("nexus_ia_toma", { p_platica: S.abierta, p_ia: !S.hilo.platica.ia_activa }); await cargaBandeja(); aviso(S.hilo.platica.ia_activa ? `Listo, ${NOMBRE} sigue con esta plática.` : "Listo, la tomas tú. La IA ya no contesta esta plática."); } catch (er) { aviso(leeError(er), true); } return; }
     if (a === "usar") { const m = (S.hilo.mensajes || []).find((x) => String(x.id) === b.dataset.id); S.borrador = m ? m.texto : S.borrador; pinta(); const t = raiz.querySelector('[data-k="borrador"]'); if (t) t.focus(); return; }
     if (a === "cotizar") { S.cotizando = !S.cotizando; return pinta(); }
-    if (a === "cierra") { S.abierta = null; S.hilo = null; S.cotizando = false; return pinta(); }
+    if (a === "cierra") { S.abierta = null; S.hilo = null; S.cotizando = false; S.mockup = null; return pinta(); }
     if (a === "enviar" || a === "manda-cot") {
       const datos = a === "enviar" ? { platica: S.abierta, texto: S.borrador.trim() }
         : { platica: S.abierta, partidas: vendibles().filter((p) => Number(S.cot[p.id]) > 0).map((p) => ({ id: p.id, cantidad: Number(S.cot[p.id]) })), notas: S.notasCot };
@@ -1108,6 +1214,7 @@
     if (k === "borrador") S.borrador = e.target.value;
     else if (k === "notascot") S.notasCot = e.target.value;
     else if (k === "pz-pregunta") S.preguntaTono = e.target.value;
+    else if (k.startsWith("mk-") && S.mockup) { const c = k.slice(3); S.mockup[c] = c === "texto" ? e.target.value : Number(e.target.value); if (c !== "texto") dibujaMockup(); }
     else if (k.startsWith("pz-") && S.personalidad) {
       const c = k.slice(3); S.personalidad[c] = e.target.type === "range" ? Number(e.target.value) : e.target.value;
       const n = raiz.querySelector(`[data-nivel="${c}"]`); if (n) n.textContent = nivelTono(S.personalidad[c]);
