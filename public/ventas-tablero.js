@@ -142,7 +142,7 @@
         <button type="button" data-vt="reparte-prev" ${d.hayPrev ? "" : "disabled"}>Como vendiste en ${d.anio - 1}</button>
         <button type="button" data-vt="reparte-parejo">Parejo cada mes</button></div>
       <details><summary>Ajustar por mes</summary><div class="vt-meses">${MES_L.map((m, i) => `<label>${m}<input type="number" min="0" step="100" inputmode="numeric" name="m${i}" id="vtMetaM${i}" value="${Math.round(meses[i])}"></label>`).join("")}</div></details>
-      <div class="vt-acc"><button class="btn sm" type="submit">Guardar meta</button><button class="btn sm ghost" type="button" data-vt="meta-cancela">Cancelar</button></div></form>`;
+      <div class="vt-acc"><button class="btn primary" type="submit">Guardar meta</button><button class="btn sm ghost" type="button" data-vt="meta-cancela">Cancelar</button></div></form>`;
   }
 
   // el: contenedor. o: {resumen, meta, hoy, puedeMeta, conAnte, editaMeta, nota, util}
@@ -152,7 +152,7 @@
     const hasta = d.esActual ? "hasta hoy" : "del año";
     const metaCaja = o.editaMeta ? formaMeta(d, o.meta)
       : d.meta ? medidor(d.meta) + `<div class="vt-meta-pie"><span>${mx(d.meta.llevas)} de ${mx(d.meta.total)}${d.meta.faltan ? " · faltan " + mx(d.meta.faltan) : " · meta cumplida"}</span>${o.puedeMeta ? '<button class="btn sm ghost" type="button" data-vt="meta-edita">Cambiar meta</button>' : ""}</div>`
-      : `<div class="vt-vacio">Todavía no hay meta para ${d.anio}.${o.puedeMeta ? "" : " La pone el administrador."}</div>${o.puedeMeta ? '<button class="btn sm" type="button" data-vt="meta-edita">Poner meta del año</button>' : ""}`;
+      : `<div class="vt-vacio">Todavía no hay meta para ${d.anio}.${o.puedeMeta ? "" : " La pone el administrador."}</div><div class="vt-vacio">Con una meta verás cuánto llevas, cuánto falta y si vas a tiempo mes con mes.</div>${o.puedeMeta ? '<button class="btn primary" type="button" data-vt="meta-edita">Poner meta del año</button>' : ""}`;
     el.innerHTML = `<div class="vt">
       <div class="vt-top"><div class="vt-anio"><button class="btn sm" type="button" data-vt="anio" data-d="-1" aria-label="Año anterior">‹</button><b>${d.anio}</b>
         <button class="btn sm" type="button" data-vt="anio" data-d="1" aria-label="Año siguiente" ${d.esActual ? "disabled" : ""}>›</button></div>
