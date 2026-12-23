@@ -716,6 +716,33 @@ async function graph(metodo, ruta, token, cuerpo, query) {
   return j;
 }
 
+// Nombre y foto del cliente en Messenger e Instagram (SQL 91). WhatsApp no da la foto.
+// La API de perfil de Meta sólo contesta si el cliente ya escribió; la liga de la foto vence en días.
+export function camposPerfil(red) {
+  return red === "instagram" ? "name,username,profile_pic" : red === "messenger" ? "first_name,last_name,profile_pic" : "";
+}
+export function leePerfil(red, j) {
+  const foto = typeof j?.profile_pic === "string" && /^https:\/\//.test(j.profile_pic) ? j.profile_pic.slice(0, 2000) : "";
+  const nombre = red === "instagram" ? txt(j?.name || (j?.username ? "@" + j.username : ""), 80)
+    : txt([j?.first_name, j?.last_name].filter(Boolean).join(" "), 80);
+  return { nombre, foto };
+}
+async function perfilCliente(ev, f = fetch) {
+  const campos = camposPerfil(ev.tipo); if (!campos || ev.eco) return;
+  const falta = await rpc("nexus_ia_perfil_falta", { p_red: ev.tipo, p_canal: ev.canal, p_contacto: ev.contacto }).catch(() => null);
+  if (!falta?.platica_id) return;
+  let perfil = { nombre: "", foto: "" };
+  try {
+    const token = await llaveDe({ prueba: falta.prueba, canal_id: falta.canal_id });
+    const u = new URL("https://graph.facebook.com/" + VERSION() + "/" + ev.contacto);
+    u.searchParams.set("fields", campos);
+    const r = await f(u, { headers: { Authorization: "Bearer " + token }, signal: AbortSignal.timeout(8000) });
+    if (r.ok) perfil = leePerfil(ev.tipo, await r.json().catch(() => ({})));
+  } catch (e) { console.error("nuvoor-ia perfil", e?.message); }
+  // Aunque no haya foto se marca la fecha, para no preguntar a Meta en cada mensaje.
+  await rpc("nexus_ia_guarda_perfil", { p_platica: falta.platica_id, p_nombre: perfil.nombre, p_foto: perfil.foto }).catch(() => {});
+}
+
 // La llave para mandar por un canal.
 async function llaveDe(canal) {
   if (canal.prueba) {
@@ -846,7 +873,7 @@ export async function webhook(req) {
   if (!(await firmaValida(env("META_APP_SECRET"), bytes, req.headers.get("x-hub-signature-256")))) return new Response("firma", { status: 401 });
   let body;
   try { body = JSON.parse(new TextDecoder().decode(bytes)); } catch { return new Response("ok", { status: 200 }); }
-  let fallo = false; const pendientes = [], historial = [];
+  let fallo = false; const pendientes = [], historial = [], perfiles = [];
   for (const ev of leeWebhook(body)) {
     try {
       if (ev.kind === "estado") { await rpc("nexus_ia_estado_envio", { p_id_meta: ev.id_meta, p_estado: ev.estado, p_error: ev.error }); continue; }
@@ -857,12 +884,14 @@ export async function webhook(req) {
       const { kind: _k, app_id: _a, ...p } = ev;
       const r = await rpc("nexus_ia_recibe", { p });
       if (r && (r.contestar || r.propone)) pendientes.push(r);
+      if (!ev.eco && (ev.tipo === "messenger" || ev.tipo === "instagram")) perfiles.push(ev);
     } catch (e) { console.error("nuvoor-ia", e?.message); fallo = true; }
   }
   for (let i = 0; i < historial.length; i += 200) {
     try { await rpc("nexus_ia_importa", { p: historial.slice(i, i + 200) }); } catch (e) { console.error("nuvoor-ia historial", e?.message); fallo = true; }
   }
   for (const r of pendientes) { const w = enFondo(procesa(r)); if (w) await w; }
+  for (const ev of perfiles) { const w = enFondo(perfilCliente(ev)); if (w) await w; }
   // De paso, contesta las esperas que ya vencieron.
   const w = enFondo(vencidas(null).then(async (v) => { for (const r of v) await procesa(r); })); if (w) await w;
   return new Response(fallo ? "reintenta" : "EVENT_RECEIVED", { status: fallo ? 500 : 200 });

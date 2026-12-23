@@ -614,3 +614,29 @@ main.entra>*:nth-child(2){animation-delay:.06s}main.entra>*:nth-child(3){animati
 @media (max-width:900px){.ajustes{grid-template-columns:1fr}.aj-menu{position:static}
   .ajustes:not(.abierto) .aj-cont{display:none}.ajustes.abierto .aj-menu{display:none}.aj-volver{display:block}
   .aj-item{background:#fff;border-color:#e3e7f1}.aj-item.activo{box-shadow:none}}
+
+/* Barra del celular: 4 botones y «Más» (23 dic 2026) */
+.nav.mas,.mas-fondo,.mas-hoja{display:none}
+@media (max-width:820px){
+  .menu .nav.extra{display:none}
+  .menu .nav.mas{display:flex}
+  .menu .nav span{font-size:11.5px}
+  .mas-fondo{display:block;position:fixed;inset:0;z-index:21;background:rgba(18,15,51,.35)}
+  .mas-hoja{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;position:fixed;left:10px;right:10px;bottom:86px;z-index:22;padding:12px;border-radius:20px;background:rgba(18,15,51,.94);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 18px 40px -12px rgba(18,15,51,.7);animation:sube .18s ease-out}
+  .mas-op{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px;border:0;border-radius:14px;background:rgba(255,255,255,.08);color:#dfe6ff;font:inherit;font-size:13px;cursor:pointer}
+  .mas-op svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .mas-op[aria-current="page"]{background:#fff;color:#2a237a}
+  .mas-op.salir{color:#ffc3d6}
+}
+@keyframes sube{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}
+@media (max-width:600px){
+  .tabla td:first-child{white-space:normal}
+  .tabla .quien{min-width:0}
+  .tabla .quien .avg.chico{width:26px;height:26px;font-size:10px;flex-shrink:0}
+  .tabla td,.tabla th{font-size:12.5px}
+}
+
+/* Foto de perfil del cliente (SQL 91): tapa la inicial; si no carga, se ve la inicial */
+.av img.foto{position:absolute;inset:0;width:100%;height:100%;border-radius:999px;object-fit:cover;background:#fff}
+.av .ic.mini{z-index:1}
+.av.chico{width:34px;height:34px;font-size:12px}

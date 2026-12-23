@@ -165,4 +165,22 @@ await t('SQL 90: el Lab ve los negocios de Nuvoor IA y sólo el dueño de Nuvoor
   assert.equal((await rpc('select public.nexus_lab_negocios()')).negocios.find((x) => x.id === neg).tope, null);
 });
 
+await t('SQL 91: guarda nombre y foto del cliente de Messenger, sólo una vez cada 2 días, y el equipo ve la foto', async () => {
+  const sql91 = lee('91-nuvoor-ia-fotos-perfil.sql'); await db.exec('reset role'); await db.exec(sql91); await db.exec(sql91);
+  const cm = (await uno("insert into nexus_canales(negocio_id, red, cuenta, nombre, estado) values($1,'messenger','900800700','Página (ejemplo)','activo') returning id", [neg])).id;
+  const pl = (await uno("insert into nexus_platicas(negocio_id, canal_id, contacto) values($1,$2,'5550001') returning id", [neg, cm])).id;
+  await como('servicio');
+  assert.equal(await rpc("select public.nexus_ia_perfil_falta('whatsapp','100200300400','5215511111111')"), null);
+  const f = await rpc("select public.nexus_ia_perfil_falta('messenger','900800700','5550001')"); assert.equal(f.platica_id, pl);
+  await rpc("select public.nexus_ia_guarda_perfil($1,'Sofía Prueba','https://foto.example.com/a.jpg')", [pl]);
+  assert.equal(await rpc("select public.nexus_ia_perfil_falta('messenger','900800700','5550001')"), null);
+  await db.exec('reset role'); assert.equal((await uno('select nombre from nexus_platicas where id=$1', [pl])).nombre, 'Sofía Prueba');
+  await db.query("update nexus_platicas set foto_al = now() - interval '3 days' where id=$1", [pl]);
+  await como('servicio'); await rpc("select public.nexus_ia_guarda_perfil($1,'Otro','javascript:alert(1)')", [pl]);
+  await db.exec('reset role'); const r = await uno('select nombre, foto from nexus_platicas where id=$1', [pl]); assert.equal(r.nombre, 'Sofía Prueba'); assert.equal(r.foto, '');
+  await db.query("update nexus_platicas set foto='https://foto.example.com/b.jpg' where id=$1", [pl]);
+  await como(jorge); assert.equal((await rpc('select public.nexus_ia_fotos($1)', [neg]))[pl], 'https://foto.example.com/b.jpg');
+  await como(carlos); await falla('select public.nexus_ia_fotos($1)', [neg], /acceso/);
+});
+
 console.log(`\n${ok} pruebas OK`);

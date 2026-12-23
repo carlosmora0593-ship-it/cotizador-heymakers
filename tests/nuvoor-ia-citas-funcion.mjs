@@ -87,4 +87,11 @@ await t('si NVIDIA retiró todos los modelos conocidos, la IA pregunta cuáles s
   assert.equal(F.modeloActual(), 'z-ai/glm-5.3-flash');
 });
 
+await t('perfil de Meta: Messenger e Instagram dan nombre y foto; WhatsApp no se pide', async () => {
+  assert.equal(F.camposPerfil('whatsapp'), '');
+  assert.match(F.camposPerfil('messenger'), /first_name.*profile_pic/);
+  assert.deepEqual(F.leePerfil('messenger', { first_name: 'Sofía', last_name: 'Prueba', profile_pic: 'https://foto.example.com/a.jpg' }), { nombre: 'Sofía Prueba', foto: 'https://foto.example.com/a.jpg' });
+  assert.deepEqual(F.leePerfil('instagram', { name: null, username: 'sofi.prueba', profile_pic: 'http://inseguro.example.com/x.jpg' }), { nombre: '@sofi.prueba', foto: '' });
+});
+
 console.log(`\n${ok} pruebas OK`);

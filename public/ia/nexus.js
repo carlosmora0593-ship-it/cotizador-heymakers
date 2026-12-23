@@ -131,7 +131,7 @@
   const DEMO_CITAS = [
     { id: "ct1", platica_id: "p1", cliente: "Laura (ejemplo)", inicio: diaLocal(1) + "T10:00", minutos: 30, servicio: "Ver muestras de lona", notas: "", estado: "confirmada", hecha_por: "ia", red: "whatsapp" },
     { id: "ct2", platica_id: "p3", cliente: "Jorge (ejemplo)", inicio: diaLocal(1) + "T12:30", minutos: 30, servicio: "Revisar diseño del stand", notas: "Trae su logo", estado: "agendada", hecha_por: "persona", red: "messenger" },
-    { id: "ct3", platica_id: "p2", cliente: "Cliente de Instagram (ejemplo)", inicio: diaLocal(2) + "T17:00", minutos: 30, servicio: "Medir el local", notas: "", estado: "agendada", hecha_por: "ia", red: "instagram" },
+    { id: "ct3", platica_id: "p2", cliente: "Sofía (ejemplo)", inicio: diaLocal(2) + "T17:00", minutos: 30, servicio: "Medir el local", notas: "", estado: "agendada", hecha_por: "ia", red: "instagram" },
     { id: "ct4", platica_id: "p1", cliente: "Laura (ejemplo)", inicio: diaLocal(3) + "T11:30", minutos: 60, servicio: "Entrega e instalación", notas: "", estado: "confirmada", hecha_por: "persona", red: "whatsapp" },
     { id: "ct5", platica_id: null, cliente: "Mostrador (ejemplo)", inicio: diaLocal(4) + "T09:30", minutos: 45, servicio: "Prueba de color", notas: "", estado: "agendada", hecha_por: "persona", red: "" }];
   function demoLibres() {
@@ -147,7 +147,7 @@
         ["ia", "Cotización COT-0001 por $42,920 con IVA", 4, { cotizacion: "c1", folio: "COT-0001", total: 42920 }, "leido", "documento", "", "sin_respuesta"]] },
     { id: "p5", red: "whatsapp", nombre: "Pedro (ejemplo)", telefono: "+52 443 000 0005", etiqueta: "prospecto", ia_activa: true, necesita_persona: false, motivo: "", no_leidos: 1, ultimo_texto: "¿Tienen stands para Querétaro?", ultimo_mensaje: hace(2), ultimo_cliente: hace(2), espera_hasta: new Date(Date.now() + 3 * 60000).toISOString(),
       mensajes: [["cliente", "¿Tienen stands para Querétaro?", 2]] },
-    { id: "p2", red: "instagram", nombre: "Cliente de Instagram (ejemplo)", telefono: "", etiqueta: "prospecto", ia_activa: true, necesita_persona: true, motivo: "La IA dio un precio que no está en tu base ($12,000)", no_leidos: 1, ultimo_texto: "¿Hacen descuento a escuelas?", ultimo_mensaje: hace(12), ultimo_cliente: hace(12),
+    { id: "p2", red: "instagram", nombre: "Sofía (ejemplo)", telefono: "", etiqueta: "prospecto", ia_activa: true, necesita_persona: true, motivo: "La IA dio un precio que no está en tu base ($12,000)", no_leidos: 1, ultimo_texto: "¿Hacen descuento a escuelas?", ultimo_mensaje: hace(12), ultimo_cliente: hace(12),
       mensajes: [["cliente", "¿Hacen descuento a escuelas?", 12], ["ia", "Para escuelas el stand queda en $12,000 + IVA.", 12, { propuesta: true }, "retenido"]] },
     { id: "p3", red: "messenger", nombre: "Jorge (ejemplo)", telefono: "", etiqueta: "solo_info", ia_activa: true, necesita_persona: false, motivo: "", no_leidos: 0, ultimo_texto: "¡Hola! Vendemos stands…", ultimo_mensaje: hace(40), ultimo_cliente: hace(41),
       mensajes: [["cliente", "info", 41], ["filtro", "¡Hola! Vendemos stands para Expo Hogar y Diseño y Expo Negocio Verde, desde $18,000 + IVA. ¿Qué te gustaría saber?", 40, { botones: ["¿Qué tamaño?", "¿Para qué expo?", "¿Cuántos stands?"] }, "entregado", "texto", "", "fuera_horario"]] },
@@ -170,6 +170,10 @@
     { id: "k2", red: "messenger", cuenta: "5550001", nombre: "Expos Lumen (ejemplo)", prueba: false, estado: "activo", error: "", con_llave: true },
     { id: "k3", red: "instagram", cuenta: "1784000", nombre: "@expos.lumen.ejemplo", prueba: false, estado: "pausado", error: "", con_llave: true }];
   let demoIaSola = true;
+  // Foto de ejemplo dibujada aquí mismo (no es de nadie).
+  function demoFoto(a, b) {
+    return "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="64" height="64" fill="url(#g)"/><circle cx="32" cy="25" r="11" fill="#fff" opacity=".9"/><path d="M12 60c2-12 10-18 20-18s18 6 20 18z" fill="#fff" opacity=".9"/></svg>`);
+  }
   function demoBandeja(filtro) {
     const lista = DEMO_PLATICAS.filter((p) => filtro === "todas" || (filtro === "prospecto" && ["prospecto", "cotizado"].includes(p.etiqueta)) || (filtro === "solo_info" && p.etiqueta === "solo_info") || (filtro === "persona" && p.necesita_persona));
     return { ia_sola: demoIaSola, canales: DEMO_CANALES.filter((c) => c.estado === "activo").length,
@@ -267,6 +271,7 @@
     }
     if (n === "nexus_borra_pieza") { S.base = S.base.filter((x) => x.id !== a.p_id); return { ok: true }; }
     if (n === "nexus_ia_bandeja") return demoBandeja(a.p_filtro || "todas");
+    if (n === "nexus_ia_fotos") return { p2: demoFoto("#f4a7c0", "#c13584"), p3: demoFoto("#a9c4ff", "#2f6bed") };
     if (n === "nexus_ia_mensajes") { const p = DEMO_PLATICAS.find((x) => x.id === a.p_platica); p.no_leidos = 0; const { mensajes, ...pl } = p;
       return { platica: pl, mensajes: mensajes.map((m) => Object.assign({}, m)), cotizaciones: mensajes.filter((m) => m.media.cotizacion).map((m) => ({ id: m.media.cotizacion, folio: m.media.folio, total: m.media.total || 0 })) }; }
     if (n === "nexus_ia_toma") { const p = DEMO_PLATICAS.find((x) => x.id === a.p_platica); p.ia_activa = !!a.p_ia; p.necesita_persona = false; p.motivo = ""; return { ok: true }; }
@@ -312,7 +317,7 @@
     if (n === "nexus_ia_primeros_pasos") return { canal: true, base: true, precios: true, personalidad: Object.keys(demoTono).length > 0, horario: DEMO_HORARIO.activo, cobro: !!(demoCobro.liga || demoCobro.transferencia), equipo: true, citas: !!demoCitasCfg.decidido, platicas: true };
     if (n === "nexus_ia_supervisor") return { dias: a.p_dias, cuentas: { total: 46, platicas: 14, salio: 38, cotizo: 6, detenida: 2, persona: 4, falla: 2 },
       eventos: [{ tipo: "cotizo", detalle: "Cotización COT-0001 por $42,920 con IVA", creado: hace(4), cliente: "Laura (ejemplo)" },
-        { tipo: "detenida", detalle: "La IA dio un precio que no está en tu base ($14,400)", creado: hace(18), cliente: "Cliente de Instagram (ejemplo)" },
+        { tipo: "detenida", detalle: "La IA dio un precio que no está en tu base ($14,400)", creado: hace(18), cliente: "Sofía (ejemplo)" },
         { tipo: "salio", detalle: "El stand de 3x3 cuesta $18,000 + IVA. ¿Para qué expo lo quieres?", creado: hace(35), cliente: "Pedro (ejemplo)" },
         { tipo: "persona", detalle: "El cliente pidió hablar con alguien", creado: hace(62), cliente: "Marta (ejemplo)" },
         { tipo: "falla", detalle: "La IA no contestó (410: NVIDIA retiró el modelo)", creado: hace(140), cliente: "C (ejemplo)" },
@@ -402,6 +407,8 @@
     if (!S.negocio) return;
     try {
       S.bandeja = await rpc("nexus_ia_bandeja", { p_negocio: S.negocio.id, p_filtro: S.filtro });
+      // Fotos de perfil de Messenger e Instagram (SQL 91). Sin ese SQL se queda la inicial.
+      try { S.fotos = (await rpc("nexus_ia_fotos", { p_negocio: S.negocio.id })) || {}; } catch (e) { S.fotos = S.fotos || {}; }
       revisaNuevos();
       S.falta76 = false;
       if (S.abierta) S.hilo = await rpc("nexus_ia_mensajes", { p_platica: S.abierta });
@@ -645,17 +652,26 @@
 
   function vApp() {
     const nav = [["bandeja", "Bandeja"], ["embudo", "Embudo"]].concat(S.citasCfg && S.citasCfg.activo ? [["citas", "Citas"]] : [], [["pedidos", "Pedidos"], ["negocio", "Mi negocio"]], esDueno() ? [["plan", "Plan"], ["ajustes", "Ajustes"]] : []);
+    // En el celular la barra de abajo lleva 4 botones y «Más»; el resto va en la hoja de «Más».
+    const masLista = nav.length > 5 ? nav.slice(4) : [];
     const cuerpo = S.vista === "citas" ? vCitas() : S.vista === "pedidos" ? vPedidos() : S.vista === "embudo" ? vEmbudo() : S.vista === "negocio" ? vNegocio() : S.vista === "plan" ? vPlan() : S.vista === "ajustes" ? vAjustes() : vBandeja();
     // La entrada animada sólo cuando cambia de pantalla (no cada vez que llega un mensaje).
     const entra = S.vista !== ultimaVista; ultimaVista = S.vista;
     const iconos = { citas: "M5 6h14v14H5zM5 10h14M9 4v4M15 4v4M9 14h2", pedidos: "M5 7h14l-1.5 12h-11zM9 7V5a3 3 0 0 1 6 0v2", embudo: "M4 5h16l-6 7v6l-4 2v-8z", bandeja: "M4 13h4l2 3h4l2-3h4M4 13l2.5-7h11L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z", negocio: "M4 20V9l8-5 8 5v11M9 20v-6h6v6", plan: "M8 12h8M12 8v8M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0",
       ajustes: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" };
     return `<div class="nx"><nav class="lado" aria-label="Menú de ${esc(NOMBRE)}">${logo()}
-      <div class="menu">${nav.map(([v, t]) => `<button class="nav" data-v="${v}" ${S.vista === v ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${iconos[v]}"/></svg><span>${t}</span>${v === "bandeja" && S.bandeja && S.bandeja.cuentas && S.bandeja.cuentas.persona ? `<i class="cuenta">${S.bandeja.cuentas.persona}</i>` : ""}</button>`).join("")}</div>
+      <div class="menu">${nav.map(([v, t], i) => `<button class="nav${masLista.length && i >= 4 ? " extra" : ""}" data-v="${v}" ${S.vista === v ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${iconos[v]}"/></svg><span>${t}</span>${v === "bandeja" && S.bandeja && S.bandeja.cuentas && S.bandeja.cuentas.persona ? `<i class="cuenta">${S.bandeja.cuentas.persona}</i>` : ""}</button>`).join("")}${masLista.length ? `<button class="nav mas" data-a="mas" aria-expanded="${S.masAbierto ? "true" : "false"}" ${masLista.some(([v]) => v === S.vista) ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11a1 1 0 1 1 0 2a1 1 0 1 1 0-2zM12 11a1 1 0 1 1 0 2a1 1 0 1 1 0-2zM19 11a1 1 0 1 1 0 2a1 1 0 1 1 0-2z"/></svg><span>Más</span></button>` : ""}</div>
       <div class="privado"><b>Privado.</b> Sólo lo ven las cuentas que autoriza Nuvoor mientras lo probamos.${DEMO ? " Datos de ejemplo." : ""}
         ${DEMO ? "" : '<br><button class="salir" data-a="salir">Salir</button>'}</div>
       <div class="olas" aria-hidden="true"><svg viewBox="0 0 440 120" preserveAspectRatio="none"><path class="o1" d="M0 60 C55 30 110 30 165 60 S275 90 330 60 S440 30 440 60 V120 H0Z"/><path class="o2" d="M0 75 C55 50 110 100 165 75 S275 50 330 75 S440 100 440 75 V120 H0Z"/></svg></div>
-    </nav><main class="${entra ? "entra" : ""}">${S.msg ? `<div class="msg${S.mal ? " mal" : ""}" role="status">${esc(S.msg)}</div>` : ""}${cuerpo}</main>${S.ficha ? vFicha() : ""}</div>`;
+    </nav><main class="${entra ? "entra" : ""}">${S.msg ? `<div class="msg${S.mal ? " mal" : ""}" role="status">${esc(S.msg)}</div>` : ""}${cuerpo}</main>${S.ficha ? vFicha() : ""}${S.masAbierto && masLista.length ? vMas(masLista, iconos) : ""}</div>`;
+  }
+
+  function vMas(lista, iconos) {
+    return `<div class="mas-fondo" data-a="mas-cierra"></div><div class="mas-hoja" role="dialog" aria-label="Más opciones">
+      ${lista.map(([v, t]) => `<button class="mas-op" data-v="${v}" ${S.vista === v ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${iconos[v]}"/></svg><span>${t}</span></button>`).join("")}
+      ${DEMO ? "" : '<button class="mas-op salir" data-a="salir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg><span>Salir</span></button>'}
+    </div>`;
   }
 
   const HORA = new Intl.DateTimeFormat("es-MX", { hour: "numeric", minute: "2-digit", timeZone: "America/Mexico_City" });
@@ -664,6 +680,9 @@
   const iniciales = (n) => { const w = String(n || "").replace(/\(.*?\)/g, "").trim().split(/\s+/).filter(Boolean);
     const largas = w.filter((x) => x.length > 2 || /^\+?\d/.test(x));
     return ((largas.length ? largas : w).map((x) => x.replace(/^\+/, "")[0] || "").join("").slice(0, 2) || "?").toUpperCase(); };
+  const fotoDe = (id) => { const f = S.fotos && S.fotos[id]; return typeof f === "string" && (/^https:\/\//.test(f) || (DEMO && /^data:image\/svg\+xml,/.test(f))) ? f : ""; };
+  const avatar = (id, red, nombre, clase) => { const f = fotoDe(id);
+    return `<span class="av${clase ? " " + clase : ""}" style="background:${(RED[red] || [])[2] || "#6b7290"}">${esc(iniciales(nombre))}${f ? `<img class="foto" src="${esc(f)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}${icono(red, "mini")}</span>`; };
   const icono = (red, extra) => { const r = RED[red] || ["", "?", "#6b7290"]; return `<span class="ic${extra ? " " + extra : ""}" style="background:${r[2]}" title="${esc(r[0])}" aria-label="${esc(r[0])}">${glifo(red)}</span>`; };
   const fuente = (red) => RED[red] ? `<span class="pill fuente" style="--rc:${RED[red][2]}">${glifo(red)}${RED[red][0]}</span>` : "";
 
@@ -730,7 +749,7 @@
       Object.keys(RED).map((k) => k === "tiktok" ? `<button class="red" style="--rc:${RED[k][2]}" disabled title="${RED[k][0]}: pronto" aria-label="${RED[k][0]}: pronto">${icono(k)}<span class="nom">${RED[k][0]}</span> <small>Pronto</small></button>`
         : `<button class="red" data-red="${k}" style="--rc:${RED[k][2]}" aria-pressed="${S.red === k}" aria-label="${RED[k][0]}: ${porRed(k)}">${icono(k)}<span class="nom">${RED[k][0]}</span> <b>${porRed(k)}</b></button>`).join("")}</div>`;
     const lista = todas.filter((p) => S.red === "todas" || p.red === S.red).map((p) => `<button class="pl${S.abierta === p.id ? " sel" : ""}" data-pl="${esc(p.id)}">
-        <span class="av" style="background:${(RED[p.red] || [])[2] || "#6b7290"}">${esc(iniciales(p.nombre || p.telefono))}${icono(p.red, "mini")}</span>
+        ${avatar(p.id, p.red, p.nombre || p.telefono)}
         <span class="tx"><b>${esc(p.nombre || p.telefono || "Cliente de " + ((RED[p.red] || [])[0] || ""))}</b><small>${esc(p.ultimo_texto)}</small>
           <span class="et">${fuente(p.red)}${atiende(p.id) ? `<span class="pill quien">${atiende(p.id) === "tú" ? "La atiendes tú" : "Atiende " + esc(atiende(p.id))}</span>` : ""}${p.necesita_persona ? '<span class="pill aviso">Necesita persona</span>' : ""}<span class="pill${p.etiqueta === "solo_info" ? "" : p.etiqueta === "cotizado" ? " ia" : " ok"}">${ETIQUETA[p.etiqueta] || p.etiqueta}</span>${p.ia_activa ? "" : '<span class="pill">La tomó tu equipo</span>'}${espera(p)}</span></span>
         <span class="hr">${esc(cuando(p.ultimo_mensaje))}${p.no_leidos ? `<i>${p.no_leidos}</i>` : ""}</span></button>`).join("");
@@ -774,7 +793,7 @@
     const per = S.personas && S.personas.personas;
     const asig = per ? `<select data-asigna="1" aria-label="Quién atiende esta plática"><option value="">Sin asignar</option>${per.map((x) => `<option value="${esc(x.usuario)}" ${(S.personas.asignadas || {})[p.id] === x.usuario ? "selected" : ""}>${esc(x.soy_yo ? "Yo" : x.nombre || "Sin nombre")}</option>`).join("")}</select>` : "";
     const etiqueta = asig + `<select data-et="1" aria-label="Etiqueta">${Object.entries(ETIQUETA).map(([k, t]) => `<option value="${k}" ${p.etiqueta === k ? "selected" : ""}>${t}</option>`).join("")}</select>`;
-    return `<div class="hcab"><button class="btn atras" data-a="cierra" aria-label="Volver a las pláticas">‹</button>${icono(p.red)}<div><b>${esc(p.nombre || p.telefono || "Cliente de " + red[0])}</b><small>${esc(red[0])}${p.telefono ? " · " + esc(p.telefono) : ""}</small></div>
+    return `<div class="hcab"><button class="btn atras" data-a="cierra" aria-label="Volver a las pláticas">‹</button>${avatar(p.id, p.red, p.nombre || p.telefono, "chico")}<div><b>${esc(p.nombre || p.telefono || "Cliente de " + red[0])}</b><small>${esc(red[0])}${p.telefono ? " · " + esc(p.telefono) : ""}</small></div>
         ${etiqueta}<button class="btn" data-ficha="${esc(p.id)}">Ficha</button><button class="btn" data-a="toma">${p.ia_activa ? "La tomo yo" : "Que siga " + esc(NOMBRE)}</button></div>
       ${p.necesita_persona ? `<div class="msg aviso">Necesita a una persona: ${esc(p.motivo || "la IA no estaba segura")}.</div>` : ""}
       ${p.espera_hasta ? `<div class="msg espera">Si nadie contesta, ${esc(NOMBRE)} contesta a las ${esc(HORA.format(new Date(p.espera_hasta)))} con lo que está en tu base.</div>` : ""}
@@ -1291,7 +1310,7 @@
   function vFicha() {
     const f = S.ficha, et = f.etapas, red = RED[f.red] || ["", "", ""];
     return `<div class="capa" data-a="ficha-cierra"><section class="ficha" role="dialog" aria-modal="true" aria-label="Ficha de ${esc(f.nombre || "cliente")}">
-      <div class="ficha-cab">${icono(f.red)}<div><h2>${esc(f.nombre || "Cliente")}</h2><small>${esc(red[0])}${f.telefono ? " · " + esc(f.telefono) : ""}${f.atiende ? " · atiende " + esc(f.atiende) : ""}</small></div>
+      <div class="ficha-cab">${avatar(f.platica_id || f.id, f.red, f.nombre, "chico")}<div><h2>${esc(f.nombre || "Cliente")}</h2><small>${esc(red[0])}${f.telefono ? " · " + esc(f.telefono) : ""}${f.atiende ? " · atiende " + esc(f.atiende) : ""}</small></div>
         <button class="btn" data-a="ficha-cierra" aria-label="Cerrar ficha">✕</button></div>
       <div class="ficha-datos"><div><span>Etapa</span><select data-mueve="${esc(f.id)}" aria-label="Etapa">${ETAPAS.map((x) => `<option value="${x}" ${x === f.etapa ? "selected" : ""}>${nombreEtapa(x, et)}</option>`).join("")}</select></div>
         <div><span>Cotizado</span><b>${dinero(f.cotizado || 0)}</b></div><div><span>Mensajes</span><b>${f.mensajes || 0}</b></div><div><span>Desde</span><b>${esc(DIA.format(new Date(f.creado)))}</b></div></div>
@@ -1488,7 +1507,7 @@
     const filas = r.filas || [];
     const dias = `<div class="chips" role="group" aria-label="Periodo">${[[7, "7 días"], [30, "30 días"]].map(([d, t]) => `<button class="chip" data-dias="${d}" aria-pressed="${S.dias === d}">${t}</button>`).join("")}</div>`;
     return `<section class="tarj" aria-label="Resumen por colaborador"><div class="cabtarj"><h2>Resumen por colaborador</h2>${dias}</div>
-      ${filas.length ? `<div class="tablaw"><table class="tabla"><thead><tr><th>Quién</th><th>Pláticas</th><th>Contesta en</th><th class="largo">Mensajes</th><th><span class="largo">Cotizaciones</span><span class="corto">Cotiz.</span></th></tr></thead><tbody>
+      ${filas.length ? `<div class="tablaw"><table class="tabla"><thead><tr><th>Quién</th><th><span class="largo">Pláticas</span><span class="corto">Plát.</span></th><th><span class="largo">Contesta en</span><span class="corto">Tarda</span></th><th class="largo">Mensajes</th><th><span class="largo">Cotizaciones</span><span class="corto">Cotiz.</span></th></tr></thead><tbody>
         ${filas.map((f) => `<tr class="${f.es_ia ? "es-ia" : ""}"><td><span class="quien"><span class="avg chico">${f.es_ia ? "IA" : esc(iniciales(f.nombre))}</span>${esc(f.nombre)}</span></td><td>${f.platicas}</td><td>${minutos(f.respuesta_min)}</td><td class="largo">${f.mensajes}</td><td>${f.cotizaciones}</td></tr>`).join("")}
       </tbody></table></div>` : `<div class="sub">Todavía no hay respuestas en estos ${r.dias} días.</div>`}
       <div class="sub" style="margin-top:8px">Últimos ${r.dias} días. «Contesta en» es el promedio entre el mensaje del cliente y la respuesta. ${esc(NOMBRE)} incluye lo que contestó desde tu base y el filtro.</div></section>`;
@@ -1570,8 +1589,10 @@
 
   /* ---------- acciones ---------- */
   raiz.addEventListener("click", async (e) => {
+    if (e.target.classList && e.target.classList.contains("mas-fondo")) { S.masAbierto = false; return pinta(); }
     if (e.target.classList && e.target.classList.contains("capa")) { S.ficha = null; S.citaSel = null; S.citaNueva = null; S.catalogo = null; S.editando = null; return pinta(); }
     const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.a === "mas") { S.masAbierto = !S.masAbierto; return pinta(); }
     if (b.dataset.ficha) { await abreFicha(b.dataset.ficha); return pinta(); }
     if (b.dataset.a === "archivo") {
       if (DEMO) return aviso("En el ejemplo no hay archivos reales. Con tus pláticas se abre la foto o el documento.");
@@ -1638,7 +1659,7 @@
     if (b.dataset.a === "ficha-cierra") { S.ficha = null; return pinta(); }
     if (b.dataset.redemb) { S.redEmbudo = b.dataset.redemb; await cargaEmbudo(); return pinta(); }
     if (b.dataset.a === "renombra" || b.dataset.a === "renombra-no") { S.renombrando = b.dataset.a === "renombra"; return pinta(); }
-    if (b.dataset.v) { S.vista = b.dataset.v; S.msg = ""; S.editando = null; S.ficha = null; if (S.vista === "embudo") { pinta(); await cargaEmbudo(); } else if (S.vista === "pedidos") { pinta(); await cargaPedidos(); } else if (S.vista === "citas") { pinta(); await cargaCitas(); } else if (S.vista === "plan") { pinta(); await cargaCanales(); } else if (S.vista === "ajustes") { pinta(); await cargaAjuste(); } else if (S.vista === "bandeja") { await cargaBandeja(true); await cargaPasos(); } return pinta(); }
+    if (b.dataset.v) { S.masAbierto = false; S.vista = b.dataset.v; S.msg = ""; S.editando = null; S.ficha = null; if (S.vista === "embudo") { pinta(); await cargaEmbudo(); } else if (S.vista === "pedidos") { pinta(); await cargaPedidos(); } else if (S.vista === "citas") { pinta(); await cargaCitas(); } else if (S.vista === "plan") { pinta(); await cargaCanales(); } else if (S.vista === "ajustes") { pinta(); await cargaAjuste(); } else if (S.vista === "bandeja") { await cargaBandeja(true); await cargaPasos(); } return pinta(); }
     if (b.dataset.sub) { S.sub = b.dataset.sub; return pinta(); }
     if (b.dataset.a === "aj-menu") { S.ajusteAbierto = false; return pinta(); }
     if (b.dataset.aj) { S.ajuste = b.dataset.aj; S.ajusteAbierto = true; S.msg = ""; pinta(); await cargaAjuste(); return pinta(); }
