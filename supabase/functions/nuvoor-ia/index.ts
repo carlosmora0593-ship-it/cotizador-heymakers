@@ -484,8 +484,9 @@ export function revisaReglas(respuesta, base, extra = []) {
   return { ok: true };
 }
 
-// NVIDIA retira modelos sin aviso (llama-3.3-70b regresa 410 desde el 26 ago 2026).
-// Se prueba IA_MODELO si lo pusiste y luego los de respaldo; el que contesta se recuerda mientras viva la función.
+// NVIDIA retira modelos sin aviso (llama-3.3-70b el 26 ago 2026, gpt-oss-120b el 3 sep, gpt-oss-20b el 18 nov).
+// Se prueba IA_MODELO si lo pusiste y luego los de respaldo; si todos están retirados, se pregunta a NVIDIA
+// qué modelos sirven hoy (GET /v1/models) y se usa el primero que conteste. El que sirve se recuerda.
 export const MODELOS_RESPALDO = ["openai/gpt-oss-20b", "openai/gpt-oss-120b"];
 const iaConfig = () => ({
   url: env("IA_URL") || "https://integrate.api.nvidia.com/v1/chat/completions",
@@ -494,12 +495,33 @@ const iaConfig = () => ({
   revisor: env("IA_REVISOR") !== "0",
 });
 let modeloQueSirve = "";
+let catalogo = { ids: [], hasta: 0 };
+// Modelos de chat en orden de preferencia (rápidos y buenos en español primero). Nunca de visión, seguridad o embeddings.
+const PREFERIDOS = [/glm-[\d.]+-flash/, /minimax.*flash/, /mistral-large/, /nemotron-3[\w.-]*ultra/, /kimi-k[\d.]+/, /nemotron[\w.-]*super/, /llama-?[34]/, /qwen/, /deepseek/, /gemma/, /gpt-oss/, /nemotron/];
+const NO_CHAT = /(embed|rerank|guard|safety|vision|-vl\b|vl-|ocr|retriev|reward|parse|cosmos|clip|tts|asr|whisper|coder|image|video|audio|omni|riva|fuyu|kosmos|neva|paligemma|deplot|translate)/i;
+export function eligeModelos(ids, ya = []) {
+  const vivos = [...new Set((ids || []).map(String))].filter((x) => x && !NO_CHAT.test(x) && !ya.includes(x));
+  const puntos = (x) => { const i = PREFERIDOS.findIndex((r) => r.test(x)); return i < 0 ? 99 : i; };
+  return vivos.filter((x) => puntos(x) < 99).sort((a, b) => puntos(a) - puntos(b) || a.localeCompare(b));
+}
+async function modelosDeNvidia(cfg, f = fetch) {
+  if (catalogo.hasta > Date.now()) return catalogo.ids;
+  try {
+    const r = await f(cfg.url.replace(/\/chat\/completions\/?$/, "/models"), { headers: { Authorization: "Bearer " + cfg.llave, Accept: "application/json" }, signal: AbortSignal.timeout(15000) });
+    const j = await r.json().catch(() => ({}));
+    const ids = Array.isArray(j?.data) ? j.data.map((m) => m && m.id).filter(Boolean) : [];
+    if (ids.length) catalogo = { ids, hasta: Date.now() + 3600000 };
+    return ids;
+  } catch { return []; }
+}
+const retirado = (status, j) => status === 404 || status === 410 || ((status === 400 || status === 422) && /model|function/i.test(JSON.stringify(j || {})));
 
 async function pideIA(cfg, mensajes, f = fetch) {
-  const lista = [...new Set([modeloQueSirve, cfg.modelo, ...(env("IA_URL") ? [] : MODELOS_RESPALDO)].filter(Boolean))];
+  const probados = [];
   let ultimo = 0;
-  for (const modelo of lista) {
-    // gpt-oss piensa antes de contestar: se le pide pensar poco para que no se acaben los tokens.
+  const intenta = async (modelo) => {
+    probados.push(modelo);
+    // Los modelos que piensan antes de contestar: se les pide pensar poco para que no se acaben los tokens.
     const msgs = /gpt-oss/.test(modelo) ? [{ role: "system", content: "Reasoning: low" }, ...mensajes] : mensajes;
     const r = await f(cfg.url, {
       method: "POST", headers: { Authorization: "Bearer " + cfg.llave, "Content-Type": "application/json", Accept: "application/json" },
@@ -508,12 +530,32 @@ async function pideIA(cfg, mensajes, f = fetch) {
     });
     const j = await r.json().catch(() => ({}));
     ultimo = r.status;
-    if (r.status === 404 || r.status === 410) { console.warn("nuvoor-ia modelo retirado", modelo, r.status); if (modeloQueSirve === modelo) modeloQueSirve = ""; continue; }
+    if (retirado(r.status, j)) { console.warn("nuvoor-ia modelo retirado", modelo, r.status); if (modeloQueSirve === modelo) modeloQueSirve = ""; return null; }
     if (!r.ok) throw new Falla("La IA no contestó (" + r.status + ")", 502);
     modeloQueSirve = modelo;
     return String(j?.choices?.[0]?.message?.content || "");
+  };
+  for (const modelo of [...new Set([modeloQueSirve, cfg.modelo, ...(env("IA_URL") ? [] : MODELOS_RESPALDO)].filter(Boolean))]) {
+    const t = await intenta(modelo); if (t !== null) return t;
   }
-  throw new Falla("La IA no contestó (" + ultimo + ": NVIDIA retiró el modelo)", 502);
+  // Todos los conocidos están retirados: se le pregunta a NVIDIA cuáles sirven hoy.
+  for (const modelo of eligeModelos(await modelosDeNvidia(cfg, f), probados).slice(0, 5)) {
+    const t = await intenta(modelo); if (t !== null) return t;
+  }
+  throw new Falla("La IA no contestó (" + ultimo + "): NVIDIA ya no tiene ningún modelo de los conocidos. Escribe en IA_MODELO uno que siga vivo", 502);
+}
+export const modeloActual = () => modeloQueSirve;
+
+// Para el equipo de Nuvoor: qué modelo usa hoy la IA y cuáles ofrece NVIDIA.
+async function modelos(sesion, d) {
+  const p = await dueno(sesion, d.negocio);
+  if (!p.equipo_nuvoor) throw new Falla("Sólo para el equipo de Nuvoor", 403);
+  const cfg = iaConfig();
+  if (!cfg.llave) return json(200, { ok: false, error: "Falta NVIDIA_API_KEY en los secretos de Supabase" });
+  let prueba = "", error = "";
+  try { prueba = await pideIA(cfg, [{ role: "user", content: "Contesta sólo: listo" }]); } catch (e) { error = e instanceof Falla ? e.message : "La IA no contestó"; }
+  const ids = await modelosDeNvidia(cfg);
+  return json(200, { ok: !error, modelo: modeloQueSirve, configurado: env("IA_MODELO") || "", prueba: txt(prueba, 80), error, candidatos: eligeModelos(ids).slice(0, 8), total: ids.length });
 }
 
 async function revisorIA(cfg, base, pregunta, respuesta, f) {
@@ -1211,12 +1253,6 @@ export async function atiende(req) {
       const u = new URL(req.url), vt = env("META_VERIFY_TOKEN");
       if (u.searchParams.get("hub.mode") === "subscribe" && vt && u.searchParams.get("hub.verify_token") === vt)
         return new Response(u.searchParams.get("hub.challenge") || "", { status: 200 });
-      const tok = u.searchParams.get("cal");
-      if (tok) {
-        const feed = /^[a-f0-9]{32,80}$/.test(tok) ? await rpc("nexus_ia_cal_feed", { p_token: tok }).catch(() => null) : null;
-        if (!feed) return new Response("no", { status: 404 });
-        return new Response(citasEnICS(feed), { status: 200, headers: { "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "private, max-age=300" } });
-      }
       return new Response("no", { status: 403 });
     }
     if (req.method !== "POST") return new Response("no", { status: 405 });
@@ -1230,7 +1266,7 @@ export async function atiende(req) {
     const sesion = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
     if (!sesion || sesion === ANON()) throw new Falla("Inicia sesión", 401);
     const d = await req.json().catch(() => ({}));
-    const acciones = { estado, conectar_whatsapp: conectarWhatsApp, conectar_paginas: conectarPaginas, conectar_prueba: conectarPrueba, enviar, cotizar, pdf, probar, vencidas: vencidasApp, archivo, manda_mockup: mandaMockup, calendario };
+    const acciones = { estado, conectar_whatsapp: conectarWhatsApp, conectar_paginas: conectarPaginas, conectar_prueba: conectarPrueba, enviar, cotizar, pdf, probar, vencidas: vencidasApp, archivo, manda_mockup: mandaMockup, calendario, modelos };
     const f = acciones[d.accion];
     if (!f) throw new Falla("Acción desconocida", 400);
     return await f(sesion, d);

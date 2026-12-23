@@ -134,4 +134,16 @@ await t('el calendario del negocio bloquea horarios y recibe las citas por una l
   await db.exec('reset role'); assert.equal((await uno('select count(*)::int n from nexus_cal_ocupado')).n, 0);
 });
 
+await t('SQL 89: apaga las ligas iCal y los primeros pasos saben si ya contestó lo de las citas', async () => {
+  await como(ana); await rpc('select public.nexus_ia_liga_calendario($1)', [neg]);
+  const sql89 = lee('89-nuvoor-ia-citas-sin-ligas.sql'); await db.exec('reset role'); await db.exec(sql89); await db.exec(sql89);
+  assert.equal((await uno('select count(*)::int n from nexus_negocios where cal_token is not null or cal_url is not null')).n, 0);
+  assert.equal((await uno("select count(*)::int n from pg_proc where proname in ('nexus_ia_cal_feed','nexus_ia_liga_calendario','nexus_ia_guarda_calendario','nexus_ia_cal_de')")).n, 0);
+  await como(ana);
+  const cf = await rpc('select public.nexus_ia_citas_config($1)', [neg]); assert.equal(cf.decidido, true); assert.ok(!('cal_token' in cf));
+  assert.equal((await rpc('select public.nexus_ia_primeros_pasos($1)', [neg])).citas, true);
+  await db.exec('reset role'); await db.query("update nexus_negocios set citas = '{}'::jsonb where id = $1", [neg]);
+  await como(ana); assert.equal((await rpc('select public.nexus_ia_primeros_pasos($1)', [neg])).citas, false);
+});
+
 console.log(`\n${ok} pruebas OK`);

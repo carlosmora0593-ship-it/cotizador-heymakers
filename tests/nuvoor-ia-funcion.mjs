@@ -307,7 +307,7 @@ await t('si NVIDIA retiró el modelo (410), prueba el de respaldo y contesta', a
   retirados.add('openai/gpt-oss-20b'); retirados.add('openai/gpt-oss-120b');
   const q = await (await app(ana, { accion: 'probar', negocio: neg, texto: '¿El salón tiene aire acondicionado?' })).json();
   retirados.delete('openai/gpt-oss-20b'); retirados.delete('openai/gpt-oss-120b');
-  assert.equal(q.retener, true); assert.match(q.motivo, /retiró el modelo/);
+  assert.equal(q.retener, true); assert.match(q.motivo, /NVIDIA ya no tiene ningún modelo de los conocidos/);
 });
 
 await t('sin llave de IA: contesta lo repetido y lo demás pasa a una persona', async () => {

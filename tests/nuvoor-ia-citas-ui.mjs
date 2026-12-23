@@ -80,13 +80,8 @@ await t('Citas: calendario de semana, día y mes; se agenda sin empalmar y sale 
   m.clic('button[data-cal="next"]'); await hasta(() => m.$('.cal-sem.dia'));
   m.clic('button[data-v="ajustes"]'); await hasta(() => m.$('button[data-aj="citas"]')); m.clic('button[data-aj="citas"]');
   await hasta(() => m.$('form[data-f="citas"]'));
-  m.clic('button[data-a="liga-cal"]'); await hasta(() => m.$('[data-liga]'));
-  assert.match(m.$('[data-liga]').value, /\/functions\/v1\/nuvoor-ia\?cal=[a-f0-9]{32,}/);
-  m.$('form[data-f="calendario"] [name="url"]').value = 'https://evil.example.com/x.ics';
-  m.envia('form[data-f="calendario"]'); await hasta(() => /formato iCal/.test(m.texto()));
-  m.$('form[data-f="calendario"] [name="url"]').value = 'https://calendar.google.com/calendar/ical/x/private-y/basic.ics';
-  m.envia('form[data-f="calendario"]'); await hasta(() => /Tu calendario quedó conectado/.test(m.texto()));
-  assert.ok(!/private-y/.test(m.texto()), 'la dirección secreta no se vuelve a mostrar');
+  assert.ok(!m.$('[data-liga]') && !m.$('form[data-f="calendario"]'), 'ya no hay ligas iCal');
+  assert.match(m.texto(), /Google Calendar[\s\S]*Próximamente/);
   m.$('form[data-f="citas"] [name="activo"]').checked = false; m.envia('form[data-f="citas"]');
   await hasta(() => !m.$('button[data-v="citas"]'));
   m.cierra();
@@ -115,6 +110,20 @@ await t('el SQL 88 está igual en Lab → Base de datos y con su señal', async 
   const mig = JSON.parse(tag[1].replace(/<\\\//g, '</'));
   assert.equal(mig.sql, fs.readFileSync('sql/88-nuvoor-ia-catalogo-citas.sql', 'utf8'));
   assert.match(lab, /"88-nuvoor-ia-catalogo-citas\.sql": "nuvoor_ia_catalogo_citas_disponible"/);
+});
+
+await t('Ajustes como pantalla de configuración; primeros pasos pregunta si agendas citas; el equipo de Nuvoor prueba la IA', async () => {
+  const m = monta('?demo=1&citas=0'); await hasta(() => m.$('button[data-a="pasos-citas"]'));
+  assert.ok(!m.$('button[data-v="citas"]'));
+  m.clic('button[data-a="pasos-citas"][data-si="1"]'); await hasta(() => m.$('button[data-v="citas"]'));
+  assert.match(m.texto(), /Agregué Citas al menú/);
+  m.clic('button[data-v="ajustes"]'); await hasta(() => m.$$('.aj-item').length >= 8);
+  assert.deepEqual(m.$$('.aj-item b').map((x) => x.textContent).slice(0, 4), ['Conectar redes sociales', 'Equipo y permisos', 'Horario de atención', 'Citas']);
+  assert.match(m.$('.aj-cab').textContent, /Conectar redes sociales/);
+  assert.ok(!/Supabase/.test(m.$('.aj-cont').textContent));
+  await hasta(() => m.$('button[data-aj="nuvoor"]')); m.clic('button[data-aj="nuvoor"]'); await hasta(() => m.$('button[data-a="prueba-modelo"]'));
+  m.clic('button[data-a="prueba-modelo"]'); await hasta(() => /Contesta con/.test(m.texto()));
+  m.cierra();
 });
 
 console.log(`\n${ok} pruebas OK`);

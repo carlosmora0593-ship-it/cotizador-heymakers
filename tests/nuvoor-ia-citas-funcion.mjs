@@ -71,4 +71,20 @@ await t('con un catálogo grande la IA ve lo que pregunta el cliente', async () 
   assert.equal(F.eligeBase(base.slice(0, 50), []).length, 50);
 });
 
+await t('si NVIDIA retiró todos los modelos conocidos, la IA pregunta cuáles sirven y usa uno vivo', async () => {
+  assert.deepEqual(F.eligeModelos(['nvidia/nemoretriever-ocr-v1', 'z-ai/glm-5.3-flash', 'meta/llama-guard-4-12b', 'nvidia/llama-3.2-nv-embedqa', 'minimaxai/minimax-m3.1-flash', 'openai/gpt-oss-20b'], ['openai/gpt-oss-20b']),
+    ['z-ai/glm-5.3-flash', 'minimaxai/minimax-m3.1-flash']);
+  const pedidos = [];
+  const f = async (url, o) => {
+    if (/\/models$/.test(url)) return new Response(JSON.stringify({ data: [{ id: 'nvidia/cosmos-reason2-8b' }, { id: 'z-ai/glm-5.3-flash' }, { id: 'openai/gpt-oss-20b' }] }), { status: 200 });
+    const m = JSON.parse(o.body).model; pedidos.push(m);
+    if (m !== 'z-ai/glm-5.3-flash') return new Response(JSON.stringify({ status: 410, detail: 'Function has reached end-of-life' }), { status: 410 });
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ respuesta: '¡Hola! Sí hacemos tarjetas.', persona: false }) } }] }), { status: 200 });
+  };
+  const r = await F.decide({ texto: '¿hacen tarjetas?', base: BASE, negocio: NEG, red: 'whatsapp' }, f, { ...cfg, url: 'https://ia.example.com/v1/chat/completions', modelo: 'openai/gpt-oss-20b' });
+  assert.equal(r.texto, '¡Hola! Sí hacemos tarjetas.', JSON.stringify(r));
+  assert.ok(pedidos.includes('z-ai/glm-5.3-flash')); assert.ok(!pedidos.includes('nvidia/cosmos-reason2-8b'));
+  assert.equal(F.modeloActual(), 'z-ai/glm-5.3-flash');
+});
+
 console.log(`\n${ok} pruebas OK`);

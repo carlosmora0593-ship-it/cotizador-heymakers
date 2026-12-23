@@ -127,7 +127,7 @@
   const hace = (min) => new Date(Date.now() - min * 60000).toISOString();
   // Citas de ejemplo (SQL 88): horas del negocio, relativas a hoy.
   const diaLocal = (n) => { const d = new Date(Date.now() + n * 864e5); return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City" }).format(d); };
-  const demoCitasCfg = { activo: true, minutos: 30, anticipacion: 2, servicios: "Revisar tu diseño o ver muestras", horario_activo: true, horario: { 1: {}, 2: {} }, calendario: false, cal_host: "", cal_sincronizado: null, cal_error: "", cal_token: null };
+  const demoCitasCfg = /[?&]citas=0\b/.test(location.search) ? { activo: false, decidido: false, minutos: 30, anticipacion: 2, servicios: "", horario_activo: true, horario: { 1: {}, 2: {} } } : { activo: true, decidido: true, minutos: 30, anticipacion: 2, servicios: "Revisar tu diseño o ver muestras", horario_activo: true, horario: { 1: {}, 2: {} } };
   const DEMO_CITAS = [
     { id: "ct1", platica_id: "p1", cliente: "Laura (ejemplo)", inicio: diaLocal(1) + "T10:00", minutos: 30, servicio: "Ver muestras de lona", notas: "", estado: "confirmada", hecha_por: "ia", red: "whatsapp" },
     { id: "ct2", platica_id: "p3", cliente: "Jorge (ejemplo)", inicio: diaLocal(1) + "T12:30", minutos: 30, servicio: "Revisar diseño del stand", notas: "Trae su logo", estado: "agendada", hecha_por: "persona", red: "messenger" },
@@ -188,7 +188,7 @@
       p.etiqueta = "cotizado"; return { ok: true, folio, total };
     }
     if (accion === "vencidas") return { ok: true, contestadas: 0 };
-    if (accion === "calendario") return { ok: true, calendario: true, ocupados: 6, ejemplo: true };
+    if (accion === "modelos") return { ok: true, modelo: "z-ai/glm-5.3-flash (ejemplo)", configurado: "", prueba: "listo", candidatos: ["z-ai/glm-5.3-flash", "minimaxai/minimax-m3.1-flash"], ejemplo: true };
     if (accion === "probar" && d.personalidad) {
       const g = { formal: "Buenas tardes. Con gusto le apoyamos. ¿Cuántas piezas requiere y para qué fecha?", divertido: "¡Va! Eso lo sacamos. ¿Cuántas y para cuándo las ocupas?" }[d.personalidad.estilo] || "¡Hola! Claro, con gusto te ayudo. ¿Cuántas necesitas y para cuándo?";
       return { ok: true, de: "ia", texto: /persona|humano|due[ñn]o|hablo con/i.test(d.texto) ? muestraTono(d.personalidad, d.texto) : g, botones: [], ejemplo: true };
@@ -309,7 +309,7 @@
     if (n === "nexus_ia_medidor") return JSON.parse(JSON.stringify(DEMO_MEDIDOR));
     if (n === "nexus_ia_embudo") return demoEmbudo(a.p_red);
     if (n === "nexus_ia_cobro") return Object.assign({}, demoCobro);
-    if (n === "nexus_ia_primeros_pasos") return { canal: true, base: true, precios: true, personalidad: Object.keys(demoTono).length > 0, horario: DEMO_HORARIO.activo, cobro: !!(demoCobro.liga || demoCobro.transferencia), equipo: true, platicas: true };
+    if (n === "nexus_ia_primeros_pasos") return { canal: true, base: true, precios: true, personalidad: Object.keys(demoTono).length > 0, horario: DEMO_HORARIO.activo, cobro: !!(demoCobro.liga || demoCobro.transferencia), equipo: true, citas: !!demoCitasCfg.decidido, platicas: true };
     if (n === "nexus_ia_supervisor") return { dias: a.p_dias, cuentas: { total: 46, platicas: 14, salio: 38, cotizo: 6, detenida: 2, persona: 4, falla: 2 },
       eventos: [{ tipo: "cotizo", detalle: "Cotización COT-0001 por $42,920 con IVA", creado: hace(4), cliente: "Laura (ejemplo)" },
         { tipo: "detenida", detalle: "La IA dio un precio que no está en tu base ($14,400)", creado: hace(18), cliente: "Cliente de Instagram (ejemplo)" },
@@ -344,7 +344,7 @@
     if (n === "nexus_ia_guarda_etapas") { for (const v of Object.values(a.p || {})) if (!String(v).trim() || String(v).length > 24) throw new Error("Cada etapa lleva un nombre de 1 a 24 letras."); demoEtapas = Object.assign({}, a.p); return { ok: true }; }
     if (n === "nexus_ia_citas_config") return Object.assign({}, demoCitasCfg);
     if (n === "nexus_ia_citas") return { zona: "America/Mexico_City", libres: demoLibres(), citas: DEMO_CITAS.slice().sort((x, y) => (x.inicio < y.inicio ? -1 : 1)) };
-    if (n === "nexus_ia_guarda_citas") { Object.assign(demoCitasCfg, { activo: !!a.p_activo, minutos: a.p_minutos, anticipacion: a.p_anticipacion, servicios: a.p_servicios }); return { ok: true }; }
+    if (n === "nexus_ia_guarda_citas") { Object.assign(demoCitasCfg, { decidido: true, activo: !!a.p_activo, minutos: a.p_minutos, anticipacion: a.p_anticipacion, servicios: a.p_servicios }); return { ok: true }; }
     if (n === "nexus_ia_agenda") {
       if (DEMO_CITAS.some((c) => c.inicio === a.p_inicio && c.estado !== "cancelada")) throw new Error("Ya hay una cita a esa hora.");
       const pl = DEMO_PLATICAS.find((x) => x.id === a.p_platica);
@@ -352,12 +352,6 @@
       return { ok: true };
     }
     if (n === "nexus_ia_cita_estado") { const c = DEMO_CITAS.find((x) => x.id === a.p_cita); if (c) c.estado = a.p_estado; return { ok: true }; }
-    if (n === "nexus_ia_liga_calendario") { demoCitasCfg.cal_token = "0f3a9c2e7b1d4a6f8e5c3b2a1d0e9f8a7b6c5d4e3f2a1b0c"; return { ok: true, token: demoCitasCfg.cal_token }; }
-    if (n === "nexus_ia_guarda_calendario") {
-      if (!a.p_url) { Object.assign(demoCitasCfg, { calendario: false, cal_host: "", cal_sincronizado: null }); return { ok: true }; }
-      if (!/^(https|webcal):\/\/(calendar\.google\.com|outlook\.(office365|live|office)\.com)\//.test(a.p_url)) throw new Error("Pega la dirección privada en formato iCal de Google Calendar, Outlook o Apple.");
-      Object.assign(demoCitasCfg, { calendario: true, cal_host: new URL(a.p_url.replace(/^webcal/, "https")).hostname, cal_sincronizado: new Date().toISOString() }); return { ok: true };
-    }
     if (n === "nexus_ia_mis_mensajes") return ["Holaaa, claro que sí las tenemos", "Va que va, te las dejo listas para el viernes", "Sale, cualquier cosa aquí ando"];
     if (n === "nexus_ia_personalidad") return { personalidad: JSON.parse(JSON.stringify(demoTono)), nombre: S.negocio.nombre, giro: S.negocio.giro };
     if (n === "nexus_ia_guarda_personalidad") {
@@ -682,6 +676,7 @@
       [probado(), "Pruébalo como cliente", "probar", "Probar"],
       [p.personalidad, "Elige cómo habla " + NOMBRE, "aj-personalidad", "Elegir"],
       [p.horario, "Pon el horario de tu equipo", "aj-horarios", "Poner horario"],
+      [p.citas || (S.citasCfg && S.citasCfg.decidido), "¿Tu negocio agenda citas?", "citas", ""],
       [p.cobro, "Escribe tu forma de pago", "aj-cobro", "Escribir"],
       [p.equipo, "Invita a tu equipo", "aj-usuarios", "Invitar"]];
     const listos = pasos.filter((x) => x[0]).length;
@@ -689,14 +684,14 @@
     return `<section class="tarj pasos" aria-label="Primeros pasos"><div class="cabtarj"><h2>Primeros pasos</h2><span class="sub">${listos} de ${pasos.length} listos</span>
         <button class="btn mini" data-a="pasos-oculta">Ocultar</button></div>
       <div class="barra-pasos" role="progressbar" aria-valuemin="0" aria-valuemax="${pasos.length}" aria-valuenow="${listos}"><i style="width:${Math.round(listos / pasos.length * 100)}%"></i></div>
-      <ol>${pasos.map(([ok, t, ir, b]) => `<li class="${ok ? "hecho" : ""}"><span class="pmarca" aria-hidden="true">${ok ? "✓" : ""}</span><span>${esc(t)}${ok ? '<span class="sr"> (listo)</span>' : ""}</span>${ok ? "" : `<button class="btn mini" data-ir="${ir}">${b}</button>`}</li>`).join("")}</ol></section>`;
+      <ol>${pasos.map(([ok, t, ir, b]) => `<li class="${ok ? "hecho" : ""}"><span class="pmarca" aria-hidden="true">${ok ? "✓" : ""}</span><span>${esc(ok && ir === "citas" ? (S.citasCfg && S.citasCfg.activo ? "Agendas citas: ya aparecen en el menú" : "No agendas citas") : t)}${ok ? '<span class="sr"> (listo)</span>' : ""}</span>${ok ? "" : ir === "citas" ? `<span class="si-no"><button class="btn mini pri" data-a="pasos-citas" data-si="1">Sí</button><button class="btn mini" data-a="pasos-citas" data-si="0">No</button></span>` : `<button class="btn mini" data-ir="${ir}">${b}</button>`}</li>`).join("")}</ol></section>`;
   }
 
   function vBandeja() {
     const b = S.bandeja;
     const sub = S.falta76 ? `Falta correr el SQL 76 en Lab → Base de datos para recibir mensajes de Meta.`
       : b && b.canales ? `${b.canales} ${b.canales === 1 ? "canal conectado" : "canales conectados"}. ${b.ia_sola ? esc(NOMBRE) + " contesta sola y te pasa lo que no sabe." : esc(NOMBRE) + " propone y alguien de tu equipo manda."}`
-      : `Todavía no hay canales conectados. ${esDueno() ? "Conéctalos en Ajustes → Canales." : "El dueño los conecta en Ajustes → Canales."}`;
+      : `Todavía no hay canales conectados. ${esDueno() ? "Conéctalos en Ajustes → Conectar redes sociales." : "El dueño los conecta en Ajustes → Conectar redes sociales."}`;
     const tabs = `<div class="chips" role="group" aria-label="Bandeja">${[["platicas", "Pláticas"], ["probar", "Pruébalo como cliente"]].map(([k, t]) => `<button class="chip" data-sub="${k}" aria-pressed="${S.sub === k}">${t}</button>`).join("")}</div>`;
     return `<div class="cab"><div><h1>Bandeja</h1><div class="sub">${sub}</div></div>${tabs}</div>${vTurno()}${vAvisoWA()}${vPasos()}${S.sub === "probar" ? vProbar() : vPlaticas()}`;
   }
@@ -720,7 +715,7 @@
     const n = (m.numeros || []).filter((x) => !x.prueba && usoWA(x).pct >= 80); if (!n.length) return "";
     return n.map((x) => { const u = usoWA(x); return `<div class="msg aviso">${u.pct >= 100
       ? `${esc(x.nombre || "Tu número de WhatsApp")} ya pasó las ${u.gratis.toLocaleString("es-MX")} respuestas gratis del mes. Meta cobra cada respuesta extra a la tarjeta de tu negocio; no cortamos nada.`
-      : `${esc(x.nombre || "Tu número de WhatsApp")} lleva ${x.enviadas.toLocaleString("es-MX")} de ${u.gratis.toLocaleString("es-MX")} respuestas gratis del mes (${u.pct}%).`} Míralo en Ajustes → Canales.</div>`; }).join("");
+      : `${esc(x.nombre || "Tu número de WhatsApp")} lleva ${x.enviadas.toLocaleString("es-MX")} de ${u.gratis.toLocaleString("es-MX")} respuestas gratis del mes (${u.pct}%).`} Míralo en Ajustes → Conectar redes sociales.</div>`; }).join("");
   }
 
   function vPlaticas() {
@@ -974,7 +969,7 @@
         <div class="paquetes">${A.PAQUETES.map(([n, p]) => `<button class="paquete" data-a="paquete"><b>${n.toLocaleString("es-MX")} pláticas</b><span>${dinero(p)}</span></button>`).join("")}</div>
         <small class="sub">Más IVA. Duran ${A.VIGENCIA_PAQUETES_MESES || 12} meses y se usan sólo cuando se acaban las de tu plan.</small>`
       : tope ? `<small class="sub">Al llegar a ${Math.round(A.AVISO_PAQUETES * 100)}% te ofrecemos pláticas extra.</small>` : "";
-    return `<div class="cab"><div><h1>Plan</h1><div class="sub">Precios más IVA. Los mensajes de WhatsApp que cobra Meta van aparte, al costo. Tus canales están en Ajustes → Canales.</div></div></div>
+    return `<div class="cab"><div><h1>Plan</h1><div class="sub">Precios más IVA. Los mensajes de WhatsApp que cobra Meta van aparte, al costo. Tus canales están en Ajustes → Conectar redes sociales.</div></div></div>
       <div class="planes">${planes}</div>
       <div class="dos">
         <div class="col">
@@ -1010,12 +1005,31 @@
 
   const ROL = { dueno: ["Dueño", "Administra todo: canales, plan, usuarios y la base."], equipo: ["Equipo", "Atiende pláticas, contesta, cotiza y ve Mi negocio."] };
 
+  // Ajustes como pantalla de configuración: secciones con ícono, título y una línea que las explica.
+  const SECCIONES = [
+    ["canales", "Conectar redes sociales", "WhatsApp, Messenger e Instagram: dónde te escriben tus clientes.", "M8 12a4 4 0 1 0 8 0 4 4 0 0 0-8 0zM4 12h4M16 12h4M12 4v4M12 16v4"],
+    ["usuarios", "Equipo y permisos", "Quién entra a tu cuenta y qué puede hacer.", "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M18 20a6 6 0 0 0-3-5"],
+    ["horarios", "Horario de atención", "Cuándo contesta tu equipo y cuándo tu asistente.", "M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"],
+    ["citas", "Citas", "Si agendas citas: cuánto duran y con cuánta anticipación.", "M5 6h14v14H5zM5 10h14M9 4v4M15 4v4"],
+    ["personalidad", "Tu asistente", "Su nombre y cómo les habla a tus clientes.", "M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z"],
+    ["cobro", "Cobros", "Tu liga de pago o tus datos para transferencia.", "M3 7h18v10H3zM3 11h18M7 15h3"],
+    ["supervisor", "Qué hizo tu asistente", "Lo que contestó solo y lo que te pasó a ti.", "M4 19V5M4 19h16M8 15l4-4 3 3 5-6"],
+    ["resumen", "Desempeño del equipo", "Quién atendió, qué tan rápido y cuánto cotizó.", "M5 20V10M12 20V4M19 20v-7"]];
   function vAjustes() {
-    const lista = [["canales", "Canales"], ["usuarios", "Usuarios"], ["horarios", "Horarios"], ["citas", "Citas"], ["personalidad", "Personalidad"], ["cobro", "Cobro"], ["supervisor", "Supervisor"], ["resumen", "Resumen"]]
-      .concat(S.canales && S.canales.es_equipo_nuvoor ? [["nuvoor", "Equipo Nuvoor"]] : []);
-    const tabs = `<div class="chips" role="group" aria-label="Ajustes">${lista.map(([k, t]) => `<button class="chip" data-aj="${k}" aria-pressed="${S.ajuste === k}">${t}</button>`).join("")}</div>`;
-    const cab = `<div class="cab"><div><h1>Ajustes</h1><div class="sub">${S.ajuste === "canales" ? `Dónde contesta ${esc(NOMBRE)}: WhatsApp, Messenger e Instagram.` : S.ajuste === "citas" ? "Si tu negocio agenda citas: cuánto duran y tu calendario." : S.ajuste === "nuvoor" ? "Sólo lo ve el equipo de Nuvoor. Tus clientes no ven esta pestaña." : S.ajuste === "horarios" ? `Cuándo contesta tu equipo y cuándo ${esc(NOMBRE)}.` : S.ajuste === "personalidad" ? `Cómo habla ${esc(NOMBRE)} con tus clientes. Lo cambias cuando quieras.` : S.ajuste === "cobro" ? "Cómo te pagan tus clientes. Va en el mensaje de cobro que mandas desde la plática." : S.ajuste === "supervisor" ? `Qué hizo ${esc(NOMBRE)}: lo que salió solo, lo que detuvo su revisor y lo que pasó a tu equipo.` : S.ajuste === "resumen" ? "Quién atendió, qué tan rápido y cuántas cotizaciones mandó." : `Administra quién entra a ${esc(NOMBRE)} en ${esc(S.negocio.nombre)} y qué puede hacer.`}</div></div>${tabs}</div>`;
-    if (S.ajuste === "canales") return cab + `<div class="dos"><div class="col">${vComo()}${vMedidorWA()}</div>${vCanales()}</div>`;
+    const staff = S.canales && S.canales.es_equipo_nuvoor;
+    const lista = SECCIONES.concat(staff ? [["nuvoor", "Equipo Nuvoor", "Configuración interna. Tus clientes no la ven.", "M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"]] : []);
+    const sel = lista.find((x) => x[0] === S.ajuste) || lista[0];
+    const item = ([k, t, d, ic]) => `<button class="aj-item${k === sel[0] ? " activo" : ""}${k === "nuvoor" ? " interno" : ""}" data-aj="${k}" aria-current="${k === sel[0]}"><span class="aj-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ic}"/></svg></span><span class="aj-tx"><b>${t}</b><small>${d}</small></span><span class="aj-fl" aria-hidden="true">›</span></button>`;
+    const menu = `<nav class="aj-menu" aria-label="Secciones de Ajustes">${lista.filter((x) => x[0] !== "nuvoor").map(item).join("")}${staff ? `<div class="aj-grupo">Sólo equipo Nuvoor</div>${item(lista.at(-1))}` : ""}</nav>`;
+    return `<div class="cab"><div><h1>Ajustes</h1><div class="sub">Todo lo de ${esc(S.negocio.nombre)} en un lugar. Elige una sección.</div></div></div>
+      <div class="ajustes${S.ajusteAbierto ? " abierto" : ""}">${menu}
+        <div class="aj-cont"><button class="aj-volver" data-a="aj-menu">‹ Ajustes</button>
+          <div class="aj-cab"><span class="aj-ic grande"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${sel[3]}"/></svg></span><div><h2>${sel[1]}</h2><div class="sub">${sel[2]}</div></div></div>
+          ${vAjusteCuerpo()}</div></div>`;
+  }
+  function vAjusteCuerpo() {
+    const cab = "";
+    if (S.ajuste === "canales") return cab + `${vCanales()}<div class="dos">${vComo()}${vMedidorWA()}</div>`;
     if (S.ajuste === "citas") return cab + vCitasAjuste();
     if (S.ajuste === "nuvoor") return cab + vEquipoNuvoor();
     if (S.ajuste === "horarios") return cab + vHorarios();
@@ -1359,8 +1373,7 @@
     const vivas = citas.filter((x) => x.estado !== "cancelada");
     const seg = `<div class="seg" role="group" aria-label="Vista">${[["dia", "Día"], ["semana", "Semana"], ["mes", "Mes"]].map(([k, t]) => `<button data-calv="${k}" aria-pressed="${cal.vista === k}">${t}</button>`).join("")}</div>`;
     const barra = `<div class="cal-barra"><div class="cal-nav"><button class="btn icono" data-cal="prev" aria-label="Anterior">‹</button><button class="btn" data-cal="hoy">Hoy</button><button class="btn icono" data-cal="next" aria-label="Siguiente">›</button><h2>${esc(tituloCal())}</h2></div>${seg}</div>`;
-    const estadoCal = cf.calendario ? `<span class="pill ok">Tu calendario está conectado${cf.cal_sincronizado ? " · revisado " + haceRato(cf.cal_sincronizado) : ""}</span>`
-      : esDueno() ? `<button class="btn" data-ir="aj-citas">Conectar mi calendario</button>` : "";
+    const estadoCal = "";
     let cuerpo = "";
     if (cal.vista === "mes") {
       const { desde } = rangoCal(), mes = cal.dia.slice(0, 7);
@@ -1411,11 +1424,9 @@
       <input type="hidden" name="platica" value="${esc(n.platica || "")}">
       <div class="acc ancho"><button class="btn pri" ${S.ocupado ? "disabled" : ""}>Agendar</button><button type="button" class="btn" data-a="cita-cancela">Cancelar</button></div></form></section></div>`;
   }
-  function ligaCal(tok) { if (DEMO) return "https://tu-proyecto.supabase.co/functions/v1/nuvoor-ia?cal=" + tok; return String((window.CONFIG && window.CONFIG.SUPABASE_URL) || "https://tu-proyecto.supabase.co").replace(/\/+$/, "") + "/functions/v1/nuvoor-ia?cal=" + tok; }
   function vCitasAjuste() {
     if (S.falta88) return `<section class="tarj"><div class="sub">Falta correr el SQL 88 en Lab → Base de datos para usar citas.</div></section>`;
     const cf = S.citasCfg; if (!cf) return `<section class="tarj sub">Abriendo…</section>`;
-    const liga = cf.cal_token ? ligaCal(cf.cal_token) : "";
     return `<div class="dos"><div class="col">
       <form class="tarj" data-f="citas" aria-label="Citas"><h2>Citas</h2>
         <label class="interruptor"><input type="checkbox" name="activo" ${cf.activo ? "checked" : ""}><span>Mi negocio agenda citas</span></label>
@@ -1424,23 +1435,9 @@
           <label class="campo">Con anticipación de<select name="anticipacion">${[0, 1, 2, 4, 12, 24, 48].map((h) => `<option value="${h}" ${cf.anticipacion === h ? "selected" : ""}>${h ? h + (h === 1 ? " hora" : " horas") : "sin anticipación"}</option>`).join("")}</select></label></div>
         <label class="campo">Para qué son las citas<input name="servicios" maxlength="300" value="${esc(cf.servicios || "")}" placeholder="Por ejemplo: revisar tu diseño, medir tu local, probarte la playera"></label>
         <button class="btn pri" ${S.ocupado ? "disabled" : ""}>Guardar citas</button></form></div>
-      <div class="col">
-      <section class="tarj" aria-label="Tus citas en tu calendario"><h2>Tus citas en tu calendario</h2>
-        <div class="sub">Agrega esta liga privada a Google Calendar, Outlook o el calendario de Apple y ahí verás cada cita que se agenda.</div>
-        ${liga ? `<div class="liga"><input readonly value="${esc(liga)}" aria-label="Liga privada de tus citas" data-liga><button class="btn" data-a="copia-liga">Copiar</button></div>
-          <ul class="pasos-cal"><li><b>Google Calendar:</b> en la computadora, Otros calendarios → + → Desde URL, pega la liga.</li><li><b>Outlook:</b> Agregar calendario → Suscribirse desde la web.</li><li><b>Apple:</b> Calendario → Archivo → Nueva suscripción.</li></ul>
-          <div class="sub">Google revisa la liga cada varias horas, así que una cita nueva puede tardar en verse ahí. En ${esc(NOMBRE)} se ve al instante. Si compartiste la liga por error, crea otra: la anterior deja de servir.</div>
-          <button class="btn" data-a="liga-cal">Crear otra liga</button>`
-          : `<button class="btn pri" data-a="liga-cal">Crear mi liga privada</button>`}</section>
-      <form class="tarj" data-f="calendario" aria-label="Lo que ya tienes ocupado"><h2>Que no ofrezca horas ocupadas</h2>
-        <div class="sub">Pega la dirección privada de tu calendario y ${esc(nombreIA(S.personalidad))} no ofrecerá horas en las que ya tienes algo, aunque lo hayas agendado fuera de Nuvoor.</div>
-        ${cf.calendario ? `<div class="cal-ok"><span class="pill ${cf.cal_error ? "aviso" : "ok"}">${cf.cal_error ? "Revisar" : "Conectado"}</span><span>${esc(cf.cal_host)}${cf.cal_sincronizado ? " · revisado " + haceRato(cf.cal_sincronizado) : ""}</span>${cf.cal_error ? `<small>${esc(cf.cal_error)}</small>` : ""}</div>
-          <div class="fila-btn"><button type="button" class="btn" data-a="cal-revisa">Revisar ahora</button><button type="button" class="btn mal" data-a="cal-quita">Quitar</button></div>`
-          : `<label class="campo">Dirección privada en formato iCal<input name="url" maxlength="1000" inputmode="url" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" required></label>
-          <ul class="pasos-cal"><li><b>Google Calendar:</b> Configuración → tu calendario → Integrar el calendario → Dirección secreta en formato iCal.</li><li><b>Outlook:</b> Configuración → Calendario → Calendarios compartidos → Publicar un calendario → liga ICS.</li></ul>
-          <button class="btn pri" ${S.ocupado ? "disabled" : ""}>Conectar</button>`}
-        <div class="sub">Esa dirección es secreta: sólo la usa ${esc(NOMBRE)} para saber qué horas tienes ocupadas. Tu equipo no la ve.</div></form>
-      </div></div>`;
+      <div class="col"><section class="tarj pronto-cal" aria-label="Google Calendar"><h2>Google Calendar</h2>
+        <div class="sub">Muy pronto podrás conectar tu Google Calendar con el botón de Google: tus citas aparecerán ahí y ${esc(nombreIA(S.personalidad))} no ofrecerá horas que ya tengas ocupadas.</div>
+        <span class="pill">Próximamente</span></section></div>      </div></div>`;
   }
 
   /* ---------- Personalidad (SQL 81) ---------- */
@@ -1509,8 +1506,8 @@
   }
 
   function vCanales() {
-    if (S.falta76) return `<section class="tarj" aria-label="Canales"><h2>Canales</h2><div class="sub">Falta correr el SQL 76 en Lab → Base de datos para conectar WhatsApp, Messenger e Instagram.</div></section>`;
-    const k = S.canales; if (!k) return `<section class="tarj" aria-label="Canales"><h2>Canales</h2><div class="sub">Abriendo…</div></section>`;
+    if (S.falta76) return `<section class="tarj" aria-label="Canales"><h2>Tus redes</h2><div class="sub">Falta correr el SQL 76 en Lab → Base de datos para conectar WhatsApp, Messenger e Instagram.</div></section>`;
+    const k = S.canales; if (!k) return `<section class="tarj" aria-label="Canales"><h2>Tus redes</h2><div class="sub">Abriendo…</div></section>`;
     const m = S.meta || {};
     const lista = (k.canales || []).map((c) => `<div class="canal">${icono(c.red)}<div><b>${esc(c.nombre || (RED[c.red] || [])[0])}</b>
         <div class="sub">${esc((RED[c.red] || [])[0])}${c.prueba ? " · número de prueba de Meta" : ""}${c.error ? " · " + esc(c.error) : ""}</div></div>
@@ -1520,7 +1517,7 @@
     const puede = !!m.app_id && !m.error;
     // A los clientes no se les muestra lo técnico: eso queda en Ajustes → Equipo Nuvoor.
     const pista = m.error || !m.app_id ? "La conexión con Meta todavía no está lista en tu cuenta. Escríbenos y la activamos." : "";
-    return `<section class="tarj" aria-label="Canales"><h2>Canales</h2>
+    return `<section class="tarj" aria-label="Canales"><h2>Tus redes</h2>
         ${lista || '<div class="sub" style="margin-bottom:6px">Todavía no conectas canales.</div>'}
         <div class="conecta">
           <button class="btn pri" data-a="con-wa" ${puede && m.config_id && !S.ocupado ? "" : "disabled"}>Conectar WhatsApp</button>
@@ -1551,9 +1548,13 @@
     return `<div class="dos"><section class="tarj" aria-label="Lo que falta"><h2>Lo que falta en Supabase</h2>${m.error ? `<div class="msg mal">${esc(m.error)}</div>` : ""}
         ${pasos.map(([ok, t, d]) => `<div class="paso"><span class="pill${ok ? " ok" : " aviso"}">${ok ? "Listo" : "Falta"}</span><div><b>${t}</b><div class="sub">${d}</div></div></div>`).join("")}
         ${m.webhook ? `<div class="sub" style="margin-top:6px">Dirección del webhook para Meta:<br><code>${esc(m.webhook)}</code></div>` : ""}</section>
+      <div class="col"><section class="tarj" aria-label="IA de NVIDIA"><h2>IA de NVIDIA</h2>
+        ${S.modelos ? (S.modelos.ok ? `<div class="msg">Contesta con <b>${esc(S.modelos.modelo)}</b>${S.modelos.configurado && S.modelos.configurado !== S.modelos.modelo ? ` (IA_MODELO dice ${esc(S.modelos.configurado)} y ya no sirve)` : ""}.</div>` : `<div class="msg mal">${esc(S.modelos.error || "La IA no contestó")}</div>`)
+          + (S.modelos.candidatos && S.modelos.candidatos.length ? `<div class="sub">Modelos de chat que NVIDIA ofrece hoy: ${S.modelos.candidatos.map(esc).join(", ")}.</div>` : "") : '<div class="sub">Prueba qué modelo está usando la IA. Si NVIDIA retiró el que tenías, busca uno que siga vivo.</div>'}
+        <button class="btn" data-a="prueba-modelo" ${S.ocupado ? "disabled" : ""}>Probar la IA</button></section>
       <section class="tarj"><form data-f="prueba-wa" class="pruebawa"><b>Número de prueba de Meta</b><span class="sub">Usa la llave WHATSAPP_TOKEN de los secretos.</span>
           <input name="cuenta" inputmode="numeric" pattern="[0-9]{5,30}" placeholder="Phone number ID" aria-label="Phone number ID" required><input name="nombre" maxlength="80" placeholder="Nombre (opcional)" aria-label="Nombre del número">
-          <button class="btn" ${S.ocupado ? "disabled" : ""}>Conectar número de prueba</button></form></section></div>`;
+          <button class="btn" ${S.ocupado ? "disabled" : ""}>Conectar número de prueba</button></form></section></div></div>`;
   }
 
   function pinta() {
@@ -1591,6 +1592,18 @@
       S.pago = { cotizacion: b.dataset.id, folio: cot.folio || "", total: Number(cot.total) || 0 }; return pinta();
     }
     if (b.dataset.a === "pago-cierra") { S.pago = null; return pinta(); }
+    if (b.dataset.a === "prueba-modelo") {
+      S.ocupado = true; pinta();
+      try { S.modelos = await funcion("modelos", { negocio: S.negocio.id }); } catch (er) { S.modelos = { ok: false, error: leeError(er) }; }
+      S.ocupado = false; return pinta();
+    }
+    if (b.dataset.a === "pasos-citas") {
+      const si = b.dataset.si === "1", cf = S.citasCfg || {};
+      try { await rpc("nexus_ia_guarda_citas", { p_negocio: S.negocio.id, p_activo: si, p_minutos: cf.minutos || 30, p_anticipacion: cf.anticipacion != null ? cf.anticipacion : 2, p_servicios: cf.servicios || "" });
+        await cargaCitasCfg(); if (S.citasCfg) S.citasCfg.decidido = true; await cargaPasos(); pinta();
+        return aviso(si ? "Listo. Agregué Citas al menú: " + nombreIA(S.personalidad) + " ya puede ofrecer tus horarios libres. Ajusta la duración en Ajustes → Citas." : "Listo, no se agendan citas. Lo puedes cambiar en Ajustes → Citas."); }
+      catch (er) { return aviso(esFalta76(er) ? "Para las citas falta correr el SQL 88 en Lab." : leeError(er), true); }
+    }
     if (b.dataset.a === "pasos-oculta") { try { localStorage.setItem(llavePasos(), "no"); } catch (er) { /* sin almacenamiento */ } S.pasos = null; return pinta(); }
     if (b.dataset.ir) {
       const ir = b.dataset.ir; S.msg = "";
@@ -1627,7 +1640,8 @@
     if (b.dataset.a === "renombra" || b.dataset.a === "renombra-no") { S.renombrando = b.dataset.a === "renombra"; return pinta(); }
     if (b.dataset.v) { S.vista = b.dataset.v; S.msg = ""; S.editando = null; S.ficha = null; if (S.vista === "embudo") { pinta(); await cargaEmbudo(); } else if (S.vista === "pedidos") { pinta(); await cargaPedidos(); } else if (S.vista === "citas") { pinta(); await cargaCitas(); } else if (S.vista === "plan") { pinta(); await cargaCanales(); } else if (S.vista === "ajustes") { pinta(); await cargaAjuste(); } else if (S.vista === "bandeja") { await cargaBandeja(true); await cargaPasos(); } return pinta(); }
     if (b.dataset.sub) { S.sub = b.dataset.sub; return pinta(); }
-    if (b.dataset.aj) { S.ajuste = b.dataset.aj; S.msg = ""; pinta(); await cargaAjuste(); return pinta(); }
+    if (b.dataset.a === "aj-menu") { S.ajusteAbierto = false; return pinta(); }
+    if (b.dataset.aj) { S.ajuste = b.dataset.aj; S.ajusteAbierto = true; S.msg = ""; pinta(); await cargaAjuste(); return pinta(); }
     if (b.dataset.dias) { S.dias = Number(b.dataset.dias); await cargaResumen(); return pinta(); }
     if (b.dataset.estilo && S.personalidad) { S.personalidad = Object.assign({}, S.personalidad, TONOS[b.dataset.estilo].v, { estilo: b.dataset.estilo }); return pinta(); }
     if (b.dataset.calv) { S.cal.vista = b.dataset.calv; S.citaSel = null; pinta(); await cargaCitas(); return pinta(); }
@@ -1647,17 +1661,6 @@
       S.citaSel = null; const nom = String(x.cliente || "").replace(/\s*\(.*?\)/g, "").split(" ")[0];
       return borradorEn(x.platica_id, `Hola${nom ? " " + nom : ""}, te recuerdo tu cita${x.servicio ? " para " + x.servicio : ""} el ${horaCita(x.inicio)}. ¿Nos confirmas que vienes?`);
     }
-    if (b.dataset.a === "liga-cal") {
-      if (S.citasCfg && S.citasCfg.cal_token && !confirm("La liga anterior deja de servir. ¿Crear otra?")) return;
-      try { await rpc("nexus_ia_liga_calendario", { p_negocio: S.negocio.id }); await cargaCitasCfg(); pinta(); return aviso("Listo. Copia la liga y agrégala a tu calendario."); } catch (er) { return aviso(leeError(er), true); }
-    }
-    if (b.dataset.a === "copia-liga") { const i = raiz.querySelector("[data-liga]"); if (!i) return; i.select(); try { await navigator.clipboard.writeText(i.value); } catch (er) { document.execCommand && document.execCommand("copy"); } return aviso("Copiada. Pégala en tu calendario."); }
-    if (b.dataset.a === "cal-revisa") {
-      S.ocupado = true; pinta();
-      try { const r = await funcion("calendario", { negocio: S.negocio.id }); S.ocupado = false; await cargaCitasCfg(); pinta(); return aviso(r.error ? r.error : `Listo. Encontré ${r.ocupados || 0} horas ocupadas en los próximos 15 días.`, !!r.error); }
-      catch (er) { S.ocupado = false; pinta(); return aviso(leeError(er), true); }
-    }
-    if (b.dataset.a === "cal-quita") { try { await rpc("nexus_ia_guarda_calendario", { p_negocio: S.negocio.id, p_url: "" }); await cargaCitasCfg(); pinta(); return aviso("Listo, quité tu calendario."); } catch (er) { return aviso(leeError(er), true); } }
     if (b.dataset.a === "cat-abre") { S.catalogo = { paso: "elige" }; S.editando = null; return pinta(); }
     if (b.dataset.a === "cat-cierra") { S.catalogo = null; return pinta(); }
     if (b.dataset.a === "cat-sube" && S.catalogo && S.catalogo.res) {
@@ -1931,14 +1934,6 @@
       S.ocupado = true; pinta();
       try { await rpc("nexus_ia_guarda_citas", { p_negocio: S.negocio.id, p_activo: !!d.activo, p_minutos: Number(d.minutos), p_anticipacion: Number(d.anticipacion), p_servicios: d.servicios || "" });
         S.ocupado = false; await cargaCitasCfg(); pinta(); return aviso(d.activo ? "Listo. Ya aparece Citas en el menú y " + nombreIA(S.personalidad) + " puede agendar." : "Listo, las citas están apagadas."); }
-      catch (er) { S.ocupado = false; pinta(); return aviso(leeError(er), true); }
-    }
-    if (f.dataset.f === "calendario") {
-      S.ocupado = true; pinta();
-      try { await rpc("nexus_ia_guarda_calendario", { p_negocio: S.negocio.id, p_url: d.url || "" });
-        const r = await funcion("calendario", { negocio: S.negocio.id }).catch((er) => ({ error: leeError(er) }));
-        S.ocupado = false; await cargaCitasCfg(); pinta();
-        return aviso(r.error ? "Guardé tu calendario, pero: " + r.error : `Listo. Tu calendario quedó conectado: ${r.ocupados || 0} horas ocupadas en los próximos 15 días.`, !!r.error); }
       catch (er) { S.ocupado = false; pinta(); return aviso(leeError(er), true); }
     }
     if (f.dataset.f === "prueba-wa") {
