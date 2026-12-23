@@ -3882,6 +3882,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <link rel="stylesheet" href="variantes.css?v=20261104-1712">
 <link rel="stylesheet" href="clientes-selector.css?v=20261104-1712">
 <link rel="stylesheet" href="tablero.css?v=20261104-1712">
+<link rel="stylesheet" href="ventas-tablero.css?v=20261222-2345">
 <link rel="stylesheet" href="inicio-caminos.css?v=20261220-1955">
 <link rel="stylesheet" href="bloqueo.css?v=20261104-1712">
 <link rel="stylesheet" href="pliego.css?v=20261214-1735">
@@ -4873,6 +4874,10 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
   <div class="secBarra" id="bar_ven" hidden><button class="secVolver" data-secvolver="ven"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Volver</button><span class="secMigas">Ventas</span></div>
   <div class="lanzador secLz" id="lz_ven"></div>
   <div class="invHoy secHoy" id="hoy_ven"></div>
+  <div class="card secOculta" data-ven="tablero" style="margin-top:20px">
+    <header><h2>Tablero del año</h2><span class="hint">meta, este año contra el pasado y quién vende</span></header>
+    <div class="body" id="vtBody"><div class="hint">Abriendo…</div></div>
+  </div>
   <div class="card secOculta" data-ven="corte" style="margin-top:20px">
     <header><h2>Corte de ventas</h2><button class="btn sm" data-reporte="ventas" style="margin-left:auto">Reporte Excel</button></header>
     <div class="body">
@@ -6250,6 +6255,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <script src="conteo.js?v=20261104-1712"></script>
 <script src="config-nube.js?v=20261205-2330"></script>
 <script src="tablero.js?v=20261104-1712"></script>
+<script src="ventas-tablero.js?v=20261222-2345"></script>
 <script src="inicio-caminos.js?v=20261220-1955"></script>
 <script src="pliego-motor.js?v=20261214-1735"></script>
 <script src="pliego.js?v=20261214-1735"></script>
@@ -11861,6 +11867,10 @@ registraLanzador("inv", [
 ], "Inventario");
 
 registraLanzador("ven", [
+  {id:"tablero", nombre:"Tablero del año", sub:"meta y comparación con años pasados", color:"#4C4780",
+   icono:'<path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-5"/><path d="M3 21h18"/>',
+   card:'[data-ven="tablero"]',
+   alAbrir:()=>{ try{ venColoca("tablero"); renderTablero(); }catch(e){} }},
   {id:"corte", nombre:"Corte de ventas", sub:"lo vendido del periodo", color:"#0680AB",
    icono:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
    card:'[data-ven="corte"]',
@@ -24766,6 +24776,80 @@ function anaDelta(cur, prev, conComp, puntos, etC){
   const cls = Math.abs(d) < 0.05 ? "" : d > 0 ? "sube" : "baja";
   return '<div class="d '+cls+'">'+(cls==="" ? "= igual" : (d>0?"▲ ":"▼ ")+txt)+' <small>vs '+esc(etC)+'</small></div>';
 }
+/* ---------- Ventas → Tablero del año (ventas-tablero.js; SQL 80 para años completos) ----------
+   Decisiones de Carlos (23 dic 2026): meta anual repartida en meses y editable,
+   comparar con el año pasado y, si se elige, con el antepasado. La meta la pone el
+   administrador y se guarda en el documento metas/<año>. */
+let vtAnio = Number(hoyISO().slice(0,4)), vtAnte = false, vtEdita = false, vtResumen = null, vtNota = "", vtCargando = 0;
+const vtMetas = {};
+async function vtLeeMeta(anio){
+  if(Object.prototype.hasOwnProperty.call(vtMetas, anio)) return vtMetas[anio];
+  let m = null;
+  try{
+    if(DB){ const r = await DB.collection("metas").doc(String(anio)).get(); m = r && r.exists ? (r.data() || null) : null; }
+    else m = lsGet("meta_"+anio, null);
+  }catch(e){ m = null; }
+  vtMetas[anio] = m; return m;
+}
+function vtPinta(){
+  const el = document.getElementById("vtBody"); if(!el || !vtResumen || !window.NuvoorVentasTablero) return;
+  window.NuvoorVentasTablero.pinta(el, {resumen:vtResumen, meta:vtMetas[vtAnio] || null, hoy:hoyISO(),
+    puedeMeta: rolActual()==="admin", conAnte:vtAnte, editaMeta:vtEdita, nota:vtNota});
+}
+async function renderTablero(){
+  const el = document.getElementById("vtBody"); if(!el) return;
+  if(!window.NuvoorVentasTablero){ el.innerHTML = '<div class="hint">No cargó el tablero. Recarga la página.</div>'; return; }
+  const T = window.NuvoorVentasTablero, anio = vtAnio, tok = ++vtCargando;
+  let r = null, nota = "";
+  if(DB && window.__ventasTablero){
+    try{ r = await window.__ventasTablero.resumen(anio); }
+    catch(e){ nota = "No pude leer el resumen completo ("+((e && e.message) || e)+"). Uso las ventas cargadas en este aparato."; }
+  }
+  if(!r){
+    r = T.agrega(ventas, anio, hoyISO(), veDetalle());
+    if(DB && !nota) nota = "Para ver años completos corre el SQL 80 en Lab → Base de datos. Mientras, el tablero usa las ventas más nuevas cargadas en este aparato.";
+  }
+  await vtLeeMeta(anio);
+  if(tok !== vtCargando) return;
+  vtResumen = r; vtNota = nota; vtPinta();
+}
+(function(){
+  const el = document.getElementById("vtBody"); if(!el) return;
+  const T = () => window.NuvoorVentasTablero;
+  const meses = () => Array.from({length:12}, (_,i)=> Number((document.getElementById("vtMetaM"+i)||{}).value) || 0);
+  const ponMeses = a => a.forEach((v,i)=>{ const x = document.getElementById("vtMetaM"+i); if(x) x.value = Math.round(v); });
+  el.addEventListener("click", async e=>{
+    const b = e.target.closest("[data-vt]"); if(!b) return;
+    const k = b.dataset.vt;
+    if(k === "anio"){ const n = vtAnio + Number(b.dataset.d); if(n > Number(hoyISO().slice(0,4))) return; vtAnio = n; vtEdita = false; el.innerHTML = '<div class="hint">Abriendo '+n+'…</div>'; return renderTablero(); }
+    if(k === "ante"){ vtAnte = !vtAnte; return vtPinta(); }
+    if(k === "meta-edita"){ if(rolActual()!=="admin") return; vtEdita = true; vtPinta(); const t = document.getElementById("vtMetaTotal"); if(t) t.focus(); return; }
+    if(k === "meta-cancela"){ vtEdita = false; return vtPinta(); }
+    if(k === "reparte-prev" || k === "reparte-parejo"){
+      const total = Number((document.getElementById("vtMetaTotal")||{}).value) || 0;
+      const d = T().datos(vtResumen, null, hoyISO());
+      ponMeses(T().reparte(total, k === "reparte-prev" ? d.series[1].meses : null));
+      const det = el.querySelector(".vt-forma details"); if(det) det.open = true;
+    }
+  });
+  el.addEventListener("input", e=>{
+    if(e.target.id === "vtMetaTotal"){ const a = meses(); ponMeses(T().reparte(Number(e.target.value) || 0, a.some(x=>x>0) ? a : null)); }
+    else if(/^vtMetaM\d+$/.test(e.target.id)){ const t = document.getElementById("vtMetaTotal"); if(t) t.value = meses().reduce((s,x)=>s+x,0); }
+  });
+  el.addEventListener("submit", async e=>{
+    if(!e.target.matches('[data-vt="meta-forma"]')) return;
+    e.preventDefault();
+    if(rolActual()!=="admin"){ toast("Sólo el administrador pone la meta."); return; }
+    const m = meses(), total = m.reduce((s,x)=>s+x,0);
+    if(!(total > 0)){ toast("Escribe una meta mayor a cero."); return; }
+    const doc = {anio: vtAnio, total, meses: m, guardada: hoyISO()};
+    try{
+      if(DB) await DB.collection("metas").doc(String(vtAnio)).set(doc); else lsSet("meta_"+vtAnio, doc);
+      vtMetas[vtAnio] = doc; vtEdita = false; vtPinta(); toast("Listo, guardé la meta de "+vtAnio+".");
+    }catch(er){ toast("No se guardó la meta: "+((er && er.message) || er)); }
+  });
+})();
+
 function renderAnalisis(){
   const vu = veDetalle();
   const todas = ventasValidas();
@@ -29441,7 +29525,7 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 <script src="personal/disputas.js?v=20261217-1019"></script><script src="personal/checkin.js?v=20261217-1019"></script><script src="personal/panel.js?v=20261219-2020"></script><script src="personal/guias.js?v=20261212-1400"></script>
 <script src="personal/pin-dueno.js?v=20261212-1400"></script><script src="personal/imprenta.js?v=20261217-1019"></script>
 <script src="personal/imprenta-permisos.js?v=20261201-1400"></script>
-<script src="cuenta.js?v=20261217-1019"></script>
+<script src="cuenta.js?v=20261222-2345"></script>
 <script src="menu-cajon.js?v=20261127-1900"></script>
 <script src="nuvoor-telefono.js?v=20261217-1019"></script>
 <script src="diagnostico.js?v=20261026-2139"></script>

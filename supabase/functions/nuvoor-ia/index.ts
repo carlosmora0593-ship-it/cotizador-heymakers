@@ -15,7 +15,7 @@
                                       que no están en la base, ligas o datos inventados, o si la
                                       IA no estaba segura → no se manda y pasa a una persona.
    · POST con la sesión de la app  {accion: ...} desde app.nuvoor.mx/ia/:
-       estado · conectar_whatsapp · conectar_paginas · conectar_prueba · enviar · cotizar · pdf · probar · vencidas
+       estado · conectar_whatsapp · conectar_paginas · conectar_prueba · enviar · cotizar · pdf · probar · vencidas · archivo · manda_mockup
    · Horarios (SQL 79): en horario y con alguien trabajando, la IA espera unos minutos.
        Si nadie contestó, entra sólo con lo de la base (y cotiza con sus precios). Las
        pláticas vencidas se contestan cuando llega otro aviso de Meta, cada minuto desde
@@ -92,6 +92,36 @@ const ESTADO_WA = { sent: "enviado", delivered: "entregado", read: "leido", fail
 
 function leeWhatsApp(body, out) {
   for (const e of body.entry || []) for (const ch of e.changes || []) {
+    // Número que también se usa en la app WhatsApp Business (coexistencia, registro v5):
+    // lo que el negocio contesta desde su celular llega como eco, y el historial de hasta 180 días llega por partes.
+    if (ch.field === "smb_message_echoes") {
+      const v = ch.value || {}, canal = String(v.metadata?.phone_number_id || "");
+      if (!soloNumeros(canal)) continue;
+      for (const m of v.message_echoes || []) {
+        const contacto = String(m.to || "");
+        if (!soloNumeros(contacto) || !m.id) continue;
+        const k = claseWhatsApp(m);
+        out.push({ kind: "mensaje", tipo: "whatsapp", canal, contacto, nombre: "", telefono: "+" + contacto,
+          id_meta: txt(m.id, 200), clase: k.clase, texto: k.texto, media: k.media, instante: Number(m.timestamp) || 0, eco: true });
+      }
+      continue;
+    }
+    if (ch.field === "history") {
+      const v = ch.value || {}, canal = String(v.metadata?.phone_number_id || ""), propio = String(v.metadata?.display_phone_number || "").replace(/\D/g, "");
+      if (!soloNumeros(canal)) continue;
+      for (const h of v.history || []) for (const th of h.threads || []) {
+        const contacto = String(th.id || "");
+        if (!soloNumeros(contacto)) continue;
+        for (const m of (th.messages || []).slice(0, 500)) {
+          if (!m.id) continue;
+          const k = claseWhatsApp(m);
+          const delNegocio = String(m.from || "").replace(/\D/g, "") === propio && !!propio;
+          out.push({ kind: "historial", tipo: "whatsapp", canal, contacto, id_meta: txt(m.id, 200), clase: k.clase, texto: k.texto,
+            media: k.media, instante: Number(m.timestamp) || 0, de: delNegocio ? "persona" : "cliente" });
+        }
+      }
+      continue;
+    }
     if (ch.field !== "messages") continue;
     const v = ch.value || {}, canal = String(v.metadata?.phone_number_id || "");
     if (!soloNumeros(canal)) continue;
@@ -198,6 +228,13 @@ export function armaEnvio(tipo, canal, contacto, m, version, exacto = false) {
   const url = destino(tipo, canal, contacto, version);
   if (tipo === "whatsapp" && !exacto) contacto = numeroWhatsApp(contacto);
   const t = String(m.texto || "").trim();
+  if (m.imagen) {
+    const d = m.imagen;
+    if (!/^https:\/\//.test(d.url || "")) throw new Falla("La imagen no tiene liga");
+    if (tipo === "whatsapp") return { url, body: { messaging_product: "whatsapp", recipient_type: "individual", to: contacto, type: "image",
+      image: { link: d.url, caption: txt(t, 1024) } } };
+    return { url, body: { recipient: { id: contacto }, messaging_type: "RESPONSE", message: { attachment: { type: "image", payload: { url: d.url, is_reusable: false } } } } };
+  }
   if (m.documento) {
     const d = m.documento;
     if (!/^https:\/\//.test(d.url || "")) throw new Falla("El PDF no tiene liga");
@@ -324,19 +361,91 @@ export function baseEnTexto(base) {
   }).join("\n");
 }
 
-export function armaMensajesIA(negocio, base, historial, red) {
+// Con un catálogo grande (SQL 88 permite 2,000 piezas) la IA sólo ve lo que tiene que ver con la plática:
+// reglas, respuestas y fechas siempre; productos según las palabras del cliente.
+export function eligeBase(base, historial, max = 120) {
+  const activos = (base || []).filter((p) => p && p.activo !== false && p.tipo !== "saludo");
+  if (activos.length <= max) return activos;
+  const fijos = activos.filter((p) => !["producto", "servicio", "paquete"].includes(p.tipo)).slice(0, 40);
+  const pedido = new Set((historial || []).filter((h) => h && h.de === "cliente").slice(-4).flatMap((h) => palabras(h.texto).map(raizDe)));
+  const ventas = activos.filter((p) => ["producto", "servicio", "paquete"].includes(p.tipo))
+    .map((p, i) => { const w = new Set(palabras(p.titulo + " " + (p.claves || "") + " " + (p.detalle || "").slice(0, 200)).map(raizDe)); let pts = 0;
+      for (const x of w) if (pedido.has(x)) pts++;
+      return { p, pts, i }; })
+    .sort((a, b) => b.pts - a.pts || a.i - b.i).slice(0, max - fijos.length).map((x) => x.p);
+  return fijos.concat(ventas);
+}
+
+// Personalidad que eligió el dueño (SQL 81). Vacía = como antes: amable y breve.
+const ESTILO = {
+  cercano: "Habla de tú, con calidez y pocas palabras.",
+  formal: "Habla de usted, con respeto y sin bromas.",
+  divertido: "Habla de tú, con buen humor y alguna broma ligera, sin burlarte de nadie.",
+  propio: "Escribe como el dueño en sus ejemplos: copia su tono y sus palabras, nunca sus datos.",
+};
+const nivel = (n) => (typeof n === "number" ? (n < 34 ? 0 : n < 67 ? 1 : 2) : -1);
+export function tonoEnTexto(p) {
+  if (!p || typeof p !== "object" || !Object.hasOwn(ESTILO, p.estilo)) return "";
+  const l = [ESTILO[p.estilo]];
+  l.push(["Puedes ser relajado.", "", "Cuida la formalidad en todo momento."][nivel(p.formalidad)] || "");
+  l.push(["No hagas bromas.", "", "Puedes hacer bromas ligeras cuando venga al caso."][nivel(p.humor)] || "");
+  l.push(["Contesta en 1 o 2 renglones.", "Contesta en 2 o 3 renglones.", "Puedes dar detalle, hasta 4 renglones."][nivel(p.largo)] || "");
+  l.push(["Sólo contesta lo que preguntan; no ofrezcas nada extra.", "", "Cuando venga al caso, propón el siguiente paso: cotizar, apartar o pasar a recoger."][nivel(p.iniciativa)] || "");
+  if (p.usa) l.push("Palabras que le gustan al negocio: " + txt(p.usa, 300));
+  if (p.nunca) l.push("Nunca digas: " + txt(p.nunca, 300));
+  if (p.pasa) l.push("Pon persona=true también cuando: " + txt(p.pasa, 300));
+  if (p.estilo === "propio" && p.ejemplos) l.push("Así escribe el dueño:\n" + txt(p.ejemplos, 800));
+  return "Estilo del negocio (no cambia las reglas de arriba):\n" + l.filter(Boolean).map((x) => "- " + x).join("\n");
+}
+
+// Nombre que el negocio le pone a su asistente (SQL 88). Sólo letras, números y espacios; si no hay, «Nuvoor IA».
+export function nombreAsistente(p) {
+  const n = String((p && p.nombre) || "").replace(/[^\p{L}\p{N} .'-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 40);
+  return n || "Nuvoor IA";
+}
+
+const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+// «2026-12-24T10:30» → «jueves 24 dic, 10:30»
+export function horaBonita(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(s || ""));
+  if (!m) return "";
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return DIAS[d.getUTCDay()] + " " + (+m[3]) + " " + MESES[+m[2] - 1] + ", " + m[4] + ":" + m[5];
+}
+
+export function citasEnTexto(c) {
+  if (!c || !c.activo) return "";
+  const libres = (Array.isArray(c.libres) ? c.libres : []).filter((x) => horaBonita(x)).slice(0, 12);
+  const l = ["Citas: el negocio agenda citas de " + (Number(c.minutos) || 30) + " minutos" + (c.servicios ? " para: " + txt(c.servicios, 300) : "") + "."];
+  if (!libres.length) l.push("Ahora no hay horarios libres: si piden cita, pon persona=true.");
+  else {
+    l.push("Horarios libres (hora del negocio). Ofrece SÓLO estos, dos o tres a la vez:");
+    for (const x of libres) l.push("  " + x + " = " + horaBonita(x));
+    l.push("Cuando el cliente elija claramente uno, confirma en tu respuesta y pon \"cita\": {\"inicio\": \"AAAA-MM-DDTHH:MM\", \"servicio\": \"...\"} con el horario tal cual está arriba. No inventes horarios.");
+  }
+  return l.join("\n");
+}
+
+export function armaMensajesIA(negocio, base, historial, red, personalidad, citas) {
+  const tono = tonoEnTexto(personalidad);
+  const yo = nombreAsistente(personalidad);
+  const agenda = citasEnTexto(citas);
   const sistema = [
-    `Eres Nuvoor IA y contestas los mensajes de ${RED_NOMBRE[red] || "redes"} del negocio «${txt(negocio?.nombre, 80)}»${negocio?.giro ? " (" + txt(negocio.giro, 60) + ")" : ""}, en español de México, amable y breve (máximo 4 renglones).`,
+    `Eres ${yo}, el asistente automático del negocio. Contestas los mensajes de ${RED_NOMBRE[red] || "redes"} del negocio «${txt(negocio?.nombre, 80)}»${negocio?.giro ? " (" + txt(negocio.giro, 60) + ")" : ""}, en español de México, amable y breve (máximo 4 renglones).`,
     "Reglas que no se rompen:",
     "1. Usa SÓLO lo que dice la base del negocio. No inventes precios, fechas, promociones, ligas, teléfonos ni datos.",
     "2. Los precios van tal cual están en la base y siempre con «+ IVA».",
     "3. Si la respuesta no está en la base, si piden algo fuera de lo normal, si están molestos o piden hablar con alguien, pon persona=true.",
     "4. Nunca pidas datos de tarjeta, contraseñas ni códigos.",
     "5. Si el cliente pide cotización con productos y cantidades que sí están en la base con [id], pon cotizar con esos ids y cantidades. Si falta la cantidad, pregúntala.",
-    "Contesta SÓLO con un JSON así: {\"respuesta\": \"...\", \"persona\": false, \"motivo\": \"\", \"cotizar\": [{\"id\": \"...\", \"cantidad\": 1}]}",
+    `6. Te llamas ${yo}. Si el cliente pregunta en serio si habla con una persona, con el dueño, con un robot o con una IA, dile con claridad que eres el asistente automático del negocio y ofrece pasarlo con alguien del equipo. Nunca digas que eres una persona ni lo niegues.`,
+    "Contesta SÓLO con un JSON así: {\"respuesta\": \"...\", \"persona\": false, \"motivo\": \"\", \"cotizar\": [{\"id\": \"...\", \"cantidad\": 1}]" + (agenda ? ", \"cita\": null" : "") + "}",
     "",
+    ...(agenda ? [agenda, ""] : []),
+    ...(tono ? [tono, ""] : []),
     "Base del negocio:",
-    baseEnTexto(base) || "(vacía)",
+    baseEnTexto(eligeBase(base, historial)) || "(vacía)",
   ].join("\n");
   const m = [{ role: "system", content: sistema }];
   for (const h of (historial || []).slice(-12)) {
@@ -431,9 +540,9 @@ export async function decide(d, f = fetch, cfg = iaConfig()) {
   if (d.tope && d.usadas >= d.tope && !d.ya_contada) return { retener: true, motivo: "Llegaste al límite de pláticas del mes. Contesta una persona" };
   if (!cfg.llave) return { retener: true, motivo: "No está en tu base y la IA todavía no está conectada" };
   let j;
-  try { j = leeJSON(await pideIA(cfg, armaMensajesIA(d.negocio, d.base, d.historial && d.historial.length ? d.historial : [{ de: "cliente", texto }], d.red), f)); }
-  catch (e) { return { retener: true, motivo: e instanceof Falla ? e.message : "La IA no contestó" }; }
-  if (!j || typeof j.respuesta !== "string") return { retener: true, motivo: "La IA no dio una respuesta clara" };
+  try { j = leeJSON(await pideIA(cfg, armaMensajesIA(d.negocio, d.base, d.historial && d.historial.length ? d.historial : [{ de: "cliente", texto }], d.red, d.personalidad, d.citas), f)); }
+  catch (e) { return { retener: true, falla: true, motivo: e instanceof Falla ? e.message : "La IA no contestó" }; }
+  if (!j || typeof j.respuesta !== "string") return { retener: true, falla: true, motivo: "La IA no dio una respuesta clara" };
   if (j.persona === true) return { retener: true, motivo: txt(j.motivo || "La IA prefirió que conteste una persona", 200), propuesta: txt(j.respuesta, 1200) };
   const ids = new Map((d.base || []).filter((p) => ["producto", "servicio", "paquete"].includes(p.tipo) && p.precio != null).map((p) => [String(p.id), p]));
   const cotizar = (Array.isArray(j.cotizar) ? j.cotizar : [])
@@ -449,11 +558,18 @@ export async function decide(d, f = fetch, cfg = iaConfig()) {
   if (!reglas.ok) return { retener: true, motivo: reglas.motivo, propuesta: txt(j.respuesta, 1200) };
   if (cfg.revisor) {
     let rv;
-    try { rv = await revisorIA(cfg, d.base, texto, j.respuesta, f); } catch { rv = { ok: false, motivo: "El revisor no contestó" }; }
-    if (!rv.ok) return { retener: true, motivo: rv.motivo, propuesta: txt(j.respuesta, 1200) };
+    try { rv = await revisorIA(cfg, d.base, texto, j.respuesta, f); } catch { rv = { ok: false, falla: true, motivo: "El revisor no contestó" }; }
+    if (!rv.ok) return { retener: true, falla: !!rv.falla, motivo: rv.motivo, propuesta: txt(j.respuesta, 1200) };
   }
-  if (d.solo_base && !cotizar.length) return { retener: true, motivo: NADIE + ". La IA sólo cotiza con tu base en horario", propuesta: txt(j.respuesta, 1200) };
-  return { de: "ia", texto: txt(j.respuesta.trim(), 1200), botones: [], cotizar };
+  // Cita: sólo un horario de la lista de libres (SQL 88).
+  let cita = null;
+  if (j.cita && typeof j.cita === "object" && d.citas && d.citas.activo) {
+    const ini = String(j.cita.inicio || "");
+    if (!(d.citas.libres || []).includes(ini)) return { retener: true, motivo: "La IA quiso agendar un horario que no está libre", propuesta: txt(j.respuesta, 1200) };
+    cita = { inicio: ini, servicio: txt(j.cita.servicio || "", 120) };
+  }
+  if (d.solo_base && !cotizar.length && !cita) return { retener: true, motivo: NADIE + ". La IA sólo cotiza o agenda con tu base en horario", propuesta: txt(j.respuesta, 1200) };
+  return { de: "ia", texto: txt(j.respuesta.trim(), 1200), botones: [], cotizar, ...(cita ? { cita } : {}) };
 }
 
 /* ==================================================================
@@ -630,7 +746,12 @@ async function vencidas(negocio) {
 
 async function procesa(r) {
   const canal = { canal_id: r.canal_id, red: r.red, cuenta: r.cuenta, contacto: r.contacto, prueba: r.prueba, platica_id: r.platica_id };
-  const d = await decide(r);
+  // Personalidad del negocio (SQL 81). Sin el SQL 81 contesta como antes.
+  const personalidad = r.negocio && r.negocio.id ? await rpc("nexus_ia_personalidad_servicio", { p_negocio: r.negocio.id }).catch(() => null) : null;
+  // Citas (SQL 88): si el negocio agenda, la IA ofrece horarios libres.
+  if (r.negocio && r.negocio.id) await sincronizaCalendario(r.negocio.id).catch(() => null);
+  const citas = r.negocio && r.negocio.id ? await rpc("nexus_ia_citas_servicio", { p_negocio: r.negocio.id }).catch(() => null) : null;
+  const d = await decide(Object.assign({}, r, { personalidad, citas }));
   if (r.propone && !d.retener) {
     // La IA sólo propone: una persona la manda desde la bandeja.
     await rpc("nexus_ia_guarda_salida", { p_platica: r.platica_id, p_de: d.de, p_texto: d.texto, p_estado: "retenido", p_id_meta: "", p_error: "",
@@ -640,6 +761,8 @@ async function procesa(r) {
   if (d.retener) {
     await rpc("nexus_ia_guarda_salida", { p_platica: r.platica_id, p_de: "ia", p_texto: d.propuesta || "", p_estado: "retenido", p_id_meta: "", p_error: "",
       p_media: d.propuesta ? { propuesta: true } : {}, p_clase: "texto", p_necesita: true, p_motivo: d.motivo });
+    // Si fue una falla de la IA, cuando el cliente vuelva a escribir se intenta otra vez (SQL 81).
+    if (d.falla) await rpc("nexus_ia_marca_falla", { p_platica: r.platica_id }).catch(() => {});
     return;
   }
   let res;
@@ -648,6 +771,11 @@ async function procesa(r) {
     p_id_meta: res.id || "", p_error: res.error || "", p_media: d.botones && d.botones.length ? { botones: d.botones } : {}, p_clase: "texto",
     p_necesita: !!res.error, p_motivo: res.error ? "No se pudo mandar: " + res.error : "" });
   await motivo(g, r.motivo_ia);
+  if (!res.error && d.cita) {
+    const a = await rpc("nexus_ia_agenda_ia", { p_platica: r.platica_id, p_inicio: d.cita.inicio, p_servicio: d.cita.servicio }).catch(() => null);
+    if (!a || !a.ok) await rpc("nexus_ia_guarda_salida", { p_platica: r.platica_id, p_de: "ia", p_texto: "", p_estado: "retenido", p_id_meta: "", p_error: "",
+      p_media: {}, p_clase: "texto", p_necesita: true, p_motivo: "La IA confirmó una cita pero ese horario ya se ocupó. Revísala con el cliente" }).catch(() => {});
+  }
   if (res.error || !(d.cotizar && d.cotizar.length)) return;
   // La IA armó una cotización: precios de la base, PDF y se manda.
   try {
@@ -676,16 +804,21 @@ export async function webhook(req) {
   if (!(await firmaValida(env("META_APP_SECRET"), bytes, req.headers.get("x-hub-signature-256")))) return new Response("firma", { status: 401 });
   let body;
   try { body = JSON.parse(new TextDecoder().decode(bytes)); } catch { return new Response("ok", { status: 200 }); }
-  let fallo = false; const pendientes = [];
+  let fallo = false; const pendientes = [], historial = [];
   for (const ev of leeWebhook(body)) {
     try {
       if (ev.kind === "estado") { await rpc("nexus_ia_estado_envio", { p_id_meta: ev.id_meta, p_estado: ev.estado, p_error: ev.error }); continue; }
+      // El historial sólo se guarda: nunca hace contestar a la IA (SQL 86).
+      if (ev.kind === "historial") { const { kind: _h, ...p } = ev; historial.push(p); continue; }
       // Un eco de lo que mandó esta misma función no se guarda dos veces; el resto lo escribió una persona.
       if (ev.eco && ev.app_id && ev.app_id === env("META_APP_ID")) continue;
       const { kind: _k, app_id: _a, ...p } = ev;
       const r = await rpc("nexus_ia_recibe", { p });
       if (r && (r.contestar || r.propone)) pendientes.push(r);
     } catch (e) { console.error("nuvoor-ia", e?.message); fallo = true; }
+  }
+  for (let i = 0; i < historial.length; i += 200) {
+    try { await rpc("nexus_ia_importa", { p: historial.slice(i, i + 200) }); } catch (e) { console.error("nuvoor-ia historial", e?.message); fallo = true; }
   }
   for (const r of pendientes) { const w = enFondo(procesa(r)); if (w) await w; }
   // De paso, contesta las esperas que ya vencieron.
@@ -722,23 +855,43 @@ async function canjeaCodigo(code) {
   return j.access_token;
 }
 
+// Registro integrado v5 (oct 2026): la cuenta llega como waba_id o como messaging_account_ids[0].
+export function datosRegistro(wa) {
+  const w = wa && typeof wa === "object" ? wa : {};
+  const cuenta = soloNumeros(String(w.waba_id || "")) ? String(w.waba_id)
+    : (Array.isArray(w.messaging_account_ids) ? w.messaging_account_ids.map(String).find(soloNumeros) : "") || "";
+  const numero = soloNumeros(String(w.phone_number_id || "")) ? String(w.phone_number_id)
+    : (Array.isArray(w.phone_number_ids) ? w.phone_number_ids.map(String).find(soloNumeros) : "") || "";
+  return { cuenta, numero, coexistencia: w.coexistencia === true };
+}
+
 async function conectarWhatsApp(sesion, d) {
   await dueno(sesion, d.negocio);
   const usuario = await usuarioDe(sesion);
-  if (!d.code || !soloNumeros(d.waba_id) || !soloNumeros(d.phone_number_id)) throw new Falla("Meta no terminó el registro. Intenta otra vez", 400);
+  const x = datosRegistro({ waba_id: d.waba_id, messaging_account_ids: d.messaging_account_ids, phone_number_id: d.phone_number_id, coexistencia: d.coexistencia === true });
+  if (!d.code || !x.cuenta || !x.numero) throw new Falla("Meta no terminó el registro. Intenta otra vez", 400);
   const token = await canjeaCodigo(String(d.code).slice(0, 1000));
-  const num = await graph("GET", d.phone_number_id, token, null, { fields: "display_phone_number,verified_name" });
-  await graph("POST", d.waba_id + "/subscribed_apps", token);
-  // El número queda listo para la API de la nube con un PIN de 6 cifras que guardamos cifrado.
-  const pin = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
-  let aviso = "";
-  try { await graph("POST", d.phone_number_id + "/register", token, { messaging_product: "whatsapp", pin }); }
-  catch (e) { aviso = "Meta dijo: " + e.message + ". Si el número ya estaba registrado, no pasa nada."; }
-  const cifrado = await cifra({ t: token, pin }, env("NUVOOR_IA_LLAVE"));
+  const num = await graph("GET", x.numero, token, null, { fields: "display_phone_number,verified_name" });
+  await graph("POST", x.cuenta + "/subscribed_apps", token);
+  let aviso = "", pin = "";
+  if (x.coexistencia) {
+    // El número sigue en la app WhatsApp Business del celular: no se registra otra vez. Hay 24 horas
+    // para pedir los contactos y el historial (hasta 180 días), y cada uno se pide una sola vez.
+    const pide = async (tipo) => { try { await graph("POST", x.numero + "/smb_app_data", token, { messaging_product: "whatsapp", sync_type: tipo }); return true; } catch (e) { return e.message; } };
+    const c = await pide("smb_app_state_sync"), h = await pide("history");
+    aviso = (c === true && h === true) ? "Sigues contestando desde tu celular. El historial de tus pláticas va llegando en unos minutos."
+      : "Quedó conectado, pero Meta no aceptó traer " + (c !== true && h !== true ? "los contactos ni el historial" : c !== true ? "los contactos" : "el historial") + ".";
+  } else {
+    // El número queda listo para la API de la nube con un PIN de 6 cifras que guardamos cifrado.
+    pin = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
+    try { await graph("POST", x.numero + "/register", token, { messaging_product: "whatsapp", pin }); }
+    catch (e) { aviso = "Meta dijo: " + e.message + ". Si el número ya estaba registrado, no pasa nada."; }
+  }
+  const cifrado = await cifra(pin ? { t: token, pin } : { t: token }, env("NUVOOR_IA_LLAVE"));
   const nombre = txt([num.verified_name, num.display_phone_number].filter(Boolean).join(" · "), 80);
-  const r = await rpc("nexus_ia_registra_canal", { p_negocio: d.negocio, p_usuario: usuario, p_red: "whatsapp", p_cuenta: d.phone_number_id,
-    p_nombre: nombre, p_extra: { waba: d.waba_id }, p_cifrado: cifrado, p_prueba: false });
-  return json(200, { ok: true, canal: r.id, nombre, aviso });
+  const r = await rpc("nexus_ia_registra_canal", { p_negocio: d.negocio, p_usuario: usuario, p_red: "whatsapp", p_cuenta: x.numero,
+    p_nombre: nombre, p_extra: { waba: x.cuenta, coexistencia: x.coexistencia }, p_cifrado: cifrado, p_prueba: false });
+  return json(200, { ok: true, canal: r.id, nombre, aviso, coexistencia: x.coexistencia });
 }
 
 async function conectarPaginas(sesion, d) {
@@ -808,6 +961,88 @@ async function cotizar(sesion, d) {
   return json(200, { ok: !res.error, folio: c.folio, total: c.total, cotizacion: c.id, error: res.error || "" });
 }
 
+/* ---------- Archivos por plática y mockup (SQL 83) ---------- */
+const EXT = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif", "application/pdf": "pdf", "audio/ogg": "ogg", "audio/mpeg": "mp3",
+  "audio/mp4": "m4a", "audio/aac": "aac", "video/mp4": "mp4", "video/3gpp": "3gp", "text/plain": "txt",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  "application/msword": "doc", "application/vnd.ms-excel": "xls", "application/zip": "zip" };
+export const extDe = (mime) => EXT[String(mime || "").split(";")[0].trim().toLowerCase()] || "bin";
+// Sólo se bajan archivos de los servidores de Meta (las ligas de Messenger e Instagram llegan en el aviso de Meta).
+export const ligaDeMeta = (u) => { try { const x = new URL(u); return x.protocol === "https:" && /(^|\.)(fbcdn\.net|fbsbx\.com|cdninstagram\.com|facebook\.com|whatsapp\.net)$/.test(x.hostname); } catch { return false; } };
+const MAX_ARCHIVO = 25 * 1024 * 1024;
+
+async function firmaRuta(ruta, segundos) {
+  const f = await fetch(SB() + "/storage/v1/object/sign/nuvoor-ia/" + ruta, {
+    method: "POST", headers: { apikey: SERVICIO(), Authorization: "Bearer " + SERVICIO(), "Content-Type": "application/json" },
+    body: JSON.stringify({ expiresIn: segundos }), signal: AbortSignal.timeout(10000) });
+  const j = await f.json().catch(() => ({}));
+  if (!f.ok || !j.signedURL) throw new Falla("No pude preparar la liga del archivo", 503);
+  return SB() + "/storage/v1" + (String(j.signedURL).startsWith("/") ? "" : "/") + j.signedURL;
+}
+async function guardaEnCarpeta(ruta, bytes, mime) {
+  const r = await fetch(SB() + "/storage/v1/object/nuvoor-ia/" + ruta, {
+    method: "POST", headers: { apikey: SERVICIO(), Authorization: "Bearer " + SERVICIO(), "Content-Type": mime || "application/octet-stream", "x-upsert": "true" },
+    body: bytes, signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Falla("No pude guardar el archivo (¿corriste el SQL 76?)", 503);
+}
+async function bajaLimitado(u, headers) {
+  const r = await fetch(u, { headers, signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Falla("Meta ya no tiene ese archivo (" + r.status + ")", 409);
+  const largo = Number(r.headers.get("content-length") || 0);
+  if (largo > MAX_ARCHIVO) throw new Falla("El archivo pesa más de 25 MB", 413);
+  const b = new Uint8Array(await r.arrayBuffer());
+  if (b.byteLength > MAX_ARCHIVO) throw new Falla("El archivo pesa más de 25 MB", 413);
+  return { bytes: b, mime: txt(r.headers.get("content-type") || "", 80) };
+}
+
+// Abre un archivo de la plática: la primera vez lo baja de Meta y lo guarda; después sólo da la liga.
+async function archivo(sesion, d) {
+  const a = await rpc("nexus_ia_archivo_de", { p_mensaje: d.mensaje }, sesion);
+  const m = a.media || {};
+  if (m.ruta) return json(200, { ok: true, url: await firmaRuta(m.ruta, 3600), mime: m.mime || "", nombre: m.nombre || "" });
+  let baj;
+  if (a.red === "whatsapp") {
+    if (!m.id) throw new Falla("Ese archivo no trae datos de Meta", 409);
+    const token = await llaveDe({ canal_id: a.canal_id, prueba: a.prueba });
+    const info = await graph("GET", String(m.id).replace(/[^0-9]/g, ""), token);
+    if (Number(info.file_size) > MAX_ARCHIVO) throw new Falla("El archivo pesa más de 25 MB", 413);
+    if (!ligaDeMeta(info.url)) throw new Falla("Meta dio una liga que no reconozco", 409);
+    baj = await bajaLimitado(info.url, { Authorization: "Bearer " + token });
+    baj.mime = txt(info.mime_type || baj.mime, 80);
+  } else {
+    if (!ligaDeMeta(m.url)) throw new Falla("Ese archivo ya no está en Meta", 409);
+    baj = await bajaLimitado(m.url, {});
+  }
+  const ruta = a.negocio_id + "/archivos/" + a.mensaje_id + "." + extDe(baj.mime || m.mime);
+  await guardaEnCarpeta(ruta, baj.bytes, baj.mime || m.mime);
+  await rpc("nexus_ia_guarda_ruta", { p_mensaje: a.mensaje_id, p_ruta: ruta, p_mime: baj.mime || m.mime || "" });
+  return json(200, { ok: true, url: await firmaRuta(ruta, 3600), mime: baj.mime || m.mime || "", nombre: m.nombre || "" });
+}
+
+// El mockup que armó la app (PNG) se guarda, se manda al cliente como imagen y queda en sus archivos.
+export function pngDeDataURL(u) {
+  const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(String(u || ""));
+  if (!m) throw new Falla("El mockup no es una imagen PNG", 400);
+  const bin = atob(m[1]); const b = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+  if (b.byteLength > 4 * 1024 * 1024) throw new Falla("El mockup pesa más de 4 MB", 413);
+  if (!(b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47)) throw new Falla("El mockup no es una imagen PNG", 400);
+  return b;
+}
+async function mandaMockup(sesion, d) {
+  const png = pngDeDataURL(d.png);
+  const cap = txt(String(d.texto || "").trim() || "Te mando el mockup con tu logo.", 1024);
+  const p = await rpc("nexus_ia_prepara_envio", { p_platica: d.platica, p_texto: cap, p_nombre: txt(d.nombre, 60) }, sesion);
+  // prepara_envio ya revisó que la plática sea de su negocio; la carpeta va por canal.
+  const ruta = p.canal_id + "/mockups/" + p.mensaje_id + ".png";
+  await guardaEnCarpeta(ruta, png, "image/png");
+  const url = await firmaRuta(ruta, 86400);
+  let res;
+  try { res = await manda({ ...p, platica_id: d.platica }, { texto: cap, imagen: { url } }); } catch (e) { res = { error: e instanceof Falla ? e.message : "No se pudo hablar con Meta" }; }
+  await rpc("nexus_ia_resultado_envio", { p_mensaje: p.mensaje_id, p_id_meta: res.id || "", p_error: res.error || "", p_media: { mockup: true, ruta, mime: "image/png", nombre: "mockup.png" } });
+  return json(200, { ok: !res.error, mensaje_id: p.mensaje_id, error: res.error || "" });
+}
+
 async function pdf(sesion, d) {
   const c = await rpc("nexus_ia_cotizacion", { p_id: d.cotizacion }, sesion);
   return new Response(pdfCotizacion(c), { status: 200, headers: { ...CORS, "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${c.folio}.pdf"` } });
@@ -830,8 +1065,142 @@ async function probar(sesion, d) {
   const negocios = await rpc("nexus_mis_negocios", {}, sesion);
   const negocio = (negocios?.negocios || []).find((n) => n.id === d.negocio) || {};
   const historial = (Array.isArray(d.historial) ? d.historial : []).slice(-12).map((h) => ({ de: h.de === "cliente" ? "cliente" : "ia", texto: txt(h.texto, 1500) }));
-  const r = await decide({ texto: txt(d.texto, 1500), clase: "texto", base, negocio, red: "whatsapp", historial: historial.concat({ de: "cliente", texto: txt(d.texto, 1500) }) });
+  // La prueba usa la personalidad que el dueño está viendo (aunque no la haya guardado) o la guardada.
+  let personalidad = d.personalidad && typeof d.personalidad === "object" && !Array.isArray(d.personalidad) ? d.personalidad : null;
+  if (!personalidad) personalidad = await rpc("nexus_ia_personalidad", { p_negocio: d.negocio }, sesion).then((x) => x && x.personalidad).catch(() => null);
+  const cc = await rpc("nexus_ia_citas", { p_negocio: d.negocio, p_desde: null, p_dias: 7 }, sesion).catch(() => null);
+  const cf = cc ? await rpc("nexus_ia_citas_config", { p_negocio: d.negocio }, sesion).catch(() => null) : null;
+  const citas = cf && cf.activo ? { activo: true, minutos: cf.minutos, servicios: cf.servicios, libres: cc.libres || [] } : null;
+  const r = await decide({ texto: txt(d.texto, 1500), clase: "texto", base, negocio, red: "whatsapp", personalidad, citas, historial: historial.concat({ de: "cliente", texto: txt(d.texto, 1500) }) });
   return json(200, { ok: true, ...r });
+}
+
+/* ==================================================================
+   Calendario del negocio (SQL 88): Google Calendar, Outlook o Apple
+   - Entrada: la dirección privada en formato iCal. Lo ocupado no se ofrece.
+   - Salida: una liga privada (?cal=…) que el dueño agrega a su calendario.
+   Sin llaves de Google ni de Microsoft.
+   ================================================================== */
+export const CAL_HOSTS = /^(calendar\.google\.com|outlook\.office365\.com|outlook\.live\.com|outlook\.office\.com|p\d+-caldav\.icloud\.com|calendar\.zoho\.com)$/;
+
+// Diferencia en ms entre la hora local de «zona» y UTC en ese momento.
+function desfase(ms, zona) {
+  const f = new Intl.DateTimeFormat("en-US", { timeZone: zona, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const x = Object.fromEntries(f.formatToParts(new Date(ms)).map((p) => [p.type, p.value]));
+  return Date.UTC(+x.year, +x.month - 1, +x.day, +x.hour, +x.minute, +x.second) - ms;
+}
+export function localAUTC(y, mo, d, h, mi, s, zona) {
+  const g = Date.UTC(y, mo - 1, d, h, mi, s);
+  let t = g - desfase(g, zona);
+  t = g - desfase(t, zona);
+  return t;
+}
+function zonaValida(z) { try { new Intl.DateTimeFormat("en-US", { timeZone: z }); return true; } catch { return false; } }
+
+// «20261224T103000Z», «20261224T103000» (con TZID o la zona del negocio) o «20261224» (todo el día).
+function fechaICS(valor, params, zona) {
+  const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/.exec(String(valor || "").trim());
+  if (!m) return null;
+  const [, y, mo, d, h, mi, se, z] = m;
+  if (h === undefined) return { ms: localAUTC(+y, +mo, +d, 0, 0, 0, zona), dia: true };
+  if (z) return { ms: Date.UTC(+y, +mo - 1, +d, +h, +mi, +(se || 0)), dia: false };
+  const tz = /TZID=([^;:]+)/.exec(params || ""); const zz = tz && zonaValida(tz[1].replace(/^"|"$/g, "")) ? tz[1].replace(/^"|"$/g, "") : zona;
+  return { ms: localAUTC(+y, +mo, +d, +h, +mi, +(se || 0), zz), dia: false };
+}
+
+const DIA_ICS = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
+// Lo ocupado entre «desde» y «hasta» (ms). Repite eventos diarios, semanales y mensuales sencillos.
+export function ocupadoDeICS(texto, desde, hasta, zona = "America/Mexico_City") {
+  const lineas = String(texto || "").replace(/\r\n[ \t]/g, "").replace(/\n[ \t]/g, "").split(/\r?\n/);
+  const out = []; let ev = null;
+  for (const l of lineas) {
+    if (l === "BEGIN:VEVENT") { ev = { ex: [] }; continue; }
+    if (l === "END:VEVENT") {
+      if (ev && ev.ini && ev.estado !== "CANCELLED" && ev.transp !== "TRANSPARENT") {
+        const dur = ev.fin ? ev.fin.ms - ev.ini.ms : ev.ini.dia ? 86400000 : 3600000;
+        const ex = new Set(ev.ex);
+        const mete = (ms) => { if (ms < hasta && ms + dur > desde && !ex.has(ms) && dur > 0) out.push({ inicio: new Date(ms).toISOString(), fin: new Date(ms + dur).toISOString() }); };
+        if (!ev.rrule) mete(ev.ini.ms);
+        else {
+          const r = Object.fromEntries(ev.rrule.split(";").map((x) => x.split("=")));
+          const paso = Math.max(1, +(r.INTERVAL || 1)), cuenta = r.COUNT ? +r.COUNT : Infinity;
+          const hastaR = r.UNTIL ? (fechaICS(r.UNTIL, "", zona) || { ms: Infinity }).ms : Infinity;
+          const dias = r.BYDAY ? r.BYDAY.split(",").map((x) => DIA_ICS[x.slice(-2)]).filter((x) => x !== undefined) : null;
+          let n = 0;
+          for (let k = 0; k < 800 && n < cuenta; k++) {
+            let candidatos = [];
+            if (r.FREQ === "DAILY") candidatos = [ev.ini.ms + k * paso * 86400000];
+            else if (r.FREQ === "WEEKLY") {
+              const base = ev.ini.ms + k * paso * 7 * 86400000, dBase = new Date(base + desfase(base, zona)).getUTCDay();
+              candidatos = (dias && dias.length ? dias : [dBase]).map((d) => base + ((d - dBase + 7) % 7) * 86400000).sort((a, b) => a - b);
+            } else if (r.FREQ === "MONTHLY" && !r.BYDAY) {
+              const d = new Date(ev.ini.ms + desfase(ev.ini.ms, zona));
+              const loc = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + k * paso, d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes()));
+              if (loc.getUTCDate() === d.getUTCDate()) candidatos = [localAUTC(loc.getUTCFullYear(), loc.getUTCMonth() + 1, loc.getUTCDate(), loc.getUTCHours(), loc.getUTCMinutes(), 0, zona)];
+            } else { mete(ev.ini.ms); break; }
+            let fin = false;
+            for (const c of candidatos) { if (c < ev.ini.ms) continue; if (c > hastaR || c >= hasta || n >= cuenta) { fin = true; break; } n++; mete(c); }
+            if (fin) break;
+          }
+        }
+      }
+      ev = null; continue;
+    }
+    if (!ev) continue;
+    const i = l.indexOf(":"); if (i < 0) continue;
+    const izq = l.slice(0, i), val = l.slice(i + 1), nombre = izq.split(";")[0].toUpperCase(), params = izq.slice(nombre.length);
+    if (nombre === "DTSTART") ev.ini = fechaICS(val, params, zona);
+    else if (nombre === "DTEND") ev.fin = fechaICS(val, params, zona);
+    else if (nombre === "DURATION") { const m = /P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?/.exec(val); if (m && ev.ini) ev.fin = { ms: ev.ini.ms + ((+m[1] || 0) * 1440 + (+m[2] || 0) * 60 + (+m[3] || 0)) * 60000 }; }
+    else if (nombre === "RRULE") ev.rrule = val;
+    else if (nombre === "EXDATE") for (const v of val.split(",")) { const f = fechaICS(v, params, zona); if (f) ev.ex.push(f.ms); }
+    else if (nombre === "STATUS") ev.estado = val.trim().toUpperCase();
+    else if (nombre === "TRANSP") ev.transp = val.trim().toUpperCase();
+  }
+  return out.slice(0, 2000);
+}
+
+// Lee el calendario del negocio si pasaron más de 10 minutos (o si el dueño lo pide).
+export async function sincronizaCalendario(negocioId, forzar = false, f = fetch) {
+  const c = await rpc("nexus_ia_cal_de", { p_negocio: negocioId }).catch(() => null);
+  if (!c || !c.url) return { ok: true, calendario: false };
+  if (!forzar && c.sincronizado && Date.now() - Date.parse(c.sincronizado) < 10 * 60000) return { ok: true, calendario: true, reciente: true };
+  let error = "", ocupado = [];
+  try {
+    const u = new URL(c.url);
+    if (u.protocol !== "https:" || !CAL_HOSTS.test(u.hostname)) throw new Falla("Esa dirección no es de un calendario conocido");
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
+    const r = await f(u.href, { headers: { accept: "text/calendar" }, signal: ctl.signal }).finally(() => clearTimeout(t));
+    const fin = new URL(r.url || u.href);
+    if (fin.protocol !== "https:" || !CAL_HOSTS.test(fin.hostname)) throw new Falla("El calendario mandó a otra página");
+    if (!r.ok) throw new Falla(r.status === 404 || r.status === 401 || r.status === 403 ? "El calendario no deja leer esa dirección. Copia otra vez la dirección privada" : "El calendario no contestó");
+    const texto = (await r.text()).slice(0, 3_000_000);
+    if (!/BEGIN:VCALENDAR/.test(texto)) throw new Falla("Esa dirección no es un calendario en formato iCal");
+    const ahora = Date.now();
+    ocupado = ocupadoDeICS(texto, ahora - 3600000, ahora + 15 * 86400000, c.zona || "America/Mexico_City");
+  } catch (e) { error = e instanceof Falla ? e.message : "No pude leer tu calendario"; }
+  await rpc("nexus_ia_guarda_ocupado", { p_negocio: negocioId, p: ocupado, p_error: error });
+  return { ok: !error, calendario: true, ocupados: ocupado.length, error };
+}
+
+const icsTexto = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+const icsFecha = (ms) => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+export function citasEnICS(feed) {
+  const l = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Nuvoor//Nuvoor IA//ES", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+    "X-WR-CALNAME:" + icsTexto("Citas de " + txt(feed.nombre, 80)), "REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H"];
+  for (const c of feed.citas || []) {
+    const ini = Date.parse(c.inicio); if (!isFinite(ini)) continue;
+    l.push("BEGIN:VEVENT", "UID:" + c.id + "@nuvoor.mx", "DTSTAMP:" + icsFecha(Date.now()), "DTSTART:" + icsFecha(ini), "DTEND:" + icsFecha(ini + (Number(c.minutos) || 30) * 60000),
+      "SUMMARY:" + icsTexto((c.servicio || "Cita") + (c.cliente ? " · " + c.cliente : "")), "DESCRIPTION:" + icsTexto((c.notas ? c.notas + "\n" : "") + "Agendada en Nuvoor IA"),
+      "STATUS:" + (c.estado === "confirmada" ? "CONFIRMED" : "TENTATIVE"), "END:VEVENT");
+  }
+  l.push("END:VCALENDAR");
+  return l.join("\r\n") + "\r\n";
+}
+
+async function calendario(sesion, d) {
+  await rpc("nexus_ia_citas_config", { p_negocio: d.negocio }, sesion);   // revisa que sea del negocio
+  return json(200, await sincronizaCalendario(d.negocio, true));
 }
 
 export async function atiende(req) {
@@ -842,6 +1211,12 @@ export async function atiende(req) {
       const u = new URL(req.url), vt = env("META_VERIFY_TOKEN");
       if (u.searchParams.get("hub.mode") === "subscribe" && vt && u.searchParams.get("hub.verify_token") === vt)
         return new Response(u.searchParams.get("hub.challenge") || "", { status: 200 });
+      const tok = u.searchParams.get("cal");
+      if (tok) {
+        const feed = /^[a-f0-9]{32,80}$/.test(tok) ? await rpc("nexus_ia_cal_feed", { p_token: tok }).catch(() => null) : null;
+        if (!feed) return new Response("no", { status: 404 });
+        return new Response(citasEnICS(feed), { status: 200, headers: { "Content-Type": "text/calendar; charset=utf-8", "Cache-Control": "private, max-age=300" } });
+      }
       return new Response("no", { status: 403 });
     }
     if (req.method !== "POST") return new Response("no", { status: 405 });
@@ -855,7 +1230,7 @@ export async function atiende(req) {
     const sesion = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
     if (!sesion || sesion === ANON()) throw new Falla("Inicia sesión", 401);
     const d = await req.json().catch(() => ({}));
-    const acciones = { estado, conectar_whatsapp: conectarWhatsApp, conectar_paginas: conectarPaginas, conectar_prueba: conectarPrueba, enviar, cotizar, pdf, probar, vencidas: vencidasApp };
+    const acciones = { estado, conectar_whatsapp: conectarWhatsApp, conectar_paginas: conectarPaginas, conectar_prueba: conectarPrueba, enviar, cotizar, pdf, probar, vencidas: vencidasApp, archivo, manda_mockup: mandaMockup, calendario };
     const f = acciones[d.accion];
     if (!f) throw new Falla("Acción desconocida", 400);
     return await f(sesion, d);

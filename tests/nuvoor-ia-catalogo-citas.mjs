@@ -1,0 +1,137 @@
+/* SQL 88: nombre del asistente, catálogo desde Excel, citas y calendario. Postgres real en memoria (PGlite).
+   Correr:  PGLITE_MODULE=/ruta/a/pglite/dist/index.js node tests/nuvoor-ia-catalogo-citas.mjs
+   Correos y nombres inventados (dominio .invalid). */
+import fs from 'node:fs'; import assert from 'node:assert/strict';
+const { PGlite } = await import(process.env.PGLITE_MODULE || '../tmp/stripe/qa/package/dist/index.js');
+const db = new PGlite();
+await db.exec(`create role anon; create role authenticated; create role service_role;
+create schema auth;
+create table auth.users(id uuid primary key default gen_random_uuid(), email text);
+create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+grant usage on schema auth, public to anon, authenticated, service_role;
+grant execute on all functions in schema auth to anon, authenticated, service_role;
+create table staff(id uuid primary key, rol text);
+create function es_staff() returns boolean language sql stable security definer as $$select exists(select 1 from staff where id=auth.uid())$$;
+create function es_super() returns boolean language sql stable security definer as $$select exists(select 1 from staff where id=auth.uid() and rol='dueno')$$;`);
+const lee = (f) => fs.readFileSync(new URL('../sql/' + f, import.meta.url), 'utf8');
+for (const f of ['75-nexus-producto.sql', '76-nuvoor-ia-canales.sql', '77-nuvoor-ia-numeros.sql', '78-nuvoor-ia-equipo.sql', '79-nuvoor-ia-horarios.sql', '81-nuvoor-ia-personalidad.sql', '82-nuvoor-ia-embudo.sql', '83-nuvoor-ia-archivos.sql', '84-nuvoor-ia-pedidos.sql', '85-nuvoor-ia-supervisor.sql', '86-nuvoor-ia-whatsapp-v5.sql', '87-nuvoor-ia-primeros-pasos.sql']) await db.exec(lee(f));
+
+const uno = async (q, p) => (await db.query(q, p)).rows[0];
+const como = async (id) => { await db.exec('reset role'); await db.exec('reset request.jwt.claim.sub');
+  if (id === 'servicio') await db.exec('set role service_role');
+  else if (id) { await db.exec(`set request.jwt.claim.sub='${id}'`); await db.exec('set role authenticated'); } };
+const falla = async (q, p, re) => { await assert.rejects(db.query(q, p), re); };
+const rpc = async (q, p) => Object.values(await uno(q, p))[0];
+let ok = 0; const t = async (n, f) => { await f(); ok++; console.log('OK   ', n); };
+
+const id = async (email) => (await uno('insert into auth.users(email) values($1) returning id', [email])).id;
+const carlos = await id('dueno@nuvoor.invalid'), ana = await id('ana@expos.invalid'), jorge = await id('jorge@expos.invalid');
+await db.query("insert into staff values($1,'dueno')", [carlos]);
+await como(carlos); await rpc("select public.nexus_lab_acceso_agrega('ana@expos.invalid','')");
+await como(ana);
+const neg = (await rpc("select public.nexus_crea_negocio('Expos Lumen','expos','Ana')")).id;
+await rpc("select public.nexus_ia_invita($1,'jorge@expos.invalid','Jorge','equipo')", [neg]);
+await db.exec('reset role');
+await uno("insert into nexus_canales(negocio_id, red, cuenta, nombre, estado) values($1,'whatsapp','100200300400','Número de prueba','activo') returning id", [neg]);
+const msg = (n, contacto, texto) => JSON.stringify({ tipo: 'whatsapp', canal: '100200300400', contacto, nombre: 'Cliente Prueba',
+  telefono: '+' + contacto, id_meta: 'wamid.p' + n, clase: 'texto', texto, media: {}, eco: false });
+const recibe = async (n, contacto, texto = 'Hola?') => { await como('servicio'); return rpc('select public.nexus_ia_recibe($1::jsonb)', [msg(n, contacto, texto)]); };
+const platica = async (contacto) => { await db.exec('reset role'); return uno('select * from nexus_platicas where contacto = $1', [contacto]); };
+
+
+
+
+
+
+const sql88 = lee('88-nuvoor-ia-catalogo-citas.sql'); await db.exec(sql88); await db.exec(sql88);
+
+await t('el asistente tiene el nombre que elige el dueño', async () => {
+  await como(ana);
+  const r = await rpc(`select public.nexus_ia_guarda_personalidad($1,'{"estilo":"propio","nombre":"  Sofi  ","ejemplos":"Holaaa"}'::jsonb)`, [neg]);
+  assert.equal(r.personalidad.nombre, 'Sofi');
+  await falla(`select public.nexus_ia_guarda_personalidad($1,$2::jsonb)`, [neg, JSON.stringify({ estilo: 'cercano', nombre: 'x'.repeat(41) })], /muy largo/);
+  await como('servicio'); const s = await rpc('select public.nexus_ia_personalidad_servicio($1)', [neg]); assert.equal(s.nombre, 'Sofi');
+});
+
+await t('«Tomar de mis mensajes» trae sólo lo que mandó el dueño', async () => {
+  await recibe(1, '5215511111111', 'Hola, ¿tienen stands?');
+  const p = await platica('5215511111111');
+  await db.exec('reset role');
+  await db.query("insert into nexus_mensajes(platica_id, negocio_id, de, texto, autor, estado) values($1,$2,'persona','Holaaa, claro que sí tenemos stands',$3,'enviado'),($1,$2,'persona','Jorge contesta esto, no Ana',$4,'enviado'),($1,$2,'ia','Lo dijo la IA, no cuenta',null,'enviado')", [p.id, neg, ana, jorge]);
+  await como(ana); const l = await rpc('select public.nexus_ia_mis_mensajes($1)', [neg]);
+  assert.deepEqual(l, ['Holaaa, claro que sí tenemos stands']);
+  await como(jorge); await falla('select public.nexus_ia_mis_mensajes($1)', [neg], /Sólo el dueño/);
+});
+
+await t('el catálogo se carga de una vez, se cruza por nombre y nunca guarda costos', async () => {
+  await como(ana);
+  await rpc("select public.nexus_guarda_pieza($1,null,'producto','Gafete PVC','',20,'')", [neg]);
+  const r = await rpc('select public.nexus_ia_importa_base($1,$2::jsonb)', [neg, JSON.stringify([
+    { titulo: 'gafete pvc', precio: 25, detalle: 'Categoría: Impresos.', costo: 8 },
+    { titulo: 'Stand 3x3', precio: '18000', detalle: 'Incluye mampara', claves: 'Stands', categoria: 'Stands', costo: 9000, existencia: 4 },
+    { titulo: 'Lona', precio: 'barata' }, { titulo: '   ' }])]);
+  assert.deepEqual([r.nuevos, r.actualizados], [2, 1]);
+  await db.exec('reset role');
+  const b = (await db.query('select titulo, precio, detalle from nexus_base where negocio_id = $1 order by titulo', [neg])).rows;
+  assert.equal(b.find((x) => x.titulo === 'Gafete PVC').precio, '25.00');
+  assert.equal(b.find((x) => x.titulo === 'Lona').precio, null);
+  assert.ok(!JSON.stringify(b).includes('9000'));
+  await como(ana); const bd = await rpc('select public.nexus_base_de($1)', [neg]); const st = bd.find((x) => x.titulo === 'Stand 3x3');
+  assert.equal(st.categoria, 'Stands');
+  await rpc("select public.nexus_ia_pieza_categoria($1,'Mamparas')", [st.id]);
+  await como(jorge); await falla("select public.nexus_ia_pieza_categoria($1,'x')", [st.id], /Sólo el dueño/);
+  await db.exec('reset role');
+  const cols = (await db.query("select column_name from information_schema.columns where table_name = 'nexus_base'")).rows.map((x) => x.column_name);
+  assert.ok(!cols.includes('costo'));
+  await como(jorge); await falla('select public.nexus_ia_importa_base($1,$2::jsonb)', [neg, '[{"titulo":"x"}]'], /Sólo el dueño/);
+});
+
+let libres;
+await t('las citas ofrecen horarios libres y nunca se empalman', async () => {
+  await como(ana);
+  await falla('select public.nexus_ia_guarda_citas($1,true,25,0,$2)', [neg, ''], /cuánto dura/);
+  await rpc("select public.nexus_ia_guarda_citas($1,true,60,0,'Visita al stand')", [neg]);
+  const c = await rpc('select public.nexus_ia_citas($1,null,7)', [neg]);
+  libres = c.libres; assert.ok(libres.length >= 3); assert.match(libres[0], /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+  const p = await platica('5215511111111');
+  await rpc("select public.nexus_ia_agenda($1,$2,$3,null,'Visita','','')", [neg, p.id, libres[0]]);
+  await falla("select public.nexus_ia_agenda($1,null,$2,30,'','','Otra')", [neg, libres[0]], /Ya hay una cita/);
+  const c2 = await rpc('select public.nexus_ia_citas($1,null,7)', [neg]);
+  assert.ok(!c2.libres.includes(libres[0])); assert.equal(c2.citas.length, 1); assert.equal(c2.citas[0].cliente, 'Cliente Prueba');
+  await como(jorge); const c3 = await rpc('select public.nexus_ia_citas($1,null,7)', [neg]); assert.equal(c3.citas.length, 1);
+  await rpc("select public.nexus_ia_cita_estado($1,'confirmada')", [c3.citas[0].id]);
+});
+
+await t('la IA sólo agenda un horario que siga libre', async () => {
+  const p = await platica('5215511111111');
+  await como('servicio');
+  const s = await rpc('select public.nexus_ia_citas_servicio($1)', [neg]); assert.equal(s.activo, true); assert.equal(s.minutos, 60);
+  assert.equal((await rpc('select public.nexus_ia_agenda_ia($1,$2,$3)', [p.id, libres[0], 'Visita'])).ok, false);
+  assert.equal((await rpc('select public.nexus_ia_agenda_ia($1,$2,$3)', [p.id, libres[1], 'Visita'])).ok, true);
+  await como(ana); await falla('select public.nexus_ia_agenda_ia($1,$2,$3)', [p.id, libres[2], 'x'], /permission denied/);
+});
+
+await t('el calendario del negocio bloquea horarios y recibe las citas por una liga privada', async () => {
+  await como(ana);
+  await falla("select public.nexus_ia_guarda_calendario($1,'https://evil.example.com/cal.ics')", [neg], /formato iCal/);
+  await rpc("select public.nexus_ia_guarda_calendario($1,'webcal://calendar.google.com/calendar/ical/abc%40group.calendar.google.com/private-xyz/basic.ics')", [neg]);
+  const tok = (await rpc('select public.nexus_ia_liga_calendario($1)', [neg])).token; assert.ok(tok.length >= 32);
+  let cf = await rpc('select public.nexus_ia_citas_config($1)', [neg]);
+  assert.equal(cf.calendario, true); assert.equal(cf.cal_host, 'calendar.google.com'); assert.equal(cf.cal_token, tok); assert.ok(!JSON.stringify(cf).includes('private-xyz'));
+  await como(jorge); cf = await rpc('select public.nexus_ia_citas_config($1)', [neg]); assert.equal(cf.cal_token, null);
+  await falla("select public.nexus_ia_guarda_calendario($1,'')", [neg], /Sólo el dueño/);
+  await como('servicio');
+  assert.match((await rpc('select public.nexus_ia_cal_de($1)', [neg])).url, /^https:\/\/calendar\.google\.com/);
+  // Lo ocupado en el calendario ya no se ofrece.
+  const zona = 'America/Mexico_City', l = libres[2];
+  await rpc(`select public.nexus_ia_guarda_ocupado($1, jsonb_build_array(jsonb_build_object('inicio', ($2::timestamp at time zone '${zona}'), 'fin', ($2::timestamp at time zone '${zona}') + interval '30 minutes')), '')`, [neg, l]);
+  const s = await rpc('select public.nexus_ia_citas_servicio($1)', [neg]); assert.ok(!s.libres.includes(l));
+  await como(ana); await falla("select public.nexus_ia_agenda($1,null,$2,30,'','','Otra')", [neg, l], /calendario ya tiene/);
+  await como('servicio');
+  const feed = await rpc('select public.nexus_ia_cal_feed($1)', [tok]); assert.equal(feed.citas.length, 2);
+  assert.equal(await rpc('select public.nexus_ia_cal_feed($1)', ['x'.repeat(40)]), null);
+  await como(ana); await rpc("select public.nexus_ia_guarda_calendario($1,'')", [neg]);
+  await db.exec('reset role'); assert.equal((await uno('select count(*)::int n from nexus_cal_ocupado')).n, 0);
+});
+
+console.log(`\n${ok} pruebas OK`);
