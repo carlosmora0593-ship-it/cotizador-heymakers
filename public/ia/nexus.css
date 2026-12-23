@@ -310,3 +310,30 @@ main.entra>*:nth-child(2){animation-delay:.06s}main.entra>*:nth-child(3){animati
 .hcab select[data-asigna]{max-width:150px}
 @media (max-width:820px){.invita{grid-template-columns:1fr 1fr}.invita input[name=correo]{grid-column:1/-1}.personas{grid-template-columns:1fr 1fr}.persona{padding:14px 8px 10px}.avg{width:46px;height:46px;font-size:15px}}
 @media (max-width:340px){.personas{grid-template-columns:1fr}}
+
+/* ---------- Horarios, quién contestó y medidor (SQL 79) ---------- */
+.turno{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:-4px 0 12px}
+.turno .sub{flex:1 1 260px}
+.pill.espera{background:#e8efff;color:#2f4fa8}
+.msg.espera{background:#eef3ff;color:#2f3f86;margin:6px 0}
+.horas{display:flex;flex-direction:column;gap:12px}
+.usar{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px}
+.dias{display:flex;flex-direction:column;gap:6px}
+.dia{display:grid;grid-template-columns:minmax(120px,1fr) auto auto auto;align-items:center;gap:8px;padding:6px 8px;border-radius:12px;background:#f7f8fd}
+.dia.cerrado{opacity:.6}
+.dia .abre{display:flex;align-items:center;gap:8px;font-size:14px}
+.dia input[type=time],.horas select{border:1.5px solid #dfe3ef;border-radius:10px;padding:6px 8px;font:500 14px Inter,sans-serif;background:#fff}
+.hoy{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--linea)}
+.hoy:first-of-type{border-top:0}
+.hoy>div{flex:1;min-width:0;display:flex;flex-direction:column}
+.hoy small{font-size:12px;color:var(--tenue)}
+.tablaw{overflow-x:auto;margin-top:8px}
+.tabla{width:100%;border-collapse:collapse;font-size:13.5px}
+.tabla th{text-align:left;font-size:11.5px;font-weight:600;color:var(--tenue);padding:6px 8px;border-bottom:1px solid var(--linea);white-space:nowrap}
+.tabla td{padding:9px 8px;border-bottom:1px solid var(--linea);white-space:nowrap}
+.tabla td:first-child{font-weight:600}.tabla .quien{display:flex;align-items:center;gap:8px}
+.tabla tr.es-ia td{background:#f6f3ff}
+.tabla .avg.chico{width:30px;height:30px;font-size:11px}
+@media (max-width:820px){.dia{grid-template-columns:minmax(0,1fr) auto auto auto;gap:5px;padding:6px}.dia .abre{min-width:0;overflow:hidden}.dia input[type=time]{width:96px;min-width:0;padding:5px 3px;font-size:13px}.turno{margin-top:0}}
+.tabla .corto{display:none}
+@media (max-width:600px){.tabla .largo{display:none}.tabla .corto{display:inline}.tabla th,.tabla td{padding:8px 5px}}

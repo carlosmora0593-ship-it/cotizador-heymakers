@@ -15,7 +15,11 @@
                                       que no están en la base, ligas o datos inventados, o si la
                                       IA no estaba segura → no se manda y pasa a una persona.
    · POST con la sesión de la app  {accion: ...} desde app.nuvoor.mx/ia/:
-       estado · conectar_whatsapp · conectar_paginas · conectar_prueba · enviar · cotizar · pdf · probar
+       estado · conectar_whatsapp · conectar_paginas · conectar_prueba · enviar · cotizar · pdf · probar · vencidas
+   · Horarios (SQL 79): en horario y con alguien trabajando, la IA espera unos minutos.
+       Si nadie contestó, entra sólo con lo de la base (y cotiza con sus precios). Las
+       pláticas vencidas se contestan cuando llega otro aviso de Meta, cada minuto desde
+       la Bandeja abierta y, si se configura, con un cron (encabezado x-nuvoor-cron).
 
    Secretos (los pega Carlos en Supabase → Edge Functions → Secrets; nunca en el repo):
      META_APP_ID, META_APP_SECRET, META_VERIFY_TOKEN       (la app de Meta)
@@ -26,6 +30,7 @@
      NVIDIA_API_KEY                                        (la IA; sin ella contesta sólo lo repetido)
      IA_MODELO, IA_URL, IA_REVISOR                         (opcionales: modelo, dirección compatible con OpenAI, revisor con IA 1/0)
      WHATSAPP_TOKEN                                        (opcional: el número de prueba de Meta, sólo para el equipo de Nuvoor)
+     NUVOOR_IA_CRON                                        (opcional: clave del cron que contesta las esperas vencidas)
    SUPABASE_URL, SUPABASE_ANON_KEY y SUPABASE_SERVICE_ROLE_KEY las pone Supabase sola.
    Publicar con «Verify JWT» apagado: Meta no manda sesión; la función revisa las dos cosas.
 
@@ -420,6 +425,9 @@ export async function decide(d, f = fetch, cfg = iaConfig()) {
   }
   const s = respondeSinIA(texto, d.base);
   if (s.tipo === "sin_ia") return { de: s.filtro ? "filtro" : "base", texto: s.texto, botones: s.botones || [] };
+  // En horario, cuando nadie contestó a tiempo: sólo lo de la base o una cotización con sus precios (SQL 79).
+  const NADIE = "Nadie del equipo contestó a tiempo";
+  if (d.solo_base && s.motivo !== "cotizacion") return { retener: true, motivo: NADIE + " y no está en tu base. Lo contesta una persona" };
   if (d.tope && d.usadas >= d.tope && !d.ya_contada) return { retener: true, motivo: "Llegaste al límite de pláticas del mes. Contesta una persona" };
   if (!cfg.llave) return { retener: true, motivo: "No está en tu base y la IA todavía no está conectada" };
   let j;
@@ -444,6 +452,7 @@ export async function decide(d, f = fetch, cfg = iaConfig()) {
     try { rv = await revisorIA(cfg, d.base, texto, j.respuesta, f); } catch { rv = { ok: false, motivo: "El revisor no contestó" }; }
     if (!rv.ok) return { retener: true, motivo: rv.motivo, propuesta: txt(j.respuesta, 1200) };
   }
+  if (d.solo_base && !cotizar.length) return { retener: true, motivo: NADIE + ". La IA sólo cotiza con tu base en horario", propuesta: txt(j.respuesta, 1200) };
   return { de: "ia", texto: txt(j.respuesta.trim(), 1200), botones: [], cotizar };
 }
 
@@ -608,6 +617,17 @@ async function subePDF(c) {
 }
 
 // ---------- Meta → Nuvoor IA ----------
+// Por qué contestó la IA (fuera de horario, nadie contestó, nadie trabaja hoy). Sin el SQL 79 no pasa nada.
+async function motivo(g, m) {
+  if (m && g && g.mensaje_id) await rpc("nexus_ia_motivo", { p_mensaje: g.mensaje_id, p_motivo: m }).catch(() => {});
+}
+
+// Las pláticas en las que la IA esperaba y nadie contestó (SQL 79). Sin el SQL 79 regresa [].
+async function vencidas(negocio) {
+  const v = await rpc("nexus_ia_vencidas", { p_negocio: negocio || null }).catch(() => []);
+  return Array.isArray(v) ? v.filter((x) => x && x.contestar) : [];
+}
+
 async function procesa(r) {
   const canal = { canal_id: r.canal_id, red: r.red, cuenta: r.cuenta, contacto: r.contacto, prueba: r.prueba, platica_id: r.platica_id };
   const d = await decide(r);
@@ -624,9 +644,10 @@ async function procesa(r) {
   }
   let res;
   try { res = await manda(canal, { texto: d.texto, botones: d.botones }); } catch (e) { res = { error: e instanceof Falla ? e.message : "No se pudo hablar con Meta" }; }
-  await rpc("nexus_ia_guarda_salida", { p_platica: r.platica_id, p_de: d.de, p_texto: d.texto, p_estado: res.error ? "fallo" : "enviado",
+  const g = await rpc("nexus_ia_guarda_salida", { p_platica: r.platica_id, p_de: d.de, p_texto: d.texto, p_estado: res.error ? "fallo" : "enviado",
     p_id_meta: res.id || "", p_error: res.error || "", p_media: d.botones && d.botones.length ? { botones: d.botones } : {}, p_clase: "texto",
     p_necesita: !!res.error, p_motivo: res.error ? "No se pudo mandar: " + res.error : "" });
+  await motivo(g, r.motivo_ia);
   if (res.error || !(d.cotizar && d.cotizar.length)) return;
   // La IA armó una cotización: precios de la base, PDF y se manda.
   try {
@@ -635,8 +656,9 @@ async function procesa(r) {
     const cap = "Cotización " + c.folio + " por " + dinero(c.total) + " con IVA";
     const e = await manda(canal, { texto: cap, documento: { url: pdf.url, nombre: c.folio + ".pdf" } });
     await rpc("nexus_ia_cotizacion_lista", { p_id: c.id, p_ruta: pdf.ruta, p_estado: e.error ? "fallo" : "enviada" });
-    await rpc("nexus_ia_guarda_salida", { p_platica: r.platica_id, p_de: "ia", p_texto: cap, p_estado: e.error ? "fallo" : "enviado", p_id_meta: e.id || "",
+    const gc = await rpc("nexus_ia_guarda_salida", { p_platica: r.platica_id, p_de: "ia", p_texto: cap, p_estado: e.error ? "fallo" : "enviado", p_id_meta: e.id || "",
       p_error: e.error || "", p_media: { cotizacion: c.id, folio: c.folio }, p_clase: "documento", p_necesita: !!e.error, p_motivo: e.error ? "No se pudo mandar la cotización" : "" });
+    await motivo(gc, r.motivo_ia);
   } catch (e) {
     await rpc("nexus_ia_guarda_salida", { p_platica: r.platica_id, p_de: "ia", p_texto: "", p_estado: "retenido", p_id_meta: "", p_error: "",
       p_media: {}, p_clase: "texto", p_necesita: true, p_motivo: "No se pudo armar la cotización: " + (e instanceof Falla ? e.message : "error") }).catch(() => {});
@@ -666,6 +688,8 @@ export async function webhook(req) {
     } catch (e) { console.error("nuvoor-ia", e?.message); fallo = true; }
   }
   for (const r of pendientes) { const w = enFondo(procesa(r)); if (w) await w; }
+  // De paso, contesta las esperas que ya vencieron.
+  const w = enFondo(vencidas(null).then(async (v) => { for (const r of v) await procesa(r); })); if (w) await w;
   return new Response(fallo ? "reintenta" : "EVENT_RECEIVED", { status: fallo ? 500 : 200 });
 }
 
@@ -790,6 +814,17 @@ async function pdf(sesion, d) {
 }
 
 // «Pruébalo como cliente» con la IA de verdad (no manda nada).
+// La Bandeja abierta pregunta cada minuto: contesta las esperas vencidas de su negocio.
+async function vencidasApp(sesion, d) {
+  await rpc("nexus_ia_horario", { p_negocio: d.negocio }, sesion);   // revisa que sea del negocio
+  const v = await vencidas(d.negocio);
+  for (const r of v) await procesa(r);
+  return json(200, { ok: true, contestadas: v.length });
+}
+
+const igualSeguro = (a, b) => { a = String(a || ""); b = String(b || ""); if (!a || a.length !== b.length) return false;
+  let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i); return x === 0; };
+
 async function probar(sesion, d) {
   const base = await rpc("nexus_base_de", { p_negocio: d.negocio }, sesion);
   const negocios = await rpc("nexus_mis_negocios", {}, sesion);
@@ -811,10 +846,16 @@ export async function atiende(req) {
     }
     if (req.method !== "POST") return new Response("no", { status: 405 });
     if (req.headers.has("x-hub-signature-256")) return await webhook(req);
+    if (req.headers.has("x-nuvoor-cron")) {
+      if (!igualSeguro(req.headers.get("x-nuvoor-cron"), env("NUVOOR_IA_CRON"))) return new Response("no", { status: 403 });
+      const v = await vencidas(null);
+      for (const r of v) await procesa(r);
+      return json(200, { ok: true, contestadas: v.length });
+    }
     const sesion = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
     if (!sesion || sesion === ANON()) throw new Falla("Inicia sesión", 401);
     const d = await req.json().catch(() => ({}));
-    const acciones = { estado, conectar_whatsapp: conectarWhatsApp, conectar_paginas: conectarPaginas, conectar_prueba: conectarPrueba, enviar, cotizar, pdf, probar };
+    const acciones = { estado, conectar_whatsapp: conectarWhatsApp, conectar_paginas: conectarPaginas, conectar_prueba: conectarPrueba, enviar, cotizar, pdf, probar, vencidas: vencidasApp };
     const f = acciones[d.accion];
     if (!f) throw new Falla("Acción desconocida", 400);
     return await f(sesion, d);

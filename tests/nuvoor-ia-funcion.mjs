@@ -318,4 +318,47 @@ await t('sin llave de IA: contesta lo repetido y lo demás pasa a una persona', 
   ENV.NVIDIA_API_KEY = 'nv-prueba';
 });
 
+await t('horarios (SQL 79): en horario la IA espera; si nadie contesta, entra sólo con la base y dice por qué', async () => {
+  for (const f of ['78-nuvoor-ia-equipo.sql', '79-nuvoor-ia-horarios.sql']) await db.exec(fs.readFileSync(new URL('../sql/' + f, import.meta.url), 'utf8'));
+  const abierto = Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((d) => [String(d), { de: '00:00', a: '23:59' }]));
+  await como(ana, 'nexus_ia_guarda_horario', { p_negocio: neg, p_activo: true, p_horario: abierto, p_espera: 5 });
+  const antes = enviados.length; iaPedidos.length = 0;
+  await llegaWA(60, '¿Cuánto cuesta el stand de 3x3?', { de: '5214430000060' });
+  assert.equal(enviados.length, antes, 'en horario la IA espera');
+  // La Bandeja pregunta antes de tiempo: no contesta nada.
+  assert.equal((await (await app(eva, { accion: 'vencidas', negocio: neg })).json()).contestadas, 0);
+  await db.exec("update nexus_platicas set ia_espera_hasta = now() - interval '1 second' where ia_espera_hasta is not null");
+  const r = await (await app(eva, { accion: 'vencidas', negocio: neg })).json();
+  assert.equal(r.contestadas, 1); assert.match(enviados.at(-1).body.text.body, /Stand 3x3 cuesta \$18,000 \+ IVA/);
+  const pl = (await como(ana, 'nexus_ia_bandeja', { p_negocio: neg, p_filtro: 'todas' })).platicas.find((x) => x.espera_hasta === null && x.ultimo_texto.startsWith('Stand 3x3'));
+  const m = await como(ana, 'nexus_ia_mensajes', { p_platica: pl.id });
+  assert.equal(m.mensajes.at(-1).de, 'base'); assert.equal(m.mensajes.at(-1).motivo_ia, 'sin_respuesta');
+  assert.equal(iaPedidos.length, 0, 'lo de la base no gasta IA');
+  // Lo que no está en la base no lo contesta la IA en horario: pasa a una persona.
+  await llegaWA(61, '¿Puedo llevar a mi perro?', { de: '5214430000060' });
+  await db.exec("update nexus_platicas set ia_espera_hasta = now() - interval '1 second' where ia_espera_hasta is not null");
+  const n = enviados.length;
+  await llegaWA(62, '¿Hay de 6x3?', { de: '5214430000061' });   // otro aviso de Meta contesta lo vencido de paso
+  assert.equal(enviados.length, n, 'no se mandó nada');
+  const p2 = await como(ana, 'nexus_ia_mensajes', { p_platica: pl.id });
+  assert.equal(p2.platica.necesita_persona, true); assert.match(p2.platica.motivo, /Nadie del equipo contestó a tiempo y no está en tu base/);
+  assert.equal(iaPedidos.length, 0);
+});
+
+await t('horarios: fuera de horario contesta la IA con su motivo; el cron necesita su clave', async () => {
+  const cerrado = Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((d) => [String(d), { de: '00:00', a: '00:01' }]));
+  await como(ana, 'nexus_ia_guarda_horario', { p_negocio: neg, p_activo: true, p_horario: cerrado, p_espera: 5 });
+  await llegaWA(63, '¿Hay estacionamiento?', { de: '5214430000063' });
+  assert.match(enviados.at(-1).body.text.body, /puerta 2/);
+  const pl = (await como(ana, 'nexus_ia_bandeja', { p_negocio: neg, p_filtro: 'todas' })).platicas.find((x) => x.telefono === '+5214430000063' || x.ultimo_texto.includes('puerta 2'));
+  assert.equal((await como(ana, 'nexus_ia_mensajes', { p_platica: pl.id })).mensajes.at(-1).motivo_ia, 'fuera_horario');
+  const cron = (clave) => F.atiende(new Request('https://sb.invalid/functions/v1/nuvoor-ia', { method: 'POST', headers: { 'x-nuvoor-cron': clave } }));
+  assert.equal((await cron('')).status, 403, 'sin clave configurada no entra');
+  ENV.NUVOOR_IA_CRON = 'clave-del-cron-de-prueba';
+  assert.equal((await cron('otra')).status, 403);
+  const c = await cron('clave-del-cron-de-prueba'); assert.equal(c.status, 200); assert.equal((await c.json()).contestadas, 0);
+  delete ENV.NUVOOR_IA_CRON;
+  await como(ana, 'nexus_ia_guarda_horario', { p_negocio: neg, p_activo: false, p_horario: {}, p_espera: 5 });
+});
+
 console.log(`\nFunción nuvoor-ia de punta a punta (${ok} pruebas): OK`);

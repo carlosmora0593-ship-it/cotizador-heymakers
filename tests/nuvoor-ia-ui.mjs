@@ -42,7 +42,7 @@ const HILO = { platica: { id: 'p1', red: 'whatsapp', nombre: 'Laura (ejemplo)', 
              { id: 'm2', de: 'base', texto: 'Stand 3x3 cuesta $18,000 + IVA.', clase: 'texto', estado: 'leido', creado: new Date().toISOString(), media: {} }], cotizaciones: [] };
 
 await t('ejemplo: bandeja con filtro de prospectos y plática que necesita a una persona', async () => {
-  const m = monta(); await hasta(() => m.$$('.pl').length === 4);
+  const m = monta(); await hasta(() => m.$$('.pl').length === 5);
   assert.match(m.texto(), /2 canales conectados\. Nuvoor IA contesta sola/);
   m.clic('button[data-fil="persona"]'); await hasta(() => m.$$('.pl').length === 1);
   m.clic('.pl'); await hasta(() => m.$('.m.ret'));
@@ -59,7 +59,7 @@ await t('ejemplo: bandeja con filtro de prospectos y plática que necesita a una
 });
 
 await t('ejemplo: cotizar desde la plática con los precios de la base', async () => {
-  const m = monta(); await hasta(() => m.$$('.pl').length === 4);
+  const m = monta(); await hasta(() => m.$$('.pl').length === 5);
   m.clic('button[data-pl="p4"]'); await hasta(() => m.$('.hilo .m'));
   m.clic('button[data-a="cotizar"]'); await hasta(() => m.$('.cotiza'));
   m.clic('button[data-a="manda-cot"]'); await hasta(() => /al menos un producto/.test(m.texto()));
@@ -125,13 +125,13 @@ await t('Canales y plan: conectar WhatsApp con la ventana oficial de Meta (regis
 });
 
 await t('cada plática muestra su red y la Bandeja filtra por WhatsApp, Messenger e Instagram', async () => {
-  const m = monta(); await hasta(() => m.$$('.pl').length === 4);
-  assert.equal(m.$$('.pl .pill.fuente').length, 4); assert.match(m.$('.pl').textContent, /WhatsApp/);
+  const m = monta(); await hasta(() => m.$$('.pl').length === 5);
+  assert.equal(m.$$('.pl .pill.fuente').length, 5); assert.match(m.$('.pl').textContent, /WhatsApp/);
   m.clic('button[data-red="instagram"]'); await hasta(() => m.$$('.pl').length === 1);
   assert.match(m.$('.pl').textContent, /Instagram/);
-  m.clic('button[data-red="whatsapp"]'); await hasta(() => m.$$('.pl').length === 2);
+  m.clic('button[data-red="whatsapp"]'); await hasta(() => m.$$('.pl').length === 3);
   assert.ok(m.$('.redes button[disabled]').textContent.includes('TikTok'), 'TikTok aparece como pronto');
-  m.clic('button[data-red="todas"]'); await hasta(() => m.$$('.pl').length === 4);
+  m.clic('button[data-red="todas"]'); await hasta(() => m.$$('.pl').length === 5);
   m.cierra();
 });
 
@@ -159,6 +159,50 @@ await t('el equipo no ve Canales y plan; en el ejemplo, el dueño ve sus canales
   assert.equal(m.$('button[data-a="con-ig"]').textContent.trim(), 'Conectar Instagram');
   assert.ok(!m.$('button[data-a="con-fb"]'), 'ya no hay botón junto de Messenger e Instagram');
   m.clic('button[data-iasola="false"]'); await hasta(() => /alguien de tu equipo la manda/.test(m.texto()));
+  m.cierra();
+});
+
+await t('horarios: la Bandeja dice quién contesta, la IA espera y cada mensaje dice por qué entró la IA', async () => {
+  const m = monta(); await hasta(() => m.$$('.pl').length === 5);
+  assert.match(m.texto(), /En horario\s*Si nadie contesta en 5 min, Nuvoor IA contesta lo que está en tu base/);
+  assert.match(m.$('button[data-pl="p5"]').textContent, /Nuvoor IA en [1-3] min/);
+  m.clic('button[data-pl="p5"]'); await hasta(() => m.$('.msg.espera'));
+  assert.match(m.$('.msg.espera').textContent, /Si nadie contesta, Nuvoor IA contesta a las/);
+  m.clic('button[data-pl="p1"]'); await hasta(() => /nadie contestó a tiempo/.test(m.$('.hilo').textContent));
+  m.clic('button[data-pl="p3"]'); await hasta(() => /fuera de horario · filtro/.test(m.$('.hilo').textContent));
+  m.clic('button[data-pl="p4"]'); await hasta(() => m.$('.m.per')); assert.match(m.$('.m.per small').textContent, /^Ana$/);
+  m.clic('button[data-a="hoy"]'); await hasta(() => /hoy no trabajas/.test(m.texto()));
+  assert.match(m.$('button[data-a="hoy"]').textContent, /Hoy no trabajo/);
+  m.clic('button[data-a="sonido"]'); await hasta(() => /Sonido apagado/.test(m.texto()));
+  // El dueño ve el aviso del 80% de las respuestas gratis de WhatsApp.
+  assert.match(m.texto(), /lleva 846 de 1,000 respuestas gratis del mes \(85%\)/);
+  m.cierra();
+  const e = monta('?demo=1&rol=equipo'); await hasta(() => e.$('.pl')); assert.ok(!/respuestas gratis/.test(e.texto()), 'el equipo no ve el medidor'); e.cierra();
+});
+
+await t('Ajustes → Horarios y Resumen; Canales y plan con el medidor de WhatsApp', async () => {
+  const m = monta(); await hasta(() => m.$('button[data-v="ajustes"]')); m.clic('button[data-v="ajustes"]');
+  await hasta(() => m.$('button[data-aj="horarios"]')); m.clic('button[data-aj="horarios"]');
+  await hasta(() => m.$('form[data-f="horario"]'));
+  assert.equal(m.$$('.dia').length, 7); assert.equal(m.$$('.dia.cerrado').length, 1, 'el domingo está cerrado');
+  assert.match(m.texto(), /Quién trabaja hoy/); assert.match(m.texto(), /Sofía \(ejemplo\)Equipo\s*Hoy no/);
+  const f = m.$('form[data-f="horario"]');
+  f.querySelector('input[name="de1"]').value = '18:00'; f.querySelector('input[name="a1"]').value = '09:00';
+  f.dispatchEvent(new m.w.Event('submit', { bubbles: true, cancelable: true }));
+  await hasta(() => /La hora de cierre va después/.test(m.texto()));
+  const g = m.$('form[data-f="horario"]');
+  g.querySelector('input[name="de1"]').value = '08:00'; g.querySelector('input[name="a1"]').value = '17:00';
+  g.querySelector('select[name="espera"]').value = '10';
+  g.dispatchEvent(new m.w.Event('submit', { bubbles: true, cancelable: true }));
+  await hasta(() => /guardé tu horario/.test(m.texto()));
+  assert.equal(m.$('form[data-f="horario"] select[name="espera"]').value, '10');
+  m.clic('button[data-hoyde="u3"]'); await hasta(() => /Sofía \(ejemplo\)Equipo\s*Trabaja hoy/.test(m.texto()));
+  m.clic('button[data-aj="resumen"]'); await hasta(() => m.$('.tabla'));
+  const filas = m.$$('.tabla tbody tr'); assert.equal(filas.length, 3);
+  assert.match(filas[0].textContent, /Ana \(ejemplo\)\s*18\s*3 min\s*54\s*6/);
+  assert.match(filas.at(-1).textContent, /Nuvoor IA\s*27\s*al instante\s*61\s*9/);
+  m.clic('button[data-v="plan"]'); await hasta(() => /Respuestas de WhatsApp del mes/.test(m.texto()));
+  assert.match(m.texto(), /846 de 1,000 gratis/); assert.match(m.texto(), /Vas en 85% de las respuestas gratis del mes/);
   m.cierra();
 });
 
