@@ -93,5 +93,5 @@ jobs:
         run: |
           for f in $LISTA; do
             echo "== $f"
-            supabase functions deploy "$f" --project-ref "$PROJECT_ID"
+            supabase functions deploy "$f" --project-ref "$PROJECT_ID" --yes
           done
