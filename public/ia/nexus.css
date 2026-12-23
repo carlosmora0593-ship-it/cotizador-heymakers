@@ -423,3 +423,4 @@ main.entra>*:nth-child(2){animation-delay:.06s}main.entra>*:nth-child(3){animati
 .fila-q{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:8px 0;border-bottom:1px solid #edf0f7}.fila-q small{display:block;color:var(--suave);font-size:12px}
 .fila-q:last-child{border-bottom:0}
 @media (max-width:620px){.ev{grid-template-columns:52px minmax(0,1fr)}.ev .pill{grid-column:2;justify-self:start}}
+.wa-mismo{display:flex;flex-direction:column;gap:3px;margin:10px 0;padding:10px 12px;border-radius:12px;background:#e2f1eb;color:#0b3e2c}.wa-mismo .sub{color:#245a44}

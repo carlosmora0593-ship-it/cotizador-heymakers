@@ -470,7 +470,8 @@
       if (!/^https:\/\/([a-z0-9-]+\.)?facebook\.com$/.test(ev.origin)) return;
       try {
         const d = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data;
-        if (d && d.type === "WA_EMBEDDED_SIGNUP") wa = /^FINISH/.test(d.event) ? (d.data || {}) : { cancelado: true };
+        // Registro v5: FINISH (número nuevo) o FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING (el número que ya usa en su celular).
+        if (d && d.type === "WA_EMBEDDED_SIGNUP") wa = /^FINISH/.test(d.event) ? Object.assign({}, d.data || {}, { coexistencia: d.event === "FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING" }) : { cancelado: true };
       } catch (e) { /* otros avisos de Meta */ }
     };
     const termina = (fn) => setTimeout(async () => {
@@ -483,10 +484,11 @@
       window.addEventListener("message", oye);
       window.FB.login((resp) => termina(async () => {
         const code = resp && resp.authResponse && resp.authResponse.code;
-        if (!code || !wa || wa.cancelado || !wa.phone_number_id) throw new Error("No se terminó la conexión con WhatsApp. Puedes intentar otra vez.");
-        const r = await funcion("conectar_whatsapp", { negocio: S.negocio.id, code, waba_id: wa.waba_id, phone_number_id: wa.phone_number_id });
+        if (!code || !wa || wa.cancelado || !(wa.phone_number_id || (wa.phone_number_ids || []).length)) throw new Error("No se terminó la conexión con WhatsApp. Puedes intentar otra vez.");
+        const r = await funcion("conectar_whatsapp", { negocio: S.negocio.id, code, waba_id: wa.waba_id || "", messaging_account_ids: wa.messaging_account_ids || [],
+          phone_number_id: wa.phone_number_id || (wa.phone_number_ids || [])[0], coexistencia: !!wa.coexistencia });
         return "Listo, conecté WhatsApp: " + r.nombre + "." + (r.aviso ? " " + r.aviso : "");
-      }), { config_id: m.config_id, response_type: "code", override_default_response_type: true, extras: { setup: {}, featureType: "", sessionInfoVersion: "3" } });
+      }), { config_id: m.config_id, response_type: "code", override_default_response_type: true, extras: { version: "v5" } });
     } else {
       const ig = cual === "instagram";
       const opciones = m.login_config_id ? { config_id: m.login_config_id, response_type: "code", override_default_response_type: true }
@@ -1188,6 +1190,7 @@
           <button class="btn pri con-ms" data-a="con-ms" ${puede && !S.ocupado ? "" : "disabled"}>Conectar Messenger</button>
           <button class="btn pri con-ig" data-a="con-ig" ${puede && !S.ocupado ? "" : "disabled"}>Conectar Instagram</button></div>
         <div class="sub">${pista || "Se abre la ventana oficial de Meta. Para Messenger eliges tu página de Facebook; para Instagram, la página que tiene tu Instagram profesional vinculado."}</div>
+        <div class="wa-mismo"><b>WhatsApp con tu mismo número</b><span class="sub">En la ventana de Meta elige el número que ya usas en la app WhatsApp Business: sigues contestando desde tu celular, ${esc(NOMBRE)} ve las mismas pláticas y trae hasta 180 días de historial. Necesitas la app 2.24.17 o más nueva. Los grupos no se pasan.</span></div>
         ${[["TikTok", "TT", "#0a0e1a"], ["Correo", "@", "#7a5af8"]].map(([n, kk, c]) => `<div class="canal"><span class="ic" style="background:${c}">${kk}</span><div><b>${n}</b><div class="sub">Después de Meta</div></div><span class="pill">Pronto</span></div>`).join("")}
         ${k.es_equipo_nuvoor ? `<form data-f="prueba-wa" class="pruebawa"><b>Número de prueba de Meta</b><span class="sub">Sólo para el equipo de Nuvoor. Usa la llave WHATSAPP_TOKEN de los secretos.</span>
           <input name="cuenta" inputmode="numeric" pattern="[0-9]{5,30}" placeholder="Phone number ID" aria-label="Phone number ID" required><input name="nombre" maxlength="80" placeholder="Nombre (opcional)" aria-label="Nombre del número">

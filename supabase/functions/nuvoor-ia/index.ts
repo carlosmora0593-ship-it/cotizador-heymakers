@@ -92,6 +92,36 @@ const ESTADO_WA = { sent: "enviado", delivered: "entregado", read: "leido", fail
 
 function leeWhatsApp(body, out) {
   for (const e of body.entry || []) for (const ch of e.changes || []) {
+    // Número que también se usa en la app WhatsApp Business (coexistencia, registro v5):
+    // lo que el negocio contesta desde su celular llega como eco, y el historial de hasta 180 días llega por partes.
+    if (ch.field === "smb_message_echoes") {
+      const v = ch.value || {}, canal = String(v.metadata?.phone_number_id || "");
+      if (!soloNumeros(canal)) continue;
+      for (const m of v.message_echoes || []) {
+        const contacto = String(m.to || "");
+        if (!soloNumeros(contacto) || !m.id) continue;
+        const k = claseWhatsApp(m);
+        out.push({ kind: "mensaje", tipo: "whatsapp", canal, contacto, nombre: "", telefono: "+" + contacto,
+          id_meta: txt(m.id, 200), clase: k.clase, texto: k.texto, media: k.media, instante: Number(m.timestamp) || 0, eco: true });
+      }
+      continue;
+    }
+    if (ch.field === "history") {
+      const v = ch.value || {}, canal = String(v.metadata?.phone_number_id || ""), propio = String(v.metadata?.display_phone_number || "").replace(/\D/g, "");
+      if (!soloNumeros(canal)) continue;
+      for (const h of v.history || []) for (const th of h.threads || []) {
+        const contacto = String(th.id || "");
+        if (!soloNumeros(contacto)) continue;
+        for (const m of (th.messages || []).slice(0, 500)) {
+          if (!m.id) continue;
+          const k = claseWhatsApp(m);
+          const delNegocio = String(m.from || "").replace(/\D/g, "") === propio && !!propio;
+          out.push({ kind: "historial", tipo: "whatsapp", canal, contacto, id_meta: txt(m.id, 200), clase: k.clase, texto: k.texto,
+            media: k.media, instante: Number(m.timestamp) || 0, de: delNegocio ? "persona" : "cliente" });
+        }
+      }
+      continue;
+    }
     if (ch.field !== "messages") continue;
     const v = ch.value || {}, canal = String(v.metadata?.phone_number_id || "");
     if (!soloNumeros(canal)) continue;
@@ -712,16 +742,21 @@ export async function webhook(req) {
   if (!(await firmaValida(env("META_APP_SECRET"), bytes, req.headers.get("x-hub-signature-256")))) return new Response("firma", { status: 401 });
   let body;
   try { body = JSON.parse(new TextDecoder().decode(bytes)); } catch { return new Response("ok", { status: 200 }); }
-  let fallo = false; const pendientes = [];
+  let fallo = false; const pendientes = [], historial = [];
   for (const ev of leeWebhook(body)) {
     try {
       if (ev.kind === "estado") { await rpc("nexus_ia_estado_envio", { p_id_meta: ev.id_meta, p_estado: ev.estado, p_error: ev.error }); continue; }
+      // El historial sólo se guarda: nunca hace contestar a la IA (SQL 86).
+      if (ev.kind === "historial") { const { kind: _h, ...p } = ev; historial.push(p); continue; }
       // Un eco de lo que mandó esta misma función no se guarda dos veces; el resto lo escribió una persona.
       if (ev.eco && ev.app_id && ev.app_id === env("META_APP_ID")) continue;
       const { kind: _k, app_id: _a, ...p } = ev;
       const r = await rpc("nexus_ia_recibe", { p });
       if (r && (r.contestar || r.propone)) pendientes.push(r);
     } catch (e) { console.error("nuvoor-ia", e?.message); fallo = true; }
+  }
+  for (let i = 0; i < historial.length; i += 200) {
+    try { await rpc("nexus_ia_importa", { p: historial.slice(i, i + 200) }); } catch (e) { console.error("nuvoor-ia historial", e?.message); fallo = true; }
   }
   for (const r of pendientes) { const w = enFondo(procesa(r)); if (w) await w; }
   // De paso, contesta las esperas que ya vencieron.
@@ -758,23 +793,43 @@ async function canjeaCodigo(code) {
   return j.access_token;
 }
 
+// Registro integrado v5 (oct 2026): la cuenta llega como waba_id o como messaging_account_ids[0].
+export function datosRegistro(wa) {
+  const w = wa && typeof wa === "object" ? wa : {};
+  const cuenta = soloNumeros(String(w.waba_id || "")) ? String(w.waba_id)
+    : (Array.isArray(w.messaging_account_ids) ? w.messaging_account_ids.map(String).find(soloNumeros) : "") || "";
+  const numero = soloNumeros(String(w.phone_number_id || "")) ? String(w.phone_number_id)
+    : (Array.isArray(w.phone_number_ids) ? w.phone_number_ids.map(String).find(soloNumeros) : "") || "";
+  return { cuenta, numero, coexistencia: w.coexistencia === true };
+}
+
 async function conectarWhatsApp(sesion, d) {
   await dueno(sesion, d.negocio);
   const usuario = await usuarioDe(sesion);
-  if (!d.code || !soloNumeros(d.waba_id) || !soloNumeros(d.phone_number_id)) throw new Falla("Meta no terminó el registro. Intenta otra vez", 400);
+  const x = datosRegistro({ waba_id: d.waba_id, messaging_account_ids: d.messaging_account_ids, phone_number_id: d.phone_number_id, coexistencia: d.coexistencia === true });
+  if (!d.code || !x.cuenta || !x.numero) throw new Falla("Meta no terminó el registro. Intenta otra vez", 400);
   const token = await canjeaCodigo(String(d.code).slice(0, 1000));
-  const num = await graph("GET", d.phone_number_id, token, null, { fields: "display_phone_number,verified_name" });
-  await graph("POST", d.waba_id + "/subscribed_apps", token);
-  // El número queda listo para la API de la nube con un PIN de 6 cifras que guardamos cifrado.
-  const pin = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
-  let aviso = "";
-  try { await graph("POST", d.phone_number_id + "/register", token, { messaging_product: "whatsapp", pin }); }
-  catch (e) { aviso = "Meta dijo: " + e.message + ". Si el número ya estaba registrado, no pasa nada."; }
-  const cifrado = await cifra({ t: token, pin }, env("NUVOOR_IA_LLAVE"));
+  const num = await graph("GET", x.numero, token, null, { fields: "display_phone_number,verified_name" });
+  await graph("POST", x.cuenta + "/subscribed_apps", token);
+  let aviso = "", pin = "";
+  if (x.coexistencia) {
+    // El número sigue en la app WhatsApp Business del celular: no se registra otra vez. Hay 24 horas
+    // para pedir los contactos y el historial (hasta 180 días), y cada uno se pide una sola vez.
+    const pide = async (tipo) => { try { await graph("POST", x.numero + "/smb_app_data", token, { messaging_product: "whatsapp", sync_type: tipo }); return true; } catch (e) { return e.message; } };
+    const c = await pide("smb_app_state_sync"), h = await pide("history");
+    aviso = (c === true && h === true) ? "Sigues contestando desde tu celular. El historial de tus pláticas va llegando en unos minutos."
+      : "Quedó conectado, pero Meta no aceptó traer " + (c !== true && h !== true ? "los contactos ni el historial" : c !== true ? "los contactos" : "el historial") + ".";
+  } else {
+    // El número queda listo para la API de la nube con un PIN de 6 cifras que guardamos cifrado.
+    pin = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
+    try { await graph("POST", x.numero + "/register", token, { messaging_product: "whatsapp", pin }); }
+    catch (e) { aviso = "Meta dijo: " + e.message + ". Si el número ya estaba registrado, no pasa nada."; }
+  }
+  const cifrado = await cifra(pin ? { t: token, pin } : { t: token }, env("NUVOOR_IA_LLAVE"));
   const nombre = txt([num.verified_name, num.display_phone_number].filter(Boolean).join(" · "), 80);
-  const r = await rpc("nexus_ia_registra_canal", { p_negocio: d.negocio, p_usuario: usuario, p_red: "whatsapp", p_cuenta: d.phone_number_id,
-    p_nombre: nombre, p_extra: { waba: d.waba_id }, p_cifrado: cifrado, p_prueba: false });
-  return json(200, { ok: true, canal: r.id, nombre, aviso });
+  const r = await rpc("nexus_ia_registra_canal", { p_negocio: d.negocio, p_usuario: usuario, p_red: "whatsapp", p_cuenta: x.numero,
+    p_nombre: nombre, p_extra: { waba: x.cuenta, coexistencia: x.coexistencia }, p_cifrado: cifrado, p_prueba: false });
+  return json(200, { ok: true, canal: r.id, nombre, aviso, coexistencia: x.coexistencia });
 }
 
 async function conectarPaginas(sesion, d) {

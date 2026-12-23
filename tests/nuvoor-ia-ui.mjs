@@ -109,7 +109,7 @@ await t('Canales y plan: conectar WhatsApp con la ventana oficial de Meta (regis
       (d) => d.accion === 'estado' ? { status: 200, body: { ok: true, app_id: '111', config_id: '222', version: 'v23.0', listo: { app: true } } }
         : d.accion === 'conectar_whatsapp' ? { status: 200, body: { ok: true, nombre: 'Expos Lumen · +52 443 000 0000' } } : { status: 400, body: { error: 'no' } }, ll)(w);
     w.FB = { init() {}, login(cb, o) { opciones = o;
-      w.dispatchEvent(new w.MessageEvent('message', { origin: 'https://www.facebook.com', data: JSON.stringify({ type: 'WA_EMBEDDED_SIGNUP', event: 'FINISH', data: { phone_number_id: '700800900', waba_id: '9' } }) }));
+      w.dispatchEvent(new w.MessageEvent('message', { origin: 'https://www.facebook.com', data: JSON.stringify({ type: 'WA_EMBEDDED_SIGNUP', event: 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING', data: { phone_number_id: '700800900', messaging_account_ids: ['9'] } }) }));
       w.dispatchEvent(new w.MessageEvent('message', { origin: 'https://otro.invalid', data: JSON.stringify({ type: 'WA_EMBEDDED_SIGNUP', event: 'FINISH', data: { phone_number_id: '666', waba_id: '6' } }) }));
       cb({ authResponse: { code: 'codigo-de-meta' } }); } };
   });
@@ -118,9 +118,10 @@ await t('Canales y plan: conectar WhatsApp con la ventana oficial de Meta (regis
   assert.ok(!m.$('form[data-f="prueba-wa"]'), 'el número de prueba es sólo del equipo de Nuvoor');
   assert.ok(!/Lo que falta en Supabase/.test(m.texto()));
   m.clic('button[data-a="con-wa"]'); await hasta(() => /Listo, conecté WhatsApp: Expos Lumen/.test(m.texto()));
-  assert.equal(opciones.config_id, '222'); assert.equal(opciones.response_type, 'code'); assert.equal(opciones.extras.sessionInfoVersion, '3');
+  assert.equal(opciones.config_id, '222'); assert.equal(opciones.response_type, 'code'); assert.equal(opciones.extras.version, 'v5');
   const c = ll.find((x) => x[0] === 'fetch' && x[2].accion === 'conectar_whatsapp');
-  assert.deepEqual({ code: c[2].code, waba: c[2].waba_id, num: c[2].phone_number_id }, { code: 'codigo-de-meta', waba: '9', num: '700800900' });
+  // Registro v5 con el número que ya usa en su celular (coexistencia): la cuenta llega en messaging_account_ids.
+  assert.deepEqual({ code: c[2].code, cuentas: c[2].messaging_account_ids, num: c[2].phone_number_id, co: c[2].coexistencia }, { code: 'codigo-de-meta', cuentas: ['9'], num: '700800900', co: true });
   m.cierra();
 });
 
