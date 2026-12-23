@@ -68,6 +68,32 @@ begin
 end $$;
 
 -- ---------- 3. Catálogo desde Excel ----------
+-- Categoría de cada pieza: Mi negocio agrupa por ella.
+alter table public.nexus_base add column if not exists categoria text not null default '' check (length(categoria) <= 60);
+
+create or replace function public.nexus_base_de(p_negocio uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+begin
+  if public.nexus_rol(p_negocio) is null then
+    raise exception 'No tienes acceso a ese negocio.' using errcode = '42501';
+  end if;
+  return coalesce((
+    select jsonb_agg(jsonb_build_object('id', b.id, 'tipo', b.tipo, 'titulo', b.titulo, 'detalle', b.detalle, 'categoria', b.categoria,
+                                        'precio', b.precio, 'claves', b.claves, 'orden', b.orden, 'activo', b.activo, 'actualizado', b.actualizado)
+                     order by b.tipo, b.categoria, b.orden, b.titulo)
+      from public.nexus_base b where b.negocio_id = p_negocio), '[]'::jsonb);
+end $$;
+
+-- Cambiar la categoría de una pieza (el formulario la manda después de guardar).
+create or replace function public.nexus_ia_pieza_categoria(p_id uuid, p_categoria text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_neg uuid;
+begin
+  select negocio_id into v_neg from public.nexus_base where id = p_id;
+  if v_neg is null or not public.nexus_ia_soy_dueno(v_neg) then raise exception 'Sólo el dueño cambia lo que Nuvoor IA sabe del negocio.' using errcode = '42501'; end if;
+  update public.nexus_base set categoria = left(btrim(coalesce(p_categoria, '')), 60), actualizado = now() where id = p_id;
+  return jsonb_build_object('ok', true);
+end $$;
 -- Hasta 2,000 piezas por negocio (antes 500), para que quepa un catálogo completo.
 create or replace function public.nexus_guarda_pieza(
   p_negocio uuid, p_id uuid, p_tipo text, p_titulo text, p_detalle text, p_precio numeric, p_claves text)
@@ -119,6 +145,7 @@ begin
     select id into v_id from public.nexus_base where negocio_id = p_negocio and tipo in ('producto','servicio','paquete') and lower(titulo) = lower(v_t) limit 1;
     if v_id is not null then
       update public.nexus_base set precio = coalesce(v_pr, precio),
+             categoria = case when coalesce(x->>'categoria', '') <> '' then left(btrim(x->>'categoria'), 60) else categoria end,
              detalle = case when coalesce(x->>'detalle', '') <> '' then left(x->>'detalle', 1000) else detalle end,
              claves = case when coalesce(x->>'claves', '') <> '' then left(btrim(x->>'claves'), 300) else claves end,
              activo = true, actualizado = now()
@@ -126,8 +153,9 @@ begin
       v_act := v_act + 1;
     else
       if v_total >= 2000 then raise exception 'Llegaste a 2,000 piezas. Junta algunas o borra las que ya no uses.' using errcode = '22023'; end if;
-      insert into public.nexus_base(negocio_id, tipo, titulo, detalle, precio, claves, orden)
-      values (p_negocio, v_tipo, v_t, left(coalesce(x->>'detalle', ''), 1000), v_pr, left(btrim(coalesce(x->>'claves', '')), 300), v_total);
+      insert into public.nexus_base(negocio_id, tipo, titulo, detalle, precio, claves, orden, categoria)
+      values (p_negocio, v_tipo, v_t, left(coalesce(x->>'detalle', ''), 1000), v_pr, left(btrim(coalesce(x->>'claves', '')), 300), v_total,
+              left(btrim(coalesce(x->>'categoria', '')), 60));
       v_total := v_total + 1; v_nuevos := v_nuevos + 1;
     end if;
   end loop;
@@ -201,7 +229,7 @@ begin
   if n.id is null or not coalesce((n.citas->>'activo')::boolean, false) then return '[]'::jsonb; end if;
   v_min := coalesce((n.citas->>'minutos')::int, 30); v_ant := coalesce((n.citas->>'anticipacion')::int, 2);
   v_hoy := (now() at time zone n.zona)::date;
-  for d in 0..7 loop
+  for d in 0..20 loop
     h := case when n.horario <> '{}'::jsonb then n.horario -> extract(isodow from v_hoy + d)::int::text
               when extract(isodow from v_hoy + d) <= 6 then '{"de":"09:00","a":"18:00"}'::jsonb else null end;
     continue when h is null or coalesce(h->>'de', '') = '' or coalesce(h->>'a', '') = '';
@@ -229,7 +257,7 @@ declare v_zona text;
 begin
   if public.nexus_rol(p_negocio) is null then raise exception 'No tienes acceso a ese negocio.' using errcode = '42501'; end if;
   select zona into v_zona from public.nexus_negocios where id = p_negocio;
-  return jsonb_build_object('zona', v_zona, 'libres', public.nexus_ia_libres_de(p_negocio, 8),
+  return jsonb_build_object('zona', v_zona, 'libres', public.nexus_ia_libres_de(p_negocio, 150),
     'citas', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'platica_id', c.platica_id, 'cliente', c.cliente,
                  'inicio', to_char(c.inicio at time zone v_zona, 'YYYY-MM-DD"T"HH24:MI'), 'minutos', c.minutos, 'servicio', c.servicio,
                  'notas', c.notas, 'estado', c.estado, 'hecha_por', c.hecha_por,
@@ -364,6 +392,7 @@ end $$;
 
 revoke all on function public.nexus_ia_mis_mensajes(uuid)                                       from public;
 revoke all on function public.nexus_ia_importa_base(uuid, jsonb)                                from public;
+revoke all on function public.nexus_ia_pieza_categoria(uuid, text)                              from public;
 revoke all on function public.nexus_ia_citas_config(uuid)                                       from public;
 revoke all on function public.nexus_ia_guarda_citas(uuid, boolean, int, int, text)              from public;
 revoke all on function public.nexus_ia_libres_de(uuid, int)                                     from public;
@@ -381,6 +410,7 @@ grant execute on function public.nuvoor_ia_catalogo_citas_disponible()          
 grant execute on function public.nexus_guarda_pieza(uuid, uuid, text, text, text, numeric, text)  to authenticated;
 grant execute on function public.nexus_ia_mis_mensajes(uuid)                                     to authenticated;
 grant execute on function public.nexus_ia_importa_base(uuid, jsonb)                              to authenticated;
+grant execute on function public.nexus_ia_pieza_categoria(uuid, text)                            to authenticated;
 grant execute on function public.nexus_ia_citas_config(uuid)                                     to authenticated;
 grant execute on function public.nexus_ia_guarda_citas(uuid, boolean, int, int, text)            to authenticated;
 grant execute on function public.nexus_ia_citas(uuid, date, int)                                 to authenticated;

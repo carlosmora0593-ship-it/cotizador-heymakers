@@ -101,7 +101,7 @@
         partes.push((c.titulo ? c.titulo + ": " : "") + v + (/[.!?]$/.test(v) ? "" : "."));
       }
       const claves = [cat].concat(cK.map((c) => texto(r[c.i]))).filter(Boolean).join(", ").slice(0, 300);
-      res.piezas.push({ tipo: "producto", titulo, precio, detalle: partes.join(" ").slice(0, 1000), claves });
+      res.piezas.push({ tipo: "producto", titulo, categoria: cat.slice(0, 60), precio, detalle: partes.join(" ").slice(0, 1000), claves });
       if (ya.has(k)) res.actualiza++; else res.nuevos++;
     }
     return res;

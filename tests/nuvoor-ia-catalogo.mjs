@@ -18,8 +18,8 @@ t('la plantilla de Nuvoor: nombre, categoría, precio y detalles; costo y margen
   assert.equal(d['Existencia'].destino, 'no'); assert.equal(d['Clave SAT'].destino, 'no');
   assert.equal(r.piezas.length, 5);
   const p = r.piezas[0];
-  assert.deepEqual(Object.keys(p).sort(), ['claves', 'detalle', 'precio', 'tipo', 'titulo']);
-  assert.equal(p.precio, 104); assert.match(p.detalle, /Categoría: Textil\. Se hace en varias tallas\./);
+  assert.deepEqual(Object.keys(p).sort(), ['categoria', 'claves', 'detalle', 'precio', 'tipo', 'titulo']);
+  assert.equal(p.precio, 104); assert.equal(p.categoria, 'Textil'); assert.match(p.detalle, /Categoría: Textil\. Se hace en varias tallas\./);
   assert.ok(!JSON.stringify(r.piezas).match(/\b65\b|margen/i));
 });
 

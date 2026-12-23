@@ -108,12 +108,12 @@
 
   /* ---------- datos de ejemplo (sólo ?demo=1) ---------- */
   const DEMO_BASE = [
-    { tipo: "producto", titulo: "Stand 3x3", detalle: "Incluye mampara, antepecho con tu nombre, 1 contacto, mesa, 2 sillas y 2 gafetes.", precio: 18000, claves: "stand chico" },
-    { tipo: "producto", titulo: "Stand 3x6", detalle: "Lo mismo que el 3x3, con el doble de espacio.", precio: 32000, claves: "stand mediano doble" },
-    { tipo: "producto", titulo: "Isla 6x6", detalle: "Cuatro frentes abiertos. Montaje propio.", precio: 58000, claves: "isla grande" },
-    { tipo: "servicio", titulo: "Contacto eléctrico extra", precio: 850, claves: "luz electricidad enchufe contacto" },
-    { tipo: "servicio", titulo: "Gafete adicional", precio: 250, claves: "gafete gafetes credencial" },
-    { tipo: "paquete", titulo: "Patrocinio", detalle: "Lo ve Mariana, de ventas, contigo.", claves: "patrocinio patrocinador" },
+    { tipo: "producto", titulo: "Stand 3x3", categoria: "Stands", detalle: "Incluye mampara, antepecho con tu nombre, 1 contacto, mesa, 2 sillas y 2 gafetes.", precio: 18000, claves: "stand chico" },
+    { tipo: "producto", titulo: "Stand 3x6", categoria: "Stands", detalle: "Lo mismo que el 3x3, con el doble de espacio.", precio: 32000, claves: "stand mediano doble" },
+    { tipo: "producto", titulo: "Isla 6x6", categoria: "Stands", detalle: "Cuatro frentes abiertos. Montaje propio.", precio: 58000, claves: "isla grande" },
+    { tipo: "servicio", titulo: "Contacto eléctrico extra", categoria: "Extras para tu stand", precio: 850, claves: "luz electricidad enchufe contacto" },
+    { tipo: "servicio", titulo: "Gafete adicional", categoria: "Extras para tu stand", precio: 250, claves: "gafete gafetes credencial" },
+    { tipo: "paquete", titulo: "Patrocinio", categoria: "Patrocinios", detalle: "Lo ve Mariana, de ventas, contigo.", claves: "patrocinio patrocinador" },
     { tipo: "fecha", titulo: "Expo Hogar y Diseño", detalle: "12 al 14 de marzo, Morelia" },
     { tipo: "fecha", titulo: "Expo Negocio Verde", detalle: "4 al 6 de junio, Querétaro" },
     { tipo: "regla", titulo: "Anticipo para apartar", detalle: "Se aparta con 30% y se liquida 30 días antes de la expo.", claves: "anticipo apartar liquidar pagar" },
@@ -131,11 +131,13 @@
   const DEMO_CITAS = [
     { id: "ct1", platica_id: "p1", cliente: "Laura (ejemplo)", inicio: diaLocal(1) + "T10:00", minutos: 30, servicio: "Ver muestras de lona", notas: "", estado: "confirmada", hecha_por: "ia", red: "whatsapp" },
     { id: "ct2", platica_id: "p3", cliente: "Jorge (ejemplo)", inicio: diaLocal(1) + "T12:30", minutos: 30, servicio: "Revisar diseño del stand", notas: "Trae su logo", estado: "agendada", hecha_por: "persona", red: "messenger" },
-    { id: "ct3", platica_id: "p2", cliente: "Cliente de Instagram (ejemplo)", inicio: diaLocal(2) + "T17:00", minutos: 30, servicio: "Medir el local", notas: "", estado: "agendada", hecha_por: "ia", red: "instagram" }];
+    { id: "ct3", platica_id: "p2", cliente: "Cliente de Instagram (ejemplo)", inicio: diaLocal(2) + "T17:00", minutos: 30, servicio: "Medir el local", notas: "", estado: "agendada", hecha_por: "ia", red: "instagram" },
+    { id: "ct4", platica_id: "p1", cliente: "Laura (ejemplo)", inicio: diaLocal(3) + "T11:30", minutos: 60, servicio: "Entrega e instalación", notas: "", estado: "confirmada", hecha_por: "persona", red: "whatsapp" },
+    { id: "ct5", platica_id: null, cliente: "Mostrador (ejemplo)", inicio: diaLocal(4) + "T09:30", minutos: 45, servicio: "Prueba de color", notas: "", estado: "agendada", hecha_por: "persona", red: "" }];
   function demoLibres() {
-    const out = [];
-    for (let d = 1; d <= 6 && out.length < 8; d++) for (const h of ["10:00", "10:30", "11:00", "12:30", "16:00", "17:00"]) {
-      const x = diaLocal(d) + "T" + h; if (!DEMO_CITAS.some((c) => c.inicio === x && c.estado !== "cancelada") && out.length < 8) out.push(x); }
+    const out = [], horas = ["10:00", "11:00", "13:00", "16:00", "17:30"];
+    for (let d = 1; d <= 14; d++) for (const h of horas) { const x = diaLocal(d) + "T" + h;
+      if ((d + horas.indexOf(h)) % 3 && !DEMO_CITAS.some((c) => c.inicio.slice(0, 10) === x.slice(0, 10) && Math.abs(minDe(c.inicio) - minDe(x)) < 60 && c.estado !== "cancelada")) out.push(x); }
     return out;
   }
   const DEMO_PLATICAS = [
@@ -252,7 +254,9 @@
     if (n === "nexus_uso_de") { const tope = 1500; const p = [0.4, 0.9, 1][S.usoDemo] || 0.4; return { plan: "pro", tope, platicas: Math.round(tope * p), filtro: 184, reinicia: "2027-01-01", ejemplo: true }; }
     if (n === "nexus_guarda_pieza") {
       const p = { id: a.p_id || "n" + Date.now(), tipo: a.p_tipo, titulo: a.p_titulo, detalle: a.p_detalle || "", precio: a.p_precio, claves: a.p_claves || "", activo: true };
-      S.base = a.p_id ? S.base.map((x) => (x.id === a.p_id ? p : x)) : S.base.concat(p); return { ok: true, id: p.id };
+      S.base = a.p_id ? S.base.map((x) => (x.id === a.p_id ? Object.assign(p, { categoria: x.categoria || "" }) : x)) : S.base.concat(p); return { ok: true, id: p.id };
+    }
+    if (n === "nexus_ia_pieza_categoria") { const x = S.base.find((y) => y.id === a.p_id); if (x) x.categoria = a.p_categoria; return { ok: true };
     }
     if (n === "nexus_ia_importa_base") {
       let nuevos = 0, actualizados = 0;
@@ -469,7 +473,8 @@
   }
   async function cargaCitas() {
     await cargaCitasCfg();
-    try { S.citas = await rpc("nexus_ia_citas", { p_negocio: S.negocio.id, p_desde: null, p_dias: 7 }); }
+    const r = rangoCal();
+    try { S.citas = await rpc("nexus_ia_citas", { p_negocio: S.negocio.id, p_desde: r.desde, p_dias: r.dias }); }
     catch (e) { S.citas = null; if (!esFalta76(e)) aviso(leeError(e), true); }
   }
   async function cargaAjuste() {
@@ -825,44 +830,77 @@
   }
 
   function vNegocio() {
-    const cuenta = (t) => S.base.filter((p) => p.tipo === t).length;
-    const lista = S.base.filter((p) => S.tipo === "todo" || p.tipo === S.tipo);
-    const form = S.editando ? vForm(S.editando) : "";
-    return `<div class="cab"><div><h1>Mi negocio</h1><div class="sub">Lo que ${esc(NOMBRE)} sabe de ${esc(S.negocio.nombre)}, en piezas que sirven para cualquier giro${S.negocio.giro ? " · " + esc(S.negocio.giro) : ""}.</div></div>
-        ${esDueno() ? '<div class="acc-cab"><button class="btn" data-a="cat-abre">Cargar catálogo con Excel</button><button class="btn pri" data-a="nueva">Agregar pieza</button></div>' : '<span class="pill">Sólo el dueño cambia la base</span>'}</div>
-      ${S.catalogo && esDueno() ? vCatalogo() : ""}
-      <div class="chips" role="group" aria-label="Tipo de pieza"><button class="chip" data-t="todo" aria-pressed="${S.tipo === "todo"}">Todo · ${S.base.length}</button>
-        ${TIPOS.map(([t, n]) => `<button class="chip" data-t="${t}" aria-pressed="${S.tipo === t}">${n} · ${cuenta(t)}</button>`).join("")}</div>
-      ${form}
-      <div class="rejilla">${lista.map(vPieza).join("") || '<div class="tarj sub">Todavía no hay piezas de este tipo.</div>'}</div>`;
+    const base = S.base || [], venta = base.filter((p) => CON_PRECIO.has(p.tipo));
+    const sinPrecio = venta.filter((p) => p.precio == null || p.precio === "").length;
+    const cuenta = { todo: base.length, catalogo: venta.length, respuesta: base.filter((p) => p.tipo === "respuesta").length,
+      regla: base.filter((p) => p.tipo === "regla").length, fecha: base.filter((p) => p.tipo === "fecha").length, saludo: base.filter((p) => p.tipo === "saludo").length };
+    const filtros = [["todo", "Todo"], ["catalogo", "Catálogo"], ["respuesta", "Respuestas"], ["regla", "Reglas"], ["fecha", "Fechas y sedes"], ["saludo", "Saludo"]];
+    const q = normaliza(S.busca || "");
+    const pasa = (p) => (S.tipo === "todo" || (S.tipo === "catalogo" ? CON_PRECIO.has(p.tipo) : p.tipo === S.tipo))
+      && (!q || normaliza(p.titulo + " " + (p.detalle || "") + " " + (p.categoria || "") + " " + (p.claves || "")).includes(q));
+    const lista = base.filter(pasa);
+    const orden = S.orden || "nombre";
+    const ordena = (l) => l.slice().sort((x, y) => orden === "precio-asc" ? (Number(x.precio) || 0) - (Number(y.precio) || 0)
+      : orden === "precio-desc" ? (Number(y.precio) || 0) - (Number(x.precio) || 0) : orden === "recientes" ? String(y.actualizado || "").localeCompare(String(x.actualizado || ""))
+      : x.titulo.localeCompare(y.titulo, "es"));
+    const cat = lista.filter((p) => CON_PRECIO.has(p.tipo)), otros = lista.filter((p) => !CON_PRECIO.has(p.tipo));
+    const grupos = {}; for (const p of cat) { const k = catDe(p) || "Sin categoría"; (grupos[k] = grupos[k] || []).push(p); }
+    const nombresGrupo = Object.keys(grupos).sort((x, y) => (x === "Sin categoría") - (y === "Sin categoría") || x.localeCompare(y, "es"));
+    const tablaCat = cat.length ? `<section class="tarj catalogo-tabla" aria-label="Catálogo"><div class="cabtarj"><h2>Catálogo</h2><span class="sub">${cat.length} ${cat.length === 1 ? "artículo" : "artículos"} en ${nombresGrupo.length} ${nombresGrupo.length === 1 ? "categoría" : "categorías"}</span></div>
+        <div class="cat-tabla" role="table"><div class="cat-th" role="row"><span>Artículo</span><span class="largo">Tipo</span><span class="der">Precio</span><span></span></div>
+        ${nombresGrupo.map((g) => `<div class="cat-grupo" role="rowgroup"><div class="cat-gcab"><b>${esc(g)}</b><span>${grupos[g].length}</span></div>${ordena(grupos[g]).map(vPieza).join("")}</div>`).join("")}</div></section>` : "";
+    const POR = [["respuesta", "Respuestas frecuentes", "Las contesta al instante, sin gastar IA."], ["regla", "Reglas", "Lo que siempre debe respetar."], ["fecha", "Fechas y sedes", "Cuándo y dónde."], ["saludo", "Saludo del filtro", "Lo primero que ve un cliente nuevo."]];
+    const bloques = POR.map(([t, n, d]) => { const l = ordena(otros.filter((p) => p.tipo === t)); return l.length ? `<section class="tarj bloque-base" aria-label="${n}"><div class="cabtarj"><h2>${n}</h2><span class="sub">${d}</span></div><div class="tarjetas">${l.map(vPieza).join("")}</div></section>` : ""; }).join("");
+    const vacio = !base.length ? `<section class="tarj vacio-base"><h2>Enséñale a ${esc(nombreIA(S.personalidad))} lo que vendes</h2><div class="sub">Empieza por lo que más te preguntan. Lo puedes cambiar cuando quieras.</div>
+        <div class="opciones">${[["cat-abre", "Subir mi lista en Excel", "Tus productos con precio, de una vez."], ["nueva", "Agregar un producto", "Nombre, precio y para qué sirve."], ["nueva-resp", "Agregar una respuesta", "Horario, envíos, formas de pago."]].map(([a2, t, d]) => `<button class="opcion" data-a="${a2}"><b>${t}</b><span>${d}</span></button>`).join("")}</div></section>` : "";
+    return `<div class="cab"><div><h1>Mi negocio</h1><div class="sub">Lo que ${esc(nombreIA(S.personalidad))} sabe para atender y venderle a tus clientes${S.negocio.giro ? " · " + esc(S.negocio.giro) : ""}.</div></div>
+        ${esDueno() ? '<div class="acc-cab"><button class="btn" data-a="cat-abre">Cargar catálogo con Excel</button><button class="btn pri" data-a="nueva">Agregar</button></div>' : '<span class="pill">Sólo el dueño cambia la base</span>'}</div>
+      ${base.length ? `<div class="resumen-base">
+        <button class="stat" data-t="catalogo"><b>${cuenta.catalogo}</b><span>artículos en tu catálogo</span></button>
+        <button class="stat${sinPrecio ? " aviso" : ""}" data-t="catalogo"><b>${venta.length - sinPrecio}</b><span>${sinPrecio ? `con precio · ${sinPrecio} sin precio no se cotizan` : "con precio, listos para cotizar"}</span></button>
+        <button class="stat" data-t="respuesta"><b>${cuenta.respuesta}</b><span>respuestas frecuentes</span></button>
+        <button class="stat" data-t="regla"><b>${cuenta.regla + cuenta.fecha}</b><span>reglas, fechas y sedes</span></button></div>
+      <div class="barra-base"><label class="busca"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg><input data-k="neg-busca" value="${esc(S.busca || "")}" placeholder="Buscar en tu base" aria-label="Buscar en tu base"></label>
+        <div class="seg" role="group" aria-label="Qué ver">${filtros.map(([t, n]) => cuenta[t] || t === "todo" ? `<button data-t="${t}" aria-pressed="${S.tipo === t}">${n}<small>${cuenta[t]}</small></button>` : "").join("")}</div>
+        <select data-orden aria-label="Ordenar"><option value="nombre" ${orden === "nombre" ? "selected" : ""}>A a Z</option><option value="precio-asc" ${orden === "precio-asc" ? "selected" : ""}>Precio menor</option><option value="precio-desc" ${orden === "precio-desc" ? "selected" : ""}>Precio mayor</option><option value="recientes" ${orden === "recientes" ? "selected" : ""}>Recientes</option></select></div>` : ""}
+      <div class="rejilla">${vacio}${tablaCat}${bloques}${base.length && !lista.length ? `<section class="tarj sub">Nada coincide con «${esc(S.busca || "")}».</section>` : ""}</div>
+      ${S.editando && esDueno() ? vForm(S.editando) : ""}${S.catalogo && esDueno() ? vCatalogo() : ""}`;
   }
+  // La categoría de una pieza: su campo (SQL 88) o, en piezas viejas, «Categoría: …» al inicio del detalle.
+  const catDe = (p) => p.categoria || ((/^Categoría: ([^.]{1,60})\./.exec(p.detalle || "") || [])[1] || "");
+  const detalleLimpio = (p) => String(p.detalle || "").replace(/^Categoría: [^.]{1,60}\.\s*/, "");
+  const normaliza = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const TIPO_UNO = { producto: "Producto", servicio: "Servicio", paquete: "Paquete", fecha: "Fecha o sede", regla: "Regla", respuesta: "Respuesta", saludo: "Saludo" };
 
   /* ---------- Catálogo desde Excel (SQL 88) ---------- */
   const PLANTILLA = "../descargas/plantilla-articulos-nuvoor.xlsx";
   function vCatalogo() {
     const c = S.catalogo, C = window.NuvoorIACatalogo;
-    if (c.paso === "elige") return `<section class="tarj catalogo" aria-label="Cargar catálogo">
-      <div class="cabtarj"><h2>Carga tu catálogo de una vez</h2><button class="btn" data-a="cat-cierra">Cancelar</button></div>
-      <p class="sub">Sube tu lista de precios en Excel o CSV: la tuya, la de tu proveedor o la plantilla de Nuvoor. ${esc(NOMBRE)} encuentra las columnas y te muestra qué va a subir antes de guardar.</p>
-      <div class="cat-privado"><b>Sólo sube lo que sirve para vender</b><span>Nombre, categoría, precio de venta y detalles como medidas, materiales o colores. Los costos, compras, márgenes, existencias y claves fiscales se quedan en tu computadora: nunca se suben.</span></div>
-      <div class="fila-btn"><label class="btn pri archivo">Elegir archivo<input type="file" accept=".xlsx,.xls,.csv" data-k="cat-archivo" hidden></label>
-        <a class="btn" href="${PLANTILLA}" download>Descargar la plantilla</a><span class="sub">Es la misma de «Importar artículos» en Nuvoor.</span></div></section>`;
-    const r = c.res || {}, cols = c.plan.columnas;
+    const paso = c.paso === "elige" ? 1 : 2;
+    const pasos = `<ol class="pasos-imp">${["Elige tu archivo", "Revisa", "Listo"].map((t, i) => `<li class="${i + 1 < paso ? "hecho" : i + 1 === paso ? "actual" : ""}"><i>${i + 1 < paso ? "✓" : i + 1}</i>${t}</li>`).join("")}</ol>`;
+    const cab = `<div class="ficha-cab"><div><h2>Cargar catálogo con Excel</h2><small>Sólo sube lo que sirve para vender.</small></div><button class="btn" data-a="cat-cierra" aria-label="Cerrar">✕</button></div>`;
+    if (c.paso === "elige") return `<div class="capa" data-a="cat-cierra"><section class="ficha ancha catalogo" role="dialog" aria-modal="true" aria-label="Cargar catálogo">${cab}${pasos}
+      <label class="soltar"><input type="file" accept=".xlsx,.xls,.csv" data-k="cat-archivo" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>
+        <b>Elige tu lista de precios</b><span>Excel o CSV: la tuya, la de tu proveedor o la plantilla de Nuvoor. ${esc(NOMBRE)} encuentra las columnas.</span><span class="btn pri">Elegir archivo</span></label>
+      <div class="cat-privado"><b>Tus costos no se suben</b><span>Sólo nombre, categoría, precio de venta y detalles como medidas, materiales o colores. Costos, compras, márgenes, existencias y claves fiscales se quedan en tu computadora.</span></div>
+      <div class="fila-btn"><a class="btn" href="${PLANTILLA}" download>Descargar la plantilla</a><span class="sub">Es la misma de «Importar artículos» en Nuvoor.</span></div></section></div>`;
+    const r = c.res || {}, cols = c.plan.columnas, total = (r.piezas || []).length;
     const opc = (col) => col.bloqueada ? `<option selected>No se sube</option>` : C.DESTINOS.map(([k, t]) => `<option value="${k}" ${col.destino === k ? "selected" : ""}>${t}</option>`).join("");
     const filas = cols.map((col) => `<tr class="${col.bloqueada ? "privada" : ""}"><td><b>${esc(col.titulo || "Columna " + col.letra)}</b><small>${col.bloqueada ? "Se queda en tu computadora" : esc((col.muestras || []).join(" · "))}</small></td>
         <td><select data-catcol="${col.i}" ${col.bloqueada ? "disabled" : ""} aria-label="Qué es ${esc(col.titulo || col.letra)}">${opc(col)}</select>${col.porque ? `<small class="${col.bloqueada ? "candado" : ""}">${esc(col.porque)}</small>` : ""}</td></tr>`).join("");
-    const muestra = (r.piezas || []).slice(0, 5).map((x) => `<div class="cat-pieza"><b>${esc(x.titulo)}</b>${x.precio != null ? `<span class="pill">${dinero(x.precio)} + IVA</span>` : '<span class="pill gris">sin precio</span>'}${x.detalle ? `<small>${esc(x.detalle)}</small>` : ""}</div>`).join("");
-    const total = (r.piezas || []).length;
-    return `<section class="tarj catalogo" aria-label="Revisa el catálogo">
-      <div class="cabtarj"><h2>${esc(c.archivo)}${c.plan.hojas && c.plan.hojas.length > 1 ? " · hoja «" + esc(c.plan.hoja) + "»" : ""}</h2><button class="btn" data-a="cat-cierra">Cancelar</button></div>
-      ${r.error ? `<div class="msg mal">${esc(r.error)}</div>` : `<div class="cat-cuentas"><span><b>${total}</b> artículos</span><span><b>${r.nuevos}</b> nuevos</span><span><b>${r.actualiza}</b> se actualizan</span>${r.sinPrecio ? `<span><b>${r.sinPrecio}</b> sin precio</span>` : ""}</div>`}
+    const usa = cols.filter((x) => x.destino !== "no" && !x.bloqueada).map((x) => `<span class="pill ok">${esc(x.titulo || "Columna " + x.letra)} → ${esc((C.DESTINOS.find((d) => d[0] === x.destino) || [0, ""])[1])}</span>`).join("");
+    const vista = (r.piezas || []).slice(0, 8).map((x) => `<tr><td><b>${esc(x.titulo)}</b>${detalleLimpio(x) ? `<small>${esc(detalleLimpio(x))}</small>` : ""}</td><td>${esc(x.categoria || "—")}</td><td class="der">${x.precio != null ? dinero(x.precio) : '<span class="pill gris">sin precio</span>'}</td></tr>`).join("");
+    return `<div class="capa" data-a="cat-cierra"><section class="ficha ancha catalogo" role="dialog" aria-modal="true" aria-label="Revisa el catálogo">${cab}${pasos}
+      <div class="archivo-sel"><b>${esc(c.archivo)}</b>${c.plan.hojas && c.plan.hojas.length > 1 ? `<span class="sub">hoja «${esc(c.plan.hoja)}»</span>` : ""}<label class="btn mini archivo">Cambiar archivo<input type="file" accept=".xlsx,.xls,.csv" data-k="cat-archivo" hidden></label></div>
+      ${r.error ? `<div class="msg mal">${esc(r.error)}</div>` : `<div class="cat-cuentas"><div><b>${total}</b><span>artículos</span></div><div><b>${r.nuevos}</b><span>nuevos</span></div><div><b>${r.actualiza}</b><span>se actualizan</span></div>${r.sinPrecio ? `<div class="aviso"><b>${r.sinPrecio}</b><span>sin precio</span></div>` : ""}</div>`}
+      <div class="usa">${usa}</div>
       ${r.fuera && r.fuera.length ? `<div class="cat-privado"><b>No se suben</b><span>${esc(r.fuera.join(", "))}</span></div>` : ""}
-      <div class="cat-rejilla"><div class="tablaw"><table class="tabla cat-cols"><thead><tr><th>Columna de tu archivo</th><th>Va a</th></tr></thead><tbody>${filas}</tbody></table></div>
-        <div class="cat-vista"><div class="sub">Así lo va a conocer ${esc(nombreIA(S.personalidad))}:</div>${muestra || '<div class="sub">Nada que subir todavía.</div>'}${total > 5 ? `<div class="sub">y ${total - 5} más.</div>` : ""}</div></div>
+      <h3>Así lo va a conocer ${esc(nombreIA(S.personalidad))}</h3>
+      <div class="tablaw"><table class="tabla cat-prev"><thead><tr><th>Artículo</th><th>Categoría</th><th class="der">Precio + IVA</th></tr></thead><tbody>${vista || '<tr><td colspan="3" class="sub">Nada que subir todavía.</td></tr>'}</tbody></table></div>
+      ${total > 8 ? `<div class="sub">y ${total - 8} más.</div>` : ""}
       ${r.repetidos && r.repetidos.length ? `<div class="sub">Se brincan ${r.repetidos.length} repetidos (${esc(r.repetidos.slice(0, 3).join(", "))}${r.repetidos.length > 3 ? "…" : ""}).</div>` : ""}
-      <div class="fila-btn"><button class="btn pri" data-a="cat-sube" ${S.ocupado || !total ? "disabled" : ""}>Subir ${total} artículos a mi base</button>
-        <label class="btn archivo">Elegir otro archivo<input type="file" accept=".xlsx,.xls,.csv" data-k="cat-archivo" hidden></label>
-        <span class="sub">Si ya existe un artículo con el mismo nombre, sólo se cambia su precio y detalle. Nada se borra.</span></div></section>`;
+      <details class="ajusta"><summary>Ajustar columnas</summary><div class="tablaw"><table class="tabla cat-cols"><thead><tr><th>Columna de tu archivo</th><th>Va a</th></tr></thead><tbody>${filas}</tbody></table></div></details>
+      <div class="pie-ficha"><button class="btn pri" data-a="cat-sube" ${S.ocupado || !total ? "disabled" : ""}>Subir ${total} artículos</button><span class="sub">Si ya tienes un artículo con el mismo nombre, sólo cambia su precio y detalle. Nada se borra.</span></div></section></div>`;
   }
   function cargaXLSX() {
     if (window.XLSX) return Promise.resolve(window.XLSX);
@@ -886,24 +924,37 @@
   }
 
   function vPieza(p) {
-    const precio = p.precio != null && p.precio !== "" ? `<span class="pill">${dinero(p.precio)} + IVA</span>` : "";
-    const sinIa = ["respuesta", "regla", "saludo"].includes(p.tipo) ? '<span class="pill ok">sin IA</span>' : "";
-    const botones = p.tipo === "saludo" && p.claves ? `<div class="botones">${String(p.claves).split("|").filter(Boolean).map((b) => `<span style="border:1px solid #d5dbe9">${esc(b.trim())}</span>`).join("")}</div>` : "";
-    return `<article class="tarj pieza"><span class="sub">${esc(NOMBRE_TIPO[p.tipo] || p.tipo)}</span><h3>${esc(p.titulo)} ${precio} ${sinIa}</h3>${p.detalle ? `<p>${esc(p.detalle)}</p>` : ""}${botones}
-      ${esDueno() ? `<div class="acc"><button class="btn" data-a="edita" data-id="${esc(p.id)}">Cambiar</button><button class="btn mal" data-a="borra" data-id="${esc(p.id)}">Borrar</button></div>` : ""}</article>`;
+    const acc = esDueno() ? `<div class="acc"><button class="btn mini" data-a="edita" data-id="${esc(p.id)}">Cambiar</button><button class="btn mini mal" data-a="borra" data-id="${esc(p.id)}" aria-label="Borrar ${esc(p.titulo)}">Borrar</button></div>` : "";
+    if (CON_PRECIO.has(p.tipo)) {
+      const precio = p.precio != null && p.precio !== "" ? `<b>${dinero(p.precio)}</b><small>+ IVA</small>` : '<span class="pill aviso">Sin precio</span>';
+      return `<div class="pieza fila-cat" role="row"><div class="nom"><b>${esc(p.titulo)}</b>${detalleLimpio(p) ? `<small>${esc(detalleLimpio(p))}</small>` : ""}</div>
+        <span class="largo"><span class="pill">${TIPO_UNO[p.tipo]}</span></span><div class="der precio">${precio}</div>${acc}</div>`;
+    }
+    const botones = p.tipo === "saludo" && p.claves ? `<div class="botones">${String(p.claves).split("|").filter(Boolean).map((x) => `<span>${esc(x.trim())}</span>`).join("")}</div>` : "";
+    return `<article class="pieza tarjeta-base ${p.tipo}">${p.tipo === "respuesta" ? `<span class="q">Cliente pregunta</span>` : ""}<h3>${esc(p.titulo)}</h3>${p.detalle ? `<p>${p.tipo === "respuesta" ? `<span class="q">${esc(nombreIA(S.personalidad))} contesta</span>` : ""}${esc(p.detalle)}</p>` : ""}${botones}
+      <div class="pie">${["respuesta", "regla", "saludo"].includes(p.tipo) ? '<span class="pill ok">sin IA</span>' : "<span></span>"}${acc}</div></article>`;
   }
 
+  const AYUDA_TIPO = { producto: "Algo que vendes, con precio.", servicio: "Un trabajo que haces, con precio.", paquete: "Varias cosas juntas por un precio.",
+    respuesta: "Una pregunta que te hacen seguido y cómo la contestas.", regla: "Algo que siempre debe respetar, como «no hacemos envíos».", fecha: "Una fecha, horario o sede.", saludo: "Lo primero que ve un cliente nuevo, con botones." };
   function vForm(p) {
-    const tipo = p.tipo || (S.tipo !== "todo" ? S.tipo : "producto");
-    const ayuda = tipo === "saludo" ? "Botones (sepáralos con |)" : "Palabras con las que lo reconoce (opcional)";
-    return `<form class="tarj form" data-f="pieza" aria-label="Pieza">
-      <label class="campo">Tipo<select name="tipo">${TIPOS.map(([t, n]) => `<option value="${t}" ${t === tipo ? "selected" : ""}>${n}</option>`).join("")}</select></label>
-      <label class="campo">${tipo === "respuesta" ? "Pregunta" : "Nombre"}<input name="titulo" maxlength="120" required value="${esc(p.titulo || "")}"></label>
-      <label class="campo ancho">${tipo === "respuesta" ? "Respuesta" : "Detalle"}<textarea name="detalle" maxlength="1000">${esc(p.detalle || "")}</textarea></label>
-      ${CON_PRECIO.has(tipo) ? `<label class="campo">Precio sin IVA<input name="precio" type="number" min="0" step="0.01" value="${p.precio != null ? esc(p.precio) : ""}"></label>` : ""}
-      <label class="campo ${CON_PRECIO.has(tipo) ? "" : "ancho"}">${ayuda}<input name="claves" maxlength="300" value="${esc(p.claves || "")}"></label>
-      <div class="ancho" style="display:flex;gap:8px"><button class="btn pri" ${S.ocupado ? "disabled" : ""}>Guardar</button><button class="btn" type="button" data-a="cancela">Cancelar</button></div>
-    </form>`;
+    const tipo = p.tipo || (S.tipo !== "todo" && S.tipo !== "catalogo" ? S.tipo : "producto"), venta = CON_PRECIO.has(tipo);
+    const cats = [...new Set((S.base || []).map(catDe).filter(Boolean))].sort((x, y) => x.localeCompare(y, "es"));
+    const ph = { producto: ["Lona front 13 oz", "Para exterior, ojillos cada 50 cm, entrega en 24 horas."], servicio: ["Diseño de logotipo", "Tres propuestas y dos cambios. Entrega en 5 días."],
+      paquete: ["Paquete arranque de negocio", "500 tarjetas, 1 lona de 1 x 2 m y 100 volantes."], respuesta: ["¿Hacen envíos?", "Sí, a todo México por paquetería. Llega en 2 a 4 días."],
+      regla: ["No damos crédito", "Todo trabajo se paga al 50% para empezar."], fecha: ["Horario de tienda", "Lunes a viernes de 9 a 7, sábado de 9 a 2."], saludo: ["Saludo", "¡Hola! Gracias por escribir. ¿Qué te gustaría cotizar?"] }[tipo] || ["", ""];
+    return `<div class="capa" data-a="cancela"><section class="ficha" role="dialog" aria-modal="true" aria-label="${p.id ? "Cambiar" : "Agregar"}">
+      <div class="ficha-cab"><div><h2>${p.id ? "Cambiar " + esc(TIPO_UNO[tipo].toLowerCase()) : "Agregar a tu base"}</h2><small>${esc(AYUDA_TIPO[tipo] || "")}</small></div><button class="btn" data-a="cancela" aria-label="Cerrar">✕</button></div>
+      <form class="ficha-forma" data-f="pieza" aria-label="Pieza">
+      <label class="campo ancho">¿Qué es?<select name="tipo">${Object.keys(TIPO_UNO).map((t) => `<option value="${t}" ${t === tipo ? "selected" : ""}>${TIPO_UNO[t]}</option>`).join("")}</select></label>
+      <label class="campo ancho">${tipo === "respuesta" ? "Lo que pregunta el cliente" : "Nombre"}<input name="titulo" maxlength="120" required value="${esc(p.titulo || "")}" placeholder="${esc(ph[0])}"></label>
+      ${venta ? `<label class="campo">Precio sin IVA<span class="con-suf"><span>$</span><input name="precio" type="number" min="0" step="0.01" inputmode="decimal" value="${p.precio != null ? esc(p.precio) : ""}" placeholder="0.00"><span>+ IVA</span></span></label>
+        <label class="campo">Categoría<input name="categoria" maxlength="60" list="cats-base" value="${esc(catDe(p))}" placeholder="Por ejemplo: Lonas"><datalist id="cats-base">${cats.map((x) => `<option value="${esc(x)}">`).join("")}</datalist></label>` : ""}
+      <label class="campo ancho">${tipo === "respuesta" ? "Cómo lo contestas" : venta ? "Para qué sirve y qué incluye" : "Detalle"}<textarea name="detalle" maxlength="1000" placeholder="${esc(ph[1])}">${esc(venta ? detalleLimpio(p) : p.detalle || "")}</textarea></label>
+      ${tipo === "saludo" ? `<label class="campo ancho">Botones (sepáralos con |)<input name="claves" maxlength="300" value="${esc(p.claves || "")}" placeholder="Cotizar | Ver precios | Hablar con alguien"></label>`
+        : `<details class="ancho mas-op"${p.claves ? " open" : ""}><summary>Más opciones</summary><label class="campo">Otras palabras con las que te lo piden (opcional)<input name="claves" maxlength="300" value="${esc(p.claves || "")}" placeholder="${venta ? "manta, banner, pendón" : "envío, paquetería, mandan"}"></label></details>`}
+      <div class="acc ancho"><button class="btn pri" ${S.ocupado ? "disabled" : ""}>Guardar</button><button class="btn" type="button" data-a="cancela">Cancelar</button></div>
+    </form></section></div>`;
   }
 
   function vPlan() {
@@ -1256,36 +1307,109 @@
     const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return { dia: m[1] + m[2] + m[3], texto: SEM[d.getUTCDay()] + " " + (+m[3]) + " " + MES[+m[2] - 1], hora: (+m[4] % 12 || 12) + ":" + m[5] + (+m[4] < 12 ? " a. m." : " p. m.") }; };
   const horaCita = (x) => { const p = partesHora(x); return p ? p.texto + ", " + p.hora : ""; };
   const haceRato = (t) => { if (!t) return ""; const m = Math.round((Date.now() - Date.parse(t)) / 60000); return m < 1 ? "hace un momento" : m < 60 ? `hace ${m} min` : `hace ${Math.round(m / 60)} h`; };
+  // Fechas del calendario: «AAAA-MM-DD» en la hora del negocio, sin cambiar de zona.
+  const fD = (y, m, d) => new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
+  const sumaDias = (x, n) => { const [y, m, d] = x.split("-").map(Number); return fD(y, m, d + n); };
+  const diaSem = (x) => { const [y, m, d] = x.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); };
+  const lunesDe = (x) => sumaDias(x, -((diaSem(x) + 6) % 7));
+  const hoyCal = () => new Intl.DateTimeFormat("en-CA", { timeZone: (S.citas && S.citas.zona) || "America/Mexico_City" }).format(new Date());
+  const MESES_L = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+  const DIAS_C = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+  const minDe = (x) => { const m = /T(\d{2}):(\d{2})/.exec(x || ""); return m ? +m[1] * 60 + +m[2] : 0; };
+  const hhmm = (min) => (Math.floor(min / 60) % 12 || 12) + ":" + String(min % 60).padStart(2, "0") + (min < 720 ? " a. m." : " p. m.");
+  function rangoCal() {
+    const c = S.cal || (S.cal = { vista: window.innerWidth < 760 ? "dia" : "semana", dia: hoyCal() });
+    if (c.vista === "mes") { const [y, m] = c.dia.split("-").map(Number); const ini = lunesDe(fD(y, m, 1)); return { desde: ini, dias: 42 }; }
+    return { desde: lunesDe(c.dia), dias: 7 };
+  }
+  function tituloCal() {
+    const c = S.cal, [y, m, d] = c.dia.split("-").map(Number);
+    if (c.vista === "mes") return MESES_L[m - 1].charAt(0).toUpperCase() + MESES_L[m - 1].slice(1) + " " + y;
+    if (c.vista === "dia") return DIAS[(diaSem(c.dia) + 6) % 7][1] + " " + d + " de " + MESES_L[m - 1];
+    const l = lunesDe(c.dia), f = sumaDias(l, 6), [, m1, d1] = l.split("-").map(Number), [y2, m2, d2] = f.split("-").map(Number);
+    return d1 + (m1 !== m2 ? " " + MES[m1 - 1] : "") + " – " + d2 + " " + MES[m2 - 1] + " " + y2;
+  }
+  // Horas que se ven: el horario del negocio (sin horario, de 9 a 6) y cualquier cita fuera de él.
+  function horasCal(citas) {
+    let a = 24 * 60, z = 0; const h = (S.citasCfg && S.citasCfg.horario) || {};
+    for (const k of Object.keys(h)) { const x = h[k] || {}; if (x.de && x.a) { a = Math.min(a, minDe("T" + x.de)); z = Math.max(z, minDe("T" + x.a)); } }
+    if (z <= a) { a = 9 * 60; z = 18 * 60; }
+    for (const c of citas) { a = Math.min(a, minDe(c.inicio)); z = Math.max(z, minDe(c.inicio) + c.minutos); }
+    return [Math.floor(a / 60), Math.ceil(z / 60)];
+  }
+  const PX_HORA = 84;
+  function colDia(dia, citas, libres, [h0, h1], hoy) {
+    const del = citas.filter((c) => c.inicio.slice(0, 10) === dia), lib = libres.filter((x) => x.slice(0, 10) === dia);
+    const dur = (S.citasCfg && S.citasCfg.minutos) || 30, top = (min) => ((min - h0 * 60) / 60) * PX_HORA;
+    const bloques = del.map((c) => { const r = RED[c.red] || ["", "", "#4458a4"];
+      const alto = Math.max(26, (c.minutos / 60) * PX_HORA - 3), corta = alto < 50;
+      return `<button class="cal-cita ${c.estado}${corta ? " corta" : ""}" data-cita="${esc(c.id)}" style="top:${top(minDe(c.inicio))}px;height:${alto}px;--rc:${r[2]}" aria-label="${esc(c.cliente)} a las ${esc(hhmm(minDe(c.inicio)))}">
+        <b>${c.hecha_por === "ia" ? '<i class="ia" title="La agendó la IA">IA</i>' : ""}${esc(String(c.cliente || "Cita").replace(/\s*\(ejemplo\)/, ""))}</b><span>${esc(hhmm(minDe(c.inicio)))}${c.servicio ? " · " + esc(c.servicio) : ""}</span></button>`; }).join("");
+    const huecos = lib.map((x) => `<button class="cal-libre" data-a="cita-nueva" data-hora="${esc(x)}" style="top:${top(minDe(x))}px;height:${(dur / 60) * PX_HORA - 3}px" aria-label="Agendar a las ${esc(hhmm(minDe(x)))}"><span>+ ${esc(hhmm(minDe(x)))}</span></button>`).join("");
+    let ahora = "";
+    if (dia === hoy) { const n = new Date(), m = Number(new Intl.DateTimeFormat("en-GB", { timeZone: (S.citas && S.citas.zona) || "America/Mexico_City", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(n).replace(":", "")); const mm = Math.floor(m / 100) * 60 + m % 100;
+      if (mm >= h0 * 60 && mm <= h1 * 60) ahora = `<i class="cal-ahora" style="top:${top(mm)}px"></i>`; }
+    return `<div class="cal-col${dia === hoy ? " hoy" : ""}" style="height:${(h1 - h0) * PX_HORA}px">${huecos}${bloques}${ahora}</div>`;
+  }
   function vCitas() {
     const cf = S.citasCfg, c = S.citas;
     if (!cf) return `<section class="tarj sub">${S.falta88 ? "Falta correr el SQL 88 en Lab → Base de datos para usar citas." : "Abriendo…"}</section>`;
-    const cal = cf.calendario ? `<span class="pill ok">Calendario conectado${cf.cal_sincronizado ? " · revisado " + haceRato(cf.cal_sincronizado) : ""}</span>`
+    rangoCal();
+    const cal = S.cal, hoy = hoyCal(), citas = (c && c.citas) || [], libres = (c && c.libres) || [];
+    const vivas = citas.filter((x) => x.estado !== "cancelada");
+    const seg = `<div class="seg" role="group" aria-label="Vista">${[["dia", "Día"], ["semana", "Semana"], ["mes", "Mes"]].map(([k, t]) => `<button data-calv="${k}" aria-pressed="${cal.vista === k}">${t}</button>`).join("")}</div>`;
+    const barra = `<div class="cal-barra"><div class="cal-nav"><button class="btn icono" data-cal="prev" aria-label="Anterior">‹</button><button class="btn" data-cal="hoy">Hoy</button><button class="btn icono" data-cal="next" aria-label="Siguiente">›</button><h2>${esc(tituloCal())}</h2></div>${seg}</div>`;
+    const estadoCal = cf.calendario ? `<span class="pill ok">Tu calendario está conectado${cf.cal_sincronizado ? " · revisado " + haceRato(cf.cal_sincronizado) : ""}</span>`
       : esDueno() ? `<button class="btn" data-ir="aj-citas">Conectar mi calendario</button>` : "";
-    const nueva = S.citaNueva ? vCitaNueva(c) : "";
-    const lista = c && c.citas ? c.citas : [];
-    const dias = []; for (const x of lista) { const p = partesHora(x.inicio); if (!p) continue; let d = dias.find((y) => y.k === p.dia); if (!d) dias.push(d = { k: p.dia, t: p.texto, l: [] }); d.l.push(x); }
-    const fila = (x) => `<div class="cita ${x.estado}"><div class="cita-hora"><b>${esc((partesHora(x.inicio) || {}).hora || "")}</b><small>${x.minutos} min</small></div>
-        <div class="cita-que">${x.red ? icono(x.red, "chico") : ""}<div><b>${esc(x.cliente || "Sin nombre")}</b><small>${esc(x.servicio || "Cita")}${x.hecha_por === "ia" ? " · la agendó " + esc(nombreIA(S.personalidad)) : ""}${x.notas ? " · " + esc(x.notas) : ""}</small></div></div>
-        <select data-citaest="${esc(x.id)}" aria-label="Estado de la cita">${Object.entries(ESTADO_CITA).map(([k, t]) => `<option value="${k}" ${x.estado === k ? "selected" : ""}>${t}</option>`).join("")}</select>
-        <div class="cita-acc">${x.platica_id ? `<button class="btn mini" data-a="cita-recuerda" data-id="${esc(x.id)}">Recordar</button><button class="btn mini" data-pl="${esc(x.platica_id)}" data-desde-ficha="1">Plática</button>` : ""}</div></div>`;
-    return `<div class="cab"><div><h1>Citas</h1><div class="sub">Próximos 7 días. Ni tu equipo ni ${esc(nombreIA(S.personalidad))} pueden empalmar dos citas${cf.calendario ? " ni una cita con lo que ya tienes en tu calendario" : ""}.</div></div>
-        <div class="acc-cab">${cal}<button class="btn pri" data-a="cita-nueva">Agendar cita</button></div></div>
-      ${nueva}
-      ${dias.length ? dias.map((d) => `<section class="tarj citas-dia" aria-label="${esc(d.t)}"><h2>${esc(d.t.charAt(0).toUpperCase() + d.t.slice(1))}</h2>${d.l.map(fila).join("")}</section>`).join("")
-        : `<section class="tarj"><div class="sub">No hay citas en los próximos 7 días. Cuando un cliente pida cita por WhatsApp, Messenger o Instagram, ${esc(nombreIA(S.personalidad))} le ofrece tus horarios libres y aquí aparece.</div></section>`}
-      ${c && c.libres && c.libres.length ? `<section class="tarj"><h2>Próximos horarios libres</h2><div class="libres">${c.libres.map((x) => `<button class="chip" data-a="cita-nueva" data-hora="${esc(x)}">${esc(horaCita(x))}</button>`).join("")}</div></section>` : ""}`;
+    let cuerpo = "";
+    if (cal.vista === "mes") {
+      const { desde } = rangoCal(), mes = cal.dia.slice(0, 7);
+      const celdas = Array.from({ length: 42 }, (_, i) => { const d = sumaDias(desde, i), del = vivas.filter((x) => x.inicio.slice(0, 10) === d);
+        return `<button class="cal-dia${d.slice(0, 7) !== mes ? " fuera" : ""}${d === hoy ? " hoy" : ""}" data-caldia="${d}"><span class="n">${+d.slice(8)}</span>
+          ${del.slice(0, 3).map((x) => `<span class="mini" style="--rc:${(RED[x.red] || [0, 0, "#4458a4"])[2]}">${esc(hhmm(minDe(x.inicio)).replace(/ [ap]\. m\./, ""))} ${esc(String(x.cliente || "").replace(/\s*\(ejemplo\)/, "").split(" ")[0])}</span>`).join("")}
+          ${del.length > 3 ? `<span class="mas">+${del.length - 3} más</span>` : ""}</button>`; }).join("");
+      cuerpo = `<div class="cal-mes"><div class="cal-mes-cab">${["lun", "mar", "mié", "jue", "vie", "sáb", "dom"].map((x) => `<span>${x}</span>`).join("")}</div><div class="cal-mes-rej">${celdas}</div></div>`;
+    } else {
+      const { desde } = rangoCal(), dias = cal.vista === "dia" ? [cal.dia] : Array.from({ length: 7 }, (_, i) => sumaDias(desde, i));
+      const [h0, h1] = horasCal(vivas.filter((x) => dias.includes(x.inicio.slice(0, 10))));
+      const horas = Array.from({ length: h1 - h0 }, (_, i) => `<span style="top:${i * PX_HORA}px">${hhmm((h0 + i) * 60).replace(":00", "")}</span>`).join("");
+      const tira = cal.vista === "dia" ? `<div class="cal-tira">${Array.from({ length: 7 }, (_, i) => { const d = sumaDias(desde, i), n = vivas.filter((x) => x.inicio.slice(0, 10) === d).length;
+          return `<button data-caldia="${d}" aria-pressed="${d === cal.dia}" class="${d === hoy ? "hoy" : ""}"><small>${DIAS_C[diaSem(d)]}</small><b>${+d.slice(8)}</b><i class="${n ? "" : "vacio"}">${n ? n + (n === 1 ? " cita" : " citas") : "libre"}</i></button>`; }).join("")}</div>` : "";
+      const cab = cal.vista === "semana" ? `<div class="cal-cab"><span></span>${dias.map((d) => `<button data-caldia="${d}" class="${d === hoy ? "hoy" : ""}"><small>${DIAS_C[diaSem(d)]}</small><b>${+d.slice(8)}</b></button>`).join("")}</div>` : "";
+      cuerpo = `${tira}<div class="cal-sem ${cal.vista}">${cab}<div class="cal-cuerpo" style="--cols:${dias.length}"><div class="cal-horas" style="height:${(h1 - h0) * PX_HORA}px">${horas}</div>
+        ${dias.map((d) => colDia(d, citas.filter((x) => x.estado !== "cancelada"), libres, [h0, h1], hoy)).join("")}</div></div>`;
+    }
+    const proximas = vivas.filter((x) => x.inicio.slice(0, 10) >= hoy).length;
+    return `<div class="cab"><div><h1>Citas</h1><div class="sub">${proximas ? `${proximas} ${proximas === 1 ? "cita" : "citas"} por venir. ` : ""}Los cuadros punteados son horas libres: tócalos para agendar. Nadie puede empalmar dos citas.</div></div>
+        <div class="acc-cab">${estadoCal}<button class="btn pri" data-a="cita-nueva">Agendar cita</button></div></div>
+      <section class="tarj cal">${barra}${cuerpo}
+        <div class="cal-ley"><span><i style="--rc:#1f9d6b"></i>WhatsApp</span><span><i style="--rc:#2f6fe4"></i>Messenger</span><span><i style="--rc:#c2367a"></i>Instagram</span><span><i class="lib"></i>Libre</span><span><b class="ia">IA</b>La agendó ${esc(nombreIA(S.personalidad))}</span></div></section>
+      ${S.citaSel ? vCitaDetalle(citas.find((x) => x.id === S.citaSel)) : ""}${S.citaNueva ? vCitaNueva(c) : ""}`;
+  }
+  function vCitaDetalle(x) {
+    if (!x) return "";
+    const r = RED[x.red] || ["Sin red", "", "#6b7290"];
+    return `<div class="capa" data-a="cita-cierra"><section class="ficha cita-ficha" role="dialog" aria-modal="true" aria-label="Cita de ${esc(x.cliente)}">
+      <div class="ficha-cab">${x.red ? icono(x.red) : ""}<div><h2>${esc(x.cliente || "Cita")}</h2><small>${esc(r[0])}${x.hecha_por === "ia" ? " · la agendó " + esc(nombreIA(S.personalidad)) : ""}</small></div><button class="btn" data-a="cita-cierra" aria-label="Cerrar">✕</button></div>
+      <div class="ficha-datos"><div><span>Cuándo</span><b>${esc(horaCita(x.inicio))}</b></div><div><span>Dura</span><b>${x.minutos} min</b></div><div><span>Servicio</span><b>${esc(x.servicio || "—")}</b></div></div>
+      ${x.notas ? `<div class="tarj sub">${esc(x.notas)}</div>` : ""}
+      <label class="campo">Estado<select data-citaest="${esc(x.id)}">${Object.entries(ESTADO_CITA).map(([k, t]) => `<option value="${k}" ${x.estado === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      ${x.platica_id ? `<div class="fila-btn"><button class="btn pri" data-a="cita-recuerda" data-id="${esc(x.id)}">Mandar recordatorio</button><button class="btn" data-pl="${esc(x.platica_id)}" data-desde-ficha="1">Abrir plática</button></div>
+        <div class="sub">El recordatorio queda escrito en la plática para que lo revises y lo mandes.</div>` : ""}
+    </section></div>`;
   }
   function vCitaNueva(c) {
-    const n = S.citaNueva, libres = (c && c.libres) || [];
-    return `<form class="tarj form cita-forma" data-f="cita" aria-label="Agendar cita">
-      <label class="campo">Horario<select name="libre">${libres.map((x) => `<option value="${esc(x)}" ${n.hora === x ? "selected" : ""}>${esc(horaCita(x))}</option>`).join("")}<option value="otra" ${!libres.length ? "selected" : ""}>Otra hora…</option></select></label>
-      <label class="campo">Otra hora (opcional)<input name="otra" type="datetime-local" step="900" aria-label="Otra hora"></label>
-      <label class="campo">Cliente<input name="cliente" maxlength="80" value="${esc(n.cliente || "")}" ${n.platica ? "readonly" : ""} placeholder="Nombre del cliente"></label>
-      <label class="campo">Servicio<input name="servicio" maxlength="120" value="${esc(n.servicio || "")}" placeholder="${esc(S.citasCfg.servicios || "Qué viene a hacer")}"></label>
+    const n = S.citaNueva, libres = ((c && c.libres) || []).slice(0, 40);
+    return `<div class="capa" data-a="cita-cancela"><section class="ficha" role="dialog" aria-modal="true" aria-label="Agendar cita">
+      <div class="ficha-cab"><div><h2>Agendar cita</h2><small>Dura ${S.citasCfg.minutos} min. Si ya hay algo a esa hora, no te deja agendar.</small></div><button class="btn" data-a="cita-cancela" aria-label="Cerrar">✕</button></div>
+      <form class="ficha-forma" data-f="cita" aria-label="Agendar cita">
+      <label class="campo ancho">Horario libre<select name="libre">${libres.map((x) => `<option value="${esc(x)}" ${n.hora === x ? "selected" : ""}>${esc(horaCita(x))}</option>`).join("")}<option value="otra" ${!libres.length ? "selected" : ""}>Otra hora…</option></select></label>
+      <label class="campo ancho">Otra hora (opcional)<input name="otra" type="datetime-local" step="900" aria-label="Otra hora"></label>
+      <label class="campo ancho">Cliente<input name="cliente" maxlength="80" value="${esc(n.cliente || "")}" ${n.platica ? "readonly" : ""} placeholder="Nombre del cliente"></label>
+      <label class="campo ancho">Servicio<input name="servicio" maxlength="120" value="${esc(n.servicio || "")}" placeholder="${esc(S.citasCfg.servicios || "Qué viene a hacer")}"></label>
       <label class="campo ancho">Notas<input name="notas" maxlength="500" placeholder="Opcional"></label>
       <input type="hidden" name="platica" value="${esc(n.platica || "")}">
-      <div class="ancho fila-btn"><button class="btn pri" ${S.ocupado ? "disabled" : ""}>Agendar</button><button type="button" class="btn" data-a="cita-cancela">Cancelar</button>
-        <span class="sub">Dura ${S.citasCfg.minutos} min. Si ya hay algo a esa hora, no te deja agendar.</span></div></form>`;
+      <div class="acc ancho"><button class="btn pri" ${S.ocupado ? "disabled" : ""}>Agendar</button><button type="button" class="btn" data-a="cita-cancela">Cancelar</button></div></form></section></div>`;
   }
   function ligaCal(tok) { if (DEMO) return "https://tu-proyecto.supabase.co/functions/v1/nuvoor-ia?cal=" + tok; return String((window.CONFIG && window.CONFIG.SUPABASE_URL) || "https://tu-proyecto.supabase.co").replace(/\/+$/, "") + "/functions/v1/nuvoor-ia?cal=" + tok; }
   function vCitasAjuste() {
@@ -1445,7 +1569,7 @@
 
   /* ---------- acciones ---------- */
   raiz.addEventListener("click", async (e) => {
-    if (e.target.classList && e.target.classList.contains("capa")) { S.ficha = null; return pinta(); }
+    if (e.target.classList && e.target.classList.contains("capa")) { S.ficha = null; S.citaSel = null; S.citaNueva = null; S.catalogo = null; S.editando = null; return pinta(); }
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.ficha) { await abreFicha(b.dataset.ficha); return pinta(); }
     if (b.dataset.a === "archivo") {
@@ -1506,12 +1630,21 @@
     if (b.dataset.aj) { S.ajuste = b.dataset.aj; S.msg = ""; pinta(); await cargaAjuste(); return pinta(); }
     if (b.dataset.dias) { S.dias = Number(b.dataset.dias); await cargaResumen(); return pinta(); }
     if (b.dataset.estilo && S.personalidad) { S.personalidad = Object.assign({}, S.personalidad, TONOS[b.dataset.estilo].v, { estilo: b.dataset.estilo }); return pinta(); }
-    if (b.dataset.a === "cita-nueva") { S.citaNueva = { hora: b.dataset.hora || "" }; pinta(); const x = raiz.querySelector('form[data-f="cita"] [name="cliente"]'); if (x) x.focus(); return; }
+    if (b.dataset.calv) { S.cal.vista = b.dataset.calv; S.citaSel = null; pinta(); await cargaCitas(); return pinta(); }
+    if (b.dataset.cal) { const c = S.cal, paso = c.vista === "mes" ? 0 : c.vista === "semana" ? 7 : 1;
+      if (b.dataset.cal === "hoy") c.dia = hoyCal();
+      else if (c.vista === "mes") { const [y, m] = c.dia.split("-").map(Number); c.dia = fD(y, m + (b.dataset.cal === "next" ? 1 : -1), 1); }
+      else c.dia = sumaDias(c.dia, b.dataset.cal === "next" ? paso : -paso);
+      pinta(); await cargaCitas(); return pinta(); }
+    if (b.dataset.caldia) { S.cal.dia = b.dataset.caldia; if (S.cal.vista !== "dia" || window.innerWidth >= 760) S.cal.vista = "dia"; pinta(); await cargaCitas(); return pinta(); }
+    if (b.dataset.cita) { S.citaSel = b.dataset.cita; return pinta(); }
+    if (b.dataset.a === "cita-cierra") { S.citaSel = null; return pinta(); }
+    if (b.dataset.a === "cita-nueva") { S.citaSel = null; S.citaNueva = { hora: b.dataset.hora || "" }; pinta(); const x = raiz.querySelector('form[data-f="cita"] [name="cliente"]'); if (x) x.focus(); return; }
     if (b.dataset.a === "cita-de") { S.ficha = null; S.vista = "citas"; S.citaNueva = { platica: b.dataset.id, cliente: b.dataset.nombre }; pinta(); await cargaCitas(); return pinta(); }
     if (b.dataset.a === "cita-cancela") { S.citaNueva = null; return pinta(); }
     if (b.dataset.a === "cita-recuerda") {
       const x = ((S.citas && S.citas.citas) || []).find((y) => y.id === b.dataset.id); if (!x) return;
-      const nom = String(x.cliente || "").replace(/\s*\(.*?\)/g, "").split(" ")[0];
+      S.citaSel = null; const nom = String(x.cliente || "").replace(/\s*\(.*?\)/g, "").split(" ")[0];
       return borradorEn(x.platica_id, `Hola${nom ? " " + nom : ""}, te recuerdo tu cita${x.servicio ? " para " + x.servicio : ""} el ${horaCita(x.inicio)}. ¿Nos confirmas que vienes?`);
     }
     if (b.dataset.a === "liga-cal") {
@@ -1563,7 +1696,8 @@
     if (b.dataset.t) { S.tipo = b.dataset.t; return pinta(); }
     if (b.dataset.u) { S.usoDemo = Number(b.dataset.u); S.uso = await rpc("nexus_uso_de", { p_negocio: S.negocio.id }); return pinta(); }
     const a = b.dataset.a; if (!a) return;
-    if (a === "nueva") { S.editando = { tipo: S.tipo !== "todo" ? S.tipo : "producto" }; S.msg = ""; return pinta(); }
+    if (a === "nueva") { S.editando = { tipo: S.tipo !== "todo" && S.tipo !== "catalogo" ? S.tipo : "producto" }; S.catalogo = null; S.msg = ""; return pinta(); }
+    if (a === "nueva-resp") { S.editando = { tipo: "respuesta" }; S.msg = ""; return pinta(); }
     if (a === "cancela") { S.editando = null; return pinta(); }
     if (a === "edita") { S.editando = Object.assign({}, S.base.find((p) => String(p.id) === b.dataset.id)); return pinta(); }
     if (a === "borra") {
@@ -1632,6 +1766,7 @@
     if (k === "borrador") S.borrador = e.target.value;
     else if (k === "notascot") S.notasCot = e.target.value;
     else if (k === "pz-pregunta") S.preguntaTono = e.target.value;
+    else if (k === "neg-busca") { S.busca = e.target.value; pinta(); }
     else if (k.startsWith("mk-") && S.mockup) { const c = k.slice(3); S.mockup[c] = c === "texto" ? e.target.value : Number(e.target.value); if (c !== "texto") dibujaMockup(); }
     else if (k.startsWith("pz-") && S.personalidad) {
       const c = k.slice(3); S.personalidad[c] = e.target.type === "range" ? Number(e.target.value) : e.target.value;
@@ -1663,6 +1798,7 @@
       try { await rpc("nexus_ia_etiqueta", { p_platica: S.abierta, p_etiqueta: e.target.value }); await cargaBandeja(); aviso("Listo."); } catch (er) { aviso(leeError(er), true); }
       return;
     }
+    if (e.target.dataset && e.target.dataset.orden !== undefined) { S.orden = e.target.value; return pinta(); }
     if (e.target.dataset && e.target.dataset.citaest) {
       try { await rpc("nexus_ia_cita_estado", { p_cita: e.target.dataset.citaest, p_estado: e.target.value }); await cargaCitas(); pinta(); aviso("Listo, la cita está " + ESTADO_CITA[e.target.value].toLowerCase() + "."); }
       catch (er) { await cargaCitas(); pinta(); aviso(leeError(er), true); }
@@ -1776,6 +1912,7 @@
       try {
         const r = await rpc("nexus_guarda_pieza", { p_negocio: S.negocio.id, p_id: S.editando && S.editando.id || null, p_tipo: d.tipo,
           p_titulo: d.titulo, p_detalle: d.detalle || "", p_precio: precio, p_claves: d.claves || "" });
+        if (d.categoria !== undefined && r && r.id && String(d.categoria).trim() !== catDe(S.editando || {})) await rpc("nexus_ia_pieza_categoria", { p_id: r.id, p_categoria: String(d.categoria).trim() }).catch(() => null);
         S.ocupado = false; S.editando = null;
         S.base = await rpc("nexus_base_de", { p_negocio: S.negocio.id }) || [];
         aviso(r && r.ok ? "Listo, la guardé." : "Guardado.");

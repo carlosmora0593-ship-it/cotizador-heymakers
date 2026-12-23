@@ -41,35 +41,43 @@ await t('Mi negocio: el catálogo se carga desde un CSV y los costos no se suben
   const m = monta(); await hasta(() => m.$('button[data-v="negocio"]')); m.clic('button[data-v="negocio"]');
   await hasta(() => m.$('button[data-a="cat-abre"]')); m.clic('button[data-a="cat-abre"]');
   await hasta(() => m.$('[data-k="cat-archivo"]'));
-  assert.match(m.texto(), /Los costos, compras, márgenes, existencias y claves fiscales se quedan en tu computadora/);
+  assert.match(m.texto(), /Costos, compras, márgenes, existencias y claves fiscales se quedan en tu computadora/);
   assert.ok(m.$('a[href$="plantilla-articulos-nuvoor.xlsx"]'));
   const csv = 'Producto,Categoría,Costo,Precio venta,Medidas\nLona front,Gran formato,40,150,1 x 1 m\nTarjetas 1000,Impresos,120,450,9 x 5 cm\nStand 3x3,Stands,9000,18500,3 x 3 m\n';
   const inp = m.$('[data-k="cat-archivo"]');
   Object.defineProperty(inp, 'files', { value: [new m.w.File([csv], 'precios.csv', { type: 'text/csv' })] });
   inp.dispatchEvent(new m.w.Event('change', { bubbles: true }));
   await hasta(() => m.$('button[data-a="cat-sube"]'));
-  assert.match(m.texto(), /3\s*artículos/); assert.match(m.texto(), /2\s*nuevos/); assert.match(m.texto(), /1\s*se actualizan/);
+  assert.match(m.$('.cat-cuentas').textContent, /3\s*artículos\s*2\s*nuevos\s*1\s*se actualizan/);
   const costo = m.$$('.cat-cols tr').find((r) => /Costo/.test(r.textContent));
   assert.ok(costo.classList.contains('privada')); assert.ok(costo.querySelector('select').disabled); assert.ok(!/9000/.test(costo.textContent));
-  assert.match(m.$('.cat-vista').textContent, /Medidas: 1 x 1 m/);
+  assert.match(m.$('.cat-prev').textContent, /Medidas: 1 x 1 m/);
   m.clic('button[data-a="cat-sube"]'); await hasta(() => /Subí 2 artículos nuevos y actualicé 1/.test(m.texto()));
-  assert.ok(!/9000|9,000/.test(m.$('.rejilla').textContent)); assert.match(m.$('.rejilla').textContent, /Lona front/);
+  assert.ok(!/9000|9,000/.test(m.$('.rejilla').textContent)); assert.match(m.$('.rejilla').textContent, /Lona front/); assert.ok(m.$$('.cat-gcab b').some((x) => x.textContent === 'Gran formato'));
   m.cierra();
 });
 
-await t('Citas: se activan en Ajustes, se agendan sin empalmar y salen en tu calendario con una liga privada', async () => {
+await t('Citas: calendario de semana, día y mes; se agenda sin empalmar y sale en tu calendario con una liga privada', async () => {
   const m = monta(); await hasta(() => m.$('button[data-v="citas"]')); m.clic('button[data-v="citas"]');
-  await hasta(() => m.$$('.cita').length === 3);
-  assert.match(m.texto(), /la agendó Nuvoor IA/);
-  const libre = m.$('button[data-a="cita-nueva"][data-hora]'); const hora = libre.dataset.hora; m.clic(libre);
+  await hasta(() => m.$('.cal-sem.semana') && m.$$('.cal-cita').length >= 3);
+  assert.equal(m.$$('.cal-cab button').length, 7, 'la semana tiene 7 días');
+  assert.ok(m.$('.cal-libre'), 'se ven las horas libres');
+  m.clic('button[data-cita="ct1"]'); await hasta(() => m.$('.cita-ficha'));
+  assert.match(m.$('.cita-ficha').textContent, /la agendó Nuvoor IA/);
+  m.clic('button[data-a="cita-recuerda"]'); await hasta(() => m.$('[data-k="borrador"]') && /te recuerdo tu cita/.test(m.$('[data-k="borrador"]').value));
+  m.clic('button[data-v="citas"]'); await hasta(() => m.$('.cal-libre'));
+  const libre = m.$('.cal-libre'); const hora = libre.dataset.hora; m.clic(libre);
   await hasta(() => m.$('form[data-f="cita"]'));
   m.$('form[data-f="cita"] [name="cliente"]').value = 'Mario (ejemplo)';
-  m.envia('form[data-f="cita"]'); await hasta(() => m.$$('.cita').length === 4);
-  // Otra cita a la misma hora no entra.
+  const antes = m.$$('.cal-cita').length;
+  m.envia('form[data-f="cita"]'); await hasta(() => m.$$('.cal-cita').length === antes + 1);
   m.clic('button[data-a="cita-nueva"]'); await hasta(() => m.$('form[data-f="cita"]'));
   m.$('form[data-f="cita"] [name="libre"]').value = 'otra'; m.$('form[data-f="cita"] [name="otra"]').value = hora;
   m.envia('form[data-f="cita"]'); await hasta(() => /Ya hay una cita a esa hora/.test(m.texto()));
-  m.clic('button[data-a="cita-recuerda"]'); await hasta(() => m.$('[data-k="borrador"]') && /te recuerdo tu cita/.test(m.$('[data-k="borrador"]').value));
+  m.clic('button[data-a="cita-cancela"]');
+  m.clic('button[data-calv="mes"]'); await hasta(() => m.$$('.cal-dia').length === 42);
+  m.clic(m.$$('.cal-dia').find((d) => d.querySelector('.mini'))); await hasta(() => m.$('.cal-sem.dia'));
+  m.clic('button[data-cal="next"]'); await hasta(() => m.$('.cal-sem.dia'));
   m.clic('button[data-v="ajustes"]'); await hasta(() => m.$('button[data-aj="citas"]')); m.clic('button[data-aj="citas"]');
   await hasta(() => m.$('form[data-f="citas"]'));
   m.clic('button[data-a="liga-cal"]'); await hasta(() => m.$('[data-liga]'));
@@ -83,6 +91,21 @@ await t('Citas: se activan en Ajustes, se agendan sin empalmar y salen en tu cal
   await hasta(() => !m.$('button[data-v="citas"]'));
   m.cierra();
   const e = monta('?demo=1&rol=equipo'); await hasta(() => e.$('.pl')); assert.ok(!e.$('button[data-v="ajustes"]')); e.cierra();
+});
+
+await t('Mi negocio: agrupado por categoría, con búsqueda y el formulario con categoría', async () => {
+  const m = monta(); await hasta(() => m.$('button[data-v="negocio"]')); m.clic('button[data-v="negocio"]');
+  await hasta(() => m.$('.cat-gcab'));
+  assert.deepEqual(m.$$('.cat-gcab b').map((x) => x.textContent), ['Extras para tu stand', 'Patrocinios', 'Stands']);
+  assert.match(m.$('.resumen-base').textContent, /1 sin precio no se cotizan/);
+  m.escribe('[data-k="neg-busca"]', 'isla'); await hasta(() => m.$$('.fila-cat').length === 1);
+  m.escribe('[data-k="neg-busca"]', '');
+  const sel = m.$('select[data-orden]'); sel.value = 'precio-desc'; sel.dispatchEvent(new m.w.Event('change', { bubbles: true }));
+  await hasta(() => /Isla/.test(m.$$('.cat-grupo')[2].querySelector('.fila-cat').textContent));
+  m.clic('button[data-a="nueva"]'); await hasta(() => m.$('form[data-f="pieza"] [name="categoria"]'));
+  const f = m.$('form[data-f="pieza"]'); f.querySelector('[name="titulo"]').value = 'Alfombra extra'; f.querySelector('[name="precio"]').value = '900'; f.querySelector('[name="categoria"]').value = 'Extras para tu stand';
+  m.envia('form[data-f="pieza"]'); await hasta(() => /Listo, la guardé/.test(m.texto()));
+  m.cierra();
 });
 
 await t('el SQL 88 está igual en Lab → Base de datos y con su señal', async () => {

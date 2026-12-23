@@ -68,7 +68,7 @@ await t('el catálogo se carga de una vez, se cruza por nombre y nunca guarda co
   await rpc("select public.nexus_guarda_pieza($1,null,'producto','Gafete PVC','',20,'')", [neg]);
   const r = await rpc('select public.nexus_ia_importa_base($1,$2::jsonb)', [neg, JSON.stringify([
     { titulo: 'gafete pvc', precio: 25, detalle: 'Categoría: Impresos.', costo: 8 },
-    { titulo: 'Stand 3x3', precio: '18000', detalle: 'Incluye mampara', claves: 'Stands', costo: 9000, existencia: 4 },
+    { titulo: 'Stand 3x3', precio: '18000', detalle: 'Incluye mampara', claves: 'Stands', categoria: 'Stands', costo: 9000, existencia: 4 },
     { titulo: 'Lona', precio: 'barata' }, { titulo: '   ' }])]);
   assert.deepEqual([r.nuevos, r.actualizados], [2, 1]);
   await db.exec('reset role');
@@ -76,6 +76,11 @@ await t('el catálogo se carga de una vez, se cruza por nombre y nunca guarda co
   assert.equal(b.find((x) => x.titulo === 'Gafete PVC').precio, '25.00');
   assert.equal(b.find((x) => x.titulo === 'Lona').precio, null);
   assert.ok(!JSON.stringify(b).includes('9000'));
+  await como(ana); const bd = await rpc('select public.nexus_base_de($1)', [neg]); const st = bd.find((x) => x.titulo === 'Stand 3x3');
+  assert.equal(st.categoria, 'Stands');
+  await rpc("select public.nexus_ia_pieza_categoria($1,'Mamparas')", [st.id]);
+  await como(jorge); await falla("select public.nexus_ia_pieza_categoria($1,'x')", [st.id], /Sólo el dueño/);
+  await db.exec('reset role');
   const cols = (await db.query("select column_name from information_schema.columns where table_name = 'nexus_base'")).rows.map((x) => x.column_name);
   assert.ok(!cols.includes('costo'));
   await como(jorge); await falla('select public.nexus_ia_importa_base($1,$2::jsonb)', [neg, '[{"titulo":"x"}]'], /Sólo el dueño/);
