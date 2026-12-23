@@ -134,3 +134,17 @@ Los otros cinco proyectos que tienes ahí (`cotizador-heymakers`,
 `fancy-gaufre-9ff82a`, `poetic-medovik-c97686` y dos sin nombre del 24 de
 octubre) son restos de arrastrar carpetas a mano. **Cada arrastre cuesta 15
 créditos**, igual que una publicación. Bórralos también.
+
+## Funciones que se publican solas (desde dic 2026)
+
+Cuando una función de `supabase/functions` cambia en main, GitHub la publica sola
+(`.github/workflows/funciones.yml`). Sólo se configura una vez:
+
+1. Supabase → tu foto (Account) → **Access Tokens** → **Generate new token**. Nombre: `github-funciones`. Cópialo.
+2. GitHub → el repositorio → **Settings → Secrets and variables → Actions → New repository secret**:
+   - `SUPABASE_ACCESS_TOKEN` = el token del paso 1.
+   - `SUPABASE_PROJECT_ID` = el *Reference ID* del proyecto (Supabase → Project Settings → General).
+3. Para publicar una función a mano: GitHub → **Actions → Publicar funciones de Supabase → Run workflow** y escribe su nombre (por ejemplo `nuvoor-ia`).
+
+El "Verify JWT" de cada función sale de `supabase/config.toml`; una función que no esté ahí no se publica.
+Las llaves de las funciones (Meta, NVIDIA, Stripe…) siguen en Supabase → Edge Functions → Secrets.
