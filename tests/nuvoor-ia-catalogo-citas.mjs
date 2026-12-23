@@ -183,4 +183,43 @@ await t('SQL 91: guarda nombre y foto del cliente de Messenger, sólo una vez ca
   await como(carlos); await falla('select public.nexus_ia_fotos($1)', [neg], /acceso/);
 });
 
+await t('SQL 92: envíos por WhatsApp sólo con mensaje aprobado, sin los que se dieron de baja y con tope por día', async () => {
+  const sql92 = lee('92-nuvoor-ia-envios.sql'); await db.exec('reset role'); await db.exec(sql92); await db.exec(sql92);
+  await db.exec('reset role');
+  const cw = (await uno("select id from nexus_canales where negocio_id=$1 and red='whatsapp' limit 1", [neg])).id;
+  for (const [c, n, et] of [['5215522220001', 'Laura Prueba', 'cotizado'], ['5215522220002', 'Pedro Prueba', 'cotizado'], ['5215522220003', 'Marta Prueba', 'ganado'], ['5215522220004', 'Rosa Prueba', 'cotizado']])
+    await db.query("insert into nexus_platicas(negocio_id, canal_id, contacto, nombre, etapa) values($1,$2,$3,$4,$5) on conflict do nothing", [neg, cw, c, n, et]);
+  await como(jorge); await falla("select public.nexus_ia_guarda_plantilla($1,'Promo','Hola {{nombre}}')", [neg], /dueño/);
+  await como(ana);
+  await falla("select public.nexus_ia_guarda_plantilla($1,'Promo','Hola {{1}}')", [neg], /nombre/);
+  const pl = await rpc("select public.nexus_ia_guarda_plantilla($1,'Promo de enero','Hola {{nombre}}, 15% menos en enero')", [neg]);
+  assert.match(pl.nombre, /^promo_de_enero_\d{12}$/);
+  const prep = await rpc('select public.nexus_ia_plantilla_prepara($1)', [pl.id]); assert.equal(prep.estado, 'borrador'); assert.equal(prep.idioma, 'es_MX');
+  const fil = { etapas: ['cotizado'] };
+  await falla('select public.nexus_ia_crea_envio($1,$2,$3,$4::jsonb)', [neg, 'x', pl.id, JSON.stringify(fil)], /aprobó/);
+  await como('servicio'); await rpc("select public.nexus_ia_plantilla_estado($1,'aprobada','','123456')", [pl.id]);
+  await como(ana); assert.equal((await rpc('select public.nexus_ia_audiencia($1,$2::jsonb)', [neg, JSON.stringify(fil)])).total >= 2, true);
+  // Laura pide baja escribiendo «Baja»
+  await db.exec('reset role');
+  const laura = (await uno("select id from nexus_platicas where contacto='5215522220001'")).id;
+  await db.query("insert into nexus_mensajes(platica_id, negocio_id, de, texto) values($1,$2,'cliente','¡Baja!')", [laura, neg]);
+  assert.equal((await uno('select no_promos from nexus_platicas where id=$1', [laura])).no_promos, true);
+  await como(ana);
+  const a = await rpc('select public.nexus_ia_audiencia($1,$2::jsonb)', [neg, JSON.stringify(fil)]); assert.equal(a.bajas, 1);
+  const env = await rpc('select public.nexus_ia_crea_envio($1,$2,$3,$4::jsonb)', [neg, 'Enero', pl.id, JSON.stringify(fil)]);
+  assert.equal(env.total, a.total);
+  await rpc('select public.nexus_ia_guarda_envios_dia($1,1)', [neg]);
+  const tm = await rpc('select public.nexus_ia_envio_toma($1,40)', [env.id]);
+  assert.equal(tm.lote.length, 1); assert.equal(tm.plantilla.usa_nombre, true); assert.equal(tm.plantilla.nombre, pl.nombre);
+  await como('servicio'); await rpc("select public.nexus_ia_envio_resultado($1,$2,'wamid.envio1','', 'Hola Pedro, 15% menos en enero')", [env.id, tm.lote[0].platica_id]);
+  await como(ana); assert.equal((await rpc('select public.nexus_ia_envio_toma($1,40)', [env.id])).lote.length, 0, 'tope del día');
+  const lista = await rpc('select public.nexus_ia_envios($1)', [neg]);
+  const e = lista.envios.find((x) => x.id === env.id); assert.equal(e.enviados, 1); assert.equal(lista.cupo, 0); assert.equal(lista.bajas, 1);
+  await db.exec('reset role'); assert.equal((await uno("select autor_nombre from nexus_mensajes where id_meta='wamid.envio1'")).autor_nombre, 'Envío: Enero');
+  await como('servicio'); await rpc("select public.nexus_ia_preferencia('100200300400','5215522220001','resume')");
+  await db.exec('reset role'); assert.equal((await uno('select no_promos from nexus_platicas where id=$1', [laura])).no_promos, false);
+  await como(ana); await rpc("select public.nexus_ia_envio_pausa($1,'cancelado')", [env.id]);
+  assert.equal((await rpc('select public.nexus_ia_envios($1)', [neg])).envios.find((x) => x.id === env.id).estado, 'cancelado');
+});
+
 console.log(`\n${ok} pruebas OK`);

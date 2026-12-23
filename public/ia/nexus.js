@@ -182,6 +182,11 @@
       platicas: lista.map(({ mensajes, ...p }) => p) };
   }
   function demoFuncion(accion, d) {
+    if (accion === "plantilla_manda") { const t = DEMO_ENV.plantillas.find((x) => x.id === d.plantilla); if (t) t.estado = "revision"; return { ok: true, estado: "revision" }; }
+    if (accion === "plantilla_revisa") { const t = DEMO_ENV.plantillas.find((x) => x.id === d.plantilla); if (t && t.estado === "revision") t.estado = "aprobada"; return { ok: true, estado: t ? t.estado : "" }; }
+    if (accion === "envio_manda") { const e = DEMO_ENV.envios.find((x) => x.id === d.envio); const cupo = Math.max(0, DEMO_ENV.envios_dia - DEMO_ENV.enviados_hoy);
+      const k = Math.min(40, e.pendientes, cupo); e.pendientes -= k; e.enviados += k; e.entregados += Math.round(k * 0.95); DEMO_ENV.enviados_hoy += k; e.estado = e.pendientes ? "enviando" : "terminado";
+      return { ok: true, enviados: k, fallidos: 0, quedan: e.pendientes, cupo: cupo - k }; }
     const p = DEMO_PLATICAS.find((x) => x.id === d.platica);
     if (accion === "estado") return { ok: true, app_id: "", config_id: "", version: "v26.0", webhook: "https://<tu-proyecto>.supabase.co/functions/v1/nuvoor-ia", listo: { app: false, webhook: false, whatsapp: false, cifrado: true, ia: false, prueba: false }, ejemplo: true };
     if (accion === "enviar") { p.mensajes.push({ id: "n" + Date.now(), de: "persona", texto: d.texto, creado: new Date().toISOString(), media: {}, estado: "enviado", clase: "texto", autor_nombre: "Tú", error: "" }); p.ia_activa = false; p.necesita_persona = false; p.ultimo_texto = d.texto; return { ok: true }; }
@@ -252,6 +257,19 @@
     if (error) throw error;
     return data;
   }
+  // Envíos de ejemplo (SQL 92).
+  const DEMO_ENV = { plantillas: [
+      { id: "t1", titulo: "Promo de enero (ejemplo)", texto: "Hola {{nombre}}, en enero tu stand para Expo Hogar sale con 15% menos si apartas antes del 31. ¿Te mando la cotización?", estado: "aprobada", motivo: "", creado: new Date(Date.now() - 3 * 864e5).toISOString() },
+      { id: "t2", titulo: "Recordatorio de expo (ejemplo)", texto: "Hola {{nombre}}, faltan 2 semanas para Expo Negocio Verde. Quedan 6 lugares.", estado: "revision", motivo: "", creado: new Date(Date.now() - 36e5).toISOString() }],
+    envios: [{ id: "e1", nombre: "Clientes que cotizaron en diciembre", mensaje: "Promo de enero (ejemplo)", estado: "terminado", total: 48, enviados: 46, entregados: 44, leidos: 31, respondieron: 9, fallidos: 2, omitidos: 0, pendientes: 0,
+      error: "Ese número no puede recibir mensajes de WhatsApp", creado: new Date(Date.now() - 2 * 864e5).toISOString() }],
+    envios_dia: 250, enviados_hoy: 46, bajas: 3, whatsapp: true };
+  const demoAudiencia = (f) => { const base = { nuevo: 120, cotizado: 48, negociacion: 15, ganado: 64, perdido: 22 };
+    const et = (f.etapas || []).length ? f.etapas : Object.keys(base);
+    let n = et.reduce((a, k) => a + (base[k] || 0), 0);
+    if ((f.etiquetas || []).length) n = Math.round(n * Math.min(1, f.etiquetas.length * 0.35));
+    if (f.dias) n = Math.round(n * (f.dias <= 30 ? 0.3 : f.dias <= 90 ? 0.6 : 0.85));
+    return { total: n, bajas: Math.min(3, n), muestra: ["Laura (ejemplo)", "Pedro (ejemplo)", "Sofía (ejemplo)"].slice(0, Math.min(3, n)) }; };
   function demoRpc(n, a) {
     if (n === "nexus_mis_negocios") return { acceso: true, negocios: S.negocios.length ? S.negocios : [{ id: "demo", nombre: "Expos Lumen (ejemplo)", giro: "Organizador de expos", plan: "pro", estado: "prueba", rol: /[?&]rol=equipo\b/.test(location.search) ? "equipo" : "dueno" }] };
     if (n === "nexus_base_de") return S.base.length ? S.base : DEMO_BASE.map((p) => Object.assign({}, p));
@@ -271,6 +289,14 @@
     }
     if (n === "nexus_borra_pieza") { S.base = S.base.filter((x) => x.id !== a.p_id); return { ok: true }; }
     if (n === "nexus_ia_bandeja") return demoBandeja(a.p_filtro || "todas");
+    if (n === "nexus_ia_envios") return Object.assign({}, DEMO_ENV, { cupo: Math.max(0, DEMO_ENV.envios_dia - DEMO_ENV.enviados_hoy) });
+    if (n === "nexus_ia_audiencia") return demoAudiencia(a.p_filtros || {});
+    if (n === "nexus_ia_guarda_plantilla") { const id = "t" + Date.now(); DEMO_ENV.plantillas.unshift({ id, titulo: a.p_titulo, texto: a.p_texto, estado: "borrador", motivo: "", creado: new Date().toISOString() }); return { id }; }
+    if (n === "nexus_ia_crea_envio") { const id = "e" + Date.now(), t = DEMO_ENV.plantillas.find((x) => x.id === a.p_plantilla), total = demoAudiencia(a.p_filtros || {}).total;
+      DEMO_ENV.envios.unshift({ id, nombre: a.p_nombre || "Envío de ejemplo", mensaje: t ? t.titulo : "", estado: "listo", total, enviados: 0, entregados: 0, leidos: 0, respondieron: 0, fallidos: 0, omitidos: 0, pendientes: total, creado: new Date().toISOString() });
+      return { id, total }; }
+    if (n === "nexus_ia_envio_pausa") { const e = DEMO_ENV.envios.find((x) => x.id === a.p_envio); if (e) e.estado = a.p_estado; return null; }
+    if (n === "nexus_ia_guarda_envios_dia") { DEMO_ENV.envios_dia = a.p_dia; return null; }
     if (n === "nexus_ia_fotos") return { p2: demoFoto("#f4a7c0", "#c13584"), p3: demoFoto("#a9c4ff", "#2f6bed") };
     if (n === "nexus_ia_mensajes") { const p = DEMO_PLATICAS.find((x) => x.id === a.p_platica); p.no_leidos = 0; const { mensajes, ...pl } = p;
       return { platica: pl, mensajes: mensajes.map((m) => Object.assign({}, m)), cotizaciones: mensajes.filter((m) => m.media.cotizacion).map((m) => ({ id: m.media.cotizacion, folio: m.media.folio, total: m.media.total || 0 })) }; }
@@ -445,6 +471,30 @@
   async function cargaSupervisor() {
     try { S.supervisor = await rpc("nexus_ia_supervisor", { p_negocio: S.negocio.id, p_dias: S.diasSup }); S.falta85 = false; }
     catch (e) { if (esFalta76(e)) S.falta85 = true; else aviso(leeError(e), true); }
+  }
+  async function cargaEnvios() {
+    try { S.envios = await rpc("nexus_ia_envios", { p_negocio: S.negocio.id }); S.falta92 = false; }
+    catch (e) { if (esFalta76(e)) S.falta92 = true; else aviso(leeError(e), true); }
+    if (!S.envNuevo) S.envNuevo = { paso: 1, etapas: [], etiquetas: [], dias: 0, plantilla: "", nombre: "" };
+    if (!S.falta92 && !S.envNuevo.aud) await cuentaAudiencia();
+  }
+  async function cuentaAudiencia() {
+    const n = S.envNuevo; try { n.aud = await rpc("nexus_ia_audiencia", { p_negocio: S.negocio.id, p_filtros: { etapas: n.etapas, etiquetas: n.etiquetas, dias: n.dias } }); } catch (e) { n.aud = null; }
+  }
+  // Manda por grupos mientras la página siga abierta y quede cupo del día.
+  async function correEnvio(id) {
+    if (S.corriendo) return; S.corriendo = id; pinta();
+    try {
+      for (let i = 0; i < 200; i++) {
+        const r = await funcion("envio_manda", { envio: id });
+        await cargaEnvios(); pinta();
+        if (r.error && /forma de pago/.test(r.error)) { aviso(r.error, true); break; }
+        if (!r.quedan) { aviso("Listo, el envío terminó."); break; }
+        if (!r.cupo) { aviso("Llegaste al tope de hoy. Los demás salen cuando vuelvas a abrir este envío mañana."); break; }
+        if (!r.enviados && !r.fallidos) break;
+      }
+    } catch (e) { aviso(leeError(e), true); }
+    S.corriendo = null; await cargaEnvios(); pinta();
   }
   async function cargaPedidos() {
     try { S.pedidos = await rpc("nexus_ia_pedidos", { p_negocio: S.negocio.id }); S.falta84 = false; }
@@ -651,13 +701,13 @@
   const vError = () => puerta(`<h1>No pude abrir ${esc(NOMBRE)}</h1><div class="msg mal">${esc(S.error || "")}</div><button class="btn" data-a="recarga">Intentar de nuevo</button>`);
 
   function vApp() {
-    const nav = [["bandeja", "Bandeja"], ["embudo", "Embudo"]].concat(S.citasCfg && S.citasCfg.activo ? [["citas", "Citas"]] : [], [["pedidos", "Pedidos"], ["negocio", "Mi negocio"]], esDueno() ? [["plan", "Plan"], ["ajustes", "Ajustes"]] : []);
+    const nav = [["bandeja", "Bandeja"], ["embudo", "Embudo"]].concat(S.citasCfg && S.citasCfg.activo ? [["citas", "Citas"]] : [], [["pedidos", "Pedidos"]], esDueno() ? [["envios", "Envíos"]] : [], [["negocio", "Mi negocio"]], esDueno() ? [["plan", "Plan"], ["ajustes", "Ajustes"]] : []);
     // En el celular la barra de abajo lleva 4 botones y «Más»; el resto va en la hoja de «Más».
     const masLista = nav.length > 5 ? nav.slice(4) : [];
-    const cuerpo = S.vista === "citas" ? vCitas() : S.vista === "pedidos" ? vPedidos() : S.vista === "embudo" ? vEmbudo() : S.vista === "negocio" ? vNegocio() : S.vista === "plan" ? vPlan() : S.vista === "ajustes" ? vAjustes() : vBandeja();
+    const cuerpo = S.vista === "citas" ? vCitas() : S.vista === "pedidos" ? vPedidos() : S.vista === "embudo" ? vEmbudo() : S.vista === "negocio" ? vNegocio() : S.vista === "plan" ? vPlan() : S.vista === "ajustes" ? vAjustes() : S.vista === "envios" ? vEnvios() : vBandeja();
     // La entrada animada sólo cuando cambia de pantalla (no cada vez que llega un mensaje).
     const entra = S.vista !== ultimaVista; ultimaVista = S.vista;
-    const iconos = { citas: "M5 6h14v14H5zM5 10h14M9 4v4M15 4v4M9 14h2", pedidos: "M5 7h14l-1.5 12h-11zM9 7V5a3 3 0 0 1 6 0v2", embudo: "M4 5h16l-6 7v6l-4 2v-8z", bandeja: "M4 13h4l2 3h4l2-3h4M4 13l2.5-7h11L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z", negocio: "M4 20V9l8-5 8 5v11M9 20v-6h6v6", plan: "M8 12h8M12 8v8M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0",
+    const iconos = { envios: "M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1zM15 9a3 3 0 0 1 0 6M18 6a7 7 0 0 1 0 12", citas: "M5 6h14v14H5zM5 10h14M9 4v4M15 4v4M9 14h2", pedidos: "M5 7h14l-1.5 12h-11zM9 7V5a3 3 0 0 1 6 0v2", embudo: "M4 5h16l-6 7v6l-4 2v-8z", bandeja: "M4 13h4l2 3h4l2-3h4M4 13l2.5-7h11L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z", negocio: "M4 20V9l8-5 8 5v11M9 20v-6h6v6", plan: "M8 12h8M12 8v8M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0",
       ajustes: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" };
     return `<div class="nx"><nav class="lado" aria-label="Menú de ${esc(NOMBRE)}">${logo()}
       <div class="menu">${nav.map(([v, t], i) => `<button class="nav${masLista.length && i >= 4 ? " extra" : ""}" data-v="${v}" ${S.vista === v ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${iconos[v]}"/></svg><span>${t}</span>${v === "bandeja" && S.bandeja && S.bandeja.cuentas && S.bandeja.cuentas.persona ? `<i class="cuenta">${S.bandeja.cuentas.persona}</i>` : ""}</button>`).join("")}${masLista.length ? `<button class="nav mas" data-a="mas" aria-expanded="${S.masAbierto ? "true" : "false"}" ${masLista.some(([v]) => v === S.vista) ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11a1 1 0 1 1 0 2a1 1 0 1 1 0-2zM12 11a1 1 0 1 1 0 2a1 1 0 1 1 0-2zM19 11a1 1 0 1 1 0 2a1 1 0 1 1 0-2z"/></svg><span>Más</span></button>` : ""}</div>
@@ -1166,6 +1216,77 @@
       <div class="pago-c"><label class="campo">Pagó<input name="monto" type="number" min="1" step="0.01" inputmode="decimal" required value="${esc(k.total || "")}"></label>
         <button class="btn pri" ${S.ocupado ? "disabled" : ""}>Guardar pago y crear pedido</button><button type="button" class="btn" data-a="pago-cierra">Cancelar</button></div></form>`;
   }
+  // ---------- Envíos masivos (SQL 92) ----------
+  const PRECIO_PROMO = () => Number((window.NEXUS_AJUSTES || {}).PRECIO_PROMO_MX || 0.73);
+  const ESTADO_PL = { borrador: ["Sin mandar a Meta", ""], revision: ["Meta lo está revisando", "ia"], aprobada: ["Aprobado por Meta", "ok"], rechazada: ["Meta no lo aprobó", "aviso"], pausada: ["Meta lo pausó", "aviso"] };
+  const ESTADO_ENV = { listo: ["Listo para salir", ""], enviando: ["Enviando", "ia"], pausado: ["En pausa", "aviso"], terminado: ["Terminado", "ok"], cancelado: ["Cancelado", ""] };
+  const conNombre = (t) => esc(String(t || "")).replaceAll("{{nombre}}", '<span class="env-var">nombre</span>');
+  const burbuja = (texto, nombre) => `<div class="env-tel"><div class="env-burb">${esc(String(texto || "").replaceAll("{{nombre}}", nombre || "Sofía"))}<span class="env-boton">Ya no quiero promociones</span></div></div>`;
+  function vEnvios() {
+    const cab = `<div class="cab"><div><h1>Envíos</h1><div class="sub">Manda una promoción a muchos clientes a la vez por WhatsApp. Meta revisa el mensaje antes y cobra cada mensaje entregado.</div></div></div>`;
+    if (S.falta92) return cab + `<section class="tarj"><div class="sub">Falta correr el SQL 92 en Lab → Base de datos para usar Envíos.</div></section>`;
+    const d = S.envios, n = S.envNuevo; if (!d || !n) return cab + `<section class="tarj sub">Abriendo…</section>`;
+    if (!d.whatsapp) return cab + `<section class="tarj"><h2>Primero conecta WhatsApp</h2><div class="sub">Los envíos salen por tu WhatsApp. Messenger e Instagram no dejan mandar promociones a quien no te escribió en las últimas 24 horas.</div><button class="btn pri" data-v="ajustes">Ir a Ajustes</button></section>`;
+    const pasos = [["1", "A quién"], ["2", "Mensaje"], ["3", "Revisa y manda"]];
+    const barra = `<ol class="env-pasos">${pasos.map(([k, t], i) => `<li class="${n.paso === i + 1 ? "act" : n.paso > i + 1 ? "hecho" : ""}"><button data-envpaso="${i + 1}" ${i + 1 > n.paso ? "disabled" : ""}><b>${k}</b>${t}</button></li>`).join("")}</ol>`;
+    const aud = n.aud || { total: 0, bajas: 0, muestra: [] };
+    const chip = (tipo, k, t, on) => `<button class="env-chip" data-envchip="${tipo}" data-k="${k}" aria-pressed="${on}">${t}</button>`;
+    const etNombres = (S.embudo && S.embudo.etapas) || ETAPA_NOMBRE;
+    const aprobadas = (d.plantillas || []).filter((t) => t.estado === "aprobada");
+    const sel = (d.plantillas || []).find((t) => t.id === n.plantilla);
+    let cuerpo = "";
+    if (n.paso === 1) {
+      cuerpo = `<section class="tarj"><h2>¿A quién le mandas?</h2><div class="sub">Si no eliges nada, va a todos los clientes de WhatsApp.</div>
+        <div class="env-grupo"><span>Etapa del embudo</span><div>${ETAPAS.map((k) => chip("etapas", k, nombreEtapa(k, etNombres), n.etapas.includes(k))).join("")}</div></div>
+        <div class="env-grupo"><span>Etiqueta</span><div>${Object.entries(ETIQUETA).map(([k, t]) => chip("etiquetas", k, t, n.etiquetas.includes(k))).join("")}</div></div>
+        <div class="env-grupo"><span>Que te escribieron</span><select data-envdias="1" aria-label="Que te escribieron">${[[0, "Cuando sea"], [30, "En los últimos 30 días"], [90, "En los últimos 3 meses"], [365, "En el último año"]].map(([v, t]) => `<option value="${v}" ${n.dias === v ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+        <div class="env-cuenta"><b>${aud.total.toLocaleString("es-MX")}</b><span>${aud.total === 1 ? "persona recibe" : "personas reciben"} este envío${aud.muestra.length ? ": " + esc(aud.muestra.join(", ")) + (aud.total > aud.muestra.length ? " y más" : "") : ""}.</span>
+          ${aud.bajas ? `<small>${aud.bajas} ${aud.bajas === 1 ? "pidió" : "pidieron"} no recibir promociones y no ${aud.bajas === 1 ? "entra" : "entran"}.</small>` : ""}</div>
+        <div class="fila-btn"><button class="btn pri" data-a="env-sig" ${aud.total ? "" : "disabled"}>Siguiente: el mensaje</button></div></section>`;
+    } else if (n.paso === 2) {
+      const otras = (d.plantillas || []).filter((t) => t.estado !== "aprobada");
+      cuerpo = `<section class="tarj"><h2>¿Qué les mandas?</h2>
+        <div class="sub">Fuera de las 24 horas WhatsApp sólo deja mandar mensajes que Meta ya aprobó. Meta los revisa en minutos o hasta un día.</div>
+        ${aprobadas.length ? `<div class="env-plantillas">${aprobadas.map((t) => `<button class="env-pl" data-envpl="${esc(t.id)}" aria-pressed="${n.plantilla === t.id}"><b>${esc(t.titulo)}</b><small>${conNombre(t.texto)}</small><span class="pill ok">Aprobado por Meta</span></button>`).join("")}</div>`
+          : `<div class="msg">Todavía no tienes mensajes aprobados. Escribe uno abajo y mándalo a revisión.</div>`}
+        ${otras.length ? `<h3 class="env-sub">En camino</h3><ul class="env-otras">${otras.map((t) => `<li><div><b>${esc(t.titulo)}</b><small>${conNombre(t.texto)}</small>${t.motivo ? `<small class="mal">Meta dijo: ${esc(t.motivo)}</small>` : ""}</div>
+            <span class="pill ${ESTADO_PL[t.estado][1]}">${ESTADO_PL[t.estado][0]}</span>${t.estado === "borrador" || t.estado === "rechazada" ? `<button class="btn mini" data-envmeta="${esc(t.id)}">Mandar a revisión</button>` : t.estado === "revision" ? `<button class="btn mini" data-envrevisa="${esc(t.id)}">Ver si ya lo aprobó</button>` : ""}</li>`).join("")}</ul>` : ""}
+        <details class="env-nuevo" ${aprobadas.length ? "" : "open"}><summary>Escribir un mensaje nuevo</summary>
+          <form data-f="env-plantilla" class="form1"><label>Nombre para ti<input name="titulo" maxlength="60" required placeholder="Por ejemplo: Promo de enero"></label>
+            <label>Mensaje<textarea name="texto" maxlength="1000" rows="4" required placeholder="Hola {{nombre}}, este mes tu pedido sale con 15% menos…"></textarea></label>
+            <small class="sub">Escribe {{nombre}} donde quieras el nombre de cada cliente. Abajo va solo el botón «Ya no quiero promociones», que Meta pide en las promociones.</small>
+            <button class="btn pri">Guardar y mandar a revisión de Meta</button></form></details>
+        <div class="fila-btn"><button class="btn" data-envpaso="1">Atrás</button><button class="btn pri" data-a="env-sig" ${sel && sel.estado === "aprobada" ? "" : "disabled"}>Siguiente: revisar</button></div></section>`;
+    } else {
+      const cupo = d.cupo != null ? d.cupo : d.envios_dia, hoy = Math.min(cupo, aud.total);
+      const costo = aud.total * PRECIO_PROMO();
+      cuerpo = `<section class="tarj env-revisa"><h2>Revisa y manda</h2><div class="env-2">
+          <div>${burbuja(sel ? sel.texto : "", (aud.muestra[0] || "").split(" ")[0])}<small class="sub">Así lo ve ${esc((aud.muestra[0] || "tu cliente"))}.</small></div>
+          <div class="env-datos">
+            <div><span>Personas</span><b>${aud.total.toLocaleString("es-MX")}</b></div>
+            <div><span>Salen hoy</span><b>${hoy.toLocaleString("es-MX")}</b>${aud.total > hoy ? `<small>Tu tope es de ${d.envios_dia.toLocaleString("es-MX")} al día. Los demás salen cuando abras este envío otro día.</small>` : ""}</div>
+            <div><span>Meta cobra aprox.</span><b>${dinero(costo)}</b><small>Unos ${dinero(PRECIO_PROMO())} por mensaje entregado. Lo cobra Meta a la forma de pago de tu WhatsApp, no Nuvoor.</small></div>
+            <form data-f="env-crea" class="form1"><label>Nombre del envío<input name="nombre" maxlength="80" placeholder="Por ejemplo: Promo de enero a cotizados" value="${esc(n.nombre || "")}"></label>
+              <button class="btn pri" ${S.corriendo ? "disabled" : ""}>Enviar a ${aud.total.toLocaleString("es-MX")} ${aud.total === 1 ? "persona" : "personas"}</button></form>
+          </div></div>
+        <div class="fila-btn"><button class="btn" data-envpaso="2">Atrás</button></div></section>`;
+    }
+    const pct = (a, b) => (b ? Math.round(a / b * 100) : 0);
+    const hechos = (d.envios || []).length ? `<section class="tarj"><h2>Tus envíos</h2><div class="env-lista">${d.envios.map((e) => `<article class="env-item">
+        <div class="env-it-cab"><div><b>${esc(e.nombre)}</b><small>${esc(e.mensaje || "")} · ${esc(DIA.format(new Date(e.creado)))}</small></div><span class="pill ${ESTADO_ENV[e.estado][1]}">${S.corriendo === e.id ? "Enviando…" : ESTADO_ENV[e.estado][0]}</span></div>
+        <div class="barra"><i style="width:${pct(e.enviados + e.fallidos + e.omitidos, e.total)}%"></i></div>
+        <div class="env-met">${[["Enviados", e.enviados], ["Entregados", e.entregados], ["Leídos", e.leidos], ["Respondieron", e.respondieron], ["Fallaron", e.fallidos]].map(([t, v]) => `<div><b>${v}</b><span>${t}</span></div>`).join("")}</div>
+        ${e.error ? `<small class="sub">Último error: ${esc(e.error)}</small>` : ""}
+        ${e.pendientes && e.estado !== "cancelado" ? `<div class="fila-btn"><button class="btn pri mini" data-envcorre="${esc(e.id)}" ${S.corriendo ? "disabled" : ""}>${e.estado === "listo" ? "Empezar" : "Seguir enviando"} (${e.pendientes} faltan)</button>
+          ${e.estado === "enviando" && !S.corriendo ? "" : ""}<button class="btn mini" data-envcancela="${esc(e.id)}">Cancelar</button></div>` : ""}</article>`).join("")}</div></section>` : "";
+    const ajuste = `<section class="tarj env-ajuste"><h2>Reglas de Meta</h2><ul class="env-reglas">
+        <li>Meta deja escribir a ${d.envios_dia.toLocaleString("es-MX")} personas nuevas al día al empezar, y sube el tope solo cuando tus mensajes tienen buena calidad.</li>
+        <li>Sólo mándale a quien ya te escribió o te dio su número. Si muchos bloquean o reportan, Meta baja tu tope o pausa el mensaje.</li>
+        <li>${d.bajas || 0} ${d.bajas === 1 ? "cliente pidió" : "clientes pidieron"} no recibir promociones; nunca entran en un envío.</li></ul>
+      <form data-f="env-dia" class="env-dia"><label>Tope por día<input name="dia" type="number" min="1" max="1000000" value="${d.envios_dia}"></label><button class="btn mini">Guardar</button><small class="sub">Súbelo sólo cuando Meta te suba el tuyo.</small></form></section>`;
+    return cab + barra + cuerpo + hechos + ajuste;
+  }
+
   function vPedidos() {
     const cab = `<div class="cab"><div><h1>Pedidos</h1><div class="sub">Lo que ya pagaron, en el taller, con su saldo y si pidieron factura.</div></div></div>`;
     if (S.falta84) return cab + `<section class="tarj"><div class="sub">Falta correr el SQL 84 en Lab → Base de datos para usar Pedidos.</div></section>`;
@@ -1593,6 +1714,20 @@
     if (e.target.classList && e.target.classList.contains("capa")) { S.ficha = null; S.citaSel = null; S.citaNueva = null; S.catalogo = null; S.editando = null; return pinta(); }
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.a === "mas") { S.masAbierto = !S.masAbierto; return pinta(); }
+    if (b.dataset.envchip) { const n = S.envNuevo, l = n[b.dataset.envchip], k = b.dataset.k; const i = l.indexOf(k); if (i >= 0) l.splice(i, 1); else l.push(k); await cuentaAudiencia(); return pinta(); }
+    if (b.dataset.envpaso) { S.envNuevo.paso = Number(b.dataset.envpaso); return pinta(); }
+    if (b.dataset.a === "env-sig") { S.envNuevo.paso = Math.min(3, S.envNuevo.paso + 1); return pinta(); }
+    if (b.dataset.envpl) { S.envNuevo.plantilla = b.dataset.envpl; return pinta(); }
+    if (b.dataset.envmeta || b.dataset.envrevisa) {
+      const id = b.dataset.envmeta || b.dataset.envrevisa;
+      try { const r = await funcion(b.dataset.envmeta ? "plantilla_manda" : "plantilla_revisa", { plantilla: id });
+        aviso(r.estado === "aprobada" ? "Meta ya aprobó el mensaje." : r.estado === "rechazada" ? "Meta no aprobó el mensaje" + (r.motivo ? ": " + r.motivo : ".") : "Listo, Meta lo está revisando. Suele tardar de minutos a un día.");
+        if (r.estado === "aprobada") S.envNuevo.plantilla = id; } catch (er) { aviso(leeError(er), true); }
+      await cargaEnvios(); return pinta();
+    }
+    if (b.dataset.envcorre) return correEnvio(b.dataset.envcorre);
+    if (b.dataset.envcancela) { if (!confirm("¿Cancelar este envío? Los que ya salieron no se pueden regresar.")) return;
+      try { await rpc("nexus_ia_envio_pausa", { p_envio: b.dataset.envcancela, p_estado: "cancelado" }); } catch (er) { aviso(leeError(er), true); } await cargaEnvios(); return pinta(); }
     if (b.dataset.ficha) { await abreFicha(b.dataset.ficha); return pinta(); }
     if (b.dataset.a === "archivo") {
       if (DEMO) return aviso("En el ejemplo no hay archivos reales. Con tus pláticas se abre la foto o el documento.");
@@ -1659,7 +1794,7 @@
     if (b.dataset.a === "ficha-cierra") { S.ficha = null; return pinta(); }
     if (b.dataset.redemb) { S.redEmbudo = b.dataset.redemb; await cargaEmbudo(); return pinta(); }
     if (b.dataset.a === "renombra" || b.dataset.a === "renombra-no") { S.renombrando = b.dataset.a === "renombra"; return pinta(); }
-    if (b.dataset.v) { S.masAbierto = false; S.vista = b.dataset.v; S.msg = ""; S.editando = null; S.ficha = null; if (S.vista === "embudo") { pinta(); await cargaEmbudo(); } else if (S.vista === "pedidos") { pinta(); await cargaPedidos(); } else if (S.vista === "citas") { pinta(); await cargaCitas(); } else if (S.vista === "plan") { pinta(); await cargaCanales(); } else if (S.vista === "ajustes") { pinta(); await cargaAjuste(); } else if (S.vista === "bandeja") { await cargaBandeja(true); await cargaPasos(); } return pinta(); }
+    if (b.dataset.v) { S.masAbierto = false; S.vista = b.dataset.v; S.msg = ""; S.editando = null; S.ficha = null; if (S.vista === "embudo") { pinta(); await cargaEmbudo(); } else if (S.vista === "pedidos") { pinta(); await cargaPedidos(); } else if (S.vista === "citas") { pinta(); await cargaCitas(); } else if (S.vista === "plan") { pinta(); await cargaCanales(); } else if (S.vista === "envios") { pinta(); await cargaEnvios(); } else if (S.vista === "ajustes") { pinta(); await cargaAjuste(); } else if (S.vista === "bandeja") { await cargaBandeja(true); await cargaPasos(); } return pinta(); }
     if (b.dataset.sub) { S.sub = b.dataset.sub; return pinta(); }
     if (b.dataset.a === "aj-menu") { S.ajusteAbierto = false; return pinta(); }
     if (b.dataset.aj) { S.ajuste = b.dataset.aj; S.ajusteAbierto = true; S.msg = ""; pinta(); await cargaAjuste(); return pinta(); }
@@ -1801,6 +1936,7 @@
   });
 
   raiz.addEventListener("change", async (e) => {
+    if (e.target.dataset && e.target.dataset.envdias) { S.envNuevo.dias = Number(e.target.value) || 0; await cuentaAudiencia(); return pinta(); }
     if (e.target.dataset && e.target.dataset.asigna) {
       try { await rpc("nexus_ia_asigna", { p_platica: S.abierta, p_usuario: e.target.value || null }); await cargaPersonas(); aviso(e.target.value ? "Listo, quedó asignada." : "Listo, quedó sin asignar."); } catch (er) { aviso(leeError(er), true); }
       return;
@@ -1859,6 +1995,25 @@
   raiz.addEventListener("submit", async (e) => {
     const f = e.target.closest("form"); if (!f) return; e.preventDefault();
     const d = leeForm(f);
+    if (f.dataset.f === "env-plantilla") {
+      try { const r = await rpc("nexus_ia_guarda_plantilla", { p_negocio: S.negocio.id, p_titulo: d.titulo, p_texto: d.texto });
+        const m = await funcion("plantilla_manda", { plantilla: r.id });
+        aviso(m.estado === "aprobada" ? "Meta ya aprobó el mensaje." : "Listo, mandé el mensaje a revisión de Meta. Suele tardar de minutos a un día."); }
+      catch (er) { aviso(leeError(er), true); }
+      await cargaEnvios(); return pinta();
+    }
+    if (f.dataset.f === "env-crea") {
+      const n = S.envNuevo, tot = (n.aud || {}).total || 0;
+      if (!confirm("¿Enviar la promoción a " + tot + " personas? Meta cobra cada mensaje entregado a la forma de pago de tu WhatsApp.")) return;
+      try { const r = await rpc("nexus_ia_crea_envio", { p_negocio: S.negocio.id, p_nombre: d.nombre, p_plantilla: n.plantilla, p_filtros: { etapas: n.etapas, etiquetas: n.etiquetas, dias: n.dias } });
+        S.envNuevo = { paso: 1, etapas: [], etiquetas: [], dias: 0, plantilla: "", nombre: "" }; await cargaEnvios(); await correEnvio(r.id); }
+      catch (er) { aviso(leeError(er), true); await cargaEnvios(); }
+      return pinta();
+    }
+    if (f.dataset.f === "env-dia") {
+      try { await rpc("nexus_ia_guarda_envios_dia", { p_negocio: S.negocio.id, p_dia: Number(d.dia) }); aviso("Listo, guardé el tope por día."); } catch (er) { aviso(leeError(er), true); }
+      await cargaEnvios(); return pinta();
+    }
     if (f.dataset.f === "entrar") {
       S.ocupado = true; S.msg = ""; pinta();
       const { data, error } = await sb.auth.signInWithPassword({ email: String(d.correo || "").trim(), password: d.clave || "" });

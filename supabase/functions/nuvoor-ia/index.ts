@@ -122,6 +122,17 @@ function leeWhatsApp(body, out) {
       }
       continue;
     }
+    // El cliente detuvo o volvió a aceptar promociones desde WhatsApp (SQL 92).
+    if (ch.field === "user_preferences") {
+      const v = ch.value || {}, canal = String(v.metadata?.phone_number_id || "");
+      if (!soloNumeros(canal)) continue;
+      for (const u of v.user_preferences || []) {
+        const contacto = String(u.wa_id || "");
+        if (soloNumeros(contacto) && u.category === "marketing_messages" && (u.value === "stop" || u.value === "resume"))
+          out.push({ kind: "preferencia", canal, contacto, valor: u.value });
+      }
+      continue;
+    }
     if (ch.field !== "messages") continue;
     const v = ch.value || {}, canal = String(v.metadata?.phone_number_id || "");
     if (!soloNumeros(canal)) continue;
@@ -242,6 +253,14 @@ export function armaEnvio(tipo, canal, contacto, m, version, exacto = false) {
       document: { link: d.url, filename: txt(d.nombre || "cotizacion.pdf", 120), caption: txt(t, 1024) } } };
     return { url, body: { recipient: { id: contacto }, messaging_type: "RESPONSE", message: { attachment: { type: "file", payload: { url: d.url, is_reusable: false } } } } };
   }
+  if (m.plantilla) {
+    if (tipo !== "whatsapp") throw new Falla("Los mensajes aprobados por Meta sólo son de WhatsApp");
+    const pl = m.plantilla;
+    if (!/^[a-z0-9_]{1,60}$/.test(pl.nombre || "")) throw new Falla("El mensaje aprobado no tiene nombre válido");
+    const comp = (pl.params || []).length ? [{ type: "body", parameters: pl.params.map((x) => ({ type: "text", text: txt(String(x || "").trim() || "cliente", 60) })) }] : [];
+    return { url, body: { messaging_product: "whatsapp", recipient_type: "individual", to: contacto, type: "template",
+      template: { name: pl.nombre, language: { code: pl.idioma || "es_MX" }, ...(comp.length ? { components: comp } : {}) } } };
+  }
   if (!t) throw new Falla("Escribe el mensaje");
   if (t.length > LIMITE[tipo]) throw new Falla("El mensaje es muy largo para " + RED_NOMBRE[tipo] + " (máximo " + LIMITE[tipo] + " letras)");
   const botones = (m.botones || []).map((b) => txt(String(b).trim(), 20)).filter(Boolean).slice(0, 3);
@@ -264,6 +283,11 @@ export function errorMeta(r) {
   if (code === 131026) return "Ese número no puede recibir mensajes de WhatsApp";
   if (code === 131030) return "Con el número de prueba sólo puedes escribir a los números que agregaste en Meta";
   if (code === 131056 || code === 4 || code === 80007 || code === 130429) return "Van demasiados mensajes seguidos; Meta pidió esperar";
+  if (code === 131042) return "Meta no mandó el mensaje porque tu cuenta de WhatsApp no tiene forma de pago. Se agrega en el Administrador de WhatsApp de Meta";
+  if (code === 131050) return "El cliente pidió no recibir promociones de tu negocio";
+  if (code === 131049) return "Meta no lo entregó para cuidar que el cliente no reciba demasiadas promociones. Intenta otro día";
+  if (code === 132001) return "Meta todavía no aprueba ese mensaje o ya no existe";
+  if (code === 132015 || code === 132016) return "Meta pausó o apagó ese mensaje por quejas de clientes";
   return txt(String(e.message || "Meta no aceptó el mensaje").replace(/(EAA|IG)[A-Za-z0-9]{10,}/g, "[oculta]"), 240);
 }
 
@@ -877,6 +901,7 @@ export async function webhook(req) {
   for (const ev of leeWebhook(body)) {
     try {
       if (ev.kind === "estado") { await rpc("nexus_ia_estado_envio", { p_id_meta: ev.id_meta, p_estado: ev.estado, p_error: ev.error }); continue; }
+      if (ev.kind === "preferencia") { await rpc("nexus_ia_preferencia", { p_canal: ev.canal, p_contacto: ev.contacto, p_valor: ev.valor }); continue; }
       // El historial sólo se guarda: nunca hace contestar a la IA (SQL 86).
       if (ev.kind === "historial") { const { kind: _h, ...p } = ev; historial.push(p); continue; }
       // Un eco de lo que mandó esta misma función no se guarda dos veces; el resto lo escribió una persona.
@@ -1131,6 +1156,64 @@ async function vencidasApp(sesion, d) {
 const igualSeguro = (a, b) => { a = String(a || ""); b = String(b || ""); if (!a || a.length !== b.length) return false;
   let x = 0; for (let i = 0; i < a.length; i++) x |= a.charCodeAt(i) ^ b.charCodeAt(i); return x === 0; };
 
+// ---------- Envíos masivos (SQL 92) ----------
+// El mensaje del dueño usa {{nombre}}; Meta pide {{1}} y un ejemplo.
+export function plantillaParaMeta(p) {
+  const usa = String(p.texto).includes("{{nombre}}");
+  const body = { type: "BODY", text: String(p.texto).replaceAll("{{nombre}}", "{{1}}") };
+  if (usa) body.example = { body_text: [["Sofía"]] };
+  return { name: p.nombre, language: p.idioma || "es_MX", category: "MARKETING",
+    components: [body, { type: "BUTTONS", buttons: [{ type: "QUICK_REPLY", text: "Ya no quiero promociones" }] }] };
+}
+const ESTADO_PLANTILLA = { APPROVED: "aprobada", PENDING: "revision", IN_APPEAL: "revision", REJECTED: "rechazada", PAUSED: "pausada", DISABLED: "rechazada", LIMIT_EXCEEDED: "rechazada" };
+export const estadoPlantilla = (s) => ESTADO_PLANTILLA[String(s || "").toUpperCase()] || "revision";
+const textoEnvio = (texto, nombre) => String(texto).replaceAll("{{nombre}}", String(nombre || "").trim() || "cliente");
+
+async function wabaDe(p) {
+  const w = p.waba || (p.prueba ? env("WHATSAPP_WABA_ID") : "");
+  if (!soloNumeros(w)) throw new Falla(p.prueba ? "Para el número de prueba falta WHATSAPP_WABA_ID (el id de tu cuenta de WhatsApp en Meta) en los secretos de Supabase" : "Ese WhatsApp no tiene su cuenta de Meta. Vuelve a conectarlo", 409);
+  return w;
+}
+
+async function plantillaManda(sesion, d) {
+  const p = await rpc("nexus_ia_plantilla_prepara", { p_plantilla: d.plantilla }, sesion);
+  if (p.estado !== "borrador" && p.estado !== "rechazada") throw new Falla("Ese mensaje ya está con Meta", 409);
+  const token = await llaveDe({ prueba: p.prueba, canal_id: p.canal_id });
+  const r = await graph("POST", (await wabaDe(p)) + "/message_templates", token, plantillaParaMeta(p));
+  const estado = estadoPlantilla(r.status);
+  await rpc("nexus_ia_plantilla_estado", { p_plantilla: p.id, p_estado: estado, p_motivo: "", p_meta_id: String(r.id || "") });
+  return json(200, { ok: true, estado });
+}
+
+async function plantillaRevisa(sesion, d) {
+  const p = await rpc("nexus_ia_plantilla_prepara", { p_plantilla: d.plantilla }, sesion);
+  if (!p.meta_id) return json(200, { ok: true, estado: p.estado });
+  const token = await llaveDe({ prueba: p.prueba, canal_id: p.canal_id });
+  const r = await graph("GET", p.meta_id, token, null, { fields: "status,rejected_reason" });
+  const estado = estadoPlantilla(r.status);
+  const motivo = estado === "rechazada" ? txt(String(r.rejected_reason || "").replaceAll("_", " ").toLowerCase(), 200) : "";
+  await rpc("nexus_ia_plantilla_estado", { p_plantilla: p.id, p_estado: estado, p_motivo: motivo, p_meta_id: "" });
+  return json(200, { ok: true, estado, motivo });
+}
+
+// Manda un grupo (hasta 40) y regresa cuántos faltan; la página vuelve a llamar mientras quede cupo.
+async function envioManda(sesion, d) {
+  const t = await rpc("nexus_ia_envio_toma", { p_envio: d.envio, p_max: 40 }, sesion);
+  let enviados = 0, fallidos = 0, ultimoError = "";
+  for (const x of t.lote || []) {
+    const nombre = String(x.nombre || "").split(/\s+/)[0] || "";
+    let res;
+    try { res = await manda({ ...x, platica_id: x.platica_id }, { plantilla: { nombre: t.plantilla.nombre, idioma: t.plantilla.idioma, params: t.plantilla.usa_nombre ? [nombre] : [] } }); }
+    catch (e) { res = { error: e instanceof Falla ? e.message : "No se pudo hablar con Meta" }; }
+    if (res.id) enviados++; else { fallidos++; ultimoError = res.error || ""; }
+    await rpc("nexus_ia_envio_resultado", { p_envio: d.envio, p_platica: x.platica_id, p_id_meta: res.id || "", p_error: res.error || "",
+      p_texto: textoEnvio(t.plantilla.texto, nombre) }).catch(() => {});
+    // Si Meta dice que falta la forma de pago, no tiene caso seguir con los demás.
+    if (/forma de pago/.test(res.error || "")) { await rpc("nexus_ia_envio_pausa", { p_envio: d.envio, p_estado: "pausado" }, sesion).catch(() => {}); break; }
+  }
+  return json(200, { ok: true, enviados, fallidos, error: ultimoError, quedan: Math.max(0, Number(t.quedan || 0) - enviados - fallidos), cupo: Math.max(0, Number(t.cupo || 0) - enviados - fallidos) });
+}
+
 async function probar(sesion, d) {
   const base = await rpc("nexus_base_de", { p_negocio: d.negocio }, sesion);
   const negocios = await rpc("nexus_mis_negocios", {}, sesion);
@@ -1295,7 +1378,7 @@ export async function atiende(req) {
     const sesion = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
     if (!sesion || sesion === ANON()) throw new Falla("Inicia sesión", 401);
     const d = await req.json().catch(() => ({}));
-    const acciones = { estado, conectar_whatsapp: conectarWhatsApp, conectar_paginas: conectarPaginas, conectar_prueba: conectarPrueba, enviar, cotizar, pdf, probar, vencidas: vencidasApp, archivo, manda_mockup: mandaMockup, calendario, modelos };
+    const acciones = { estado, conectar_whatsapp: conectarWhatsApp, conectar_paginas: conectarPaginas, conectar_prueba: conectarPrueba, enviar, cotizar, pdf, probar, vencidas: vencidasApp, archivo, manda_mockup: mandaMockup, calendario, modelos, plantilla_manda: plantillaManda, plantilla_revisa: plantillaRevisa, envio_manda: envioManda };
     const f = acciones[d.accion];
     if (!f) throw new Falla("Acción desconocida", 400);
     return await f(sesion, d);

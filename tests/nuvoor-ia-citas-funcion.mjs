@@ -94,4 +94,18 @@ await t('perfil de Meta: Messenger e Instagram dan nombre y foto; WhatsApp no se
   assert.deepEqual(F.leePerfil('instagram', { name: null, username: 'sofi.prueba', profile_pic: 'http://inseguro.example.com/x.jpg' }), { nombre: '@sofi.prueba', foto: '' });
 });
 
+await t('envíos: la plantilla va a Meta con {{1}} y botón de baja, se manda como template y se lee la baja de WhatsApp', async () => {
+  const m = F.plantillaParaMeta({ nombre: 'promo_enero_1', idioma: 'es_MX', texto: 'Hola {{nombre}}, 15% menos' });
+  assert.equal(m.category, 'MARKETING'); assert.equal(m.components[0].text, 'Hola {{1}}, 15% menos');
+  assert.deepEqual(m.components[0].example, { body_text: [['Sofía']] }); assert.equal(m.components[1].buttons[0].type, 'QUICK_REPLY');
+  assert.equal(F.estadoPlantilla('APPROVED'), 'aprobada'); assert.equal(F.estadoPlantilla('REJECTED'), 'rechazada'); assert.equal(F.estadoPlantilla('PENDING'), 'revision');
+  const e = F.armaEnvio('whatsapp', '123', '5215511111111', { plantilla: { nombre: 'promo_enero_1', idioma: 'es_MX', params: ['Sofía'] } }, 'v26.0', true);
+  assert.equal(e.body.type, 'template'); assert.equal(e.body.template.components[0].parameters[0].text, 'Sofía');
+  assert.throws(() => F.armaEnvio('messenger', '123', '456', { plantilla: { nombre: 'x' } }, 'v26.0'), /sólo son de WhatsApp/);
+  const ev = F.leeWebhook({ object: 'whatsapp_business_account', entry: [{ changes: [{ field: 'user_preferences', value: { metadata: { phone_number_id: '123' },
+    user_preferences: [{ wa_id: '5215511111111', category: 'marketing_messages', value: 'stop' }] } }] }] });
+  assert.deepEqual(ev, [{ kind: 'preferencia', canal: '123', contacto: '5215511111111', valor: 'stop' }]);
+  assert.match(F.errorMeta({ error: { code: 131042 } }), /forma de pago/);
+});
+
 console.log(`\n${ok} pruebas OK`);

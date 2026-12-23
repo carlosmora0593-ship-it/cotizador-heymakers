@@ -16,5 +16,8 @@ window.NEXUS_AJUSTES = {
   // Pláticas extra: se ofrecen sólo cuando el uso llega al 90% del límite. Duran 12 meses.
   PAQUETES: [[100, 49], [300, 129], [1000, 399]],
   AVISO_PAQUETES: 0.9,
-  VIGENCIA_PAQUETES_MESES: 12
+  VIGENCIA_PAQUETES_MESES: 12,
+  // Envíos masivos: lo que Meta cobra aprox. por cada promoción entregada en México (MX$0.7298 desde el 1 de octubre de 2026,
+  // según la tabla de Meta). Lo cobra Meta a la forma de pago del WhatsApp de cada negocio, no Nuvoor.
+  PRECIO_PROMO_MX: 0.73
 };
