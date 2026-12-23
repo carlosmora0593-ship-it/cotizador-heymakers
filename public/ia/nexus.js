@@ -25,7 +25,7 @@
               borrador: "", cotizando: false, cot: {}, notasCot: "", canales: null, meta: null, enviando: false,
               ajuste: "usuarios", horario: null, resumen: null, dias: 30, medidor: null, falta79: false,
               personalidad: null, falta81: false, pruebaTono: null, embudo: null, falta82: false, ficha: null, renombrando: false,
-              pedidos: null, falta84: false, cobro: null, pago: null,
+              pedidos: null, falta84: false, cobro: null, pago: null, supervisor: null, falta85: false, diasSup: 1,
               sonido: (() => { try { return localStorage.getItem("nuvoor-ia-sonido") !== "no"; } catch (e) { return true; } })() };
   // Por qué contestó la IA (SQL 79).
   const MOTIVO = { fuera_horario: "fuera de horario", sin_respuesta: "nadie contestó a tiempo", nadie_hoy: "nadie trabaja hoy" };
@@ -282,6 +282,14 @@
     if (n === "nexus_ia_medidor") return JSON.parse(JSON.stringify(DEMO_MEDIDOR));
     if (n === "nexus_ia_embudo") return demoEmbudo(a.p_red);
     if (n === "nexus_ia_cobro") return Object.assign({}, demoCobro);
+    if (n === "nexus_ia_supervisor") return { dias: a.p_dias, cuentas: { total: 46, platicas: 14, salio: 38, cotizo: 6, detenida: 2, persona: 4, falla: 2 },
+      eventos: [{ tipo: "cotizo", detalle: "Cotización COT-0001 por $42,920 con IVA", creado: hace(4), cliente: "Laura (ejemplo)" },
+        { tipo: "detenida", detalle: "La IA dio un precio que no está en tu base ($14,400)", creado: hace(18), cliente: "Cliente de Instagram (ejemplo)" },
+        { tipo: "salio", detalle: "El stand de 3x3 cuesta $18,000 + IVA. ¿Para qué expo lo quieres?", creado: hace(35), cliente: "Pedro (ejemplo)" },
+        { tipo: "persona", detalle: "El cliente pidió hablar con alguien", creado: hace(62), cliente: "Marta (ejemplo)" },
+        { tipo: "falla", detalle: "La IA no contestó (410: NVIDIA retiró el modelo)", creado: hace(140), cliente: "C (ejemplo)" },
+        { tipo: "salio", detalle: "¡Hola! Vendemos stands para Expo Hogar y Diseño…", creado: hace(160), cliente: "Jorge (ejemplo)" }],
+      sin_base: [{ pregunta: "¿Tienen estacionamiento para expositores?", veces: 4 }, { pregunta: "¿Puedo pagar en dos partes?", veces: 2 }] };
     if (n === "nexus_ia_guarda_cobro") { if (a.p_liga && !/^https:\/\/[^\s/]+\.[^\s]+$/.test(a.p_liga)) throw new Error("La liga de pago tiene que empezar con https://"); demoCobro = { liga: a.p_liga, transferencia: a.p_transferencia }; return { ok: true }; }
     if (n === "nexus_ia_pedidos") { const ps = DEMO_PEDIDOS.map((x) => Object.assign({}, x, { saldo: x.total - x.pagado }));
       return { pedidos: ps, resumen: { saldo: ps.reduce((a2, x) => a2 + x.saldo, 0), con_saldo: ps.filter((x) => x.saldo > 0).length, por_facturar: ps.filter((x) => x.pide_factura && !x.facturada).length, en_taller: ps.filter((x) => ["por_producir", "en_produccion"].includes(x.estado)).length } }; }
@@ -381,6 +389,10 @@
     if (!esDueno()) { S.medidor = null; return; }
     try { S.medidor = await rpc("nexus_ia_medidor", { p_negocio: S.negocio.id }); } catch (e) { S.medidor = null; }
   }
+  async function cargaSupervisor() {
+    try { S.supervisor = await rpc("nexus_ia_supervisor", { p_negocio: S.negocio.id, p_dias: S.diasSup }); S.falta85 = false; }
+    catch (e) { if (esFalta76(e)) S.falta85 = true; else aviso(leeError(e), true); }
+  }
   async function cargaPedidos() {
     try { S.pedidos = await rpc("nexus_ia_pedidos", { p_negocio: S.negocio.id }); S.falta84 = false; }
     catch (e) { if (esFalta76(e)) S.falta84 = true; else aviso(leeError(e), true); }
@@ -406,6 +418,7 @@
     if (S.ajuste === "horarios") return cargaHorario();
     if (S.ajuste === "personalidad") return cargaPersonalidad();
     if (S.ajuste === "cobro") return cargaCobro();
+    if (S.ajuste === "supervisor") return cargaSupervisor();
     if (S.ajuste === "resumen") return cargaResumen();
     return cargaEquipo();
   }
@@ -816,12 +829,13 @@
   const ROL = { dueno: ["Dueño", "Administra todo: canales, plan, usuarios y la base."], equipo: ["Equipo", "Atiende pláticas, contesta, cotiza y ve Mi negocio."] };
 
   function vAjustes() {
-    const tabs = `<div class="chips" role="group" aria-label="Ajustes">${[["usuarios", "Usuarios"], ["horarios", "Horarios"], ["personalidad", "Personalidad"], ["cobro", "Cobro"], ["resumen", "Resumen"]].map(([k, t]) => `<button class="chip" data-aj="${k}" aria-pressed="${S.ajuste === k}">${t}</button>`).join("")}</div>`;
-    const cab = `<div class="cab"><div><h1>Ajustes</h1><div class="sub">${S.ajuste === "horarios" ? `Cuándo contesta tu equipo y cuándo ${esc(NOMBRE)}.` : S.ajuste === "personalidad" ? `Cómo habla ${esc(NOMBRE)} con tus clientes. Lo cambias cuando quieras.` : S.ajuste === "cobro" ? "Cómo te pagan tus clientes. Va en el mensaje de cobro que mandas desde la plática." : S.ajuste === "resumen" ? "Quién atendió, qué tan rápido y cuántas cotizaciones mandó." : `Administra quién entra a ${esc(NOMBRE)} en ${esc(S.negocio.nombre)} y qué puede hacer.`}</div></div>${tabs}</div>`;
+    const tabs = `<div class="chips" role="group" aria-label="Ajustes">${[["usuarios", "Usuarios"], ["horarios", "Horarios"], ["personalidad", "Personalidad"], ["cobro", "Cobro"], ["supervisor", "Supervisor"], ["resumen", "Resumen"]].map(([k, t]) => `<button class="chip" data-aj="${k}" aria-pressed="${S.ajuste === k}">${t}</button>`).join("")}</div>`;
+    const cab = `<div class="cab"><div><h1>Ajustes</h1><div class="sub">${S.ajuste === "horarios" ? `Cuándo contesta tu equipo y cuándo ${esc(NOMBRE)}.` : S.ajuste === "personalidad" ? `Cómo habla ${esc(NOMBRE)} con tus clientes. Lo cambias cuando quieras.` : S.ajuste === "cobro" ? "Cómo te pagan tus clientes. Va en el mensaje de cobro que mandas desde la plática." : S.ajuste === "supervisor" ? `Qué hizo ${esc(NOMBRE)}: lo que salió solo, lo que detuvo su revisor y lo que pasó a tu equipo.` : S.ajuste === "resumen" ? "Quién atendió, qué tan rápido y cuántas cotizaciones mandó." : `Administra quién entra a ${esc(NOMBRE)} en ${esc(S.negocio.nombre)} y qué puede hacer.`}</div></div>${tabs}</div>`;
     if (S.ajuste === "horarios") return cab + vHorarios();
     if (S.ajuste === "resumen") return cab + vResumen();
     if (S.ajuste === "personalidad") return cab + vPersonalidad();
     if (S.ajuste === "cobro") return cab + vCobro();
+    if (S.ajuste === "supervisor") return cab + vSupervisor();
     if (S.falta78) return cab + `<section class="tarj"><h2>Usuarios</h2><div class="sub">Falta correr el SQL 78 en Lab → Base de datos para administrar usuarios.</div></section>` + vMiCuenta(null);
     const e = S.equipo; if (!e) return cab + `<section class="tarj sub">Abriendo…</section>`;
     const duenos = (e.miembros || []).filter((m) => m.rol === "dueno").length;
@@ -885,6 +899,29 @@
           <div class="paso"><span class="pill aviso">Nadie trabaja hoy</span><div class="sub">Contesta ${esc(NOMBRE)}, como fuera de horario.</div></div>
           <div class="sub" style="margin-top:6px">Cada mensaje dice quién lo mandó y por qué entró la IA. Una plática nueva queda con quien la conteste primero.</div></section>
       </div></div>`;
+  }
+
+  /* ---------- Supervisor (SQL 85) ---------- */
+  const TIPO_SUP = { salio: ["Salió sola", "ok"], cotizo: ["Cotizó", "ok"], detenida: ["Detenida", "mal"], persona: ["A tu equipo", "aviso"], falla: ["Falló", "aviso"] };
+  const REGLAS_SUP = ["Sólo contesta con lo que está en tu base: precios, fechas y datos.", "Los precios salen tal cual de tu base y siempre con «+ IVA».",
+    "Una liga, teléfono o correo que no está en tu base no sale.", "Nunca pide tarjeta, contraseña ni códigos.", "Un segundo revisor con IA aprueba cada respuesta antes de mandarla.",
+    "Si el cliente se molesta, pide hablar con alguien o pregunta algo fuera de tu base, pasa a tu equipo.", "Siempre dice que es tu asistente, nunca se hace pasar por una persona.",
+    "En horario espera a tu equipo; fuera de horario contesta y cotiza con tu base."];
+  function vSupervisor() {
+    if (S.falta85) return `<section class="tarj"><div class="sub">Falta correr el SQL 85 en Lab → Base de datos para ver el supervisor.</div></section>`;
+    const v = S.supervisor; if (!v) return `<section class="tarj sub">Abriendo…</section>`;
+    const c = v.cuentas || {};
+    const kpi = (t, n, x, cls) => `<div class="kpi${cls ? " " + cls : ""}"><span>${t}</span><b>${n}</b><small>${x}</small></div>`;
+    const dias = `<div class="chips" role="group" aria-label="Periodo">${[[1, "Hoy"], [7, "7 días"], [30, "30 días"]].map(([d, t]) => `<button class="chip" data-diassup="${d}" aria-pressed="${S.diasSup === d}">${t}</button>`).join("")}</div>`;
+    const ev = (e) => `<div class="ev"><span class="hr">${esc(cuando(e.creado))}</span><div><b>${esc(e.cliente || "Cliente")}</b><div class="sub">${esc(e.detalle || "")}</div></div><span class="pill ${TIPO_SUP[e.tipo][1]}">${TIPO_SUP[e.tipo][0]}</span></div>`;
+    return `<div class="kpis">${kpi("Acciones de " + esc(NOMBRE), c.total || 0, `en ${c.platicas || 0} ${c.platicas === 1 ? "plática" : "pláticas"}`)}${kpi("Salieron solas", c.salio || 0, `${c.cotizo || 0} con cotización`)}
+        ${kpi("Detenidas por el revisor", c.detenida || 0, "no salieron")}${kpi("Pasaron a tu equipo", (c.persona || 0) + (c.falla || 0), `${c.falla || 0} por una falla`)}</div>
+      <div class="dos"><section class="tarj" aria-label="Lo que hizo"><div class="cabtarj"><h2>Lo que hizo</h2>${dias}</div>
+          ${(v.eventos || []).length ? `<div class="evs">${v.eventos.map(ev).join("")}</div>` : '<div class="sub">Todavía no hay movimientos en este periodo. Se cuentan desde que corriste el SQL 85.</div>'}</section>
+        <div class="col"><section class="tarj" aria-label="Reglas que revisa"><h2>Reglas que revisa</h2>${REGLAS_SUP.map((r) => `<div class="paso"><span class="pill ok">✓</span><div class="sub">${r}</div></div>`).join("")}</section>
+          <section class="tarj aprende" aria-label="Lo que tu base no contesta"><h2>Lo que tu base no contesta</h2>
+            ${(v.sin_base || []).length ? v.sin_base.map((q) => `<div class="fila-q"><div><b>${esc(q.pregunta)}</b><small>${q.veces} ${q.veces === 1 ? "vez" : "veces"} en 30 días</small></div><button class="btn mini" data-a="a-base" data-q="${esc(q.pregunta)}">Agregar a mi base</button></div>`).join("")
+              : '<div class="sub">Por ahora tu base contesta todo lo que preguntan.</div>'}</section></div></div>`;
   }
 
   /* ---------- Cobro, pedidos, saldo y factura (SQL 84) ---------- */
@@ -1208,6 +1245,8 @@
       S.pago = { cotizacion: b.dataset.id, folio: cot.folio || "", total: Number(cot.total) || 0 }; return pinta();
     }
     if (b.dataset.a === "pago-cierra") { S.pago = null; return pinta(); }
+    if (b.dataset.diassup) { S.diasSup = Number(b.dataset.diassup); await cargaSupervisor(); return pinta(); }
+    if (b.dataset.a === "a-base") { S.vista = "negocio"; S.msg = ""; S.editando = { tipo: "respuesta", titulo: b.dataset.q, detalle: "", claves: "" }; pinta(); const t = raiz.querySelector('form[data-f="pieza"] [name="detalle"]'); if (t) t.focus(); return aviso("Escribe la respuesta y guárdala: desde ahí " + NOMBRE + " ya la contesta."); }
     if (b.dataset.a === "ped-pago") { S.pagoPed = S.pagoPed === b.dataset.id ? null : b.dataset.id; return pinta(); }
     if (b.dataset.a === "ped-msg") {
       const p = ((S.pedidos && S.pedidos.pedidos) || []).find((x) => x.id === b.dataset.id); if (!p) return;

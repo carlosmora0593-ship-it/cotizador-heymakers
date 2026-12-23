@@ -414,3 +414,12 @@ main.entra>*:nth-child(2){animation-delay:.06s}main.entra>*:nth-child(3){animati
 .ped-checks{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--suave)}.ped-checks label{display:flex;align-items:center;gap:5px;min-height:28px}
 @media (max-width:980px){.embudo.ped4{grid-template-columns:repeat(4,minmax(250px,80vw))}}
 .m .btn.mini,.m .archivo-acc .btn{color:#1b1650}
+
+/* ---------- Supervisor (SQL 85) ---------- */
+.evs{display:flex;flex-direction:column}
+.ev{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:10px;align-items:start;padding:9px 0;border-bottom:1px solid #edf0f7;font-size:13px}
+.ev:last-child{border-bottom:0}.ev .hr{color:var(--suave);font-size:12px;padding-top:1px}.ev .sub{margin-top:1px}
+.pill.mal{background:#fde4e4;color:#8a1c1c}
+.fila-q{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:8px 0;border-bottom:1px solid #edf0f7}.fila-q small{display:block;color:var(--suave);font-size:12px}
+.fila-q:last-child{border-bottom:0}
+@media (max-width:620px){.ev{grid-template-columns:52px minmax(0,1fr)}.ev .pill{grid-column:2;justify-self:start}}
