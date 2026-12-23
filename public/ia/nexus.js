@@ -25,7 +25,7 @@
               borrador: "", cotizando: false, cot: {}, notasCot: "", canales: null, meta: null, enviando: false,
               ajuste: "usuarios", horario: null, resumen: null, dias: 30, medidor: null, falta79: false,
               personalidad: null, falta81: false, pruebaTono: null, embudo: null, falta82: false, ficha: null, renombrando: false,
-              pedidos: null, falta84: false, cobro: null, pago: null, supervisor: null, falta85: false, diasSup: 1,
+              pedidos: null, falta84: false, cobro: null, pago: null, supervisor: null, falta85: false, diasSup: 1, pasos: null,
               sonido: (() => { try { return localStorage.getItem("nuvoor-ia-sonido") !== "no"; } catch (e) { return true; } })() };
   // Por qué contestó la IA (SQL 79).
   const MOTIVO = { fuera_horario: "fuera de horario", sin_respuesta: "nadie contestó a tiempo", nadie_hoy: "nadie trabaja hoy" };
@@ -282,6 +282,7 @@
     if (n === "nexus_ia_medidor") return JSON.parse(JSON.stringify(DEMO_MEDIDOR));
     if (n === "nexus_ia_embudo") return demoEmbudo(a.p_red);
     if (n === "nexus_ia_cobro") return Object.assign({}, demoCobro);
+    if (n === "nexus_ia_primeros_pasos") return { canal: true, base: true, precios: true, personalidad: Object.keys(demoTono).length > 0, horario: DEMO_HORARIO.activo, cobro: !!(demoCobro.liga || demoCobro.transferencia), equipo: true, platicas: true };
     if (n === "nexus_ia_supervisor") return { dias: a.p_dias, cuentas: { total: 46, platicas: 14, salio: 38, cotizo: 6, detenida: 2, persona: 4, falla: 2 },
       eventos: [{ tipo: "cotizo", detalle: "Cotización COT-0001 por $42,920 con IVA", creado: hace(4), cliente: "Laura (ejemplo)" },
         { tipo: "detenida", detalle: "La IA dio un precio que no está en tu base ($14,400)", creado: hace(18), cliente: "Cliente de Instagram (ejemplo)" },
@@ -389,6 +390,13 @@
     if (!esDueno()) { S.medidor = null; return; }
     try { S.medidor = await rpc("nexus_ia_medidor", { p_negocio: S.negocio.id }); } catch (e) { S.medidor = null; }
   }
+  async function cargaPasos() {
+    if (!esDueno() || pasosOcultos()) { S.pasos = null; return; }
+    try { S.pasos = await rpc("nexus_ia_primeros_pasos", { p_negocio: S.negocio.id }); } catch (e) { S.pasos = null; }
+  }
+  const llavePasos = () => "nuvoor-ia-pasos-" + (S.negocio && S.negocio.id);
+  const pasosOcultos = () => { try { return localStorage.getItem(llavePasos()) === "no"; } catch (e) { return false; } };
+  const probado = () => { try { return localStorage.getItem(llavePasos() + "-probado") === "si"; } catch (e) { return false; } };
   async function cargaSupervisor() {
     try { S.supervisor = await rpc("nexus_ia_supervisor", { p_negocio: S.negocio.id, p_dias: S.diasSup }); S.falta85 = false; }
     catch (e) { if (esFalta76(e)) S.falta85 = true; else aviso(leeError(e), true); }
@@ -536,6 +544,7 @@
     await cargaBandeja();
     await cargaPersonas();
     await cargaMedidor();
+    await cargaPasos();
     if (S.vista === "plan") await cargaCanales();
     if (S.vista === "ajustes") await cargaAjuste();
     vigila();
@@ -605,13 +614,32 @@
   const icono = (red, extra) => { const r = RED[red] || ["", "?", "#6b7290"]; return `<span class="ic${extra ? " " + extra : ""}" style="background:${r[2]}" title="${esc(r[0])}" aria-label="${esc(r[0])}">${glifo(red)}</span>`; };
   const fuente = (red) => RED[red] ? `<span class="pill fuente" style="--rc:${RED[red][2]}">${glifo(red)}${RED[red][0]}</span>` : "";
 
+  /* ---------- Primeros pasos (SQL 87) ---------- */
+  function vPasos() {
+    const p = S.pasos; if (!p || S.sub === "probar") return "";
+    const pasos = [
+      [p.canal, "Conecta WhatsApp, Messenger o Instagram", "plan", "Conectar"],
+      [p.base && p.precios, "Llena tu base con al menos 3 respuestas y tus precios", "negocio", "Abrir mi base"],
+      [probado(), "Pruébalo como cliente", "probar", "Probar"],
+      [p.personalidad, "Elige cómo habla " + NOMBRE, "aj-personalidad", "Elegir"],
+      [p.horario, "Pon el horario de tu equipo", "aj-horarios", "Poner horario"],
+      [p.cobro, "Escribe tu forma de pago", "aj-cobro", "Escribir"],
+      [p.equipo, "Invita a tu equipo", "aj-usuarios", "Invitar"]];
+    const listos = pasos.filter((x) => x[0]).length;
+    if (listos === pasos.length) return "";
+    return `<section class="tarj pasos" aria-label="Primeros pasos"><div class="cabtarj"><h2>Primeros pasos</h2><span class="sub">${listos} de ${pasos.length} listos</span>
+        <button class="btn mini" data-a="pasos-oculta">Ocultar</button></div>
+      <div class="barra-pasos" role="progressbar" aria-valuemin="0" aria-valuemax="${pasos.length}" aria-valuenow="${listos}"><i style="width:${Math.round(listos / pasos.length * 100)}%"></i></div>
+      <ol>${pasos.map(([ok, t, ir, b]) => `<li class="${ok ? "hecho" : ""}"><span class="pmarca" aria-hidden="true">${ok ? "✓" : ""}</span><span>${esc(t)}${ok ? '<span class="sr"> (listo)</span>' : ""}</span>${ok ? "" : `<button class="btn mini" data-ir="${ir}">${b}</button>`}</li>`).join("")}</ol></section>`;
+  }
+
   function vBandeja() {
     const b = S.bandeja;
     const sub = S.falta76 ? `Falta correr el SQL 76 en Lab → Base de datos para recibir mensajes de Meta.`
       : b && b.canales ? `${b.canales} ${b.canales === 1 ? "canal conectado" : "canales conectados"}. ${b.ia_sola ? esc(NOMBRE) + " contesta sola y te pasa lo que no sabe." : esc(NOMBRE) + " propone y alguien de tu equipo manda."}`
       : `Todavía no hay canales conectados. ${esDueno() ? "Conéctalos en Canales y plan." : "El dueño los conecta en Canales y plan."}`;
     const tabs = `<div class="chips" role="group" aria-label="Bandeja">${[["platicas", "Pláticas"], ["probar", "Pruébalo como cliente"]].map(([k, t]) => `<button class="chip" data-sub="${k}" aria-pressed="${S.sub === k}">${t}</button>`).join("")}</div>`;
-    return `<div class="cab"><div><h1>Bandeja</h1><div class="sub">${sub}</div></div>${tabs}</div>${vTurno()}${vAvisoWA()}${S.sub === "probar" ? vProbar() : vPlaticas()}`;
+    return `<div class="cab"><div><h1>Bandeja</h1><div class="sub">${sub}</div></div>${tabs}</div>${vTurno()}${vAvisoWA()}${vPasos()}${S.sub === "probar" ? vProbar() : vPlaticas()}`;
   }
 
   // La barra del turno: en horario o no, «Hoy trabajo» y el sonido.
@@ -1248,6 +1276,13 @@
       S.pago = { cotizacion: b.dataset.id, folio: cot.folio || "", total: Number(cot.total) || 0 }; return pinta();
     }
     if (b.dataset.a === "pago-cierra") { S.pago = null; return pinta(); }
+    if (b.dataset.a === "pasos-oculta") { try { localStorage.setItem(llavePasos(), "no"); } catch (er) { /* sin almacenamiento */ } S.pasos = null; return pinta(); }
+    if (b.dataset.ir) {
+      const ir = b.dataset.ir; S.msg = "";
+      if (ir === "probar") { S.vista = "bandeja"; S.sub = "probar"; try { localStorage.setItem(llavePasos() + "-probado", "si"); } catch (er) { /* sin almacenamiento */ } return pinta(); }
+      if (ir.startsWith("aj-")) { S.vista = "ajustes"; S.ajuste = ir.slice(3); pinta(); await cargaAjuste(); return pinta(); }
+      S.vista = ir; pinta(); if (ir === "plan") await cargaCanales(); return pinta();
+    }
     if (b.dataset.diassup) { S.diasSup = Number(b.dataset.diassup); await cargaSupervisor(); return pinta(); }
     if (b.dataset.a === "a-base") { S.vista = "negocio"; S.msg = ""; S.editando = { tipo: "respuesta", titulo: b.dataset.q, detalle: "", claves: "" }; pinta(); const t = raiz.querySelector('form[data-f="pieza"] [name="detalle"]'); if (t) t.focus(); return aviso("Escribe la respuesta y guárdala: desde ahí " + NOMBRE + " ya la contesta."); }
     if (b.dataset.a === "ped-pago") { S.pagoPed = S.pagoPed === b.dataset.id ? null : b.dataset.id; return pinta(); }
@@ -1275,7 +1310,7 @@
     if (b.dataset.a === "ficha-cierra") { S.ficha = null; return pinta(); }
     if (b.dataset.redemb) { S.redEmbudo = b.dataset.redemb; await cargaEmbudo(); return pinta(); }
     if (b.dataset.a === "renombra" || b.dataset.a === "renombra-no") { S.renombrando = b.dataset.a === "renombra"; return pinta(); }
-    if (b.dataset.v) { S.vista = b.dataset.v; S.msg = ""; S.editando = null; S.ficha = null; if (S.vista === "embudo") { pinta(); await cargaEmbudo(); } else if (S.vista === "pedidos") { pinta(); await cargaPedidos(); } else if (S.vista === "plan") { pinta(); await cargaCanales(); } else if (S.vista === "ajustes") { pinta(); await cargaAjuste(); } else if (S.vista === "bandeja") await cargaBandeja(true); return pinta(); }
+    if (b.dataset.v) { S.vista = b.dataset.v; S.msg = ""; S.editando = null; S.ficha = null; if (S.vista === "embudo") { pinta(); await cargaEmbudo(); } else if (S.vista === "pedidos") { pinta(); await cargaPedidos(); } else if (S.vista === "plan") { pinta(); await cargaCanales(); } else if (S.vista === "ajustes") { pinta(); await cargaAjuste(); } else if (S.vista === "bandeja") { await cargaBandeja(true); await cargaPasos(); } return pinta(); }
     if (b.dataset.sub) { S.sub = b.dataset.sub; return pinta(); }
     if (b.dataset.aj) { S.ajuste = b.dataset.aj; S.msg = ""; pinta(); await cargaAjuste(); return pinta(); }
     if (b.dataset.dias) { S.dias = Number(b.dataset.dias); await cargaResumen(); return pinta(); }
