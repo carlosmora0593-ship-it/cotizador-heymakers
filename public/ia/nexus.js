@@ -25,9 +25,13 @@
               borrador: "", cotizando: false, cot: {}, notasCot: "", canales: null, meta: null, enviando: false,
               ajuste: "usuarios", horario: null, resumen: null, dias: 30, medidor: null, falta79: false,
               personalidad: null, falta81: false, pruebaTono: null, embudo: null, falta82: false, ficha: null, renombrando: false,
+              pedidos: null, falta84: false, cobro: null, pago: null,
               sonido: (() => { try { return localStorage.getItem("nuvoor-ia-sonido") !== "no"; } catch (e) { return true; } })() };
   // Por qué contestó la IA (SQL 79).
   const MOTIVO = { fuera_horario: "fuera de horario", sin_respuesta: "nadie contestó a tiempo", nadie_hoy: "nadie trabaja hoy" };
+  // Pedidos (SQL 84).
+  const ESTADOS_PED = { por_producir: "Por producir", en_produccion: "En producción", listo: "Listo", entregado: "Entregado" };
+  const COLOR_PED = { por_producir: "#4458a4", en_produccion: "#c77700", listo: "#0b8fa8", entregado: "#1f9d6b" };
   // Archivos (SQL 83): clases de mensaje que traen archivo.
   const ARCHIVO = new Set(["imagen", "documento", "audio", "video", "sticker"]);
   const QUE_ARCHIVO = { imagen: "Foto", documento: "Documento", audio: "Audio", video: "Video", sticker: "Sticker", mockup: "Mockup" };
@@ -123,7 +127,7 @@
     { id: "p1", red: "whatsapp", nombre: "Laura (ejemplo)", telefono: "+52 443 000 0001", etiqueta: "cotizado", ia_activa: true, necesita_persona: false, motivo: "", no_leidos: 0, ultimo_texto: "Cotización COT-0001 por $42,920 con IVA", ultimo_mensaje: hace(4), ultimo_cliente: hace(6),
       mensajes: [["cliente", "Hola, quiero más información", 9], ["filtro", "¡Hola! Vendemos stands para Expo Hogar y Diseño y Expo Negocio Verde, desde $18,000 + IVA. ¿Qué te gustaría saber?", 9, { botones: ["¿Qué tamaño?", "¿Para qué expo?", "¿Cuántos stands?"] }, "leido"],
         ["cliente", "Necesito 2 stands chicos y 4 gafetes extra, ¿me cotizas?", 6], ["cliente", "Este es mi logo para la mampara", 6, { id: "1", mime: "image/png" }, "recibido", "imagen"], ["ia", "Claro. 2 stands de 3x3 y 4 gafetes suman $37,000 + IVA. Te mando la cotización.", 5, {}, "leido", "texto", "", "sin_respuesta"],
-        ["ia", "Cotización COT-0001 por $42,920 con IVA", 4, { cotizacion: "c1", folio: "COT-0001" }, "leido", "documento", "", "sin_respuesta"]] },
+        ["ia", "Cotización COT-0001 por $42,920 con IVA", 4, { cotizacion: "c1", folio: "COT-0001", total: 42920 }, "leido", "documento", "", "sin_respuesta"]] },
     { id: "p5", red: "whatsapp", nombre: "Pedro (ejemplo)", telefono: "+52 443 000 0005", etiqueta: "prospecto", ia_activa: true, necesita_persona: false, motivo: "", no_leidos: 1, ultimo_texto: "¿Tienen stands para Querétaro?", ultimo_mensaje: hace(2), ultimo_cliente: hace(2), espera_hasta: new Date(Date.now() + 3 * 60000).toISOString(),
       mensajes: [["cliente", "¿Tienen stands para Querétaro?", 2]] },
     { id: "p2", red: "instagram", nombre: "Cliente de Instagram (ejemplo)", telefono: "", etiqueta: "prospecto", ia_activa: true, necesita_persona: true, motivo: "La IA dio un precio que no está en tu base ($12,000)", no_leidos: 1, ultimo_texto: "¿Hacen descuento a escuelas?", ultimo_mensaje: hace(12), ultimo_cliente: hace(12),
@@ -195,6 +199,12 @@
     { id: "x3", red: "messenger", nombre: "Café Raíces (ejemplo)", empresa: "", ultimo_texto: "Por ahora no, gracias", etapa: "perdido", folio: "COT-0005", monto: 18560 },
     { id: "x4", red: "tiktok", nombre: "Andrea (ejemplo)", empresa: "", ultimo_texto: "¿Hacen stands para expo de bodas?", etapa: "nuevo", folio: "", monto: 0 }];
   let demoEtapas = {};
+  let demoCobro = { liga: "https://pago.example.com/expos-lumen", transferencia: "Transferencia a Expos Lumen (ejemplo). Banco y CLABE de ejemplo." };
+  const DEMO_PEDIDOS = [
+    { id: "op1", folio: "OP-0007", cliente: "Grupo Alfa (ejemplo)", platica_id: "x2", cotizacion: "COT-0004", red: "instagram", total: 36540, pagado: 18270, estado: "en_produccion", pide_factura: true, facturada: false, creado: hace(60 * 30) },
+    { id: "op2", folio: "OP-0006", cliente: "Marta (ejemplo)", platica_id: "p4", cotizacion: "COT-0003", red: "whatsapp", total: 21460, pagado: 21460, estado: "por_producir", pide_factura: false, facturada: false, creado: hace(60 * 50) },
+    { id: "op3", folio: "OP-0005", cliente: "Café Norte (ejemplo)", platica_id: null, cotizacion: "COT-0006", red: "messenger", total: 9280, pagado: 4640, estado: "listo", pide_factura: true, facturada: true, creado: hace(60 * 90) },
+    { id: "op4", folio: "OP-0004", cliente: "Taller Ruiz (ejemplo)", platica_id: null, cotizacion: "COT-0007", red: "whatsapp", total: 4640, pagado: 4640, estado: "entregado", pide_factura: true, facturada: false, creado: hace(60 * 200) }];
   function demoEmbudo(red) {
     const todas0 = DEMO_PLATICAS.map((p) => Object.assign({ id: p.id, red: p.red, nombre: p.nombre, ultimo_texto: p.ultimo_texto, ultimo_mensaje: p.ultimo_mensaje, necesita_persona: p.necesita_persona, empresa: "" }, DEMO_FICHA[p.id] || { etapa: "nuevo", monto: 0, folio: "" }))
       .concat(DEMO_EXTRA.map((x, i) => Object.assign({ ultimo_mensaje: hace(30 + i * 20), necesita_persona: false }, x)));
@@ -231,7 +241,7 @@
     if (n === "nexus_borra_pieza") { S.base = S.base.filter((x) => x.id !== a.p_id); return { ok: true }; }
     if (n === "nexus_ia_bandeja") return demoBandeja(a.p_filtro || "todas");
     if (n === "nexus_ia_mensajes") { const p = DEMO_PLATICAS.find((x) => x.id === a.p_platica); p.no_leidos = 0; const { mensajes, ...pl } = p;
-      return { platica: pl, mensajes: mensajes.map((m) => Object.assign({}, m)), cotizaciones: mensajes.filter((m) => m.media.cotizacion).map((m) => ({ id: m.media.cotizacion, folio: m.media.folio })) }; }
+      return { platica: pl, mensajes: mensajes.map((m) => Object.assign({}, m)), cotizaciones: mensajes.filter((m) => m.media.cotizacion).map((m) => ({ id: m.media.cotizacion, folio: m.media.folio, total: m.media.total || 0 })) }; }
     if (n === "nexus_ia_toma") { const p = DEMO_PLATICAS.find((x) => x.id === a.p_platica); p.ia_activa = !!a.p_ia; p.necesita_persona = false; p.motivo = ""; return { ok: true }; }
     if (n === "nexus_ia_etiqueta") { DEMO_PLATICAS.find((x) => x.id === a.p_platica).etiqueta = a.p_etiqueta; return { ok: true }; }
     if (n === "nexus_ia_canales") return { ia_sola: demoIaSola, es_equipo_nuvoor: true, canales: DEMO_CANALES.map((c) => Object.assign({}, c)) };
@@ -271,6 +281,16 @@
     if (n === "nexus_ia_resumen") return Object.assign(JSON.parse(JSON.stringify(DEMO_RESUMEN)), { dias: a.p_dias || 30 });
     if (n === "nexus_ia_medidor") return JSON.parse(JSON.stringify(DEMO_MEDIDOR));
     if (n === "nexus_ia_embudo") return demoEmbudo(a.p_red);
+    if (n === "nexus_ia_cobro") return Object.assign({}, demoCobro);
+    if (n === "nexus_ia_guarda_cobro") { if (a.p_liga && !/^https:\/\/[^\s/]+\.[^\s]+$/.test(a.p_liga)) throw new Error("La liga de pago tiene que empezar con https://"); demoCobro = { liga: a.p_liga, transferencia: a.p_transferencia }; return { ok: true }; }
+    if (n === "nexus_ia_pedidos") { const ps = DEMO_PEDIDOS.map((x) => Object.assign({}, x, { saldo: x.total - x.pagado }));
+      return { pedidos: ps, resumen: { saldo: ps.reduce((a2, x) => a2 + x.saldo, 0), con_saldo: ps.filter((x) => x.saldo > 0).length, por_facturar: ps.filter((x) => x.pide_factura && !x.facturada).length, en_taller: ps.filter((x) => ["por_producir", "en_produccion"].includes(x.estado)).length } }; }
+    if (n === "nexus_ia_pedido_cambia") { const x = DEMO_PEDIDOS.find((y) => y.id === a.p_pedido);
+      if (a.p_pago && x.pagado + a.p_pago > x.total) throw new Error("Con ese pago se pasa del total del pedido.");
+      if (a.p_estado) x.estado = a.p_estado; if (a.p_pide_factura != null) x.pide_factura = a.p_pide_factura; if (a.p_facturada != null) x.facturada = a.p_facturada && x.pide_factura; if (a.p_pago) x.pagado += a.p_pago; return { ok: true }; }
+    if (n === "nexus_ia_marca_pagada") { const f = DEMO_FICHA.p1; if (a.p_monto > 42920) throw new Error("El pago es mayor que la cotización.");
+      DEMO_PEDIDOS.unshift({ id: "op" + Date.now(), folio: "OP-00" + (10 + DEMO_PEDIDOS.length), cliente: "Laura (ejemplo)", platica_id: "p1", cotizacion: "COT-0001", red: "whatsapp", total: 42920, pagado: a.p_monto, estado: "por_producir", pide_factura: false, facturada: false, creado: hace(0) });
+      f.etapa = "ganado"; return { ok: true, folio: DEMO_PEDIDOS[0].folio, saldo: 42920 - a.p_monto, nuevo: true }; }
     if (n === "nexus_ia_ficha") return demoFichaDe(a.p_platica);
     if (n === "nexus_ia_archivos") { const p = DEMO_PLATICAS.find((x) => x.id === a.p_platica);
       return { archivos: p ? p.mensajes.filter((m) => ARCHIVO.has(m.clase) && !m.media.cotizacion).map((m) => ({ id: m.id, clase: m.clase, nombre: m.media.nombre || "", de: m.de, texto: m.texto, creado: m.creado })) : [], cotizaciones: [] }; }
@@ -361,6 +381,14 @@
     if (!esDueno()) { S.medidor = null; return; }
     try { S.medidor = await rpc("nexus_ia_medidor", { p_negocio: S.negocio.id }); } catch (e) { S.medidor = null; }
   }
+  async function cargaPedidos() {
+    try { S.pedidos = await rpc("nexus_ia_pedidos", { p_negocio: S.negocio.id }); S.falta84 = false; }
+    catch (e) { if (esFalta76(e)) S.falta84 = true; else aviso(leeError(e), true); }
+  }
+  async function cargaCobro() {
+    try { S.cobro = await rpc("nexus_ia_cobro", { p_negocio: S.negocio.id }) || {}; S.falta84 = false; }
+    catch (e) { if (esFalta76(e)) S.falta84 = true; S.cobro = null; }
+  }
   async function cargaEmbudo() {
     try { S.embudo = await rpc("nexus_ia_embudo", { p_negocio: S.negocio.id, p_red: S.redEmbudo || "todas" }); S.falta82 = false; }
     catch (e) { if (esFalta76(e)) S.falta82 = true; else aviso(leeError(e), true); }
@@ -377,6 +405,7 @@
   async function cargaAjuste() {
     if (S.ajuste === "horarios") return cargaHorario();
     if (S.ajuste === "personalidad") return cargaPersonalidad();
+    if (S.ajuste === "cobro") return cargaCobro();
     if (S.ajuste === "resumen") return cargaResumen();
     return cargaEquipo();
   }
@@ -538,11 +567,11 @@
   const vError = () => puerta(`<h1>No pude abrir ${esc(NOMBRE)}</h1><div class="msg mal">${esc(S.error || "")}</div><button class="btn" data-a="recarga">Intentar de nuevo</button>`);
 
   function vApp() {
-    const nav = [["bandeja", "Bandeja"], ["embudo", "Embudo"], ["negocio", "Mi negocio"]].concat(esDueno() ? [["plan", "Canales y plan"], ["ajustes", "Ajustes"]] : []);
-    const cuerpo = S.vista === "embudo" ? vEmbudo() : S.vista === "negocio" ? vNegocio() : S.vista === "plan" ? vPlan() : S.vista === "ajustes" ? vAjustes() : vBandeja();
+    const nav = [["bandeja", "Bandeja"], ["embudo", "Embudo"], ["pedidos", "Pedidos"], ["negocio", "Mi negocio"]].concat(esDueno() ? [["plan", "Canales y plan"], ["ajustes", "Ajustes"]] : []);
+    const cuerpo = S.vista === "pedidos" ? vPedidos() : S.vista === "embudo" ? vEmbudo() : S.vista === "negocio" ? vNegocio() : S.vista === "plan" ? vPlan() : S.vista === "ajustes" ? vAjustes() : vBandeja();
     // La entrada animada sólo cuando cambia de pantalla (no cada vez que llega un mensaje).
     const entra = S.vista !== ultimaVista; ultimaVista = S.vista;
-    const iconos = { embudo: "M4 5h16l-6 7v6l-4 2v-8z", bandeja: "M4 13h4l2 3h4l2-3h4M4 13l2.5-7h11L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z", negocio: "M4 20V9l8-5 8 5v11M9 20v-6h6v6", plan: "M8 12h8M12 8v8M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0",
+    const iconos = { pedidos: "M5 7h14l-1.5 12h-11zM9 7V5a3 3 0 0 1 6 0v2", embudo: "M4 5h16l-6 7v6l-4 2v-8z", bandeja: "M4 13h4l2 3h4l2-3h4M4 13l2.5-7h11L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z", negocio: "M4 20V9l8-5 8 5v11M9 20v-6h6v6", plan: "M8 12h8M12 8v8M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0",
       ajustes: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" };
     return `<div class="nx"><nav class="lado" aria-label="Menú de ${esc(NOMBRE)}">${logo()}
       <div class="menu">${nav.map(([v, t]) => `<button class="nav" data-v="${v}" ${S.vista === v ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${iconos[v]}"/></svg><span>${t}</span>${v === "bandeja" && S.bandeja && S.bandeja.cuentas && S.bandeja.cuentas.persona ? `<i class="cuenta">${S.bandeja.cuentas.persona}</i>` : ""}</button>`).join("")}</div>
@@ -637,7 +666,7 @@
     const porque = MOTIVO[m.motivo_ia] ? " · " + MOTIVO[m.motivo_ia] : "";
     const quien = m.de === "persona" ? esc(m.autor_nombre || "Tu equipo") : m.de === "filtro" ? `${esc(NOMBRE)}${porque} · filtro, no cuenta en tu límite` : m.de === "base" ? `${esc(NOMBRE)}${porque} · desde tu base, sin IA` : `${esc(NOMBRE)}${porque} · IA revisada`;
     const botones = m.media && m.media.botones && m.media.botones.length ? `<div class="botones">${m.media.botones.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : "";
-    const pdf = m.media && m.media.cotizacion ? `<button class="btn pdf" data-a="pdf" data-id="${esc(m.media.cotizacion)}">Ver PDF ${esc(m.media.folio || "")}</button>` : "";
+    const pdf = m.media && m.media.cotizacion ? `<button class="btn pdf" data-a="pdf" data-id="${esc(m.media.cotizacion)}">Ver PDF ${esc(m.media.folio || "")}</button><div class="archivo-acc"><button class="btn mini" data-a="cobra" data-id="${esc(m.media.cotizacion)}">Mandar forma de pago</button><button class="btn mini" data-a="pagada" data-id="${esc(m.media.cotizacion)}">Marcar pagada</button></div>` : "";
     return `<div class="m ${m.de === "persona" ? "per" : "nexo"}${nuevo}"><small>${quien}</small>${t}${botones}${pdf}${ver ? `<div class="archivo-acc">${ver}</div>` : ""}<div class="pie">${estado}${hora}</div></div>`;
   }
 
@@ -654,8 +683,8 @@
       ${p.espera_hasta ? `<div class="msg espera">Si nadie contesta, ${esc(NOMBRE)} contesta a las ${esc(HORA.format(new Date(p.espera_hasta)))} con lo que está en tu base.</div>` : ""}
       ${viejo ? '<div class="sub" style="color:#7a4300">Pasaron más de 24 horas desde el último mensaje del cliente: Meta no deja contestar hasta que vuelva a escribir.</div>' : ""}
       <div class="msgs">${(S.hilo.mensajes || []).map((m) => vMensaje(m, animar)).join("") || '<div class="sub">Sin mensajes.</div>'}</div>
-      ${S.cotizando ? vCotiza() : ""}${S.mockup ? vMockup() : ""}
-      <div class="compone"><textarea data-k="borrador" rows="2" maxlength="4096" placeholder="Escribe tu respuesta…" aria-label="Respuesta">${esc(S.borrador)}</textarea>
+      ${S.cotizando ? vCotiza() : ""}${S.mockup ? vMockup() : ""}${S.pago ? vPago() : ""}
+      <div class="compone"><textarea data-k="borrador" rows="${Math.min(7, Math.max(2, (S.borrador.match(/\n/g) || []).length + 2))}" maxlength="4096" placeholder="Escribe tu respuesta…" aria-label="Respuesta">${esc(S.borrador)}</textarea>
         <div class="acc"><button class="btn" data-a="cotizar" aria-pressed="${S.cotizando}">Cotizar</button><button class="btn pri" data-a="enviar" ${S.enviando ? "disabled" : ""}>${S.enviando ? "Mandando…" : "Enviar"}</button></div></div>
       <div class="sub">${S.bandeja && S.bandeja.horario && S.bandeja.horario.activo
         ? `Con horario, ${esc(NOMBRE)} espera ${S.bandeja.horario.espera} min a que alguien conteste. Si la tomas tú, deja de contestar esta plática hasta que pulses «Que siga ${esc(NOMBRE)}».`
@@ -787,11 +816,12 @@
   const ROL = { dueno: ["Dueño", "Administra todo: canales, plan, usuarios y la base."], equipo: ["Equipo", "Atiende pláticas, contesta, cotiza y ve Mi negocio."] };
 
   function vAjustes() {
-    const tabs = `<div class="chips" role="group" aria-label="Ajustes">${[["usuarios", "Usuarios"], ["horarios", "Horarios"], ["personalidad", "Personalidad"], ["resumen", "Resumen"]].map(([k, t]) => `<button class="chip" data-aj="${k}" aria-pressed="${S.ajuste === k}">${t}</button>`).join("")}</div>`;
-    const cab = `<div class="cab"><div><h1>Ajustes</h1><div class="sub">${S.ajuste === "horarios" ? `Cuándo contesta tu equipo y cuándo ${esc(NOMBRE)}.` : S.ajuste === "personalidad" ? `Cómo habla ${esc(NOMBRE)} con tus clientes. Lo cambias cuando quieras.` : S.ajuste === "resumen" ? "Quién atendió, qué tan rápido y cuántas cotizaciones mandó." : `Administra quién entra a ${esc(NOMBRE)} en ${esc(S.negocio.nombre)} y qué puede hacer.`}</div></div>${tabs}</div>`;
+    const tabs = `<div class="chips" role="group" aria-label="Ajustes">${[["usuarios", "Usuarios"], ["horarios", "Horarios"], ["personalidad", "Personalidad"], ["cobro", "Cobro"], ["resumen", "Resumen"]].map(([k, t]) => `<button class="chip" data-aj="${k}" aria-pressed="${S.ajuste === k}">${t}</button>`).join("")}</div>`;
+    const cab = `<div class="cab"><div><h1>Ajustes</h1><div class="sub">${S.ajuste === "horarios" ? `Cuándo contesta tu equipo y cuándo ${esc(NOMBRE)}.` : S.ajuste === "personalidad" ? `Cómo habla ${esc(NOMBRE)} con tus clientes. Lo cambias cuando quieras.` : S.ajuste === "cobro" ? "Cómo te pagan tus clientes. Va en el mensaje de cobro que mandas desde la plática." : S.ajuste === "resumen" ? "Quién atendió, qué tan rápido y cuántas cotizaciones mandó." : `Administra quién entra a ${esc(NOMBRE)} en ${esc(S.negocio.nombre)} y qué puede hacer.`}</div></div>${tabs}</div>`;
     if (S.ajuste === "horarios") return cab + vHorarios();
     if (S.ajuste === "resumen") return cab + vResumen();
     if (S.ajuste === "personalidad") return cab + vPersonalidad();
+    if (S.ajuste === "cobro") return cab + vCobro();
     if (S.falta78) return cab + `<section class="tarj"><h2>Usuarios</h2><div class="sub">Falta correr el SQL 78 en Lab → Base de datos para administrar usuarios.</div></section>` + vMiCuenta(null);
     const e = S.equipo; if (!e) return cab + `<section class="tarj sub">Abriendo…</section>`;
     const duenos = (e.miembros || []).filter((m) => m.rol === "dueno").length;
@@ -855,6 +885,69 @@
           <div class="paso"><span class="pill aviso">Nadie trabaja hoy</span><div class="sub">Contesta ${esc(NOMBRE)}, como fuera de horario.</div></div>
           <div class="sub" style="margin-top:6px">Cada mensaje dice quién lo mandó y por qué entró la IA. Una plática nueva queda con quien la conteste primero.</div></section>
       </div></div>`;
+  }
+
+  /* ---------- Cobro, pedidos, saldo y factura (SQL 84) ---------- */
+  function vCobro() {
+    if (S.falta84) return `<section class="tarj"><div class="sub">Falta correr el SQL 84 en Lab → Base de datos para guardar tu forma de pago.</div></section>`;
+    const c = S.cobro; if (!c) return `<section class="tarj sub">Abriendo…</section>`;
+    return `<div class="dos"><form class="tarj" data-f="cobro" aria-label="Forma de pago"><h2>Forma de pago</h2>
+        <label class="campo">Tu liga de pago<input name="liga" type="url" maxlength="300" placeholder="https://…" value="${esc(c.liga || "")}"></label>
+        <div class="sub" style="margin:-4px 0 10px">La que ya usas para cobrar, por ejemplo la de tu terminal o tu banco.</div>
+        <label class="campo">Datos para transferencia<textarea name="transferencia" maxlength="600" placeholder="A nombre de…, banco y CLABE">${esc(c.transferencia || "")}</textarea></label>
+        <div class="acc" style="margin-top:10px"><button class="btn pri" ${S.ocupado ? "disabled" : ""}>Guardar forma de pago</button></div></form>
+      <section class="tarj" aria-label="Cómo se usa"><h2>Cómo se usa</h2>
+        <div class="paso"><span class="pill">1</span><div class="sub">En una cotización de la plática pulsa «Mandar forma de pago». El mensaje queda listo para que lo revises y lo mandes.</div></div>
+        <div class="paso"><span class="pill">2</span><div class="sub">Cuando el cliente pague, pulsa «Marcar pagada» y escribe cuánto pagó. Nace el pedido y el cliente pasa a Ganado.</div></div>
+        <div class="paso"><span class="pill">3</span><div class="sub">En Pedidos ves lo que está en el taller, el saldo y quién pidió factura.</div></div>
+        <div class="sub" style="margin-top:6px">${esc(NOMBRE)} no cobra ni guarda tarjetas. Nunca pide datos de tarjeta por mensaje.</div></section></div>`;
+  }
+  function vPago() {
+    const k = S.pago;
+    return `<form class="tarj pago" data-f="pago" aria-label="Marcar pagada"><h2>Marcar pagada ${esc(k.folio || "")}</h2>
+      <div class="sub">Total ${dinero(k.total || 0)}. Escribe cuánto pagó: todo o el anticipo.</div>
+      <div class="pago-c"><label class="campo">Pagó<input name="monto" type="number" min="1" step="0.01" inputmode="decimal" required value="${esc(k.total || "")}"></label>
+        <button class="btn pri" ${S.ocupado ? "disabled" : ""}>Guardar pago y crear pedido</button><button type="button" class="btn" data-a="pago-cierra">Cancelar</button></div></form>`;
+  }
+  function vPedidos() {
+    const cab = `<div class="cab"><div><h1>Pedidos</h1><div class="sub">Lo que ya pagaron, en el taller, con su saldo y si pidieron factura.</div></div></div>`;
+    if (S.falta84) return cab + `<section class="tarj"><div class="sub">Falta correr el SQL 84 en Lab → Base de datos para usar Pedidos.</div></section>`;
+    const d = S.pedidos; if (!d) return cab + `<section class="tarj sub">Abriendo…</section>`;
+    const r = d.resumen || {};
+    const kpi = (t, v, x) => `<div class="kpi"><span>${t}</span><b>${v}</b><small>${x}</small></div>`;
+    const card = (p) => `<article class="tcli ped">
+        <span class="tcli-n">${p.red ? icono(p.red, "chico") : ""}<b>${esc(p.folio)} · ${esc(p.cliente || "Cliente")}</b></span>
+        <span class="tcli-t">${esc((p.partidas || []).map((x) => (x.cantidad ? x.cantidad + " " : "") + (x.titulo || x.nombre || "")).filter((x) => x.trim()).join(", ") || ("Cotización " + (p.cotizacion || "")))}</span>
+        <span class="tcli-m">${dinero(p.total)}${p.saldo > 0 ? ` <span class="pill aviso">Saldo ${dinero(p.saldo)}</span>` : ' <span class="pill ok">Pagado</span>'}</span>
+        <span>${p.pide_factura ? (p.facturada ? '<span class="pill ok">Facturada</span>' : '<span class="pill ia">Por facturar</span>') : ""}</span>
+        <select data-pedest="${esc(p.id)}" aria-label="Estado del pedido">${Object.entries(ESTADOS_PED).map(([k, t]) => `<option value="${k}" ${p.estado === k ? "selected" : ""}>${t}</option>`).join("")}</select>
+        <div class="ped-checks"><label><input type="checkbox" data-pedfac="${esc(p.id)}" ${p.pide_factura ? "checked" : ""}> Pide factura</label>${p.pide_factura ? `<label><input type="checkbox" data-pedfacd="${esc(p.id)}" ${p.facturada ? "checked" : ""}> Ya se facturó</label>` : ""}</div>
+        <div class="archivo-acc">${p.saldo > 0 ? `<button class="btn mini" data-a="ped-pago" data-id="${esc(p.id)}" data-saldo="${esc(p.saldo)}">Registrar pago</button>` : ""}
+          ${p.platica_id && !String(p.platica_id).startsWith("x") ? `${p.saldo > 0 ? `<button class="btn mini" data-a="ped-msg" data-tipo="saldo" data-id="${esc(p.id)}">Recordar saldo</button>` : ""}
+          ${p.pide_factura && !p.facturada ? `<button class="btn mini" data-a="ped-msg" data-tipo="factura" data-id="${esc(p.id)}">Pedir datos de factura</button>` : ""}
+          ${p.estado === "listo" ? `<button class="btn mini" data-a="ped-msg" data-tipo="listo" data-id="${esc(p.id)}">Avisar que está listo</button>` : ""}` : ""}</div>
+        ${S.pagoPed === p.id ? `<form class="pago-c" data-f="pedpago" data-id="${esc(p.id)}"><label class="campo">Pagó<input name="monto" type="number" min="1" step="0.01" max="${esc(p.saldo)}" required value="${esc(p.saldo)}"></label><button class="btn pri">Guardar</button></form>` : ""}
+      </article>`;
+    const cols = Object.keys(ESTADOS_PED).map((k) => { const ps = (d.pedidos || []).filter((p) => p.estado === k);
+      return `<section class="ecol" style="--ec:${COLOR_PED[k]}" aria-label="${ESTADOS_PED[k]}"><header><span class="punto"></span><b>${ESTADOS_PED[k]}</b><span class="cuenta">${ps.length}</span></header>
+        <div class="ecol-cards">${ps.map(card).join("") || '<div class="sub vacio">Nada aquí.</div>'}</div></section>`; }).join("");
+    return cab + `<div class="kpis">${kpi("Saldo por cobrar", dinero(r.saldo || 0), `${r.con_saldo || 0} ${r.con_saldo === 1 ? "pedido" : "pedidos"} con saldo`)}${kpi("En el taller", String(r.en_taller || 0), "por producir y en producción")}
+      ${kpi("Por facturar", String(r.por_facturar || 0), "pidieron factura y falta")}${kpi("Pedidos a la vista", String((d.pedidos || []).length), "entregados de los últimos 30 días")}</div>
+      <div class="embudo ped4">${cols}</div>
+      <div class="sub embudo-pie">Los recordatorios dejan el mensaje listo en la plática para que lo revises y lo mandes. Meta sólo deja contestar dentro de las 24 horas del último mensaje del cliente.</div>`;
+  }
+  // Textos de cobro y recordatorios: quedan en el borrador de la plática para revisarlos.
+  async function borradorEn(platica, texto) {
+    S.vista = "bandeja"; S.sub = "platicas"; S.ficha = null; S.abierta = platica; S.mockup = null; S.pago = null; S.cotizando = false; S.borrador = texto;
+    await cargaBandeja(); pinta(); const t = raiz.querySelector('[data-k="borrador"]'); if (t) t.focus();
+    aviso("Revisa el mensaje y pulsa Enviar.");
+  }
+  async function textoCobro(cot) {
+    if (!S.cobro) await cargaCobro();
+    const c = S.cobro || {};
+    if (!c.liga && !c.transferencia) return null;
+    return [`Para confirmar tu pedido de la cotización ${cot.folio} por ${dinero(cot.total)} con IVA, puedes pagar así:`,
+      c.liga ? "Liga de pago: " + c.liga : "", c.transferencia || "", "Cuando pagues, mándanos tu comprobante por aquí. ¡Gracias!"].filter(Boolean).join("\n");
   }
 
   /* ---------- Mockup con el logo del cliente (SQL 83) ---------- */
@@ -977,7 +1070,7 @@
         : f.archivos.length ? `<div class="ficha-cots">${f.archivos.map((x) => `<div class="fila"><b>${QUE_ARCHIVO[x.clase] || "Archivo"}</b><span>${esc(x.nombre || x.texto || (x.de === "cliente" ? "lo mandó el cliente" : "lo mandaste tú"))}</span><small>${esc(DIA.format(new Date(x.creado)))}</small><button class="btn mini" data-a="archivo" data-id="${esc(x.id)}">Ver</button></div>`).join("")}</div>`
         : '<div class="sub">Todavía no hay fotos ni documentos en esta plática.</div>'}
       <h3>Cotizaciones</h3>
-      ${(f.cotizaciones || []).length ? `<div class="ficha-cots">${f.cotizaciones.map((c) => `<div class="fila"><b>${esc(c.folio)}</b><span>${dinero(c.total)}</span><small>${esc(DIA.format(new Date(c.creado)))}${c.hecha_por === "ia" ? " · por " + esc(NOMBRE) : ""}</small></div>`).join("")}</div>` : '<div class="sub">Todavía no le mandas cotización.</div>'}
+      ${(f.cotizaciones || []).length ? `<div class="ficha-cots">${f.cotizaciones.map((c) => `<div class="fila"><b>${esc(c.folio)}</b><span>${dinero(c.total)}</span><small>${esc(DIA.format(new Date(c.creado)))}${c.hecha_por === "ia" ? " · por " + esc(NOMBRE) : ""}</small><button class="btn mini" data-a="pagada" data-id="${esc(c.id)}" data-folio="${esc(c.folio)}" data-total="${esc(c.total)}">Marcar pagada</button></div>`).join("")}</div>${S.pago && S.ficha ? vPago() : ""}` : '<div class="sub">Todavía no le mandas cotización.</div>'}
     </section></div>`;
   }
 
@@ -1104,6 +1197,27 @@
       return;
     }
     if (b.dataset.a === "mockup") return abreMockup(b.dataset.id);
+    if (b.dataset.a === "cobra") {
+      const cot = ((S.hilo && S.hilo.cotizaciones) || []).find((x) => x.id === b.dataset.id) || {};
+      const t = await textoCobro({ folio: cot.folio || "", total: cot.total || 0 });
+      if (t == null) return aviso(S.falta84 ? "Falta correr el SQL 84 en Lab → Base de datos para mandar la forma de pago." : esDueno() ? "Primero escribe tu liga de pago o tus datos de transferencia en Ajustes → Cobro." : "El dueño todavía no escribe la forma de pago en Ajustes → Cobro.", true);
+      S.borrador = t; pinta(); const ta = raiz.querySelector('[data-k="borrador"]'); if (ta) ta.focus(); return aviso("Revisa el mensaje de cobro y pulsa Enviar.");
+    }
+    if (b.dataset.a === "pagada") {
+      const cot = ((S.hilo && S.hilo.cotizaciones) || []).find((x) => x.id === b.dataset.id) || { folio: b.dataset.folio, total: Number(b.dataset.total) };
+      S.pago = { cotizacion: b.dataset.id, folio: cot.folio || "", total: Number(cot.total) || 0 }; return pinta();
+    }
+    if (b.dataset.a === "pago-cierra") { S.pago = null; return pinta(); }
+    if (b.dataset.a === "ped-pago") { S.pagoPed = S.pagoPed === b.dataset.id ? null : b.dataset.id; return pinta(); }
+    if (b.dataset.a === "ped-msg") {
+      const p = ((S.pedidos && S.pedidos.pedidos) || []).find((x) => x.id === b.dataset.id); if (!p) return;
+      if (!S.cobro) await cargaCobro();
+      const liga = S.cobro && S.cobro.liga ? " Puedes pagar aquí: " + S.cobro.liga : "";
+      const t = { saldo: `Hola, te recuerdo que tu pedido ${p.folio} tiene un saldo de ${dinero(p.saldo)}.${liga} ¡Gracias!`,
+        factura: `Hola, para tu factura del pedido ${p.folio} necesito tu RFC, razón social, régimen fiscal, código postal, uso del CFDI y el correo donde la quieres recibir.`,
+        listo: `Hola, tu pedido ${p.folio} ya está listo.${p.saldo > 0 ? ` Queda un saldo de ${dinero(p.saldo)}.` : ""} ¿Cuándo pasas por él?` }[b.dataset.tipo];
+      return borradorEn(p.platica_id, t);
+    }
     if (b.dataset.mk && S.mockup) { S.mockup[b.dataset.mk] = b.dataset.val; pinta(); return; }
     if (b.dataset.a === "mk-cierra") { S.mockup = null; return pinta(); }
     if (b.dataset.a === "mk-baja") { const cv = raiz.querySelector("#mkLienzo"); if (!cv) return; const a = document.createElement("a"); a.download = "mockup.png"; a.href = cv.toDataURL("image/png"); a.click(); return; }
@@ -1119,7 +1233,7 @@
     if (b.dataset.a === "ficha-cierra") { S.ficha = null; return pinta(); }
     if (b.dataset.redemb) { S.redEmbudo = b.dataset.redemb; await cargaEmbudo(); return pinta(); }
     if (b.dataset.a === "renombra" || b.dataset.a === "renombra-no") { S.renombrando = b.dataset.a === "renombra"; return pinta(); }
-    if (b.dataset.v) { S.vista = b.dataset.v; S.msg = ""; S.editando = null; S.ficha = null; if (S.vista === "embudo") { pinta(); await cargaEmbudo(); } else if (S.vista === "plan") { pinta(); await cargaCanales(); } else if (S.vista === "ajustes") { pinta(); await cargaAjuste(); } else if (S.vista === "bandeja") await cargaBandeja(true); return pinta(); }
+    if (b.dataset.v) { S.vista = b.dataset.v; S.msg = ""; S.editando = null; S.ficha = null; if (S.vista === "embudo") { pinta(); await cargaEmbudo(); } else if (S.vista === "pedidos") { pinta(); await cargaPedidos(); } else if (S.vista === "plan") { pinta(); await cargaCanales(); } else if (S.vista === "ajustes") { pinta(); await cargaAjuste(); } else if (S.vista === "bandeja") await cargaBandeja(true); return pinta(); }
     if (b.dataset.sub) { S.sub = b.dataset.sub; return pinta(); }
     if (b.dataset.aj) { S.ajuste = b.dataset.aj; S.msg = ""; pinta(); await cargaAjuste(); return pinta(); }
     if (b.dataset.dias) { S.dias = Number(b.dataset.dias); await cargaResumen(); return pinta(); }
@@ -1229,6 +1343,13 @@
       return;
     }
     if (e.target.dataset && e.target.dataset.mueve) { await mueveEtapa(e.target.dataset.mueve, e.target.value); return; }
+    if (e.target.dataset && (e.target.dataset.pedest || e.target.dataset.pedfac || e.target.dataset.pedfacd)) {
+      const ds = e.target.dataset, id = ds.pedest || ds.pedfac || ds.pedfacd;
+      try { await rpc("nexus_ia_pedido_cambia", { p_pedido: id, p_estado: ds.pedest ? e.target.value : null, p_pide_factura: ds.pedfac ? e.target.checked : null, p_facturada: ds.pedfacd ? e.target.checked : null, p_pago: null });
+        await cargaPedidos(); aviso(ds.pedest ? "Listo, el pedido está " + ESTADOS_PED[e.target.value].toLowerCase() + "." : "Listo."); }
+      catch (er) { await cargaPedidos(); aviso(leeError(er), true); }
+      return;
+    }
     if (e.target.dataset && e.target.dataset.rol) {
       try { await rpc("nexus_ia_cambia_rol", { p_negocio: S.negocio.id, p_usuario: e.target.dataset.rol, p_rol: e.target.value }); await cargaEquipo(); aviso("Listo, cambié el rol."); }
       catch (er) { await cargaEquipo(); aviso(leeError(er), true); }
@@ -1286,6 +1407,21 @@
         S.ocupado = false; await cargaHorario(); await cargaBandeja(true);
         return aviso(d.activo ? "Listo, guardé tu horario." : `Listo. Sin horario, ${NOMBRE} contesta de inmediato.`);
       } catch (er) { S.ocupado = false; return aviso(leeError(er), true); }
+    }
+    if (f.dataset.f === "cobro") {
+      try { await rpc("nexus_ia_guarda_cobro", { p_negocio: S.negocio.id, p_liga: (d.liga || "").trim(), p_transferencia: (d.transferencia || "").trim() }); await cargaCobro(); return aviso("Listo, guardé tu forma de pago."); }
+      catch (er) { return aviso(leeError(er), true); }
+    }
+    if (f.dataset.f === "pago") {
+      S.ocupado = true; pinta();
+      try { const r = await rpc("nexus_ia_marca_pagada", { p_cotizacion: S.pago.cotizacion, p_monto: Number(d.monto) });
+        S.ocupado = false; S.pago = null; if (S.ficha) await abreFicha(S.ficha.id); await cargaBandeja(true);
+        return aviso(r.nuevo ? `Listo, nació el pedido ${r.folio}${r.saldo > 0 ? ` con saldo de ${dinero(r.saldo)}` : ""}. Lo ves en Pedidos.` : `Listo, registré el pago del pedido ${r.folio}.`); }
+      catch (er) { S.ocupado = false; return aviso(/PGRST202|nexus_ia_marca/.test(String(er.message)) ? "Falta correr el SQL 84 en Lab → Base de datos." : leeError(er), true); }
+    }
+    if (f.dataset.f === "pedpago") {
+      try { await rpc("nexus_ia_pedido_cambia", { p_pedido: f.dataset.id, p_estado: null, p_pide_factura: null, p_facturada: null, p_pago: Number(d.monto) }); S.pagoPed = null; await cargaPedidos(); return aviso("Listo, registré el pago."); }
+      catch (er) { return aviso(leeError(er), true); }
     }
     if (f.dataset.f === "ficha") {
       const valor = d.valor === undefined || String(d.valor).trim() === "" ? null : Number(d.valor);
