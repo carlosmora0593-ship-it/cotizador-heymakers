@@ -101,7 +101,7 @@ await t('sin el SQL 76 la bandeja avisa y «Pruébalo» sigue funcionando', asyn
   m.cierra();
 });
 
-await t('Canales y plan: conectar WhatsApp con la ventana oficial de Meta (registro integrado)', async () => {
+await t('Ajustes → Canales: conectar WhatsApp con la ventana oficial de Meta (registro integrado)', async () => {
   const ll = []; let opciones = null;
   const m = monta('', (w) => {
     falso({ nexus_mis_negocios: NEG, nexus_base_de: BASE, nexus_uso_de: { plan: 'pro', platicas: 0, filtro: 0 }, nexus_ia_bandeja: BANDEJA,
@@ -113,8 +113,9 @@ await t('Canales y plan: conectar WhatsApp con la ventana oficial de Meta (regis
       w.dispatchEvent(new w.MessageEvent('message', { origin: 'https://otro.invalid', data: JSON.stringify({ type: 'WA_EMBEDDED_SIGNUP', event: 'FINISH', data: { phone_number_id: '666', waba_id: '6' } }) }));
       cb({ authResponse: { code: 'codigo-de-meta' } }); } };
   });
-  await hasta(() => m.$('button[data-v="plan"]')); m.clic('button[data-v="plan"]');
+  await hasta(() => m.$('button[data-v="ajustes"]')); m.clic('button[data-v="ajustes"]');
   await hasta(() => m.$('button[data-a="con-wa"]') && !m.$('button[data-a="con-wa"]').disabled);
+  assert.ok(!m.$('button[data-aj="nuvoor"]'), 'el cliente no ve la pestaña del equipo de Nuvoor');
   assert.ok(!m.$('form[data-f="prueba-wa"]'), 'el número de prueba es sólo del equipo de Nuvoor');
   assert.ok(!/Lo que falta en Supabase/.test(m.texto()));
   m.clic('button[data-a="con-wa"]'); await hasta(() => /Listo, conecté WhatsApp: Expos Lumen/.test(m.texto()));
@@ -139,6 +140,7 @@ await t('cada plática muestra su red y la Bandeja filtra por WhatsApp, Messenge
 await t('Ajustes: el dueño invita, cambia roles y quita; el equipo no ve Ajustes; cada plática se asigna', async () => {
   const e = monta('?demo=1&rol=equipo'); await hasta(() => e.$('.pl')); assert.ok(!e.$('button[data-v="ajustes"]')); e.cierra();
   const m = monta(); await hasta(() => m.$('button[data-v="ajustes"]')); m.clic('button[data-v="ajustes"]');
+  await hasta(() => m.$('button[data-aj="usuarios"]')); m.clic('button[data-aj="usuarios"]');
   await hasta(() => m.$$('.persona').length === 3);
   assert.match(m.texto(), /Por entrar/); assert.match(m.texto(), /luis@example\.com/);
   assert.ok(m.$('.persona.yo select').disabled, 'el único dueño no puede dejar de serlo');
@@ -149,12 +151,16 @@ await t('Ajustes: el dueño invita, cambia roles y quita; el equipo no ve Ajuste
   m.cierra();
 });
 
-await t('el equipo no ve Canales y plan; en el ejemplo, el dueño ve sus canales y lo que falta', async () => {
-  const e = monta('?demo=1&rol=equipo'); await hasta(() => e.$('.pl')); assert.ok(!e.$('button[data-v="plan"]')); e.cierra();
-  const m = monta(); await hasta(() => m.$('button[data-v="plan"]')); m.clic('button[data-v="plan"]');
+await t('el equipo no ve Plan ni Ajustes; los canales están en Ajustes y lo técnico sólo en Equipo Nuvoor', async () => {
+  const e = monta('?demo=1&rol=equipo'); await hasta(() => e.$('.pl')); assert.ok(!e.$('button[data-v="plan"]') && !e.$('button[data-v="ajustes"]')); e.cierra();
+  const m = monta(); await hasta(() => m.$('button[data-v="ajustes"]')); m.clic('button[data-v="ajustes"]');
   await hasta(() => m.$$('.canal').length >= 3);
   assert.match(m.texto(), /@expos\.lumen\.ejemplo/); assert.match(m.texto(), /En pausa/);
-  assert.match(m.texto(), /Lo que falta en Supabase/); assert.match(m.texto(), /NUVOOR_IA_LLAVE/);
+  assert.ok(!/Lo que falta en Supabase|NUVOOR_IA_LLAVE|Supabase/.test(m.texto()), 'el cliente no ve lo técnico');
+  assert.match(m.texto(), /La conexión con Meta todavía no está lista en tu cuenta/);
+  m.clic('button[data-aj="nuvoor"]'); await hasta(() => /Lo que falta en Supabase/.test(m.texto())); assert.match(m.texto(), /NUVOOR_IA_LLAVE/);
+  assert.ok(m.$('form[data-f="prueba-wa"]'));
+  m.clic('button[data-aj="canales"]'); await hasta(() => m.$('button[data-a="con-wa"]'));
   assert.ok(m.$('button[data-a="con-wa"]').disabled, 'sin app de Meta no se puede conectar');
   assert.equal(m.$('button[data-a="con-ms"]').textContent.trim(), 'Conectar Messenger');
   assert.equal(m.$('button[data-a="con-ig"]').textContent.trim(), 'Conectar Instagram');
@@ -181,7 +187,7 @@ await t('horarios: la Bandeja dice quién contesta, la IA espera y cada mensaje 
   const e = monta('?demo=1&rol=equipo'); await hasta(() => e.$('.pl')); assert.ok(!/respuestas gratis/.test(e.texto()), 'el equipo no ve el medidor'); e.cierra();
 });
 
-await t('Ajustes → Horarios y Resumen; Canales y plan con el medidor de WhatsApp', async () => {
+await t('Ajustes → Horarios y Resumen; Plan con el medidor de WhatsApp', async () => {
   const m = monta(); await hasta(() => m.$('button[data-v="ajustes"]')); m.clic('button[data-v="ajustes"]');
   await hasta(() => m.$('button[data-aj="horarios"]')); m.clic('button[data-aj="horarios"]');
   await hasta(() => m.$('form[data-f="horario"]'));

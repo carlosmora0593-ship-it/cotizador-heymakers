@@ -103,7 +103,7 @@ await t('la personalidad llega a las instrucciones de la IA sin cambiar las regl
   assert.match(tono, /usted/); assert.match(tono, /No hagas bromas/); assert.match(tono, /1 o 2 renglones/);
   assert.match(tono, /propón el siguiente paso/); assert.match(tono, /Nunca digas: garantizado/); assert.match(tono, /persona=true también cuando: piden descuento/);
   const m = F.armaMensajesIA({ nombre: 'Expos Lumen' }, [], [{ de: 'cliente', texto: '¿Hablo con Ana?' }], 'whatsapp', { estilo: 'divertido' })[0].content;
-  assert.match(m, /Nunca te hagas pasar por una persona/); assert.match(m, /buen humor/);
+  assert.match(m, /Nunca digas que eres una persona/); assert.match(m, /buen humor/);
   assert.ok(m.indexOf('Estilo del negocio') > m.indexOf('Reglas que no se rompen'));
   // Sin personalidad queda como antes.
   assert.doesNotMatch(F.armaMensajesIA({ nombre: 'X' }, [], [], 'whatsapp')[0].content, /Estilo del negocio/);
