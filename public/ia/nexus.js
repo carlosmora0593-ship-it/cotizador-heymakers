@@ -24,9 +24,47 @@
               sub: "platicas", bandeja: null, filtro: "todas", red: "todas", equipo: null, falta78: false, personas: null, abierta: null, hilo: null, falta76: false,
               borrador: "", cotizando: false, cot: {}, notasCot: "", canales: null, meta: null, enviando: false,
               ajuste: "usuarios", horario: null, resumen: null, dias: 30, medidor: null, falta79: false,
+              personalidad: null, falta81: false, pruebaTono: null,
               sonido: (() => { try { return localStorage.getItem("nuvoor-ia-sonido") !== "no"; } catch (e) { return true; } })() };
   // Por qué contestó la IA (SQL 79).
   const MOTIVO = { fuera_horario: "fuera de horario", sin_respuesta: "nadie contestó a tiempo", nadie_hoy: "nadie trabaja hoy" };
+  // Personalidad (SQL 81): estilos base y sus barras [formalidad, humor, largo, iniciativa].
+  const TONOS = {
+    cercano: { nombre: "Cercano", desc: "Tutea, cálido y breve", v: { formalidad: 35, humor: 30, largo: 40, iniciativa: 60 } },
+    formal: { nombre: "Formal", desc: "Habla de usted, sin bromas", v: { formalidad: 85, humor: 5, largo: 55, iniciativa: 40 } },
+    divertido: { nombre: "Divertido", desc: "Bromea con buen gusto", v: { formalidad: 20, humor: 80, largo: 45, iniciativa: 70 } },
+    propio: { nombre: "Como tú", desc: "Copia tu forma de escribir", v: { formalidad: 40, humor: 50, largo: 50, iniciativa: 60 } },
+  };
+  const BARRAS = [["formalidad", "Formalidad", "Relajado", "Formal"], ["humor", "Humor", "Serio", "Bromista"], ["largo", "Largo de respuesta", "Corto", "Detallado"], ["iniciativa", "Iniciativa para vender", "Sólo contesta", "Propone"]];
+  const nivelTono = (n) => (n < 34 ? "bajo" : n < 67 ? "medio" : "alto");
+  const tonoCompleto = (p) => { const e = p && TONOS[p.estilo] ? p.estilo : "cercano"; return Object.assign({ usa: "", nunca: "", pasa: "", ejemplos: "" }, TONOS[e].v, p || {}, { estilo: e }); };
+  let demoTono = {};
+  // Vista previa sin IA: frases de ejemplo sin precios, para ver el tono al instante.
+  const FRASES = {
+    cercano: ["¡Hola!", "Sí hacemos tarjetas de presentación.", "Las hacemos en varios papeles, con acabado mate o brillante.", "¿Cuántas necesitas?", "Si quieres, te armo la cotización en PDF ahorita.",
+      (n) => `Soy el asistente de ${n}. Si prefieres hablar con alguien del equipo, te paso.`],
+    formal: ["Buenas tardes.", "Con gusto le informo que sí elaboramos tarjetas de presentación.", "Contamos con distintos papeles y acabado mate o brillante.", "¿Cuántas piezas requiere?", "Si lo desea, le envío la cotización en PDF.",
+      (n) => `Le atiende el asistente de ${n}. Con gusto le comunico con alguien del equipo.`],
+    divertido: ["¡Hola, hola!", "Claro que sí, las tarjetas son lo nuestro.", "Hay papeles para todos los gustos, mate o brillante: tú eliges el look.", "¿Cuántas te imprimimos?", "Dime y te mando la cotización volando.",
+      (n) => `Soy el asistente de ${n}, no una persona, pero el equipo lee todo y te contesta si hace falta.`],
+  };
+  function muestraTono(p, pregunta) {
+    const f = FRASES[p.estilo] || FRASES.cercano;
+    const propio = p.estilo === "propio" && String(p.ejemplos || "").trim() ? String(p.ejemplos).trim().split(/\n+/)[0].slice(0, 160) : "";
+    if (pregunta && /persona|humano|due[ñn]o|hablo con/i.test(pregunta)) return f[5](S.negocio ? S.negocio.nombre : "tu negocio");
+    const partes = [];
+    if (p.largo >= 34) partes.push(f[0]);
+    partes.push(propio || f[1]);
+    if (p.largo >= 67) partes.push(f[2]);
+    partes.push(f[3]);
+    if (p.iniciativa >= 67) partes.push(f[4]);
+    return partes.join(" ");
+  }
+  function vistaTono(p) {
+    const n = S.negocio ? S.negocio.nombre : "tu negocio", f = FRASES[p.estilo] || FRASES.cercano;
+    const ia = (t) => `<div class="burb ia"><small>${esc(NOMBRE)} · asistente de ${esc(n)}</small>${esc(t)}</div>`;
+    return `<div class="burb cli">Hola, ¿hacen tarjetas de presentación?</div>${ia(muestraTono(p, ""))}<div class="burb cli">¿Hablo con una persona?</div>${ia(f[5](n))}`;
+  }
   const DIAS = [["1", "Lunes"], ["2", "Martes"], ["3", "Miércoles"], ["4", "Jueves"], ["5", "Viernes"], ["6", "Sábado"], ["7", "Domingo"]];
   const RED = { whatsapp: ["WhatsApp", "WA", "#1f9d6b"], messenger: ["Messenger", "MS", "#2f6fe4"], instagram: ["Instagram", "IG", "#c2367a"], tiktok: ["TikTok", "TT", "#0a0e1a"] };
   // Íconos propios y genéricos (teléfono, globo, cámara, video): no usamos logotipos de otras marcas.
@@ -119,6 +157,10 @@
       p.etiqueta = "cotizado"; return { ok: true, folio, total };
     }
     if (accion === "vencidas") return { ok: true, contestadas: 0 };
+    if (accion === "probar" && d.personalidad) {
+      const g = { formal: "Buenas tardes. Con gusto le apoyamos. ¿Cuántas piezas requiere y para qué fecha?", divertido: "¡Va! Eso lo sacamos. ¿Cuántas y para cuándo las ocupas?" }[d.personalidad.estilo] || "¡Hola! Claro, con gusto te ayudo. ¿Cuántas necesitas y para cuándo?";
+      return { ok: true, de: "ia", texto: /persona|humano|due[ñn]o|hablo con/i.test(d.texto) ? muestraTono(d.personalidad, d.texto) : g, botones: [], ejemplo: true };
+    }
     if (accion === "probar") return { ok: true, retener: true, motivo: "No está en tu base. En el ejemplo la IA no está conectada", propuesta: "" };
     if (accion === "pdf") throw new Error("En el ejemplo no hay PDF. Con tus datos se abre la cotización.");
     throw new Error("En el ejemplo no se conecta Meta. Con tu cuenta se abre la ventana de Meta.");
@@ -190,6 +232,12 @@
     if (n === "nexus_ia_trabajo_hoy") { DEMO_HORARIO.hoy[a.p_usuario || "u1"] = !!a.p_trabaja; return { ok: true, modo: demoModo() }; }
     if (n === "nexus_ia_resumen") return Object.assign(JSON.parse(JSON.stringify(DEMO_RESUMEN)), { dias: a.p_dias || 30 });
     if (n === "nexus_ia_medidor") return JSON.parse(JSON.stringify(DEMO_MEDIDOR));
+    if (n === "nexus_ia_personalidad") return { personalidad: JSON.parse(JSON.stringify(demoTono)), nombre: S.negocio.nombre, giro: S.negocio.giro };
+    if (n === "nexus_ia_guarda_personalidad") {
+      const v = a.p || {};
+      if (!TONOS[v.estilo]) throw new Error("Elige un estilo de la lista.");
+      demoTono = JSON.parse(JSON.stringify(v)); return { ok: true, personalidad: demoTono };
+    }
     if (n === "nexus_crea_negocio") { S.negocios = [{ id: "n1", nombre: a.p_nombre, giro: a.p_giro, plan: "pro", rol: "dueno" }]; return { ok: true, id: "n1" }; }
     return null;
   }
@@ -259,8 +307,13 @@
     if (!esDueno()) { S.medidor = null; return; }
     try { S.medidor = await rpc("nexus_ia_medidor", { p_negocio: S.negocio.id }); } catch (e) { S.medidor = null; }
   }
+  async function cargaPersonalidad() {
+    try { const r = await rpc("nexus_ia_personalidad", { p_negocio: S.negocio.id }); S.personalidad = tonoCompleto(r && r.personalidad); S.falta81 = false; S.pruebaTono = null; }
+    catch (e) { if (esFalta76(e)) S.falta81 = true; else aviso(leeError(e), true); }
+  }
   async function cargaAjuste() {
     if (S.ajuste === "horarios") return cargaHorario();
+    if (S.ajuste === "personalidad") return cargaPersonalidad();
     if (S.ajuste === "resumen") return cargaResumen();
     return cargaEquipo();
   }
@@ -668,10 +721,11 @@
   const ROL = { dueno: ["Dueño", "Administra todo: canales, plan, usuarios y la base."], equipo: ["Equipo", "Atiende pláticas, contesta, cotiza y ve Mi negocio."] };
 
   function vAjustes() {
-    const tabs = `<div class="chips" role="group" aria-label="Ajustes">${[["usuarios", "Usuarios"], ["horarios", "Horarios"], ["resumen", "Resumen"]].map(([k, t]) => `<button class="chip" data-aj="${k}" aria-pressed="${S.ajuste === k}">${t}</button>`).join("")}</div>`;
-    const cab = `<div class="cab"><div><h1>Ajustes</h1><div class="sub">${S.ajuste === "horarios" ? `Cuándo contesta tu equipo y cuándo ${esc(NOMBRE)}.` : S.ajuste === "resumen" ? "Quién atendió, qué tan rápido y cuántas cotizaciones mandó." : `Administra quién entra a ${esc(NOMBRE)} en ${esc(S.negocio.nombre)} y qué puede hacer.`}</div></div>${tabs}</div>`;
+    const tabs = `<div class="chips" role="group" aria-label="Ajustes">${[["usuarios", "Usuarios"], ["horarios", "Horarios"], ["personalidad", "Personalidad"], ["resumen", "Resumen"]].map(([k, t]) => `<button class="chip" data-aj="${k}" aria-pressed="${S.ajuste === k}">${t}</button>`).join("")}</div>`;
+    const cab = `<div class="cab"><div><h1>Ajustes</h1><div class="sub">${S.ajuste === "horarios" ? `Cuándo contesta tu equipo y cuándo ${esc(NOMBRE)}.` : S.ajuste === "personalidad" ? `Cómo habla ${esc(NOMBRE)} con tus clientes. Lo cambias cuando quieras.` : S.ajuste === "resumen" ? "Quién atendió, qué tan rápido y cuántas cotizaciones mandó." : `Administra quién entra a ${esc(NOMBRE)} en ${esc(S.negocio.nombre)} y qué puede hacer.`}</div></div>${tabs}</div>`;
     if (S.ajuste === "horarios") return cab + vHorarios();
     if (S.ajuste === "resumen") return cab + vResumen();
+    if (S.ajuste === "personalidad") return cab + vPersonalidad();
     if (S.falta78) return cab + `<section class="tarj"><h2>Usuarios</h2><div class="sub">Falta correr el SQL 78 en Lab → Base de datos para administrar usuarios.</div></section>` + vMiCuenta(null);
     const e = S.equipo; if (!e) return cab + `<section class="tarj sub">Abriendo…</section>`;
     const duenos = (e.miembros || []).filter((m) => m.rol === "dueno").length;
@@ -735,6 +789,41 @@
           <div class="paso"><span class="pill aviso">Nadie trabaja hoy</span><div class="sub">Contesta ${esc(NOMBRE)}, como fuera de horario.</div></div>
           <div class="sub" style="margin-top:6px">Cada mensaje dice quién lo mandó y por qué entró la IA. Una plática nueva queda con quien la conteste primero.</div></section>
       </div></div>`;
+  }
+
+  /* ---------- Personalidad (SQL 81) ---------- */
+  function vPersonalidad() {
+    if (S.falta81) return `<section class="tarj"><div class="sub">Falta correr el SQL 81 en Lab → Base de datos para elegir la personalidad.</div></section>`;
+    const p = S.personalidad; if (!p) return `<section class="tarj sub">Abriendo…</section>`;
+    const estilos = Object.entries(TONOS).map(([k, x]) => `<button type="button" class="estilo" data-estilo="${k}" aria-pressed="${p.estilo === k}"><b>${x.nombre}</b><small>${x.desc}</small></button>`).join("");
+    const barra = ([k, t, a, b]) => `<label class="tbarra"><span class="top"><b>${t}</b><span data-nivel="${k}">${nivelTono(p[k])}</span></span>
+        <input type="range" min="0" max="100" step="5" name="${k}" value="${p[k]}" data-k="pz-${k}" aria-label="${t}">
+        <span class="ext"><span>${a}</span><span>${b}</span></span></label>`;
+    const campo = (k, t, ph) => `<label class="campo">${t}<textarea name="${k}" maxlength="300" data-k="pz-${k}" placeholder="${ph}">${esc(p[k] || "")}</textarea></label>`;
+    const prueba = S.pruebaTono;
+    return `<form class="tono" data-f="personalidad" aria-label="Personalidad">
+      <div class="col">
+        <section class="tarj" aria-label="Estilo base"><h2>Estilo base</h2><div class="estilos" role="group" aria-label="Estilo base">${estilos}</div>
+          ${p.estilo === "propio" ? `<label class="campo" style="margin-top:12px">Pega 2 o 3 mensajes como tú los escribes<textarea name="ejemplos" maxlength="800" data-k="pz-ejemplos" placeholder="Por ejemplo: Holaaa, sí las tenemos. ¿Cuántas ocupas?">${esc(p.ejemplos || "")}</textarea></label>
+            <div class="sub">La IA copia tu forma de escribir, no los datos. No pongas nombres ni teléfonos de clientes.</div>` : ""}</section>
+        <section class="tarj" aria-label="Ajustes finos"><h2>Ajustes finos</h2><div class="barras">${BARRAS.map(barra).join("")}</div></section>
+        <section class="tarj" aria-label="Reglas"><h2>Reglas</h2><div class="reglas">
+          ${campo("usa", "Palabras que sí usa", "«con gusto», «te lo aparto», «queda listo hoy»")}
+          ${campo("nunca", "Nunca dice", "Precios que no están en tu lista, «garantizado»")}
+          ${campo("pasa", "Te pasa la plática cuando", "Piden descuento, se quejan o piden hablar contigo")}
+          <div class="fija"><b>Siempre dice que es tu asistente</b><span>Esta regla no se apaga: ${esc(NOMBRE)} nunca se hace pasar por ti ni por tu equipo.</span></div>
+        </div></section>
+      </div>
+      <aside class="tarj vista-tono" aria-label="Vista previa">
+        <h2>Vista previa</h2><div class="sub">Así contestaría a un mensaje nuevo.</div>
+        <div class="msgs-tono" data-vista-tono>${vistaTono(p)}</div>
+        ${prueba ? `<div class="prueba-tono"><div class="sub">Prueba con la IA${prueba.ejemplo ? " (ejemplo)" : ""}:</div>
+          <div class="burb cli">${esc(prueba.pregunta)}</div>
+          ${prueba.texto ? `<div class="burb ia"><small>${esc(NOMBRE)} · asistente de ${esc(S.negocio.nombre)}</small>${esc(prueba.texto)}</div>` : `<div class="msg">${esc(prueba.motivo || "La IA prefirió que conteste una persona.")}</div>`}</div>` : ""}
+        <label class="campo">Escribe una pregunta de cliente<input name="pregunta" maxlength="300" data-k="pz-pregunta" value="${esc(S.preguntaTono || "")}" placeholder="¿Hacen lonas para mañana?"></label>
+        <div class="botones-tono"><button class="btn pri" ${S.ocupado ? "disabled" : ""}>Guardar personalidad</button><button type="button" class="btn" data-a="prueba-tono" ${S.ocupado ? "disabled" : ""}>Probar con la IA</button></div>
+        <div class="sub">La prueba usa lo que ves aquí aunque no lo hayas guardado. Tus clientes ven la personalidad guardada.</div>
+      </aside></form>`;
   }
 
   const minutos = (m) => m == null ? "—" : m < 1 ? "al instante" : m < 60 ? `${Math.round(m)} min` : `${Math.floor(m / 60)} h ${Math.round(m % 60)} min`;
@@ -818,6 +907,15 @@
     if (b.dataset.sub) { S.sub = b.dataset.sub; return pinta(); }
     if (b.dataset.aj) { S.ajuste = b.dataset.aj; S.msg = ""; pinta(); await cargaAjuste(); return pinta(); }
     if (b.dataset.dias) { S.dias = Number(b.dataset.dias); await cargaResumen(); return pinta(); }
+    if (b.dataset.estilo && S.personalidad) { S.personalidad = Object.assign({}, S.personalidad, TONOS[b.dataset.estilo].v, { estilo: b.dataset.estilo }); return pinta(); }
+    if (b.dataset.a === "prueba-tono") {
+      const pregunta = String(S.preguntaTono || "").trim() || "¿Hablo con una persona? ¿Cuánto cuestan 100 tarjetas?";
+      S.ocupado = true; pinta();
+      try { const r = await funcion("probar", { negocio: S.negocio.id, texto: pregunta, historial: [], personalidad: S.personalidad });
+        S.pruebaTono = { pregunta, texto: r.retener ? (r.propuesta || "") : r.texto, motivo: r.retener ? r.motivo : "", ejemplo: !!r.ejemplo }; }
+      catch (er) { aviso(leeError(er), true); }
+      S.ocupado = false; return pinta();
+    }
     if (b.dataset.hoyde) {
       try { await rpc("nexus_ia_trabajo_hoy", { p_negocio: S.negocio.id, p_trabaja: b.dataset.trabaja === "true", p_usuario: b.dataset.hoyde }); await cargaHorario(); await cargaBandeja(true); aviso("Listo."); }
       catch (er) { aviso(leeError(er), true); }
@@ -898,6 +996,12 @@
     const k = e.target.dataset && e.target.dataset.k; if (!k) return;
     if (k === "borrador") S.borrador = e.target.value;
     else if (k === "notascot") S.notasCot = e.target.value;
+    else if (k === "pz-pregunta") S.preguntaTono = e.target.value;
+    else if (k.startsWith("pz-") && S.personalidad) {
+      const c = k.slice(3); S.personalidad[c] = e.target.type === "range" ? Number(e.target.value) : e.target.value;
+      const n = raiz.querySelector(`[data-nivel="${c}"]`); if (n) n.textContent = nivelTono(S.personalidad[c]);
+      const v = raiz.querySelector("[data-vista-tono]"); if (v) v.innerHTML = vistaTono(S.personalidad);
+    }
     else if (k.startsWith("cant-")) { S.cot[k.slice(5)] = e.target.value; const t = raiz.querySelector("[data-total]"); if (t) t.textContent = dinero(totalCot().total); }
   });
 
@@ -948,6 +1052,15 @@
         S.ocupado = false; await cargaHorario(); await cargaBandeja(true);
         return aviso(d.activo ? "Listo, guardé tu horario." : `Listo. Sin horario, ${NOMBRE} contesta de inmediato.`);
       } catch (er) { S.ocupado = false; return aviso(leeError(er), true); }
+    }
+    if (f.dataset.f === "personalidad") {
+      const p = S.personalidad, v = { estilo: p.estilo };
+      for (const [k] of BARRAS) v[k] = Number(p[k]);
+      for (const k of ["usa", "nunca", "pasa"]) v[k] = String(p[k] || "").trim();
+      if (p.estilo === "propio") v.ejemplos = String(p.ejemplos || "").trim();
+      S.ocupado = true; pinta();
+      try { await rpc("nexus_ia_guarda_personalidad", { p_negocio: S.negocio.id, p: v }); S.ocupado = false; await cargaPersonalidad(); return aviso(`Listo. Desde el próximo mensaje ${NOMBRE} habla así.`); }
+      catch (er) { S.ocupado = false; return aviso(leeError(er), true); }
     }
     if (f.dataset.f === "minombre") {
       try { await rpc("nexus_ia_mi_nombre", { p_negocio: S.negocio.id, p_nombre: d.nombre || "" }); await cargaEquipo(); await cargaPersonas(); return aviso("Listo, guardé tu nombre."); }

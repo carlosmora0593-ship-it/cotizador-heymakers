@@ -324,7 +324,30 @@ export function baseEnTexto(base) {
   }).join("\n");
 }
 
-export function armaMensajesIA(negocio, base, historial, red) {
+// Personalidad que eligió el dueño (SQL 81). Vacía = como antes: amable y breve.
+const ESTILO = {
+  cercano: "Habla de tú, con calidez y pocas palabras.",
+  formal: "Habla de usted, con respeto y sin bromas.",
+  divertido: "Habla de tú, con buen humor y alguna broma ligera, sin burlarte de nadie.",
+  propio: "Escribe como el dueño en sus ejemplos: copia su tono y sus palabras, nunca sus datos.",
+};
+const nivel = (n) => (typeof n === "number" ? (n < 34 ? 0 : n < 67 ? 1 : 2) : -1);
+export function tonoEnTexto(p) {
+  if (!p || typeof p !== "object" || !Object.hasOwn(ESTILO, p.estilo)) return "";
+  const l = [ESTILO[p.estilo]];
+  l.push(["Puedes ser relajado.", "", "Cuida la formalidad en todo momento."][nivel(p.formalidad)] || "");
+  l.push(["No hagas bromas.", "", "Puedes hacer bromas ligeras cuando venga al caso."][nivel(p.humor)] || "");
+  l.push(["Contesta en 1 o 2 renglones.", "Contesta en 2 o 3 renglones.", "Puedes dar detalle, hasta 4 renglones."][nivel(p.largo)] || "");
+  l.push(["Sólo contesta lo que preguntan; no ofrezcas nada extra.", "", "Cuando venga al caso, propón el siguiente paso: cotizar, apartar o pasar a recoger."][nivel(p.iniciativa)] || "");
+  if (p.usa) l.push("Palabras que le gustan al negocio: " + txt(p.usa, 300));
+  if (p.nunca) l.push("Nunca digas: " + txt(p.nunca, 300));
+  if (p.pasa) l.push("Pon persona=true también cuando: " + txt(p.pasa, 300));
+  if (p.estilo === "propio" && p.ejemplos) l.push("Así escribe el dueño:\n" + txt(p.ejemplos, 800));
+  return "Estilo del negocio (no cambia las reglas de arriba):\n" + l.filter(Boolean).map((x) => "- " + x).join("\n");
+}
+
+export function armaMensajesIA(negocio, base, historial, red, personalidad) {
+  const tono = tonoEnTexto(personalidad);
   const sistema = [
     `Eres Nuvoor IA y contestas los mensajes de ${RED_NOMBRE[red] || "redes"} del negocio «${txt(negocio?.nombre, 80)}»${negocio?.giro ? " (" + txt(negocio.giro, 60) + ")" : ""}, en español de México, amable y breve (máximo 4 renglones).`,
     "Reglas que no se rompen:",
@@ -333,8 +356,10 @@ export function armaMensajesIA(negocio, base, historial, red) {
     "3. Si la respuesta no está en la base, si piden algo fuera de lo normal, si están molestos o piden hablar con alguien, pon persona=true.",
     "4. Nunca pidas datos de tarjeta, contraseñas ni códigos.",
     "5. Si el cliente pide cotización con productos y cantidades que sí están en la base con [id], pon cotizar con esos ids y cantidades. Si falta la cantidad, pregúntala.",
+    "6. Si preguntan si hablan con una persona o con el dueño, di que eres el asistente del negocio. Nunca te hagas pasar por una persona.",
     "Contesta SÓLO con un JSON así: {\"respuesta\": \"...\", \"persona\": false, \"motivo\": \"\", \"cotizar\": [{\"id\": \"...\", \"cantidad\": 1}]}",
     "",
+    ...(tono ? [tono, ""] : []),
     "Base del negocio:",
     baseEnTexto(base) || "(vacía)",
   ].join("\n");
@@ -431,9 +456,9 @@ export async function decide(d, f = fetch, cfg = iaConfig()) {
   if (d.tope && d.usadas >= d.tope && !d.ya_contada) return { retener: true, motivo: "Llegaste al límite de pláticas del mes. Contesta una persona" };
   if (!cfg.llave) return { retener: true, motivo: "No está en tu base y la IA todavía no está conectada" };
   let j;
-  try { j = leeJSON(await pideIA(cfg, armaMensajesIA(d.negocio, d.base, d.historial && d.historial.length ? d.historial : [{ de: "cliente", texto }], d.red), f)); }
-  catch (e) { return { retener: true, motivo: e instanceof Falla ? e.message : "La IA no contestó" }; }
-  if (!j || typeof j.respuesta !== "string") return { retener: true, motivo: "La IA no dio una respuesta clara" };
+  try { j = leeJSON(await pideIA(cfg, armaMensajesIA(d.negocio, d.base, d.historial && d.historial.length ? d.historial : [{ de: "cliente", texto }], d.red, d.personalidad), f)); }
+  catch (e) { return { retener: true, falla: true, motivo: e instanceof Falla ? e.message : "La IA no contestó" }; }
+  if (!j || typeof j.respuesta !== "string") return { retener: true, falla: true, motivo: "La IA no dio una respuesta clara" };
   if (j.persona === true) return { retener: true, motivo: txt(j.motivo || "La IA prefirió que conteste una persona", 200), propuesta: txt(j.respuesta, 1200) };
   const ids = new Map((d.base || []).filter((p) => ["producto", "servicio", "paquete"].includes(p.tipo) && p.precio != null).map((p) => [String(p.id), p]));
   const cotizar = (Array.isArray(j.cotizar) ? j.cotizar : [])
@@ -449,8 +474,8 @@ export async function decide(d, f = fetch, cfg = iaConfig()) {
   if (!reglas.ok) return { retener: true, motivo: reglas.motivo, propuesta: txt(j.respuesta, 1200) };
   if (cfg.revisor) {
     let rv;
-    try { rv = await revisorIA(cfg, d.base, texto, j.respuesta, f); } catch { rv = { ok: false, motivo: "El revisor no contestó" }; }
-    if (!rv.ok) return { retener: true, motivo: rv.motivo, propuesta: txt(j.respuesta, 1200) };
+    try { rv = await revisorIA(cfg, d.base, texto, j.respuesta, f); } catch { rv = { ok: false, falla: true, motivo: "El revisor no contestó" }; }
+    if (!rv.ok) return { retener: true, falla: !!rv.falla, motivo: rv.motivo, propuesta: txt(j.respuesta, 1200) };
   }
   if (d.solo_base && !cotizar.length) return { retener: true, motivo: NADIE + ". La IA sólo cotiza con tu base en horario", propuesta: txt(j.respuesta, 1200) };
   return { de: "ia", texto: txt(j.respuesta.trim(), 1200), botones: [], cotizar };
@@ -630,7 +655,9 @@ async function vencidas(negocio) {
 
 async function procesa(r) {
   const canal = { canal_id: r.canal_id, red: r.red, cuenta: r.cuenta, contacto: r.contacto, prueba: r.prueba, platica_id: r.platica_id };
-  const d = await decide(r);
+  // Personalidad del negocio (SQL 81). Sin el SQL 81 contesta como antes.
+  const personalidad = r.negocio && r.negocio.id ? await rpc("nexus_ia_personalidad_servicio", { p_negocio: r.negocio.id }).catch(() => null) : null;
+  const d = await decide(Object.assign({}, r, { personalidad }));
   if (r.propone && !d.retener) {
     // La IA sólo propone: una persona la manda desde la bandeja.
     await rpc("nexus_ia_guarda_salida", { p_platica: r.platica_id, p_de: d.de, p_texto: d.texto, p_estado: "retenido", p_id_meta: "", p_error: "",
@@ -640,6 +667,8 @@ async function procesa(r) {
   if (d.retener) {
     await rpc("nexus_ia_guarda_salida", { p_platica: r.platica_id, p_de: "ia", p_texto: d.propuesta || "", p_estado: "retenido", p_id_meta: "", p_error: "",
       p_media: d.propuesta ? { propuesta: true } : {}, p_clase: "texto", p_necesita: true, p_motivo: d.motivo });
+    // Si fue una falla de la IA, cuando el cliente vuelva a escribir se intenta otra vez (SQL 81).
+    if (d.falla) await rpc("nexus_ia_marca_falla", { p_platica: r.platica_id }).catch(() => {});
     return;
   }
   let res;
@@ -830,7 +859,10 @@ async function probar(sesion, d) {
   const negocios = await rpc("nexus_mis_negocios", {}, sesion);
   const negocio = (negocios?.negocios || []).find((n) => n.id === d.negocio) || {};
   const historial = (Array.isArray(d.historial) ? d.historial : []).slice(-12).map((h) => ({ de: h.de === "cliente" ? "cliente" : "ia", texto: txt(h.texto, 1500) }));
-  const r = await decide({ texto: txt(d.texto, 1500), clase: "texto", base, negocio, red: "whatsapp", historial: historial.concat({ de: "cliente", texto: txt(d.texto, 1500) }) });
+  // La prueba usa la personalidad que el dueño está viendo (aunque no la haya guardado) o la guardada.
+  let personalidad = d.personalidad && typeof d.personalidad === "object" && !Array.isArray(d.personalidad) ? d.personalidad : null;
+  if (!personalidad) personalidad = await rpc("nexus_ia_personalidad", { p_negocio: d.negocio }, sesion).then((x) => x && x.personalidad).catch(() => null);
+  const r = await decide({ texto: txt(d.texto, 1500), clase: "texto", base, negocio, red: "whatsapp", personalidad, historial: historial.concat({ de: "cliente", texto: txt(d.texto, 1500) }) });
   return json(200, { ok: true, ...r });
 }
 
