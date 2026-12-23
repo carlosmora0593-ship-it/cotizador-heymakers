@@ -220,6 +220,18 @@ function refCol(col){
 }
 const PUENTE_DB = {doc: refDoc, collection: refCol};
 
+/* Ventas → Tablero (SQL 80): sumas de tres años del lado del servidor. Sin el SQL 80 regresa null y la app usa lo cargado. */
+window.__ventasTablero={
+  async resumen(anio){
+    if(!SESION||!CUENTA)return null;
+    const cuenta=CUENTA.id;
+    const {data,error}=await SB.rpc("nuvoor_ventas_tablero",{p_cuenta:cuenta,p_anio:anio});
+    if(error){ if(/PGRST202|Could not find the function|42883/i.test(String(error.message||"")+String(error.code||"")))return null; throw traduce(error); }
+    if(!CUENTA||CUENTA.id!==cuenta)return null;
+    return data;
+  }
+};
+
 /* La búsqueda no depende de las primeras 500 fichas cargadas al abrir la app. */
 window.__directorioClientes={
   async buscar(texto,pagina,cuenta){
