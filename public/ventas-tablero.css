@@ -1,0 +1,52 @@
+/* Ventas → Tablero del año (23 dic 2026) */
+.vt{--vt-linea:var(--line,#e3e5f1);--vt-panel:var(--surface-2,#f5f6fb);display:flex;flex-direction:column;gap:14px}
+.vt-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.vt-anio{display:flex;align-items:center;gap:8px}.vt-anio b{font-size:20px;font-variant-numeric:tabular-nums;min-width:56px;text-align:center}
+.vt-chip{border:1px solid var(--vt-linea);background:transparent;color:inherit;border-radius:999px;padding:7px 13px;font:600 13px inherit;cursor:pointer;min-height:36px}
+.vt-chip[aria-pressed="true"]{border-color:#3f8fd0;background:rgba(63,143,208,.12);color:#2f5f9e}
+.vt-nota{font-size:13px;padding:9px 12px;border-radius:12px;background:rgba(245,165,36,.14);color:#7a4300}
+.vt-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.vt-kpi{background:var(--vt-panel);border-radius:16px;padding:13px 14px;display:flex;flex-direction:column;gap:2px}
+.vt-kpi small{font-size:12px;color:var(--ink-3,#6b7290)}
+.vt-kpi b{font-size:24px;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.vt-kpi em{font-style:normal;font-size:12.5px;font-weight:600;color:var(--ink-3,#6b7290)}
+.vt-kpi.lead{background:linear-gradient(135deg,#4c4780,#3f8fd0);color:#fff}.vt-kpi.lead small,.vt-kpi.lead em{color:rgba(255,255,255,.85)}
+.vt-kpi.lead em.vt-sube,.vt-kpi.lead em.vt-baja{color:#fff}
+em.vt-sube{color:#0f8a5f}em.vt-baja{color:#c2362f}
+.vt-rejilla{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px}
+.vt-caja{background:var(--vt-panel);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.vt-caja h3{margin:0;font-size:15px}
+.vt-c4{grid-column:span 4}.vt-c8{grid-column:span 8}.vt-c6{grid-column:span 6}
+.vt-sub{font-size:12.5px;color:var(--ink-3,#6b7290)}
+.vt-svg,.vt-medidor{width:100%;height:auto;display:block}
+.vt svg text{fill:var(--ink-3,#6b7290);font:11.5px Inter,system-ui,sans-serif}
+.vt svg .vt-grande{fill:var(--ink,#17142e);font:700 30px "Space Grotesk",Inter,sans-serif}
+.vt-medidor{max-width:320px;margin:0 auto}
+.vt-meta-pie{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px}
+.vt-ley{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--ink-3,#6b7290)}
+.vt-ley span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+.vt-barras{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;height:180px;align-items:end;padding-top:6px}
+.vt-mes{height:100%;display:flex;flex-direction:column;gap:4px;min-width:0}
+.vt-col{flex:1;display:flex;align-items:flex-end;justify-content:center;gap:2px;border-bottom:1px solid var(--vt-linea)}
+.vt-col i{flex:1;max-width:12px;border-radius:3px 3px 0 0;display:block;min-height:0}
+.vt-mes span{font-size:11px;text-align:center;color:var(--ink-3,#6b7290)}
+.vt-mes.hoy span{font-weight:700;color:inherit}
+.vt-filas{display:flex;flex-direction:column;gap:9px}
+.vt-fila{display:grid;grid-template-columns:minmax(80px,1.1fr) minmax(0,2fr) auto;grid-template-rows:auto auto;column-gap:10px;align-items:center;font-size:13.5px}
+.vt-fila span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vt-fila i{display:block;height:18px;border-radius:7px;background:linear-gradient(90deg,#4c4780,#3f8fd0);min-width:4px}
+.vt-fila b{font-variant-numeric:tabular-nums;text-align:right}
+.vt-fila small{grid-column:1/-1;font-size:11.5px;color:var(--ink-3,#6b7290);margin-top:-2px}
+.vt-vacio{font-size:13px;color:var(--ink-3,#6b7290);padding:6px 0}
+.vt-forma{display:flex;flex-direction:column;gap:10px;font-size:13.5px}
+.vt-forma label{display:flex;flex-direction:column;gap:4px;font-weight:600}
+.vt-forma input{font:500 16px inherit;padding:9px 11px;border-radius:10px;border:1.5px solid var(--vt-linea);background:var(--surface,#fff);color:inherit;min-width:0}
+.vt-seg{display:flex;flex-wrap:wrap;gap:6px}
+.vt-seg button{border:1px solid var(--vt-linea);background:transparent;color:inherit;border-radius:999px;padding:7px 12px;font:600 12.5px inherit;cursor:pointer;min-height:36px}
+.vt-seg button:disabled{opacity:.5;cursor:default}
+.vt-forma summary{cursor:pointer;font-weight:600}
+.vt-meses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.vt-meses label{font-weight:500;text-transform:capitalize;font-size:12.5px}
+.vt-acc{display:flex;gap:8px}
+@media (max-width:900px){.vt-c4,.vt-c8,.vt-c6{grid-column:span 12}.vt-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:420px){.vt-kpi b{font-size:20px}.vt-barras{height:150px;gap:2px}.vt-col{gap:1px}}
