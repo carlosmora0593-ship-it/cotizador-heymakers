@@ -22,12 +22,25 @@
   const altas=$('[data-set="altas"]');
   const slotAltas=document.createComment('Usuarios con cuenta propia');
   if(altas)altas.before(slotAltas);
+  /* 17 dic 2026: los expedientes del personal (papeles de cada persona) viven con la gente.
+     Sin Personal activo son un azulejo de Asistencia; con Personal, van en Equipo y acceso. */
+  const cardExp=$('#cardExp');
+  const slotExp=document.createComment('Expedientes del personal');
+  if(cardExp)cardExp.before(slotExp);
+  function ponExpedientes(destino){
+    if(!cardExp)return;
+    if(!destino){slotExp.after(cardExp);cardExp.classList.add('secOculta');return;}
+    if(cardExp.parentElement!==destino)destino.append(cardExp);
+    cardExp.classList.remove('secOculta');cardExp.hidden=false;
+    try{if(typeof renderExpedientes==='function')renderExpedientes();}catch(e){}
+  }
   const lugarDelBoton=document.createComment('Entrada Personal');
   btnAsi.before(lugarDelBoton);
   function restaurarLegado(){
     slotAsi.after(areaAsi);slotNom.after(nom);
     areaAsi.hidden=personal.activo();nom.hidden=true;
     if(altas){slotAltas.after(altas);altas.classList.add('secOculta');altas.hidden=false;}
+    ponExpedientes(null);
   }
   function mostrarLegado(id,admin){
     for(const [nodo,titulo,panel,source] of [
@@ -47,6 +60,7 @@
       if(nodo===nom)renderNomina();
       else renderAsistencia();
     }
+    ponExpedientes(admin&&id==='equipo'?$('#np-equipo'):null);
     if(!altas)return;
     const destino=admin&&id==='equipo'?$('#np-equipo'):null;
     if(!destino){slotAltas.after(altas);altas.classList.add('secOculta');altas.hidden=false;return;}
@@ -231,6 +245,15 @@
     abreEquipo(){
       if(!personal.activo()||!gestor()||!old.navega('asi'))return false;
       personal.mostrar({forzar:true});personal.seleccionar('equipo');
+      return true;
+    },
+    abreExpedientes(){
+      if(!window.__personalImprenta.abreEquipo())return false;
+      setTimeout(()=>{
+        const el=$('#cardExp');if(!el||el.closest('#np-equipo')===null)return;
+        el.scrollIntoView({behavior:'smooth',block:'start'});
+        el.classList.add('hubResalta');setTimeout(()=>el.classList.remove('hubResalta'),1600);
+      },160);
       return true;
     }
   };

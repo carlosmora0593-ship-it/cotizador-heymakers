@@ -15,7 +15,7 @@
    if(busy)throw Error('Espera a que termine el cambio anterior.');busy=true;
    try{
     let r=await api.rpc(action,{...args(),...data});
-    if(r?.confirmar){if(!confirm((r.avisos||[]).join('\n')+'\n\n¿'+(action==='publicar'?'Publicar':'Guardar')+' de todos modos?'))return null;r=await api.rpc(action,{...args(),...data,confirmar:true});}
+    if(r?.confirmar){if(!await (window.nConfirma||confirm)((r.avisos||[]).join('\n')+'\n\n¿'+(action==='publicar'?'Publicar':'Guardar')+' de todos modos?'))return null;r=await api.rpc(action,{...args(),...data,confirmar:true});}
     if(!r?.ok)throw Error(r?.error||'No se pudo completar.');state=r;last=JSON.stringify(r);render();api.cambio?.(r);if(action==='publicar')api.mensaje('Horario publicado. La nueva versión ya está disponible en Mi jornada.');return r;
    }finally{busy=false;}
   }
@@ -98,7 +98,7 @@
    d.querySelector('[name=tipo]').onchange=fields;d.querySelector('[name=persona]').onchange=fields;d.querySelector('[name=fecha]').onchange=fields;fields();
   }
   async function pattern(){
-   if(turns().length&&!confirm('¿Reemplazar el borrador con el horario semanal? Lo publicado se conserva.'))return;
+   if(turns().length&&!await (window.nConfirma||confirm)('¿Reemplazar el borrador con el horario semanal? Lo publicado se conserva.'))return;
    const ts=[];for(const p of state.equipo.filter(p=>p.activo)){const cloud=state.perfiles.find(x=>x.persona===p.id)?.horario,pat=cloud&&Object.keys(cloud).length?cloud:api.horario?.(p.id)||{};for(let i=0;i<7;i++){const h=pat[['lun','mar','mie','jue','vie','sab','dom'][i]];if(h&&!h.libre&&h.e&&h.s)ts.push({id:crypto.randomUUID(),fecha:C.add(date,i),puesto:puesto(p),persona:p.id,entrada:h.e,salida:h.s});}}
    if(!ts.length)throw Error('Primero configura el horario semanal en el expediente.');
    for(let i=0;i<7;i++)for(const puesto of Object.keys(POSTS))if(!ts.some(t=>t.fecha===C.add(date,i)&&t.puesto===puesto))ts.push({id:crypto.randomUUID(),fecha:C.add(date,i),puesto,persona:'',entrada:puesto==='gerencia'?'09:00':'12:00',salida:puesto==='gerencia'?'17:00':'18:00'});

@@ -1,7 +1,10 @@
 -- ============================================================
---  54 · Dos planes: Maker y Pro Multisucursal
---  Para Imprenta, Restaurant y Store. Después de 09, 19, 22, 42,
---  43, 51, 52 y 53. Se puede correr más de una vez.
+--  94 · Dos planes: Maker y Pro Multisucursal
+--  Para Imprenta, Restaurant y Store. Va DESPUÉS de todos los SQL
+--  hasta el 93 (en especial 51, 52, 62, 63, 65, 67 y 69).
+--  Se puede correr más de una vez.
+--  Antes se llamaba 54; se renumeró el 24 dic 2026 porque el 67
+--  reescribe aplica_pago y, corrido en orden, borraba los planes nuevos.
 --
 --  Qué hace:
 --  1. Pasa las cuentas viejas a los planes nuevos UNA sola vez
@@ -22,9 +25,10 @@
 --  6. Ajusta los mapas de transferencia (aplica_pago), conceptos de
 --     factura, personal con PIN y el cambio de plan desde el Lab.
 --
---  NO toca el SQL 52 (fiscal_pos_reserva sigue igual: el tope es un
---  disparador aparte) ni la función facturacion-suscripcion.
---  Facturación sigue SÓLO en modo prueba.
+--  NO toca el SQL 52 ni el 65 (fiscal_pos_reserva sigue igual: el tope
+--  es un disparador aparte) ni la función facturacion-suscripcion.
+--  Sólo las facturas reales (ambiente 'live', SQL 65) gastan timbres;
+--  las de prueba no cuentan.
 -- ============================================================
 begin;
 
@@ -257,6 +261,7 @@ declare
   p public.pagos_pendientes%rowtype;
   v timestamptz;
   plan_interno text;
+  permiso_anterior text;
 begin
   if not public.es_staff() then
     raise exception 'Sólo el staff del Lab puede aplicar un pago';
@@ -276,6 +281,8 @@ begin
     from public.cuentas where id = p.cuenta_id for update;
   v := v + (case when p.ciclo = 'anual' then interval '1 year' else interval '1 month' end) + interval '1 day';
 
+  -- Como el 67: guarda y regresa el permiso que ya traía la transacción.
+  permiso_anterior := current_setting('makers.cambio_autorizado', true);
   perform set_config('makers.cambio_autorizado', 'si', true);
   update public.cuentas
      set plan = plan_interno,
@@ -285,13 +292,13 @@ begin
          forma_pago = p.forma,
          cobro_fallido = null
    where id = p.cuenta_id;
-  perform set_config('makers.cambio_autorizado', '', true);
+  perform set_config('makers.cambio_autorizado', coalesce(permiso_anterior, ''), true);
 
   update public.pagos_pendientes
      set estado = 'pagado', aplicado = now(), aplicado_por = auth.uid()
    where id = p_id;
 end $$;
-revoke all on function public.aplica_pago(bigint) from public;
+revoke all on function public.aplica_pago(bigint) from public, anon;
 grant execute on function public.aplica_pago(bigint) to authenticated;
 
 -- ---------- 6. Personal con PIN (meseros, cajeros, producción) ----------
@@ -410,6 +417,7 @@ begin
     into v_plan_usados, v_extra_mes
     from public.fiscal_pos_facturas f left join public.timbres_consumos k on k.factura_id = f.id
    where f.cuenta_id = any(v_grupo)
+     and f.ambiente = 'live'                      -- las de prueba no gastan timbres (SQL 65)
      and date_trunc('month', f.creado at time zone 'America/Mexico_City')::date = v_mes
      and f.id is distinct from p_excluir;
   select coalesce((select sum(cantidad) from public.timbres_recargas where cuenta_id = any(v_grupo)), 0)
@@ -435,6 +443,9 @@ create or replace function public.timbres_revisa()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare v_grupo uuid[]; v jsonb;
 begin
+  if new.ambiente is distinct from 'live' then
+    return new;                                         -- factura de prueba: no gasta timbres
+  end if;
   v_grupo := public.timbres_grupo(new.cuenta_id);
   perform pg_advisory_xact_lock(hashtextextended('timbres:' || v_grupo[1]::text, 0));
   v := public.timbres_cupo(new.cuenta_id, new.id);
@@ -588,4 +599,4 @@ grant execute on function public.lab_planes_v2_resumen() to authenticated;
 
 notify pgrst, 'reload schema';
 commit;
-select '54 · Planes Maker y Pro Multisucursal' as migracion;
+select '94 · Planes Maker y Pro Multisucursal' as migracion;

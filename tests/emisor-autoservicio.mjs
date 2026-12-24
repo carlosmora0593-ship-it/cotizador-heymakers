@@ -132,7 +132,7 @@ d=await jr(await configurar(form({},{...buenos,cer:fiel})));assert.equal(d.s,422
 d=await jr(await configurar(form({},{...buenos,cer:ajeno})));assert.equal(d.s,422);assert.match(d.error,/RFC ZZZ101010111/);
 // ---------- 4b. Aviso de Privacidad y Carta de Responsabilidad CSD (SQL 56) ----------
 d=await jr(await accion('estado'));assert.equal(d.s,200);assert.equal(d.aviso.version,AVISO_VERSION);assert.equal(d.aviso.listo,true);assert.match(d.aviso.hash,/^[0-9a-f]{64}$/);assert.ok(d.aviso.secciones.length>=2);
-assert.ok(!('timbres' in d),'sin SQL 54 el cupo de timbres no aparece (ni como null)');assert.ok(!JSON.stringify(d).includes('null,"aviso"'));
+assert.ok(!('timbres' in d),'sin SQL 94 el cupo de timbres no aparece (ni como null)');assert.ok(!JSON.stringify(d).includes('null,"aviso"'));
 d=await jr(await configurar(form({},buenos)));assert.equal(d.s,422,'sin aviso aceptado no se cargan sellos');assert.match(d.error,/Acepta el Aviso de Privacidad/);
 d=await acepta({hash:'0'.repeat(64)});assert.equal(d.s,409);assert.match(d.error,/aviso se actualizó/);
 d=await acepta({},'ventas-session');assert.notEqual(d.s,200,'ventas no acepta por el negocio');
@@ -219,7 +219,7 @@ d=await jr(await accion('estado'));assert.equal(d.s,200);assert.equal(d.disponib
 d=await jr(await configurar(form({folio:'10'})));assert.equal(d.s,503);assert.match(d.error,/Nuvoor/);
 env.FACTURAPI_USER_KEY='sk_user_FAKE_ONLY';
 
-// ---------- 12. Cupo de timbres del plan (SQL 54) si está instalado ----------
+// ---------- 12. Cupo de timbres del plan (SQL 94) si está instalado ----------
 await db.exec(`create function timbres_cupo(p_cuenta uuid,p_excluir uuid default null) returns jsonb language sql as $$select jsonb_build_object('plan','maker','mes','2026-12','incluye',30,'usados',2,'restantes',28,'saldo',0,'disponibles',28)$$;`);
 d=await jr(await accion('estado'));assert.deepEqual([d.timbres.restantes,d.timbres.incluye],[28,30]);
 fs.rmSync(tmp,{recursive:true,force:true});

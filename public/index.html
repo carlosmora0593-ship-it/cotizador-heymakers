@@ -2504,7 +2504,7 @@ nav.tabs .barraGrupo.conPortada:focus-visible::after{opacity:.75}
   padding:15px 17px;border:1px solid var(--line);border-radius:var(--radio-sm,13px);
   background:var(--surface);margin-bottom:10px;position:relative;
   transition:border-color .16s,box-shadow .16s}
-.cotFicha:hover{border-color:var(--accent);box-shadow:var(--shadow)}
+@media (hover:hover){.cotFicha:hover{border-color:var(--accent);box-shadow:var(--shadow)}}
 .cotQue{min-width:0}
 .cotQue b{display:block;font-family:"Fredoka",system-ui,sans-serif;font-weight:500;font-size:15px;
   line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -2528,11 +2528,13 @@ nav.tabs .barraGrupo.conPortada:focus-visible::after{opacity:.75}
   background:var(--surface);color:var(--ink-2);cursor:pointer;font-size:17px;line-height:1;
   display:grid;place-items:center}
 .cotMasBtn:hover{border-color:var(--accent);color:var(--accent)}
-.cotMenu{position:absolute;right:0;top:40px;z-index:40;min-width:186px;padding:6px;
-  border:1px solid var(--line);border-radius:13px;background:var(--surface);
+/* El menú ⋯ flota encima de todo (fixed): dentro de la tarjeta se recortaba.
+   La forma, los íconos y la hoja del teléfono están en nuvoor-2027.css. */
+.cotMenu{position:fixed;z-index:120;min-width:220px;padding:6px;
+  border:1px solid var(--line);border-radius:14px;background:var(--surface);
   box-shadow:0 18px 40px -20px rgba(0,0,0,.45)}
-.cotMenu button{display:flex;align-items:center;gap:9px;width:100%;text-align:left;border:0;
-  background:transparent;color:inherit;font:inherit;font-size:13px;padding:9px 11px;
+.cotMenu button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;
+  background:transparent;color:inherit;font:inherit;font-size:13.5px;padding:9px 11px;
   border-radius:9px;cursor:pointer}
 .cotMenu button:hover{background:var(--surface-2)}
 .cotMenu button.mal{color:var(--guinda-2)}
@@ -3880,6 +3882,8 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <link rel="stylesheet" href="variantes.css?v=20261104-1712">
 <link rel="stylesheet" href="clientes-selector.css?v=20261104-1712">
 <link rel="stylesheet" href="tablero.css?v=20261104-1712">
+<link rel="stylesheet" href="ventas-tablero.css?v=20261223-1230">
+<link rel="stylesheet" href="inicio-caminos.css?v=20261220-1955">
 <link rel="stylesheet" href="bloqueo.css?v=20261104-1712">
 <link rel="stylesheet" href="pliego.css?v=20261214-1735">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap">
@@ -3904,15 +3908,20 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 @media(max-width:600px){.fclBasicos{grid-template-columns:1fr;gap:14px}.fclAncho{grid-column:auto}.fclBody .azRej{grid-template-columns:repeat(2,minmax(0,1fr))}.fclFiscal>summary{padding:13px 12px;gap:9px}.fclFiscal summary small{font-size:10px}.fclBadge{font-size:9px;padding:4px 6px}.fclFiscalCampos{padding:15px 12px}.fclPie{align-items:stretch;flex-direction:column;gap:12px}.fclPie .btn{justify-content:center;width:100%;min-height:42px}.fclResumenFilas{grid-template-columns:1fr}.fclResumenFilas .ancho{grid-column:auto}#fclLectura{padding:18px}}
 
 </style>
-<script src="facturacion-cfdi.js?v=20261215-0815"></script>
+<script src="facturacion-cfdi.js?v=20261224-1600"></script><script src="factura-imprenta.js?v=20261218-1012"></script>
 <script src="caja-concilia.js"></script><link rel="stylesheet" href="caja-concilia.css">
-<link rel="stylesheet" href="personal/panel.css?v=20261125-1552"><link rel="stylesheet" href="personal/guias.css?v=20261212-1400">
-<script src="emisor-cfdi.js?v=20261212-0130"></script>
+<link rel="stylesheet" href="personal/panel.css?v=20261219-2020"><link rel="stylesheet" href="personal/guias.css?v=20261212-1400">
+<script src="emisor-cfdi.js?v=20261217-1019"></script>
 <script src="ajustes-bento.js?v=20261215-0325"></script>
 <link rel="stylesheet" href="personal/imprenta-permisos.css?v=20261201-1230">
 <link rel="stylesheet" href="menu-cajon.css?v=20261212-0100">
 <link rel="stylesheet" href="nuvoor-telefono.css?v=20261214-1735">
 <link rel="stylesheet" href="nuvoor-letra.css?v=20261207-1400">
+<link rel="stylesheet" href="factura-imprenta.css?v=20261218-1012">
+<link rel="stylesheet" href="nuvoor-2027.css?v=20261217-1019">
+<link rel="stylesheet" href="importar-articulos.css?v=20261219-2110">
+<link rel="stylesheet" href="nota-venta.css?v=20261220-2045">
+<script src="nuvoor-2027.js?v=20261217-1019"></script>
 </head>
 <body class="sin-sesion">
 <header class="top">
@@ -4076,7 +4085,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
     <div class="nvHeading"><img class="nvLogo" src="marca/n-64.png" alt="Nuvoor"><div><p class="nvDate" id="nvFecha"></p><h1>Tu taller hoy</h1><p class="nvSub">Primero lo que necesita tu atención.</p></div></div>
     <div class="nvHeadTools"><div class="nvActions" id="nvAcciones"></div><button type="button" class="nvTheme" id="nvTema" role="switch" aria-checked="false" aria-label="Cambiar a modo nocturno"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.7 13.2A8.8 8.8 0 0 1 10.8 3.3a8.8 8.8 0 1 0 9.9 9.9Z"/></svg></button></div>
   </header>
-  <div class="inicioSeg"><div class="seg" id="inVista"><button data-inv="tablero" aria-pressed="true">Tablero</button><button data-inv="apps" aria-pressed="false">Aplicaciones</button></div></div>
+  <div class="inicioSeg" hidden><div class="seg" id="inVista"><button data-inv="tablero" aria-pressed="true">Tablero</button><button data-inv="apps" aria-pressed="false">Aplicaciones</button></div></div>
   <div id="lanzador" class="lanzador" hidden></div>
   <div id="nvDashboard">
     <div class="nvMetrics" id="nvMetricas"></div>
@@ -4444,6 +4453,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <section id="tab-cat" hidden>
   <div class="secBarra" id="bar_cat" hidden><button class="secVolver" data-secvolver="cat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Volver</button><span class="secMigas">Catálogo</span></div>
   <div class="lanzador secLz" id="lz_cat"></div>
+  <div class="invHoy secHoy" id="hoy_cat"></div>
   <div class="card secOculta" data-cat="articulos" style="margin-top:20px">
     <header><h2>Artículos</h2>
       <span class="hint" id="catEstado" style="margin-left:auto"></span>
@@ -4638,13 +4648,14 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 
 <!-- ============ GUARDADAS ============ -->
 <section id="tab-sav" hidden>
-  <div class="card" id="nexusCotPanel" style="margin-top:20px">
+  <div class="card nxVacio" id="nexusCotPanel" style="margin-top:20px">
     <header><h2>Solicitudes Nexus</h2><button class="btn sm" id="refreshNexusCot" type="button" style="margin-left:auto">Actualizar solicitudes</button></header>
     <div class="body"><p id="nexusCotStatus" role="status" aria-live="polite">Conecta y actualiza la cuenta para consultar solicitudes.</p><p class="hint">Crear borrador usa el cálculo de Cotizador. Revisa técnicas, medidas y personalización antes de enviar o confirmar; no genera órdenes, reservas ni pagos.</p><div id="nexusCotRows"></div></div>
   </div>
 
   <div class="secBarra" id="bar_sav" hidden><button class="secVolver" data-secvolver="sav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Volver</button><span class="secMigas">Cotizaciones</span></div>
   <div class="lanzador secLz" id="lz_sav"></div>
+  <div class="invHoy savHoy" id="hoy_sav"></div>
   <div class="card secOculta" data-sav="lista" style="margin-top:20px">
     <header class="savCab"><h2 id="savTitulo">Cotizaciones y pedidos</h2><span class="hint" id="savCount" style="margin-left:auto"></span><label class="savOrden"><span>Ordenar</span><select id="savOrden" aria-label="Ordenar cotizaciones"><option value="reciente">Más recientes primero</option><option value="antigua">Más antiguas primero</option><option value="cliente">Por cliente (A–Z)</option></select></label><button class="btn sm" data-reporte="cotizaciones">Reporte Excel</button></header>
     <div class="body"><div class="saved" id="savedList"></div></div>
@@ -4681,6 +4692,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <section id="tab-arc" hidden>
   <div class="secBarra" id="bar_arc" hidden><button class="secVolver" data-secvolver="arc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Volver</button><span class="secMigas">Archivo</span></div>
   <div class="lanzador secLz" id="lz_arc"></div>
+  <div class="invHoy secHoy" id="hoy_arc"></div>
   <div class="card secOculta" data-arc="clientes" style="margin-top:20px">
     <header><h2>Archivo por cliente</h2>
       <span class="hint" id="arcResumen" style="margin-left:auto"></span>
@@ -4704,16 +4716,6 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
       <div id="arcCompras"></div>
     </div>
   </div>
-  <div class="card secOculta" data-arc="exp" id="cardExp" data-solo-admin>
-    <header><h2>Expedientes del personal</h2>
-      <span class="hint" id="expResumen" style="margin-left:auto"></span>
-      <button class="btn sm ghost" id="expCarpetas">Carpetas</button>
-    </header>
-    <div class="body">
-      <p class="note" style="margin:0 0 14px">Los papeles de cada persona: contrato, identificación, altas del IMSS, renuncia. <b>Solo tú los ves</b>, ni ventas ni producción ni diseño, ni en la pantalla ni en la base.</p>
-      <div id="expLista"></div>
-    </div>
-  </div>
 </section>
 
 
@@ -4721,6 +4723,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <section id="tab-inv" hidden>
   <div class="secBarra" id="bar_inv" hidden><button class="secVolver" data-secvolver="inv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Volver</button><span class="secMigas">Inventario</span></div>
   <div class="lanzador secLz" id="lz_inv"></div>
+  <div class="invHoy" id="hoy_inv"></div>
   <div class="card secOculta" data-inv="taller" style="margin-top:20px">
     <header><h2>Inventario del taller</h2>
       <span class="hint" id="ivResumen" style="margin-left:auto"></span>
@@ -4769,6 +4772,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <section id="tab-com" hidden>
   <div class="secBarra" id="bar_com" hidden><button class="secVolver" data-secvolver="com"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Volver</button><span class="secMigas">Compras</span></div>
   <div class="lanzador secLz" id="lz_com"></div>
+  <div class="invHoy secHoy" id="hoy_com"></div>
   <div class="card secOculta" data-com="req" style="margin-top:20px">
     <header><h2 id="compTitulo">Requisiciones de compra</h2>
       <span class="hint" id="compResumen" style="margin-left:auto"></span>
@@ -4857,9 +4861,9 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
     <div class="body"><div class="saved" id="cortesLista"></div></div>
   </div>
   <div class="card" data-solo-admin>
-    <header><h2>Caja por turnos</h2><span class="hint">antes estaba en Ajustes › Permisos y costos</span></header>
+    <header><h2>Caja por turnos</h2></header>
     <div class="body">
-      <label class="sw"><input type="checkbox" id="p_turnos"> Llevar la caja por <b>turno de cajero</b></label>
+      <label class="sw"><input type="checkbox" id="p_turnos"> Llevar la caja por turno de cajero</label>
       <p class="note" style="margin-top:10px">Cada cajero abre su turno con el fondo que recibe y registra su cierre de caja.</p>
     </div>
   </div>
@@ -4869,6 +4873,11 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <section id="tab-ven" hidden>
   <div class="secBarra" id="bar_ven" hidden><button class="secVolver" data-secvolver="ven"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Volver</button><span class="secMigas">Ventas</span></div>
   <div class="lanzador secLz" id="lz_ven"></div>
+  <div class="invHoy secHoy" id="hoy_ven"></div>
+  <div class="card secOculta" data-ven="tablero" style="margin-top:20px">
+    <header><h2>Tablero del año</h2><span class="hint">meta, este año contra el pasado y quién vende</span></header>
+    <div class="body" id="vtBody"><div class="hint">Abriendo…</div></div>
+  </div>
   <div class="card secOculta" data-ven="corte" style="margin-top:20px">
     <header><h2>Corte de ventas</h2><button class="btn sm" data-reporte="ventas" style="margin-left:auto">Reporte Excel</button></header>
     <div class="body">
@@ -5005,6 +5014,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
   <div id="personalAsistenciaAnterior">
   <div class="secBarra" id="bar_asi" hidden><button class="secVolver" data-secvolver="asi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Volver</button><span class="secMigas">Asistencia</span></div>
   <div class="lanzador secLz" id="lz_asi"></div>
+  <div class="invHoy secHoy" id="hoy_asi"></div>
   <div class="card secOculta" data-asi="reloj" style="margin-top:20px">
     <header><h2>Reloj checador</h2>
       <span class="hint" id="asHoy" style="margin-left:auto"></span>
@@ -5044,12 +5054,23 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
       <div class="tbl-wrap" style="margin-top:18px"><table id="t_asis"></table></div>
     </div>
   </div>
+  <div class="card secOculta" data-asi="exp" id="cardExp" data-solo-admin>
+    <header><h2>Expedientes del personal</h2>
+      <span class="hint" id="expResumen" style="margin-left:auto"></span>
+      <button class="btn sm ghost" id="expCarpetas">Carpetas</button>
+    </header>
+    <div class="body">
+      <p class="note" style="margin:0 0 14px">Los papeles de cada persona: contrato, identificación, altas del IMSS, renuncia. <b>Solo tú los ves</b>, ni ventas ni producción ni diseño, ni en la pantalla ni en la base.</p>
+      <div id="expLista"></div>
+    </div>
+  </div>
 </div>
 </section>
 
 <section id="tab-nom" hidden>
   <div class="secBarra" id="bar_nom" hidden><button class="secVolver" data-secvolver="nom"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Volver</button><span class="secMigas">Nómina</span></div>
   <div class="lanzador secLz" id="lz_nom"></div>
+  <div class="invHoy secHoy" id="hoy_nom"></div>
   <div class="card secOculta" data-nom="periodo" style="margin-top:20px" data-solo-admin>
     <header><h2>Nómina</h2>
       <span class="hint" id="nmRango" style="margin-left:auto"></span>
@@ -5087,6 +5108,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <section id="tab-val" hidden>
   <div class="secBarra" id="bar_val" hidden><button class="secVolver" data-secvolver="val"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Volver</button><span class="secMigas">Vales</span></div>
   <div class="lanzador secLz" id="lz_val"></div>
+  <div class="invHoy secHoy" id="hoy_val"></div>
 
   <div class="card secOculta" data-val="porauth" style="margin-top:20px">
     <header><h2>Vales por autorizar</h2><span class="hint" id="valPendHint"></span></header>
@@ -5528,36 +5550,63 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
     </div>
   </div>
 </div>
-<div class="modal" id="modalFactura" hidden>
-  <div class="card" style="width:min(560px,100%);max-height:90vh;overflow:auto">
-    <header><h2>Generar factura</h2></header>
-    <div class="body">
-      <div id="facResumen" class="note" style="margin-bottom:14px"></div>
-      <div class="grid g2">
-        <div><label class="f" for="fa_rfc">RFC</label><input id="fa_rfc" placeholder="XAXX010101000" style="text-transform:uppercase"></div>
-        <div><label class="f" for="fa_razon">Razón social</label><input id="fa_razon"></div>
-      </div>
-      <div class="grid g3" style="margin-top:10px">
-        <div><label class="f" for="fa_cp">Código postal</label><input id="fa_cp"></div>
-        <div><label class="f" for="fa_regimen">Régimen fiscal</label><select id="fa_regimen"></select></div>
-        <div><label class="f" for="fa_uso">Uso del CFDI</label><select id="fa_uso"></select></div>
-      </div>
-      <div class="grid g2" style="margin-top:10px">
-        <div><label class="f" for="fa_pago">Forma de pago</label><select id="fa_pago">
-          <option>Efectivo</option><option>Transferencia</option><option>Tarjeta</option><option>Depósito</option><option>Otro</option></select></div>
-        <div><label class="f" for="fa_metodo">Método de pago</label><select id="fa_metodo">
-          <option value="PUE">PUE · Pago en una exhibición</option><option value="PPD">PPD · Pago en parcialidades</option></select></div>
-      </div>
-      <div class="grid g2" style="margin-top:10px">
-        <div><label class="f" for="fa_folioFiscal">Folio fiscal (UUID), si ya la timbraste</label><input id="fa_folioFiscal" placeholder="Opcional"></div>
-        <div><label class="f" for="fa_fecha">Fecha de la factura</label><input id="fa_fecha" type="date"></div>
-      </div>
-      <label class="sw" style="margin-top:12px"><input type="checkbox" id="fa_guardaCliente"> Guardar estos datos fiscales en la ficha del cliente</label>
-      <div class="row-actions" style="margin-top:16px">
-        <button class="btn" id="fa_ok">Preparar datos para mi PAC</button>
-        <button class="btn" id="fa_cancel">Cancelar</button>
-      </div>
+<div class="modal nvFac" id="modalFactura" hidden>
+  <div class="card nvFacCard" role="dialog" aria-modal="true" aria-labelledby="nvFacTitulo">
+    <header class="nvFacHead">
+      <div><h2 id="nvFacTitulo">Facturar venta</h2><p id="facResumen" class="nvFacSub"></p></div>
+      <span class="nvFacModo" id="nvFacModo" role="status">Revisando…</span>
+      <button type="button" class="nvFacX" id="fa_x" aria-label="Cerrar">×</button>
+    </header>
+    <ol class="nvFacPasos" id="nvFacPasos" aria-label="Pasos para facturar">
+      <li data-paso="1" class="actual"><span>Cliente</span></li><li data-paso="2"><span>Pago</span></li><li data-paso="3"><span>Revisar y timbrar</span></li>
+    </ol>
+    <div class="body nvFacBody">
+      <section class="nvFacPaso" data-paso="1" aria-labelledby="nvFacPaso1Titulo">
+        <h3 id="nvFacPaso1Titulo" class="sr-only">Datos fiscales del cliente</h3>
+        <div class="nvFacGrid">
+          <div class="nvFacCampo c3" data-campo="rfc"><label class="f" for="fa_rfc">RFC <span class="nvFacTipo" id="nvFacTipo" hidden></span></label><input id="fa_rfc" maxlength="13" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ej. ABC010203XY1"><small class="nvFacAyuda" aria-live="polite"></small></div>
+          <div class="nvFacCampo c3" data-campo="cp"><label class="f" for="fa_cp">Código postal fiscal</label><input id="fa_cp" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="5 números"><small class="nvFacAyuda" aria-live="polite"></small></div>
+          <div class="nvFacCampo c6" data-campo="razon"><label class="f" for="fa_razon">Nombre o razón social</label><input id="fa_razon" autocomplete="off" placeholder="Como viene en su Constancia de Situación Fiscal"><small class="nvFacAyuda" aria-live="polite"></small></div>
+          <div class="nvFacCampo c3" data-campo="regimen"><label class="f" for="fa_regimen">Régimen fiscal</label><select id="fa_regimen"></select><small class="nvFacAyuda" aria-live="polite"></small></div>
+          <div class="nvFacCampo c3" data-campo="uso"><label class="f" for="fa_uso">Uso del CFDI</label><select id="fa_uso"></select><small class="nvFacAyuda" aria-live="polite"></small></div>
+        </div>
+        <label class="nvFacCheck"><input type="checkbox" id="fa_guardaCliente"> <span>Guardar estos datos en la ficha del cliente</span></label>
+      </section>
+      <section class="nvFacPaso" data-paso="2" hidden aria-labelledby="nvFacPaso2Titulo">
+        <h3 id="nvFacPaso2Titulo" class="sr-only" tabindex="-1">Pago de la venta</h3>
+        <div class="nvFacCobro" id="nvFacCobro"></div>
+        <div class="nvFacGrid">
+          <div class="nvFacCampo c3" data-campo="pago"><label class="f" for="fa_pago">Forma de pago</label><select id="fa_pago">
+            <option>Efectivo</option><option>Transferencia</option><option>Tarjeta</option><option>Depósito</option><option>Otro</option></select><small class="nvFacAyuda">La misma con la que se cobró.</small></div>
+          <div class="nvFacCampo c3" data-campo="metodo"><label class="f" for="fa_metodo">Método de pago</label><select id="fa_metodo">
+            <option value="PUE">PUE · Pago en una sola exhibición</option><option value="PPD">PPD · Pago en parcialidades</option></select><small class="nvFacAyuda">Por ahora, PUE.</small></div>
+        </div>
+        <ul class="nvFacListo" id="nvFacListo" aria-label="Revisión de la venta"></ul>
+      </section>
+      <section class="nvFacPaso" data-paso="3" hidden aria-labelledby="nvFacPaso3Titulo">
+        <h3 id="nvFacPaso3Titulo" class="sr-only" tabindex="-1">Revisar y timbrar</h3>
+        <div class="nvFacAviso" id="nvFacAvisoModo" hidden></div>
+        <div class="nvFacRev" id="nvFacRev"></div>
+        <div id="nvFacConceptos"></div>
+        <div class="nvFacConfirma" id="nvFacConfirma" hidden><label class="nvFacCheck"><input type="checkbox" id="fa_confirmaReal"> <span>Revisé los datos. Quiero timbrar esta factura ante el SAT, con validez fiscal.</span></label></div>
+        <div id="fa_timbrado"></div>
+        <details class="nvFacOtro" id="nvFacOtro">
+          <summary>¿La timbras en otro sistema?</summary>
+          <p>Guarda los datos de la factura en la venta. Si ya la timbraste fuera de Nuvoor, escribe su folio fiscal (UUID) para no generar otra.</p>
+          <div class="nvFacGrid">
+            <div class="nvFacCampo c3"><label class="f" for="fa_folioFiscal">Folio fiscal (UUID)</label><input id="fa_folioFiscal" placeholder="Opcional" autocomplete="off" spellcheck="false"></div>
+            <div class="nvFacCampo c3"><label class="f" for="fa_fecha">Fecha de la factura</label><input id="fa_fecha" type="date"></div>
+          </div>
+          <div class="row-actions" style="margin-top:12px"><button class="btn" id="fa_ok">Guardar datos en la venta</button></div>
+        </details>
+      </section>
     </div>
+    <footer class="nvFacPie">
+      <button type="button" class="btn" id="fa_cancel">Cancelar</button>
+      <span class="esp"></span>
+      <button type="button" class="btn" id="fa_atras" hidden>Atrás</button>
+      <button type="button" class="btn primary" id="fa_sig">Continuar</button>
+    </footer>
   </div>
 </div>
 
@@ -5878,16 +5927,20 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
     <header><h2>Importar artículos</h2>
       <button class="btn sm" id="impCerrar" style="margin-left:auto">Cerrar</button></header>
     <div class="body">
-      <p class="note" style="margin:0 0 14px">Baja la plantilla, llénala con tu lista de precios y súbela.
-        Se cruza <b>por nombre</b>: si el artículo ya está, se le actualizan los precios; si no, se agrega.
-        <b>Nada se borra</b> — lo que no venga en el archivo se queda como está.</p>
-      <div class="fila" style="margin-bottom:14px">
-        <button class="btn" id="impPlantilla">Bajar la plantilla</button>
-      </div>
+      <div class="impInicio">
+      <p class="note" style="margin:0 0 14px">Sube tu lista de precios <b>como la tengas</b>: Nuvoor encuentra las columnas
+        y te deja revisarlas antes de importar. Se cruza <b>por nombre</b>: si el artículo ya está, se actualiza; si no, se agrega.
+        <b>Nada se borra.</b></p>
       <div class="impCaja" id="impZona">
-        <p>Arrastra aquí tu archivo, o escógelo.</p>
+        <span class="impCajaIco" aria-hidden="true"></span>
+        <p><b>Arrastra aquí tu Excel</b>, o escógelo.<small>Sirve .xlsx, .xls o .csv, con el formato que ya usas.</small></p>
         <button class="btn sm primary" id="impEscoge">Escoger archivo</button>
-        <input type="file" id="impFile" accept=".xlsx,.xls,.csv" hidden>
+        <input type="file" id="impFile" accept=".xlsx,.xls,.csv,.ods" hidden>
+      </div>
+      <div class="impPlant">
+        <div><b>¿Empiezas de cero?</b><small>Usa la plantilla de Nuvoor: ya trae las columnas, listas de Sí/No y avisos si el precio queda abajo del costo.</small></div>
+        <button class="btn sm" id="impPlantilla">Bajar la plantilla</button>
+      </div>
       </div>
       <div id="impPrevia"></div>
     </div>
@@ -6198,9 +6251,12 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <script src="clientes-selector.js?v=20261104-1712"></script>
 <script src="bloqueo.js?v=20261104-1712"></script>
 <script src="variantes.js?v=20261104-1712"></script>
+<script src="importar-articulos.js?v=20261219-2110"></script>
 <script src="conteo.js?v=20261104-1712"></script>
 <script src="config-nube.js?v=20261205-2330"></script>
 <script src="tablero.js?v=20261104-1712"></script>
+<script src="ventas-tablero.js?v=20261223-1230"></script>
+<script src="inicio-caminos.js?v=20261220-1955"></script>
 <script src="pliego-motor.js?v=20261214-1735"></script>
 <script src="pliego.js?v=20261214-1735"></script>
 <script src="pliego-prepress.js?v=20261214-1735"></script>
@@ -6652,12 +6708,14 @@ function esTextil(g){ const a = cat.articulos.find(a=>a.id===(g||cot).articuloId
    alto que ya existe con esas letras. Es a propósito: una cotización que se
    empieza y no se guarda no debe quemarse un folio, y si alguien restaura un
    respaldo viejo el número se reacomoda solo en vez de repetirse. */
-const PREFIJO_FOLIO = {cot:"COT", op:"OP", req:"REQ", mos:"VTA"};
+const PREFIJO_FOLIO = {cot:"COT", op:"OP", req:"REQ", mos:"VTA", nv:"NV", oc:"OC"};   /* nv y oc: nota-venta.js */
 
 function foliosCfg(){
   if(!P.folios) P.folios = {letras:"", extra:"", digitos:6, desde:{cot:1, op:1, req:1, mos:1}};
   if(!P.folios.desde) P.folios.desde = {cot:1, op:1, req:1, mos:1};
   if(P.folios.desde.mos == null) P.folios.desde.mos = 1;
+  if(P.folios.desde.nv == null) P.folios.desde.nv = 1;
+  if(P.folios.desde.oc == null) P.folios.desde.oc = 1;
   return P.folios;
 }
 const letrasFolio = () => String(foliosCfg().letras||"").toUpperCase().replace(/[^A-Z]/g,"").slice(0,3);
@@ -6676,6 +6734,8 @@ function foliosDe(tipo){
   if(tipo === "op")  return guardadas.map(g=> g.op && g.op.folio);
   if(tipo === "req") return (typeof compras === "function" ? compras() : []).map(r=>r.folio);
   if(tipo === "mos") return (ventas||[]).map(v=>v.folio);
+  if(tipo === "nv")  return (ventas||[]).map(v=> v.nota && v.nota.folio);
+  if(tipo === "oc")  return (typeof compras === "function" ? compras() : []).map(r=> r.oc && r.oc.folio);
   return [];
 }
 function ultimoFolio(tipo){
@@ -8339,7 +8399,23 @@ const COLS_IMP = [
 ];
 function hayXLSX(){ return typeof XLSX !== "undefined" && XLSX && XLSX.utils; }
 
-function bajaPlantillaArticulos(){
+/* La plantilla bonita es un archivo hecho con colores (SheetJS no escribe estilos):
+   descargas/plantilla-articulos-nuvoor.xlsx, sale de tests/importar-articulos/hacer-plantilla.py.
+   Si no se puede bajar (sin internet), se arma la sencilla de antes. */
+async function bajaPlantillaArticulos(){
+  try{
+    const r = await fetch("descargas/plantilla-articulos-nuvoor.xlsx?v=20261219-2110", {cache:"no-cache"});
+    if(!r.ok) throw new Error("sin plantilla");
+    const url = URL.createObjectURL(await r.blob());
+    const a = document.createElement("a"); a.href = url; a.download = "plantilla-articulos-nuvoor.xlsx";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 4000);
+    toast("Plantilla descargada · llénala y súbela aquí mismo");
+    return;
+  }catch(e){ /* sigue con la sencilla */ }
+  bajaPlantillaSencilla();
+}
+function bajaPlantillaSencilla(){
   if(!hayXLSX()){ toast("No se pudo cargar el lector de Excel. Revisa tu internet."); return; }
   const enc = COLS_IMP.map(c=>c[1]);
   const ejemplo = ["Playera cuello redondo algodón — blanca", "Textil", 65, 104, "sí", 0, 0];
@@ -8356,6 +8432,14 @@ function bajaPlantillaArticulos(){
 let impPendiente = null;
 async function leeArchivoArticulos(file){
   if(!hayXLSX()){ toast("No se pudo cargar el lector de Excel"); return; }
+  /* Importador que entiende cualquier Excel (importar-articulos.js): acomoda columnas y deja revisarlas. */
+  if(window.NuvoorImporta){
+    impPendiente = null;
+    const ok = await NuvoorImporta.abre(file, {XLSX, catalogo: ()=>cat.articulos||[], cont: $("#impPrevia"), modal: $("#modalImp"),
+      toast, alAplicar: aplicaImportacionNueva});
+    if(ok){ const c = $("#modalImp .card"); if(c) c.scrollTop = 0; }
+    return;
+  }
   let filas = [];
   try{
     const buf = await file.arrayBuffer();
@@ -8450,15 +8534,40 @@ function aplicaImportacion(){
   toast(n + " nuevo(s) y " + a + " actualizado(s)");
 }
 
+/* Del importador nuevo: sólo se escriben los campos que traían las columnas escogidas. */
+function aplicaImportacionNueva(r){
+  cat.articulos = cat.articulos || [];
+  r.nuevos.forEach(d=>{ const a = Object.assign({id: uid()}, d); delete a._renglon; cat.articulos.push(a); });
+  r.actualiza.forEach(x=>{
+    const a = cat.articulos.find(y=>y.id === x.id); if(!a) return;
+    /* La foto, el id y lo que no venía en el archivo NO se tocan. */
+    Object.keys(x.cambios).forEach(k=>{ a[k] = x.cambios[k]; });
+  });
+  persist();
+  renderTabla("articulos");
+  if(typeof catqPintaFiltro === "function") catqPintaFiltro();
+  if(typeof catqPintaPie === "function") catqPintaPie();
+  if(typeof pintaLanzadorSec === "function") pintaLanzadorSec("cat");
+  if(typeof renderInventario === "function") renderInventario();
+  $("#modalImp").hidden = true;
+  toast(r.nuevos.length + " nuevo(s) y " + r.actualiza.length + " actualizado(s)");
+}
+function cierraImportar(){
+  if(window.NuvoorImporta) NuvoorImporta.cierra();
+  impPendiente = null; pintaPreviaImp();
+}
 document.addEventListener("click", e=>{
   if(e.target.closest("#catImportar")){
-    impPendiente = null; pintaPreviaImp();
+    cierraImportar();
     $("#modalImp").hidden = false; return;
   }
-  if(e.target.closest("#impCerrar")){ $("#modalImp").hidden = true; return; }
+  if(e.target.closest("#impCerrar")){ cierraImportar(); $("#modalImp").hidden = true; return; }
   if(e.target.closest("#impPlantilla")){ bajaPlantillaArticulos(); return; }
   if(e.target.closest("#impEscoge")){ const i = $("#impFile"); if(i) i.click(); return; }
-  if(e.target.closest("#impAplica")){ aplicaImportacion(); return; }
+  if(e.target.closest("#impAplica")){
+    if(window.NuvoorImporta && NuvoorImporta.activo()) NuvoorImporta.aplica(); else aplicaImportacion();
+    return;
+  }
 });
 document.addEventListener("change", e=>{
   if(e.target.id !== "impFile") return;
@@ -8714,7 +8823,7 @@ document.addEventListener("change", e=>{
     persist(); renderConsumos(); renderResumen();
   }
 });
-document.addEventListener("click", e=>{
+document.addEventListener("click", async e=>{
   if(e.target.closest("#insNuevo")){
     cat.insumos = (cat.insumos||[]).concat([{id:uid(), nombre:"", unidad:"ml", costo:0,
                                              existencia:0, minimo:0}]);
@@ -8726,7 +8835,7 @@ document.addEventListener("click", e=>{
   if(pt){
     const i = insumoDe(pt.dataset.inspartir); if(!i) return;
     const amarres = (cat.consumos||[]).filter(c=>c.insumoId===i.id).length;
-    if(!confirm("¿Partir «" + (i.nombre||"esta tinta") + "» en cian, magenta, " +
+    if(!await nConfirma("¿Partir «" + (i.nombre||"esta tinta") + "» en cian, magenta, " +
       "amarillo, negro y blanco?\n\nEl precio se copia igual a los cinco y lo " +
       "ajustas por color." +
       (amarres ? "\nSus " + amarres + " amarre(s) se reparten: 12% a cada color " +
@@ -8740,7 +8849,7 @@ document.addEventListener("click", e=>{
   if(d){
     const i = insumoDe(d.dataset.insdel); if(!i) return;
     const amarres = (cat.consumos||[]).filter(c=>c.insumoId===i.id).length;
-    if(!confirm("¿Quitar «" + (i.nombre||"este consumible") + "»?" +
+    if(!await nConfirma("¿Quitar «" + (i.nombre||"este consumible") + "»?" +
       (amarres ? "\n\nTambién se quitan sus " + amarres + " amarre(s)." : ""))) return;
     cat.insumos  = (cat.insumos||[]).filter(x=>x.id!==i.id);
     cat.consumos = (cat.consumos||[]).filter(c=>c.insumoId!==i.id);
@@ -9555,7 +9664,7 @@ function cpTablaDesglose(T){
 }
 
 /* ---------- los clics ---------- */
-document.addEventListener("click", e=>{
+document.addEventListener("click", async e=>{
   const via = e.target.closest("[data-cpvia]");
   if(via){ CP.via = via.dataset.cpvia; CP.precioTocado = false; cpPinta(); return; }
   const art = e.target.closest("[data-cpart]");
@@ -9594,23 +9703,25 @@ document.addEventListener("click", e=>{
     a.precio = viejo;
     const k = (s2 - s1) / 100;
     if(!(k > 0.01)){
-      alert("Este precio no depende del artículo, así que no hay nada que guardar aquí.");
+      await nAvisa("Este precio no depende del artículo, así que no hay nada que guardar aquí.");
       return;
     }
     const b0 = s1 - k*100;
     const nuevo = Math.round((num(T.precio) - b0) / k * 100) / 100;
     if(!(nuevo > 0)){
-      alert("Con ese precio el artículo saldría en cero o en negativo: la decoración y el material por sí solos " +
+      await nAvisa("Con ese precio el artículo saldría en cero o en negativo: la decoración y el material por sí solos " +
             "ya cobran " + mx(b0) + ". Sube el precio o baja lo que cobras por la impresión.");
       return;
     }
     a.precio = nuevo;
     const quedo = cpCostea();
-    if(!confirm("¿Dejar «" + a.nombre + "» en " + mx(nuevo) + " de precio público?\n\n" +
+    a.precio = viejo;   /* mientras se pregunta, el catálogo queda como estaba */
+    if(!await nConfirma("¿Dejar «" + a.nombre + "» en " + mx(nuevo) + " de precio público?\n\n" +
                 "Hoy está en " + mx(viejo) + ". Así el cotizador cobra " +
-                mx(quedo ? num(quedo.subtotal) : 0) + " por pieza.")){
-      a.precio = viejo; return;
+                mx(quedo ? num(quedo.subtotal) : 0) + " por pieza.", {si:"Guardar precio"})){
+      return;
     }
+    a.precio = nuevo;
     persist();
     if(typeof renderCatalogo === "function") renderCatalogo();
     CP.precioTocado = false; CP.precio = null;
@@ -9891,9 +10002,9 @@ function ceCierra(){
   const origen=CE.origen;CE=null;$("#ceVelo").hidden=true;document.body.style.overflow="";
   const foco=origen&&document.body.contains(origen)?origen:document.querySelector('[data-add="articulos"]');if(foco)foco.focus();
 }
-function ceCambiaModelo(a){
+async function ceCambiaModelo(a){
   if(CE.busy)return;
-  if(ceFirma(CE.draft)!==CE.base||CE.file||CE.quitaFoto||CE.stockDirty)if(!confirm("Tienes cambios sin guardar. ¿Quieres descartarlos para cambiar de modelo?"))return;
+  if(ceFirma(CE.draft)!==CE.base||CE.file||CE.quitaFoto||CE.stockDirty)if(!await nConfirma("Tienes cambios sin guardar. ¿Quieres descartarlos para cambiar de modelo?"))return;
   ceCarga(a);
 }
 function ceError(m){$("#ceError").textContent=m;$("#ceError").hidden=false;$("#ceForm").scrollTop=0;}
@@ -9911,7 +10022,7 @@ async function ceGuarda(eliminar){
   if(!ceMismaCuenta()){ceError("La cuenta cambió. Cierra esta ventana y vuelve a abrir el catálogo.");return;}
   const edit=CE,d=ceCopia(CE.draft);d.nombre=String(d.nombre||"").trim();d.cat=String(d.cat||"").trim();d.sku=limpiaSku(d.sku);d.barras=limpiaSku(d.barras);d.claveSat=String(d.claveSat||"").trim();
   let err=eliminar?"":ceValida(d,cat.articulos||[]);if(err){ceError(err);return;}
-  if(eliminar&&!confirm("¿Eliminar este artículo del catálogo? Las cotizaciones guardadas no se borran."))return;
+  if(eliminar&&!await nConfirma("¿Eliminar este artículo del catálogo? Las cotizaciones guardadas no se borran."))return;
   edit.busy=true;$("#ceGuardar").disabled=true;$("#ceCampos").disabled=true;$("#ceGuardar").textContent=eliminar?"Eliminando…":"Guardando…";
   try{
     // Leer antes de mezclar conserva otros modelos y campos que hayan cambiado.
@@ -10438,14 +10549,14 @@ function tpPintaTec(){
                'Si lo cambias ahí o en Materiales, cambia en los dos. <button type="button" class="btn sm" data-svprod="'+esc(lig[0].sv.pid)+'">Ir a '+esc(prL.nom)+'</button></p>';
   f.innerHTML = h;
 }
-document.addEventListener("click", e=>{
+document.addEventListener("click", async e=>{
   if(!SVV || !e.target.closest("#svVelo")) return;
   let b;
   if((b = e.target.closest("[data-svtec]"))){ SVV.tec = b.dataset.svtec; svPintaProds(); svPintaForm(); $("#svVForm").scrollTop = 0; return; }
   if((b = e.target.closest("[data-tpusa]"))){ const [sid, cual] = b.dataset.tpusa.split("|"); tpResuelve(sid, cual); svPintaForm(); tpRefrescaCat(); return; }
   if((b = e.target.closest("#svVForm .tecCard [data-delrow]"))){
     const box = b.closest("[data-id]"), t = (cat.tecnicas || []).find(x=>x.id === box.dataset.id); if(!t) return;
-    if(!confirm("¿Quitar «" + (t.nombre || "este tipo") + "» de los artículos? Las cotizaciones que ya lo usan pierden su precio.")) return;
+    if(!await nConfirma("¿Quitar «" + (t.nombre || "este tipo") + "» de los artículos? Las cotizaciones que ya lo usan pierden su precio.")) return;
     cat.tecnicas = cat.tecnicas.filter(x=>x.id !== t.id); persist(); tpRefrescaCat();
     const resto = tpTecnicasDe(SVV.sec);
     if(resto.length){ SVV.tec = resto[0].id; svPintaProds(); svPintaForm(); }
@@ -10562,11 +10673,11 @@ function svNuevoProdGuarda(){
   svPintaProds(); svPintaForm(); tpRefrescaCat();
   toast(nom + " quedó en " + s.nom.toLowerCase() + ". Agrégale sus opciones.");
 }
-function svQuitaProd(id){
+async function svQuitaProd(id){
   const s = svSecActual(), pr = svProd(id); if(!s || !pr) return;
   const mismos = (s.prods || []).filter(x=> svTramoDe(x) === svTramoDe(id));
   if(mismos.length <= 1){ toast("Debe quedar al menos un producto. Si no lo usas, suspende este tipo de impresión."); return; }
-  if(!confirm("¿Quitar «" + (pr.tab || pr.nom) + "» de " + s.nom + "? Ya no saldrá para cotizar. Las cotizaciones que ya lo tienen no cambian.")) return;
+  if(!await nConfirma("¿Quitar «" + (pr.tab || pr.nom) + "» de " + s.nom + "? Ya no saldrá para cotizar. Las cotizaciones que ya lo tienen no cambian.")) return;
   s.prods = s.prods.filter(x=>x !== id);
   if(pr.propio) delete svCat().productos[id];
   persist();
@@ -10596,7 +10707,7 @@ function svNuevoGrupoGuarda(){
   persist(); svPintaForm();
   toast("Listo. Agrégale sus opciones con «+ Agregar».");
 }
-document.addEventListener("click", e=>{
+document.addEventListener("click", async e=>{
   if(!SVV || !e.target.closest("#svVelo")) return;
   let b;
   if((b = e.target.closest("[data-svprodx]"))){ svQuitaProd(b.dataset.svprodx); return; }
@@ -10608,7 +10719,7 @@ document.addEventListener("click", e=>{
   if(e.target.closest("[data-svngcancela]")){ SVV.nuevoGrupo = false; svPintaForm(); return; }
   if((b = e.target.closest("[data-svgrpx]"))){
     const pr = svProd(SVV.pid), g = pr && (pr.grupos || []).find(x=>x.id === b.dataset.svgrpx); if(!g) return;
-    if(!confirm("¿Quitar el grupo «" + g.nom + "» de " + (pr.tab || pr.nom) + "?")) return;
+    if(!await nConfirma("¿Quitar el grupo «" + g.nom + "» de " + (pr.tab || pr.nom) + "?")) return;
     pr.grupos = pr.grupos.filter(x=>x.id !== g.id); delete SVV.st.sel[g.id]; if(SVV.st.num) delete SVV.st.num[g.id];
     persist(); svPintaForm(); return;
   }
@@ -10973,11 +11084,11 @@ function icLlevaGuarda(){
 }
 /* Dejar de llevar un material: se desliga de todas sus opciones (en los dos
    gemelos) y sale del inventario. Las cotizaciones no cambian. */
-function icQuitaMaterial(id){
+async function icQuitaMaterial(id){
   const i = insumoDe(id); if(!i) return;
   const msg = "¿Dejar de llevar «" + i.nombre + "» en el inventario?" + (num(i.existencia) > 0 ? " Tiene " + cantIns(i.existencia) + " " + icUni(i) + " registrados y se pierden." : "") +
     " Lo puedes volver a palomear cuando quieras.";
-  if(!confirm(msg)) return;
+  if(!await nConfirma(msg, {si:"Dejar de llevar", peligro:true})) return;
   const c = svCat();
   Object.keys(c.productos || {}).forEach(pid=>{ const pr = c.productos[pid];
     (pr.grupos || []).forEach(g=> (g.ops || []).forEach(o=>{ if(o.ins === id) delete o.ins; })); });
@@ -11312,11 +11423,159 @@ function icPintaCarpetas(){
   const w = $("#icCarpetas"); if(!w) return;
   if(typeof icMigra === "function") icMigra();
   const c = icCarpetas();
-  w.innerHTML = icTilePedir() + '<h3 class="icTitResumen">Insumos de impresión</h3>' +
+  const n = (ls, uno, varios)=> ls.length + " " + (ls.length === 1 ? uno : varios);
+  w.innerHTML = icBuscaHTML() + '<div id="icRejas">' + icTilePedir() +
+    '<h3 class="icTitResumen">Insumos de impresión <small>' + n(c.ins, "carpeta", "carpetas") + '</small></h3>' +
     (c.ins.length ? '<div class="svRej icRej">' + c.ins.map(icCarpTile).join("") + '</div>' : '<p class="tpIntro">Todavía no cargas insumos. Empieza en «Consumibles por equipo».</p>') +
-    '<h3 class="icTitResumen">Artículos</h3>' +
-    (c.arts.length ? '<div class="svRej icRej">' + c.arts.map(icCarpTile).join("") + '</div>' : '<p class="tpIntro">Todavía no tienes artículos en tu catálogo.</p>');
+    '<h3 class="icTitResumen">Artículos <small>' + n(c.arts, "carpeta", "carpetas") + '</small></h3>' +
+    (c.arts.length ? '<div class="svRej icRej">' + c.arts.map(icCarpTile).join("") + '</div>' : '<p class="tpIntro">Todavía no tienes artículos en tu catálogo.</p>') + '</div>';
+  icPintaResultados();
 }
+/* ---------- Mi inventario: buscar en todas las carpetas y ver solo lo que está en cero o por acabarse ---------- */
+let IC_BUSCA = {q:"", f:""};
+function icTodos(){
+  const c = icCarpetas(), out = [];
+  c.ins.forEach(g=> g.items.forEach(x=> out.push({tipo:"ins", carp:g.nom, x})));
+  c.arts.forEach(g=> g.items.forEach(x=> out.push({tipo:"art", carp:g.nom, x})));
+  return out;
+}
+function icEstadoDe(r){
+  if(r.tipo === "art") return icArtEstado(r.x);
+  return num(r.x.existencia) <= 0 ? {txt:"Sin existencia", cls:"insFalta"} : estadoIns(r.x);
+}
+function icBuscaHTML(){
+  const todos = icTodos();
+  if(!todos.length) return "";
+  const cero = todos.filter(r=> num(r.x.existencia) <= 0).length;
+  const poco = todos.filter(r=> icEstadoDe(r).txt === "Por acabarse").length;
+  const chip = (f, txt, k)=> k ? '<button type="button" class="icChip icChip-'+f+'" data-icfil="'+f+'" aria-pressed="'+(IC_BUSCA.f === f)+'">'+txt+'</button>' : '';
+  return '<div class="icBusca"><label class="icBuscaCampo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>' +
+    '<input type="search" id="icBuscar" placeholder="Buscar en mi inventario" autocomplete="off" aria-label="Buscar en mi inventario" value="'+esc(IC_BUSCA.q)+'"></label>' +
+    (cero || poco ? '<div class="icChips" role="group" aria-label="Ver solo">' + chip("cero", cero + " sin existencia", cero) + chip("poco", poco + " por acabarse", poco) + '</div>' : '') +
+    '</div><div id="icResultados" aria-live="polite"></div>';
+}
+function icPintaResultados(){
+  const box = $("#icResultados"), rej = $("#icRejas"); if(!box || !rej) return;
+  const q = icNorm(IC_BUSCA.q.trim()), f = IC_BUSCA.f;
+  document.querySelectorAll("[data-icfil]").forEach(b=> b.setAttribute("aria-pressed", String(b.dataset.icfil === f)));
+  if(!q && !f){ box.innerHTML = ""; rej.hidden = false; return; }
+  rej.hidden = true;
+  let ls = icTodos().filter(r=> (!q || icNorm(r.x.nombre).includes(q) || icNorm(r.carp).includes(q)) &&
+    (!f || (f === "cero" ? num(r.x.existencia) <= 0 : icEstadoDe(r).txt === "Por acabarse")));
+  const total = ls.length, MAX = 80; ls = ls.slice(0, MAX);
+  const fila = r=>{
+    const e = icEstadoDe(r), u = r.tipo === "art" ? "pza" : icUni(r.x);
+    return '<button type="button" class="icRes" data-iccarpeta="'+r.tipo+'|'+esc(r.carp)+'" data-icir="'+r.tipo+'|'+esc(r.x.id)+'">' +
+      '<span class="icResTxt"><b>'+esc(r.x.nombre)+'</b><small>'+esc(r.carp)+' · '+cantIns(num(r.x.existencia))+' '+esc(u)+'</small></span>' +
+      '<span class="icEstado '+e.cls+'">'+esc(e.txt)+'</span></button>';
+  };
+  const que = f === "cero" ? "sin existencia" : f === "poco" ? "por acabarse" : "";
+  box.innerHTML = '<div class="icResCab"><span>' + total + (total === 1 ? " cosa" : " cosas") + (que ? " " + que : "") +
+      (q ? ' con «' + esc(IC_BUSCA.q.trim()) + '»' : '') + '</span><button type="button" class="btn sm ghost" data-iclimpia="1">Ver carpetas</button></div>' +
+    (total ? '<div class="icResLista">' + ls.map(fila).join("") + '</div>' : '<p class="tpIntro">Nada coincide. Prueba con otra palabra.</p>') +
+    (total > MAX ? '<p class="tpIntro">Y ' + (total - MAX) + ' más. Escribe para acotar.</p>' : '');
+}
+document.addEventListener("input", e=>{
+  if(e.target.id !== "icBuscar") return;
+  IC_BUSCA.q = e.target.value; icPintaResultados();
+});
+document.addEventListener("click", e=>{
+  const fil = e.target.closest("[data-icfil]");
+  if(fil){ IC_BUSCA.f = IC_BUSCA.f === fil.dataset.icfil ? "" : fil.dataset.icfil; icPintaResultados(); return; }
+  if(e.target.closest("[data-iclimpia]")){
+    IC_BUSCA = {q:"", f:""}; const b = $("#icBuscar"); if(b) b.value = ""; icPintaResultados(); return;
+  }
+  const res = e.target.closest("[data-icir]");
+  if(res){
+    const [tipo, ...r] = res.dataset.icir.split("|"), id = r.join("|");
+    setTimeout(()=>{
+      const k = tipo === "art" ? "icart" : "icins";
+      const fila = [...document.querySelectorAll("#icForm [data-" + k + "]")].find(x=> x.dataset[k] === id); if(!fila) return;
+      fila.scrollIntoView({block:"center"}); fila.classList.add("icDestaca");
+      setTimeout(()=> fila.classList.remove("icDestaca"), 1800);
+    }, 80);
+  }
+});
+/* ---------- Inventario de producción: lo de hoy, debajo de los azulejos ----------
+   La pantalla de entrada solo tenía los tres azulejos y el resto vacío. Aquí va
+   lo que pide atención: cuántas cosas están en cero, cuántas se acaban, cuántas
+   hay que pedir, y las primeras de la lista, que abren su carpeta. */
+let IC_FIL_ENTRADA = "", INV_BUSCA = "";
+/* Diseño 2027 (17 dic 2026) · Arriba de todo, un buscador: escribes «tinta» o
+   «playera» y salen ahí mismo, cada una abre su carpeta. Antes había que entrar a
+   Mi inventario y abrir carpeta por carpeta. */
+function invFilaHoy(r){
+  const e = icEstadoDe(r), u = r.tipo === "art" ? "pza" : icUni(r.x);
+  const m = num(r.tipo === "art" ? r.x.minimo_inv : r.x.minimo);
+  return '<button type="button" class="icRes" data-iccarpeta="'+r.tipo+'|'+esc(r.carp)+'" data-icir="'+r.tipo+'|'+esc(r.x.id)+'">' +
+    '<span class="icResTxt"><b>'+esc(r.x.nombre)+'</b><small>'+esc(r.carp)+' · '+cantIns(num(r.x.existencia))+' '+esc(u) +
+    (m > 0 ? ' · mínimo '+cantIns(m) : '') + '</small></span>' +
+    '<span class="icEstado '+e.cls+'">'+esc(e.txt)+'</span></button>';
+}
+function invPintaHoy(){
+  const w = document.getElementById("hoy_inv"); if(!w) return;
+  let todos = [];
+  try{ todos = icTodos(); }catch(e){ w.innerHTML = ""; return; }
+  if(!todos.length){ w.innerHTML = ""; return; }
+  const minDe = r=> num(r.tipo === "art" ? r.x.minimo_inv : r.x.minimo);
+  const cero = todos.filter(r=> num(r.x.existencia) <= 0);
+  const poco = todos.filter(r=> num(r.x.existencia) > 0 && icEstadoDe(r).txt === "Por acabarse");
+  let pedir = 0; try{ pedir = totalPorPedir(); }catch(e){}
+  const dato = (k, n, txt)=> '<button type="button" class="invDato invDato-'+k+'" data-invhoy="'+k+'"'+(n ? '' : ' disabled')+'>' +
+    '<b>'+n+'</b><span>'+txt+'</span></button>';
+  let h = '<label class="secBusca"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>' +
+    '<input type="search" id="invHoyBusca" placeholder="Busca un artículo o insumo" autocomplete="off" aria-label="Buscar en el inventario" value="'+esc(INV_BUSCA)+'"></label>' +
+    '<div id="invHoyRes" class="invHoyResto" hidden></div><div id="invHoyResto" class="invHoyResto">';
+  h += '<div class="invDatos">' + dato("cero", cero.length, "sin existencia") + dato("poco", poco.length, "por acabarse") +
+    dato("pedir", pedir, "por pedir") + '</div>';
+  const usa = r=>{ if(r.tipo !== "ins") return 0; try{ return icUsadoEn(r.x).length; }catch(e){ return 0; } };
+  const peso = r=> (minDe(r) > 0 ? 2 : 0) + (usa(r) ? 1 : 0);
+  const orden = ls=> ls.map(r=> ({r, p:peso(r)})).sort((a,b)=> b.p - a.p || icNorm(a.r.x.nombre).localeCompare(icNorm(b.r.x.nombre))).map(o=> o.r);
+  const MAX = 6;
+  if(cero.length || poco.length){
+    const k = cero.length ? "cero" : "poco", ls = orden(cero.length ? cero : poco);
+    h += '<div class="invHoyCaja"><div class="invHoyCab"><h3>' + (k === "cero" ? "Lo que está en cero" : "Lo que se está acabando") + '</h3>' +
+      (ls.length > MAX ? '<button type="button" class="btn sm ghost" data-invhoy="'+k+'">Ver las '+ls.length+'</button>' : '') + '</div>' +
+      '<div class="icResLista">' + ls.slice(0, MAX).map(invFilaHoy).join("") + '</div>';
+    const sinMin = cero.filter(r=> !(minDe(r) > 0)).length;
+    if(sinMin) h += '<p class="invHoyNota">' + (sinMin === cero.length ? (sinMin === 1 ? 'No tiene' : 'Ninguna tiene') : sinMin + ' de ellas no tienen') +
+      ' mínimo, por eso no salen en «Hay que pedir». Ponle mínimo a lo que sí compras, dentro de su carpeta.</p>';
+    h += '</div>';
+  } else {
+    h += '<div class="invHoyCaja invHoyBien"><b>Todo tiene existencia.</b> Nada está en cero ni por acabarse.</div>';
+  }
+  const foco = document.activeElement && document.activeElement.id === "invHoyBusca";
+  w.innerHTML = h + '</div>';
+  invHoyFiltra();
+  /* Si llega un cambio mientras escribes, el buscador no pierde el cursor. */
+  if(foco){ const i = document.getElementById("invHoyBusca"); if(i){ i.focus(); try{ i.setSelectionRange(i.value.length, i.value.length); }catch(_){} } }
+}
+function invHoyFiltra(){
+  const res = document.getElementById("invHoyRes"), resto = document.getElementById("invHoyResto");
+  if(!res || !resto) return;
+  const q = icNorm(INV_BUSCA.trim());
+  if(!q){ res.innerHTML = ""; res.hidden = true; resto.hidden = false; return; }
+  let hits = [];
+  try{ hits = icTodos().filter(r=> icNorm(r.x.nombre).indexOf(q) >= 0 || icNorm(r.carp).indexOf(q) >= 0); }catch(e){}
+  hits.sort((a, b)=> icNorm(a.x.nombre).localeCompare(icNorm(b.x.nombre)));
+  const MAX = 12;
+  res.innerHTML = hits.length
+    ? '<div class="invHoyCaja"><div class="invHoyCab"><h3>' + (hits.length === 1 ? '1 resultado' : hits.length + ' resultados') + '</h3></div>' +
+      '<div class="icResLista">' + hits.slice(0, MAX).map(invFilaHoy).join("") + '</div>' +
+      (hits.length > MAX ? '<p class="invHoyNota">Se ven las primeras ' + MAX + '. Escribe un poco más para encontrarla.</p>' : '') + '</div>'
+    : '<div class="invHoyCaja invHoyBien"><b>No encontré «' + esc(INV_BUSCA.trim()) + '».</b> Revisa cómo está escrito o búscalo por su carpeta.</div>';
+  res.hidden = false; resto.hidden = true;
+}
+document.addEventListener("input", e=>{
+  if(!e.target || e.target.id !== "invHoyBusca") return;
+  INV_BUSCA = e.target.value; invHoyFiltra();
+});
+document.addEventListener("click", e=>{
+  const b = e.target.closest("[data-invhoy]"); if(!b || b.disabled) return;
+  const k = b.dataset.invhoy;
+  if(k === "pedir"){ try{ abreHayQuePedir(); }catch(_){} return; }
+  IC_FIL_ENTRADA = k; abreTarjetaSec("inv", "todo");
+});
 function icAbreCarpeta(key){
   const [tipo, ...r] = String(key).split("|"), nom = r.join("|");
   IC = {carpeta:{tipo, nom}, origen:document.activeElement};
@@ -11344,7 +11603,7 @@ function icPintaCarpeta(){
   if(tipo === "art"){
     h = '<section class="svGrp icSec">' + (g.items.length ? g.items.map(a=>{
       const e = icArtEstado(a), vs = (a.invVariantes || []).filter(v=> num(v.existencia) !== 0);
-      return '<div class="icFila icArt"><div class="icCab"><b>'+esc(a.nombre)+'</b>' +
+      return '<div class="icFila icArt" data-icart="'+esc(a.id)+'"><div class="icCab"><b>'+esc(a.nombre)+'</b>' +
         (vs.length ? '<small>' + vs.slice(0, 8).map(v=> esc([v.talla, v.color].filter(Boolean).join(" ")) + ': ' + cantIns(v.existencia)).join(" · ") + (vs.length > 8 ? ' · …' : '') + '</small>' : '') + '</div>' +
         '<div class="icCampos"><span class="icDato">Existencia <b>'+cantIns(icArtEx(a))+' pza</b></span>' +
         (num(a.minimo_inv) > 0 ? '<span class="icDato">Mínimo <b>'+cantIns(a.minimo_inv)+'</b></span>' : '') +
@@ -11389,9 +11648,12 @@ function icPedirIco(alerta){
 }
 function icTilePedir(){
   const n = totalPorPedir();
+  /* «Todo en orden» solo si de verdad no hay nada en cero: lo que está en cero sin mínimo no entra a la lista, y se dice. */
+  let sinMin = 0;
+  if(!n){ try{ sinMin = icTodos().filter(r=> num(r.x.existencia) <= 0).length; }catch(_){} }
   return '<div class="svRej icRej icRejPedir"><button type="button" class="svTile icCarp icPedirTile'+(n ? ' alerta' : '')+'" data-iccarpeta="ped|Hay que pedir">' +
     (n ? '<span class="icAgota icNumPed">' + n + '</span>' : '') + icPedirIco(n > 0) + '<b>Hay que pedir</b><small>' +
-    (n ? n + (n === 1 ? ' cosa por pedir' : ' cosas por pedir') : 'todo en orden') + '</small></button></div>';
+    (n ? n + (n === 1 ? ' cosa por pedir' : ' cosas por pedir') : sinMin ? 'Nada bajo su mínimo. ' + sinMin + (sinMin === 1 ? ' cosa está' : ' cosas están') + ' en cero pero no tienen mínimo.' : 'todo en orden') + '</small></button></div>';
 }
 function icPintaPedir(){
   const f = $("#icForm"), top = f.scrollTop;
@@ -11451,10 +11713,13 @@ function pintaLanzadorSec(tab){
     try{ n = t.cuenta ? String(t.cuenta()) : ""; }catch(e){ n = ""; }
     return '<button class="lzApp" data-seclz="'+esc(tab)+'|'+esc(t.id)+'" style="--lzc:'+esc(t.color)+'">' +
       '<span class="lzIco">' + lzIconoSvg(t.icono) +
-        (n !== "" ? '<i class="lzN">'+esc(n)+'</i>' : '') + '</span>' +
+        (n !== "" && n !== "0" ? '<i class="lzN">'+esc(n)+'</i>' : '') + '</span>' +
       '<span class="lzEt">'+esc(t.nombre)+'</span>' +
       '<span class="lzSub">'+esc(t.sub||"")+'</span></button>';
   }).join("");
+  if(tab === "inv" && typeof invPintaHoy === "function"){ try{ invPintaHoy(); }catch(e){} }
+  if(tab === "sav" && typeof savPintaHoy === "function"){ try{ savPintaHoy(); }catch(e){} }
+  if(typeof secPintaHoy === "function"){ try{ secPintaHoy(tab); }catch(e){} }
 }
 /* Abrir una tarjeta: se esconden las demás y aparece la barra de volver.
    No se borra nada del DOM — se esconde — porque los render de siempre
@@ -11476,6 +11741,7 @@ function abreTarjetaSec(tab, id){
     if(t.destapa) el.hidden = false;
   });
   const lz = document.getElementById("lz_" + tab); if(lz) lz.hidden = true;
+  const hoy = document.getElementById("hoy_" + tab); if(hoy) hoy.hidden = true;
   const barra = document.getElementById("bar_" + tab);
   if(barra){
     barra.hidden = false;
@@ -11491,6 +11757,7 @@ function cierraTarjetaSec(tab){
   const sec = document.getElementById("tab-" + tab); if(!sec) return;
   cfg.tarjetas.forEach(x=> sec.querySelectorAll(x.card).forEach(el=> el.classList.add("secOculta")));
   const lz = document.getElementById("lz_" + tab); if(lz) lz.hidden = false;
+  const hoy = document.getElementById("hoy_" + tab); if(hoy) hoy.hidden = false;
   const barra = document.getElementById("bar_" + tab); if(barra) barra.hidden = true;
   pintaLanzadorSec(tab);
   window.scrollTo({top:0, behavior:"smooth"});
@@ -11584,7 +11851,7 @@ registraLanzador("inv", [
   {id:"todo", nombre:"Mi inventario", sub:"qué tengo y qué falta", color:"#F59E0B",
    icono:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M3 10h18"/>',
    card:'[data-inv="todo"]', cuenta:()=>(cat.insumos||[]).length + (cat.articulos||[]).length,
-   alAbrir:()=>{ if(typeof icPintaCarpetas === "function") icPintaCarpetas(); }},
+   alAbrir:()=>{ IC_BUSCA = {q:"", f:IC_FIL_ENTRADA || ""}; IC_FIL_ENTRADA = ""; if(typeof icPintaCarpetas === "function") icPintaCarpetas(); }},
   {id:"taller", visible:()=>false, nombre:"Inventario del taller", sub:"qué hay y qué falta", color:"#22C55E",
    icono:'<path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5Z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>',
    card:'[data-inv="taller"]',
@@ -11600,6 +11867,10 @@ registraLanzador("inv", [
 ], "Inventario");
 
 registraLanzador("ven", [
+  {id:"tablero", nombre:"Tablero del año", sub:"meta y comparación con años pasados", color:"#4C4780",
+   icono:'<path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-5"/><path d="M3 21h18"/>',
+   card:'[data-ven="tablero"]',
+   alAbrir:()=>{ try{ venColoca("tablero"); renderTablero(); }catch(e){} }},
   {id:"corte", nombre:"Corte de ventas", sub:"lo vendido del periodo", color:"#0680AB",
    icono:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
    card:'[data-ven="corte"]',
@@ -11634,7 +11905,14 @@ registraLanzador("asi", [
    card:'[data-asi="hoy"]'},
   {id:"horas", nombre:"Horas del periodo", sub:"cuánto trabajó cada quien", color:"#B26A00",
    icono:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/>',
-   card:'[data-asi="horas"]', soloAdmin:true}
+   card:'[data-asi="horas"]', soloAdmin:true},
+  /* Expedientes sólo lo ve el administrador, así que su azulejo tampoco se
+     pinta para los demás: ofrecer una puerta que no abre es peor que no ofrecerla.
+     Con Personal activo esta tarjeta se muda a Personal › Equipo y acceso. */
+  {id:"exp", nombre:"Expedientes", sub:"papeles de cada persona", color:"#8B5CF6", soloAdmin:true,
+   icono:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 4V2.5M16 4V2.5"/><circle cx="12" cy="11" r="2.4"/><path d="M8 18a4 4 0 0 1 8 0"/>',
+   card:'[data-asi="exp"]',
+   alAbrir:()=>{ if(typeof renderExpedientes === "function") renderExpedientes(); }}
 ], "Asistencia");
 
 registraLanzador("nom", [
@@ -11743,9 +12021,8 @@ registraLanzador("com", [
    card:'[data-com="prov"]', cuenta:()=>(cat.proveedores||[]).length}
 ], "Compras");
 
-/* Los azulejos del Archivo. Expedientes sólo lo ve el administrador, así
-   que su azulejo tampoco se pinta para los demás: ofrecer una puerta que
-   no abre es peor que no ofrecerla. */
+/* Los azulejos del Archivo. Los expedientes del personal ya no viven aquí:
+   desde el 17 dic 2026 están en Personal (Asistencia), con la gente. */
 registraLanzador("arc", [
   {id:"clientes", nombre:"Pedidos por cliente", sub:"carpeta de cada uno", color:"#0680AB",
    icono:'<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2.5h9A1.5 1.5 0 0 1 21 10v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18Z"/>',
@@ -11756,11 +12033,7 @@ registraLanzador("arc", [
   {id:"compras", nombre:"Compras por mes", sub:"PDF y XML del proveedor", color:"#B26A00",
    icono:'<path d="M6 6h15l-1.6 9H7.6Z"/><path d="M6 6 5 3H2"/><circle cx="9" cy="19.5" r="1.4"/><circle cx="17.5" cy="19.5" r="1.4"/>',
    card:'[data-arc="compras"]',
-   alAbrir:()=>{ if(typeof renderCompArchivo === "function") renderCompArchivo(); }},
-  {id:"exp", nombre:"Expedientes", sub:"papeles del personal", color:"#8B5CF6", soloAdmin:true,
-   icono:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 4V2.5M16 4V2.5"/><circle cx="12" cy="11" r="2.4"/><path d="M8 18a4 4 0 0 1 8 0"/>',
-   card:'[data-arc="exp"]',
-   alAbrir:()=>{ if(typeof renderExpedientes === "function") renderExpedientes(); }}
+   alAbrir:()=>{ if(typeof renderCompArchivo === "function") renderCompArchivo(); }}
 ], "Archivo");
 
 /* Los azulejos de Cotizaciones. Aquí no esconden tarjetas distintas: todas
@@ -12488,38 +12761,356 @@ function renderSaved(){
         (g.nexusPricingStatus==="pending"?'<button class="btn sm" data-nexus-cot-review="'+esc(g.folio)+'">Revisar importe guardado</button>':'') +
         '<button class="btn sm" data-load="'+esc(g.folio)+'">Abrir</button>' +
         '<button class="btn sm primary" '+a.attr+(a.ti?' title="'+esc(a.ti)+'"':'')+'>'+esc(a.et)+'</button>' +
-        '<span class="cotMas"><button class="cotMasBtn" data-cotmas="'+esc(g.folio)+'" ' +
-          'aria-label="Más opciones">&#8943;</button></span>' +
+        '<span class="cotMas"><button type="button" class="cotMasBtn" data-cotmas="'+esc(g.folio)+'" ' +
+          'aria-label="Más opciones" aria-haspopup="menu" aria-expanded="false">&#8943;</button></span>' +
       '</div></div>';
   }).join("");
 }
 
+/* Diseño 2027 (17 dic 2026) · Lo que importa de Cotizaciones y pedidos, debajo de los
+   azulejos: cuánto dinero espera en cotizaciones abiertas, qué pedidos faltan por
+   entregar y qué se vendió sin factura. Debajo, lo más reciente para abrirlo de un toque.
+   Antes la sección era sólo azulejos con su número y mucho espacio en blanco. */
+function savFechaCorta(f){
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(f||"")); if(!m) return String(f||"");
+  const MES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+  return Number(m[3]) + " " + (MES[Number(m[2]) - 1] || "");
+}
+/* El dinero en el cuadrito: completo si es corto, en miles si no cabe. */
+function savDineroCorto(n){
+  n = Number(n) || 0;
+  if(n >= 1e6) return "$" + (n / 1e6).toFixed(1).replace(/\.0$/, "") + " M";
+  if(n >= 1e4) return "$" + Math.round(n / 1000) + " mil";
+  return "$" + Math.round(n).toLocaleString("es-MX");
+}
+function savPintaHoy(){
+  const w = document.getElementById("hoy_sav"); if(!w) return;
+  const lista = (typeof guardadas !== "undefined" && Array.isArray(guardadas)) ? guardadas : [];
+  if(!lista.length){
+    w.innerHTML = '<div class="invHoyCaja savVacio"><b>Aún no hay cotizaciones guardadas.</b>' +
+      '<span>Arma la primera en Cotizar y presiona Guardar. Aquí verás lo que está pendiente.</span>' +
+      '<button type="button" class="btn primary" data-savhoy="nueva">Hacer una cotización</button></div>';
+    return;
+  }
+  const est = g=>{ try{ return estadoCot(g); }catch(e){ return {}; } };
+  const abiertas = lista.filter(g=> !est(g).esPedido);
+  const dinero = abiertas.reduce((s, g)=> s + (Number(g._total) || 0), 0);
+  const porEntregar = lista.filter(g=>{ const e = est(g); return e.esPedido && !e.vendida; }).length;
+  let porFact = 0; try{ porFact = savCuenta("cxc"); }catch(e){}
+  const dato = (k, b, txt, n)=> '<button type="button" class="invDato savDato-'+k+'" data-savhoy="'+k+'"'+(n ? '' : ' disabled')+'>' +
+    '<b>'+b+'</b><span>'+txt+'</span></button>';
+  let h = '<div class="invDatos">' +
+    dato("cot", esc(savDineroCorto(dinero)), abiertas.length === 1 ? "en 1 cotización abierta" : "en " + abiertas.length + " cotizaciones abiertas", abiertas.length) +
+    dato("ped", porEntregar, porEntregar === 1 ? "pedido por entregar" : "pedidos por entregar", porEntregar) +
+    dato("cxc", porFact, "vendido sin factura", porFact) + '</div>';
+  const MAX = 5;
+  const recientes = lista.slice().sort((a, b)=> savComparaFecha(b, a)).slice(0, MAX);
+  const chip = g=>{
+    const e = est(g);
+    if(g.nexusPricingStatus === "pending") return '<span class="icEstado savEst-rev">Por revisar</span>';
+    if(e.facturada) return '<span class="icEstado savEst-ok">Facturada</span>';
+    if(e.vendida) return '<span class="icEstado savEst-ok">Vendida</span>';
+    if(e.esPedido) return '<span class="icEstado savEst-ped">Pedido</span>';
+    return '<span class="icEstado savEst-cot">Cotización</span>';
+  };
+  h += '<div class="invHoyCaja"><div class="invHoyCab"><h3>Lo más reciente</h3>' +
+    (lista.length > MAX ? '<button type="button" class="btn sm ghost" data-savhoy="todas">Ver todas ('+lista.length+')</button>' : '') + '</div>' +
+    '<div class="icResLista">' + recientes.map(g=>
+      '<button type="button" class="icRes" data-load="'+esc(g.folio)+'">' +
+        '<span class="icResTxt"><b>'+esc(g.cliente || "Sin cliente")+'</b><small>'+esc(g.folio)+' · '+esc(savFechaCorta(g.fecha))+'</small></span>' +
+        '<span class="savDer"><span class="savMonto">'+(g.nexusPricingStatus === "pending" ? "—" : esc(mx(g._total || 0)))+'</span>' + chip(g) + '</span>' +
+      '</button>').join("") + '</div></div>';
+  w.innerHTML = h;
+}
+document.addEventListener("click", e=>{
+  const b = e.target.closest("[data-savhoy]"); if(!b || b.disabled) return;
+  const k = b.dataset.savhoy;
+  if(k === "nueva"){ const t = document.querySelector('#tabs [data-tab="cot"]'); if(t) t.click(); return; }
+  abreTarjetaSec("sav", ["cot","ped","cxc","todas"].indexOf(k) >= 0 ? k : "todas");
+});
+/* Diseño 2027 (17 dic 2026) · Lo que pide atención en cada sección de azulejos.
+   Ventas, Compras, Catálogo, Vales, Asistencia, Nómina y Archivo eran sólo los
+   azulejos y el resto de la pantalla vacío. Debajo va lo importante de esa sección
+   con su número grande, y una lista corta; cada cosa abre el azulejo que le toca.
+   Mismo dibujo que Inventario y Cotizaciones (invDato, icRes). */
+function secVe(tab, id){
+  const cfg = SEC_LZ[tab]; if(!cfg) return false;
+  const t = cfg.tarjetas.find(x=>x.id === id); if(!t) return false;
+  if(t.visible){ try{ return !!t.visible(); }catch(e){ return true; } }
+  return !t.soloAdmin || typeof rolActual !== "function" || rolActual() === "admin";
+}
+function secDato(tab, k, b, txt, n, tono){
+  const ok = !!n && secVe(tab, k);
+  return '<button type="button" class="invDato secDato'+(tono ? ' secDato-'+tono : '')+'" data-sechoy="'+esc(tab)+'|'+esc(k)+'"'+(ok ? '' : ' disabled')+'>' +
+    '<b>'+esc(String(b))+'</b><span>'+esc(txt)+'</span></button>';
+}
+function secChip(txt, tono){ return '<span class="icEstado savEst-'+tono+'">'+esc(txt)+'</span>'; }
+function secFila(tab, k, tit, sub, der, chip, extra){
+  return '<button type="button" class="icRes" data-sechoy="'+esc(tab)+'|'+esc(k)+'"'+(extra || '')+'>' +
+    '<span class="icResTxt"><b>'+esc(tit)+'</b><small>'+esc(sub)+'</small></span>' +
+    '<span class="savDer">'+(der !== "" && der != null ? '<span class="savMonto">'+esc(der)+'</span>' : '')+(chip || '')+'</span></button>';
+}
+function secCaja(tit, tab, verK, verN, filas){
+  return '<div class="invHoyCaja"><div class="invHoyCab"><h3>'+esc(tit)+'</h3>' +
+    (verK && verN ? '<button type="button" class="btn sm ghost" data-sechoy="'+esc(tab)+'|'+esc(verK)+'">Ver las '+verN+'</button>' : '') +
+    '</div><div class="icResLista">'+filas.join("")+'</div></div>';
+}
+function secBien(b, txt){ return '<div class="invHoyCaja invHoyBien"><b>'+esc(b)+'</b> '+esc(txt || "")+'</div>'; }
+function secVacio(b, txt, tab, k, btn){
+  return '<div class="invHoyCaja savVacio"><b>'+esc(b)+'</b><span>'+esc(txt)+'</span>' +
+    (btn && secVe(tab, k) ? '<button type="button" class="btn primary" data-sechoy="'+esc(tab)+'|'+esc(k)+'">'+esc(btn)+'</button>' : '') + '</div>';
+}
+function secFechaHora(o){ return savFechaCorta(o.fecha) + (o.hora ? ' · ' + String(o.hora).slice(0, 5) : ''); }
+function secReciente(a, b){ return String((b.fecha||"")+" "+(b.hora||"")).localeCompare(String((a.fecha||"")+" "+(a.hora||""))); }
+const SEC_MAX = 5;
+var SEC_HOY = {
+  ven(){
+    const vs = ventasValidas();
+    if(!vs.length) return secVacio("Aún no hay ventas.", "Lo que cobres en Vender y los pedidos que entregues aparecen aquí, con quién te debe.");
+    const hoy = hoyISO(), mes = hoy.slice(0, 7);
+    const suma = ls=> ls.reduce((s, v)=> s + num(v.total), 0);
+    const deHoy = vs.filter(v=> v.fecha === hoy), delMes = vs.filter(v=> String(v.fecha || "").slice(0, 7) === mes);
+    const deben = vs.filter(v=> saldoDe(v) > 0).sort((a, b)=> saldoDe(b) - saldoDe(a));
+    let h = '<div class="invDatos">' +
+      secDato("ven", "corte", savDineroCorto(suma(deHoy)), deHoy.length === 1 ? "vendido hoy, 1 venta" : "vendido hoy, " + deHoy.length + " ventas", deHoy.length, "azul") +
+      secDato("ven", "corte", savDineroCorto(suma(delMes)), "en lo que va del mes", delMes.length, "verde") +
+      secDato("ven", "cxc", savDineroCorto(deben.reduce((s, v)=> s + saldoDe(v), 0)), deben.length === 1 ? "por cobrar, 1 venta" : "por cobrar, " + deben.length + " ventas", deben.length, "rosa") + '</div>';
+    if(deben.length){
+      h += secCaja("Quién te debe", "ven", "cxc", deben.length > SEC_MAX ? deben.length : 0, deben.slice(0, SEC_MAX).map(v=>
+        secFila("ven", "cxc", v.cliente || "Sin nombre", (v.folio || "") + " · " + savFechaCorta(v.fecha), mx(saldoDe(v)), secChip("Debe", "rev"))));
+    } else {
+      const rec = vs.slice().sort(secReciente);
+      h += secCaja("Lo más reciente", "ven", "detalle", rec.length > SEC_MAX ? rec.length : 0, rec.slice(0, SEC_MAX).map(v=>
+        secFila("ven", "detalle", v.cliente || "Público en general", (v.folio || "") + " · " + secFechaHora(v), mx(num(v.total)), v.pago ? secChip(v.pago, "gris") : "")));
+    }
+    return h;
+  },
+  com(){
+    const todas = compras();
+    if(!todas.length) return secVacio("Aún no hay requisiciones.", "Pídele a un proveedor desde aquí; la requisición pasa por autorización, llega y se paga.", "com", "nueva", "Nueva requisición");
+    const vivas = todas.filter(r=> !anulada(r) && r.estado !== "pagada");
+    const prov = r=>{ const p = r.provId ? provDe(r.provId) : null; return (p && p.nombre) || "Sin proveedor"; };
+    const EST = {borrador:["Borrador","gris"], porAutorizar:["Por autorizar","rev"], autorizada:["Autorizada","cot"], enviada:["En camino","cot"], recibida:["Por pagar","ped"]};
+    const fila = (r, chip)=> secFila("com", "todas", prov(r), (r.folio || "") + " · " + savFechaCorta(r.fecha), mx(totalReq(r)), chip);
+    let h = '<div class="invDatos">' +
+      secDato("com", "porAut", comCuenta("porAut"), "por autorizar", comCuenta("porAut"), "ambar") +
+      secDato("com", "camino", comCuenta("camino"), "en camino", comCuenta("camino"), "azul") +
+      secDato("com", "pagar", comCuenta("pagar"), "llegaron y se deben", comCuenta("pagar"), "rosa") + '</div>';
+    const av = conAviso();
+    if(av.length){
+      h += secCaja("Tienen un problema", "com", "todas", av.length > SEC_MAX ? av.length : 0, av.slice(0, SEC_MAX).map(r=> fila(r, secChip("Revisar", "mal"))));
+    } else if(vivas.length){
+      const ls = vivas.slice().sort(secReciente);
+      h += secCaja("Abiertas", "com", "todas", ls.length > SEC_MAX ? ls.length : 0, ls.slice(0, SEC_MAX).map(r=>{
+        const e = EST[r.estado || "porAutorizar"] || [r.estado, "gris"]; return fila(r, secChip(e[0], e[1]));
+      }));
+    } else {
+      h += secBien("Nada abierto.", "Todas las requisiciones ya se pagaron o se cancelaron.");
+    }
+    return h;
+  },
+  cat(){
+    const as = cat.articulos || [];
+    if(!as.length) return "";
+    /* Precio en cero no es problema: se calcula con el costo y la utilidad. Lo que sí
+       estorba es no tener ni costo ni precio, o vender abajo de lo que cuesta. */
+    const sinNada = as.filter(a=> !(num(a.costo) > 0) && !(num(a.precio) > 0));
+    const bajo = as.filter(a=> num(a.precio) > 0 && num(a.precio) < num(a.costo) - 0.005);
+    let h = '<div class="invDatos">' +
+      secDato("cat", "articulos", as.length, as.length === 1 ? "artículo a la venta" : "artículos a la venta", as.length, "azul") +
+      secDato("cat", "articulos", sinNada.length, "sin costo ni precio", sinNada.length, "rojo") +
+      secDato("cat", "articulos", bajo.length, bajo.length === 1 ? "se vende abajo del costo" : "se venden abajo del costo", bajo.length, "ambar") + '</div>';
+    const malos = bajo.map(a=> [a, secChip("Abajo del costo", "rev"), "costo " + mx(num(a.costo)) + " · precio " + mx(num(a.precio))])
+      .concat(sinNada.map(a=> [a, secChip("Sin costo", "mal"), a.cat || "Sin categoría"]));
+    if(malos.length){
+      h += secCaja("Revisa estos precios", "cat", "articulos", malos.length > SEC_MAX ? malos.length : 0,
+        malos.slice(0, SEC_MAX).map(m=> secFila("cat", "articulos", m[0].nombre || "Sin nombre", m[2], "", m[1])));
+    } else {
+      h += secBien("Tus precios están bien.", "Todo tiene costo y nada se vende abajo de lo que cuesta.");
+    }
+    return h;
+  },
+  val(){
+    const pend = valesPend(), pres = prestados(), bajos = herrBajoMin(), sinC = sinComprobar();
+    if(!vales().length && !herramienta().length)
+      return secVacio("Aún no hay vales.", "Cuando alguien pida herramienta o dinero, el vale espera aquí tu firma.", "val", "nuevo", "Levantar un vale");
+    const que = v=>{
+      if(v.clase === "caja") return v.concepto || "Dinero";
+      const hr = herrDe(v.herrId); return (hr ? hr.nombre : "Herramienta") + (num(v.cant) > 1 ? " ×" + num(v.cant) : "");
+    };
+    let h = '<div class="invDatos">' +
+      secDato("val", "porauth", pend.length, pend.length === 1 ? "espera tu firma" : "esperan tu firma", pend.length, "rosa") +
+      secDato("val", "prestado", pres.length, pres.length === 1 ? "prestada sin devolver" : "prestadas sin devolver", pres.length, "ambar") +
+      secDato("val", "almacen", bajos.length, "por reponer en el almacén", bajos.length, "rojo") + '</div>';
+    if(pend.length){
+      h += secCaja("Esperan tu firma", "val", "porauth", pend.length > SEC_MAX ? pend.length : 0, pend.slice().sort(secReciente).slice(0, SEC_MAX).map(v=>
+        secFila("val", "porauth", que(v), (v.quien || "") + " · " + savFechaCorta(v.fecha), v.clase === "caja" ? mx(num(v.monto)) : "", secChip("Por autorizar", "rev"))));
+    } else if(pres.length){
+      h += secCaja("Quién trae qué", "val", "prestado", pres.length > SEC_MAX ? pres.length : 0, pres.slice().sort(secReciente).slice(0, SEC_MAX).map(v=>
+        secFila("val", "prestado", que(v), (v.quien || "") + " · desde el " + savFechaCorta(v.fecha), "", secChip("Prestada", "ped"))));
+    } else if(sinC.length){
+      h += secCaja("Falta el comprobante", "val", "hist", sinC.length > SEC_MAX ? sinC.length : 0, sinC.slice().sort(secReciente).slice(0, SEC_MAX).map(v=>
+        secFila("val", "hist", que(v), (v.quien || "") + " · " + savFechaCorta(v.fecha), mx(num(v.monto)), secChip("Sin comprobar", "rev"))));
+    } else {
+      h += secBien("Nada pendiente.", "No hay vales esperando firma ni herramienta prestada.");
+    }
+    return h;
+  },
+  asi(){
+    const gente = personasChecador();
+    if(!gente.length) return "";
+    const hoy = hoyISO();
+    const edo = u=>{
+      const t = turnosDe(u.id, hoy);
+      if(!t.length) return {o:2, sub:"No ha checado hoy", chip:secChip("Sin checar", "rev")};
+      const u1 = t[t.length - 1];
+      if(!u1.salida) return {o:0, sub:"Entró a las " + String(u1.entrada.hora || "").slice(0, 5), chip:secChip("Dentro", "ok")};
+      return {o:1, sub:"Salió a las " + String(u1.salida.hora || "").slice(0, 5), chip:secChip("Salió", "gris")};
+    };
+    const ls = gente.map(u=> ({u, e:edo(u)})).sort((a, b)=> a.e.o - b.e.o || String(a.u.nombre || "").localeCompare(String(b.u.nombre || "")));
+    const c = [0, 0, 0]; ls.forEach(x=> c[x.e.o]++);
+    const MAX = 8;
+    return '<div class="invDatos">' +
+      secDato("asi", "hoy", c[0], "dentro ahorita", c[0], "verde") +
+      secDato("asi", "hoy", c[1], c[1] === 1 ? "ya salió" : "ya salieron", c[1], "azul") +
+      secDato("asi", "hoy", c[2], c[2] === 1 ? "no ha checado" : "no han checado", c[2], "ambar") + '</div>' +
+      secCaja("Hoy", "asi", "hoy", ls.length > MAX ? ls.length : 0, ls.slice(0, MAX).map(x=>
+        secFila("asi", "hoy", x.u.nombre || "Sin nombre", x.e.sub, "", x.e.chip)));
+  },
+  nom(){
+    if(!secVe("nom", "periodo") && !secVe("nom", "cerradas")) return "";
+    const ns = nominas || [];
+    if(!ns.length) return secVacio("Aún no cierras ninguna nómina.", "Arma la del periodo con las horas de Asistencia y ciérrala para pagarla.", "nom", "periodo", "Ver la nómina del periodo");
+    const neto = n=> (n.renglones || []).reduce((s, r)=> s + num(r.neto), 0);
+    const sinPagar = ns.filter(n=> !n.pagada);
+    const ls = ns.slice().sort((a, b)=> String(b.cerrada || b.fin || "").localeCompare(String(a.cerrada || a.fin || "")));
+    return '<div class="invDatos">' +
+      secDato("nom", "cerradas", sinPagar.length, sinPagar.length === 1 ? "nómina sin pagar" : "nóminas sin pagar", sinPagar.length, "rosa") +
+      secDato("nom", "cerradas", savDineroCorto(sinPagar.reduce((s, n)=> s + neto(n), 0)), "por pagar", sinPagar.length, "ambar") +
+      secDato("nom", "cerradas", ns.length, ns.length === 1 ? "cerrada en total" : "cerradas en total", ns.length, "gris") + '</div>' +
+      secCaja("Las últimas", "nom", "cerradas", ls.length > SEC_MAX ? ls.length : 0, ls.slice(0, SEC_MAX).map(n=>{
+        const k = (n.renglones || []).length;
+        return secFila("nom", "cerradas", n.etiqueta || n.folio || "Nómina", (n.folio || "") + " · " + (k === 1 ? "1 persona" : k + " personas"),
+          mx(neto(n)), n.pagada ? secChip("Pagada", "ok") : secChip("Sin pagar", "rev"));
+      }));
+  },
+  arc(){
+    const ops = (typeof guardadas !== "undefined" && Array.isArray(guardadas) ? guardadas : []).filter(g=> g.op);
+    if(!ops.length) return secVacio("Aún no hay pedidos archivados.", "Cuando confirmes un pedido, su carpeta aparece aquí con la orden y sus documentos.");
+    const mes = hoyISO().slice(0, 7);
+    const clientes = new Set(ops.map(g=> String(g.cliente || "").trim().toLowerCase()).filter(Boolean));
+    const delMes = ops.filter(g=> String(g.fecha || "").slice(0, 7) === mes);
+    const ls = ops.slice().sort((a, b)=> String(b.fecha || "").localeCompare(String(a.fecha || "")));
+    return '<div class="invDatos">' +
+      secDato("arc", "clientes", ops.length, ops.length === 1 ? "pedido archivado" : "pedidos archivados", ops.length, "azul") +
+      secDato("arc", "clientes", clientes.size, clientes.size === 1 ? "cliente con carpeta" : "clientes con carpeta", clientes.size, "verde") +
+      secDato("arc", "clientes", delMes.length, delMes.length === 1 ? "pedido este mes" : "pedidos este mes", delMes.length, "gris") + '</div>' +
+      secCaja("Lo más reciente", "arc", "clientes", ls.length > SEC_MAX ? ls.length : 0, ls.slice(0, SEC_MAX).map(g=>{
+        const est = (g.op && g.op.estatus) || "Pendiente";
+        return secFila("arc", "clientes", g.cliente || "Sin cliente", (g.folio || "") + " · " + savFechaCorta(g.fecha), "",
+          secChip(est, est === "Entregada" ? "ok" : "cot"), g.cliente ? ' data-arcbusca="'+esc(g.cliente)+'"' : '');
+      }));
+  }
+};
+function secPintaHoy(tab){
+  if(!SEC_HOY || !SEC_HOY[tab]) return;
+  const w = document.getElementById("hoy_" + tab); if(!w) return;
+  let h = "";
+  try{ h = SEC_HOY[tab]() || ""; }catch(e){ h = ""; }
+  w.innerHTML = h;
+}
+document.addEventListener("click", e=>{
+  const b = e.target.closest("[data-sechoy]"); if(!b || b.disabled) return;
+  const [tab, k] = b.dataset.sechoy.split("|");
+  const cfg = SEC_LZ[tab], t = cfg && cfg.tarjetas.find(x=> x.id === k);
+  if(!t) return;
+  if(t.accion){ try{ t.accion(); }catch(_){} return; }
+  abreTarjetaSec(tab, k);
+  if(b.dataset.arcbusca){
+    const i = document.getElementById("arcBuscar");
+    if(i){ i.value = b.dataset.arcbusca; i.dispatchEvent(new Event("input", {bubbles:true})); }
+  }
+});
 { const so = $("#savOrden");
   if(so) so.addEventListener("change", ()=>{ savOrden = so.value; lsSet("savOrden", savOrden); renderSaved(); }); }
 
 /* El menú de los tres puntos. Se arma al abrirlo y no antes: así nunca
-   ofrece «Ver orden» de un pedido que todavía no existe. */
-function cierraMenusCot(){ document.querySelectorAll(".cotMenu").forEach(m=>m.remove()); }
+   ofrece «Ver orden» de un pedido que todavía no existe.
+   Diseño 2027 (16 dic 2026): antes vivía dentro de la tarjeta y la tarjeta lo recortaba
+   (en el celular se veía cortado o casi no se veía). Ahora flota encima de todo: en la
+   computadora, junto al botón y hacia arriba si abajo no cabe; en el teléfono, como hoja
+   que sube desde abajo. Sigue dentro de #tab-sav para que cada opción use los mismos
+   eventos de siempre. */
+const COT_MENU_ICO = {
+  ver:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  enviar:'<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 20-7z"/>',
+  facturar:'<path d="M6 2h9l5 5v15H6z"/><path d="M14 2v6h6"/><path d="M9 13h7M9 17h5"/>',
+  cobrar:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v4M18 10v4"/>',
+  avisar:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+  borrar:'<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/>'
+};
+function cotMenuOp(attr, ico, txt, cls){
+  return '<button type="button" role="menuitem"'+(cls?' class="'+cls+'"':'')+' '+attr+'>' +
+    '<svg viewBox="0 0 24 24" aria-hidden="true">'+COT_MENU_ICO[ico]+'</svg><span>'+txt+'</span></button>';
+}
+function cierraMenusCot(){
+  document.querySelectorAll(".cotMenu,.cotMenuFondo").forEach(m=>m.remove());
+  document.querySelectorAll('[data-cotmas][aria-expanded="true"]').forEach(x=>x.setAttribute("aria-expanded","false"));
+}
+function colocaMenuCot(m, b){
+  const r = b.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight, M = 8;
+  let top = r.bottom + 6;
+  if(top + h > innerHeight - M && r.top - 6 - h >= M) top = r.top - 6 - h;   // abajo no cabe: se abre hacia arriba
+  top = Math.max(M, Math.min(top, innerHeight - h - M));
+  const left = Math.max(M, Math.min(r.right - w, innerWidth - w - M));
+  m.style.top = Math.round(top) + "px"; m.style.left = Math.round(left) + "px";
+}
 document.addEventListener("click", e=>{
   const b = e.target.closest("[data-cotmas]");
-  if(!b){ if(!e.target.closest(".cotMenu")) cierraMenusCot(); return; }
+  if(!b){
+    /* Fuera del menú, o en «Cerrar», se cierra. En una opción también, pero después:
+       #tab-sav ya la atendió, porque su evento corre antes que éste. */
+    if(!e.target.closest(".cotMenu") || e.target.closest(".cotMenu button")) cierraMenusCot();
+    return;
+  }
   const folio = b.dataset.cotmas;
-  const abierto = b.parentElement.querySelector(".cotMenu");
+  const abierto = b.getAttribute("aria-expanded") === "true";
   cierraMenusCot();
   if(abierto) return;
   const g = guardadas.find(x=>x.folio === folio); if(!g) return;
   const e2 = estadoCot(g);
+  const hoja = window.matchMedia && matchMedia("(max-width:760px)").matches;
   const m = document.createElement("div");
-  m.className = "cotMenu";
+  m.className = "cotMenu" + (hoja ? " hoja" : "");
+  m.setAttribute("role", "menu");
+  m.setAttribute("aria-label", "Opciones de " + folio);
   m.innerHTML =
-    (e2.esPedido ? '<button data-verdoc-op="'+esc(folio)+'">Ver la orden</button>' : '') +
-    '<button data-enviar="'+esc(folio)+'">Enviar al cliente</button>' +
-    (puedeFacturarCFDI() ? '<button data-facturar="'+esc(folio)+'">Facturar / Gestionar CFDI</button>' : '') +
-    '<button data-cobrar="'+esc(folio)+'">Cobrar</button>' +
-    (e2.esPedido ? '<button data-avisar="'+esc(folio)+'|entrega">Avisar que está lista</button>' : '') +
-    '<hr><button class="mal" data-delcot="'+esc(folio)+'">Borrar</button>';
-  b.parentElement.appendChild(m);
+    (hoja ? '<div class="cotMenuCab"><span class="cotMenuAsa" aria-hidden="true"></span>' +
+      '<b>'+esc(g.cliente||"Sin cliente")+'</b><small>'+esc(folio)+'</small></div>' : '') +
+    (e2.esPedido ? cotMenuOp('data-verdoc-op="'+esc(folio)+'"', "ver", "Ver la orden") : '') +
+    cotMenuOp('data-enviar="'+esc(folio)+'"', "enviar", "Enviar al cliente") +
+    (puedeFacturarCFDI() ? cotMenuOp('data-facturar="'+esc(folio)+'"', "facturar", "Facturar / Gestionar CFDI") : '') +
+    cotMenuOp('data-cobrar="'+esc(folio)+'"', "cobrar", "Cobrar") +
+    (e2.esPedido ? cotMenuOp('data-avisar="'+esc(folio)+'|entrega"', "avisar", "Avisar que está lista") : '') +
+    '<hr>' + cotMenuOp('data-delcot="'+esc(folio)+'"', "borrar", "Borrar", "mal") +
+    (hoja ? '<button type="button" class="cotMenuCerrar">Cerrar</button>' : '');
+  const casa = b.closest("section[id^='tab-']") || document.body;
+  if(hoja){ const f = document.createElement("div"); f.className = "cotMenuFondo"; casa.appendChild(f); }
+  casa.appendChild(m);
+  b.setAttribute("aria-expanded", "true");
+  if(!hoja) colocaMenuCot(m, b);
+  if(e.detail === 0){ const p = m.querySelector('[role="menuitem"]'); if(p) p.focus(); }   // abierto con teclado
 });
+document.addEventListener("keydown", e=>{
+  if(e.key !== "Escape" || !document.querySelector(".cotMenu")) return;
+  const b = document.querySelector('[data-cotmas][aria-expanded="true"]');
+  cierraMenusCot(); if(b) b.focus();
+});
+window.addEventListener("resize", ()=>{ if(document.querySelector(".cotMenu:not(.hoja)")) cierraMenusCot(); });
+document.addEventListener("scroll", e=>{
+  const m = document.querySelector(".cotMenu:not(.hoja)");
+  if(m && !m.contains(e.target)) cierraMenusCot();
+}, true);
 
 /* ---------- ajustes ---------- */
 function renderSet(){
@@ -12688,7 +13279,7 @@ document.addEventListener("keydown", e=>{ if(e.key==="Escape" && !document.body.
 
 /* ---------- menú lateral ---------- */
 /* Los botones originales se mueven, no se copian: conservan permisos,
-   contadores y sus manejadores. Los grupos empiezan todos abiertos. */
+   contadores y sus manejadores. Sólo Pedidos empieza abierto (21 dic 2026: menú más corto para entenderlo a la primera). */
 const GRUPOS_BARRA = [
   ["Pedidos",["sav","cli","dis","pro","arc"]],
   ["Dinero",["caj","ven","com","val"]],
@@ -12713,7 +13304,7 @@ function agrupaBarra(){
   const agrupados=new Set(["inicio","cot","mos","set"]);
   const sueltos=Object.keys(botones).filter(t=>!agrupados.has(t)&&!GRUPOS_BARRA.some(g=>g[1].includes(t)));
   GRUPOS_BARRA.concat(sueltos.length?[["Otros",sueltos]]:[]).forEach(([nombre,miembros],i)=>{
-    const grupo=document.createElement("section");grupo.className="nvNavGrupo";grupo.dataset.navAbierto="1";
+    const grupo=document.createElement("section");grupo.className="nvNavGrupo";grupo.dataset.navAbierto=nombre==="Pedidos"?"1":"0";
     const h=document.createElement("button");h.type="button";h.className="nvNavTitulo";h.dataset.navGrupo=nombre;
     h.setAttribute("aria-expanded","true");h.setAttribute("aria-controls","nvNavLista"+i);
     h.innerHTML=nvNavIcono(NV_NAV_ICONOS[nombre]||"inicio")+'<b>'+esc(nombre)+'</b><svg class="nvNavFlecha" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
@@ -13006,7 +13597,10 @@ function nvVarMostrador(){
 function nvVarRefrescaMos(){
  const a=mvActual();if(!a||!NuvoorVariantes.usa(a))return;
  const el=$('#nvVarMosStock');if(el)el.innerHTML=nvVarStockHTML(a,mvEstado.variante,mvEstado.cantidad);
- if(!NuvoorVariantes.completa(a,mvEstado.variante))$('#mvAgregar').disabled=true;
+ if(!NuvoorVariantes.completa(a,mvEstado.variante)){$('#mvAgregar').disabled=true;
+  /* Diseño 2027: el botón apagado dice por qué. */
+  const v=mvEstado.variante||{},fa=[a.tallas&&!String(v.talla||'').trim()?'la talla':'',a.colores&&!String(v.color||'').trim()?'el color':''].filter(Boolean);
+  const nt=$('#mvImporteNota');if(nt&&fa.length)nt.textContent='Elige '+fa.join(' y ')+' para agregarlo';}
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-nvvar-cot],[data-nvvar-mos],[data-nvvar-quita],[data-nvvar-nueva]');if(!b)return;
@@ -13481,7 +14075,7 @@ $("#tabs").addEventListener("click", e=>{
   document.querySelectorAll('#tabs [data-grupo]').forEach(x=> x.setAttribute("aria-current","false"));
   if(b.dataset.tab==="nom") renderNomina();
   if(b.dataset.tab==="asi") renderAsistencia();
-  if(b.dataset.tab==="arc" && rolActual()==="admin") renderExpedientes();
+  if(b.dataset.tab==="asi" && rolActual()==="admin") renderExpedientes();
   if(b.dataset.tab==="inicio") renderTablero();
   if(b.dataset.tab==="inv") renderInvTaller();
   if(b.dataset.tab==="com") renderSolicitudesCompras();
@@ -13625,7 +14219,7 @@ $("#tab-cot").addEventListener("change", async e=>{
       if(e.target.value === "__otro"){
         /* "Otro…" no es un color: es la petición de escribir uno que no
            está en la lista del catálogo. */
-        it.color = (prompt("¿Qué color?", it.color || "") || "").trim();
+        it.color = (await nPregunta("¿Qué color?", it.color || "") || "").trim();
         renderTallas();
       }else it.color = e.target.value;
       refrescaCostos();
@@ -14210,6 +14804,7 @@ function nvAbreIndicador(clave){
 }
 function renderTablero(){
   if(!$("#tab-inicio") || !window.NuvoorTablero) return;
+  try{ if(window.NuvoorCaminos) window.NuvoorCaminos.pinta(); }catch(e){ console.warn(e); }
   if(!nvTablero) nvTablero = window.NuvoorTablero.crea({
     puede: nvPuedeTablero,
     abrir: nvAbreIndicador,
@@ -14545,7 +15140,7 @@ function renderAvisoStock(){
 }
 
 /* ---------- eventos del inventario del taller ---------- */
-document.addEventListener("click", e=>{
+document.addEventListener("click", async e=>{
   const f = e.target.closest("#ivFiltro [data-ivf]");
   if(f){ ivFil = f.dataset.ivf;
     $("#ivFiltro").querySelectorAll("button").forEach(b=> b.setAttribute("aria-pressed", String(b===f)));
@@ -14564,7 +15159,7 @@ document.addEventListener("click", e=>{
   const sn = e.target.closest("[data-solno]");
   if(sn){
     const s = solicitudes().find(x=>x.folio===sn.dataset.solno); if(!s) return;
-    const porque = prompt("¿Por qué no se va a pedir? Producción lo va a ver.", "");
+    const porque = await nPregunta("¿Por qué no se va a pedir? Producción lo va a ver.", "");
     if(porque === null) return;
     s.estado = "cancelada"; s.nota = (s.nota ? s.nota+" · " : "") + "No se pide: " + (porque||"sin motivo");
     persist(); renderSolicitudesCompras(); renderInvTaller();
@@ -14826,13 +15421,13 @@ function agregaItem(){
          c.scrollIntoView({behavior:"smooth", block:"start"}); }
   toast("Artículo " + cot.items.length + " · ponle su artículo y sus aplicaciones");
 }
-function quitaItem(i){
+async function quitaItem(i){
   guardaItemActivo(cot);
   if(cot.items.length <= 1){ toast("La cotización necesita por lo menos un artículo"); return; }
   const it = cot.items[i];
   /* Un índice que no existe no debe tirar la pantalla: se avisa y ya. */
   if(!it){ toast("No encuentro ese artículo"); return; }
-  if(!confirm("¿Quitar «" + (nombreItem(it, i+1)) + "» de la cotización?")) return;
+  if(!await nConfirma("¿Quitar «" + (nombreItem(it, i+1)) + "» de la cotización?")) return;
   const veia = cot.iAct;
   cot.items.splice(i, 1);
   /* Si quitó otro, se queda viendo el mismo; si se quitó a sí mismo, cae en
@@ -15845,7 +16440,7 @@ function imprimeTicket(v){
 }
 
 /* ---------- eventos del mostrador ---------- */
-document.addEventListener("click", e=>{
+document.addEventListener("click", async e=>{
   const add = e.target.closest("[data-mosadd]");
   if(add){ mosAgrega(add.dataset.mosadd, 1); mosEnfoca(); return; }
   const ct = e.target.closest("[data-moscat]");
@@ -15880,7 +16475,7 @@ document.addEventListener("click", e=>{
     return;
   }
   if(e.target.closest("#mosVacia")){
-    if(mosTicket.lineas.length && !confirm("¿Vaciar el ticket?")) return;
+    if(mosTicket.lineas.length && !await nConfirma("¿Vaciar el ticket?")) return;
     mosTicket.lineas = []; cierraBascula(); renderMostrador(); mosEnfoca(); return;
   }
   if(e.target.closest("#mosLimpia")){ mosQ = ""; mosCat = ""; const i=$("#mosQ"); if(i) i.value="";
@@ -16423,11 +17018,11 @@ function cotizacionNueva(conEjemplo){
 
 /* El «+ Cotizar» de la barra de abajo (celular): desde otra pantalla lleva a Cotizar; estando ya en Cotizar empieza una cotización nueva.
    Si la actual tiene cambios sin guardar, primero pregunta. */
-function cotizarDesdeBarra(){
+async function cotizarDesdeBarra(){
   try{
     const guardada = (guardadas||[]).some(g=>g.folio === cot.folio);
     const sinGuardar = guardada ? sbSucia() : !!String(cot.cliente||"").trim();
-    if(sinGuardar && !confirm("Esta cotización tiene cambios sin guardar. ¿Empezar una nueva y dejarla así?")) return false;
+    if(sinGuardar && !await nConfirma("Esta cotización tiene cambios sin guardar. ¿Empezar una nueva y dejarla así?")) return false;
     cotizacionNueva(false);
     window.scrollTo({top:0, behavior:"smooth"});
     toast("Cotización nueva");
@@ -16598,7 +17193,7 @@ async function aplicaComisionAlPeriodo(){
   const porQuien = {};
   toca.forEach(t=>{ porQuien[t.quien] = (porQuien[t.quien]||0) + 1; });
   const resumen = Object.keys(porQuien).map(k=>"  · "+k+": "+porQuien[k]+" venta(s)").join("\n");
-  if(!confirm("Se le va a poner el porcentaje de hoy a "+toca.length+" venta(s) de este periodo:\n\n"+
+  if(!await nConfirma("Se le va a poner el porcentaje de hoy a "+toca.length+" venta(s) de este periodo:\n\n"+
               resumen+"\n\nEsto cambia comisiones que ya estaban guardadas en cero. Las ventas que ya "+
               "traían porcentaje no se tocan.\n\n¿Lo aplico?")) return;
 
@@ -16974,13 +17569,13 @@ function modoQuiosco(){
 }
 
 /* ---------- eventos del checador ---------- */
-$("#tab-asi").addEventListener("click", e=>{
+$("#tab-asi").addEventListener("click", async e=>{
   const p = e.target.closest("[data-checa]");
   if(p){ abreCheca(p.dataset.checa); return; }
   const d = e.target.closest("[data-delcheca]");
   if(d){
     if(rolActual() !== "admin"){ toast("Solo el administrador puede borrar una checada"); return; }
-    if(!confirm("¿Borrar este registro? No se corrige, se borra: el hueco se queda a la vista.")) return;
+    if(!await nConfirma("¿Borrar este registro? No se corrige, se borra: el hueco se queda a la vista.")) return;
     borraChecada(d.dataset.delcheca); return;
   }
   const f = e.target.closest("[data-verfoto]");
@@ -17232,7 +17827,7 @@ async function subeDocExp(file){
 async function quitaDocExp(docId){
   const e = expDe(expAbierto);
   const d = e.docs.find(x=>x.id===docId); if(!d) return;
-  if(!confirm("¿Quitar «"+d.nombre+"» del expediente?")) return;
+  if(!await nConfirma("¿Quitar «"+d.nombre+"» del expediente?")) return;
   e.docs = e.docs.filter(x=>x.id!==docId);
   if(ASSETS && d.ref){ try{ await ASSETS.delete(d.ref); }catch(err){} }
   await guardaExpediente(expAbierto);
@@ -17305,12 +17900,12 @@ $("#caLista").addEventListener("change", e=>{
   if(e.target.dataset.ck === "pide") c.pide = e.target.checked;
   guardaCarpetas();
 });
-$("#caLista").addEventListener("click", e=>{
+$("#caLista").addEventListener("click", async e=>{
   const d = e.target.closest("[data-delcarp]"); if(!d) return;
   const cs = carpetasExp(); if(cs.length < 2) return;
   const c = cs.find(c=>c.id===d.dataset.delcarp);
   const cuantos = Object.keys(expedientes).reduce((s,id)=> s + docsCarpeta(expedientes[id], c.id).length, 0);
-  if(cuantos && !confirm("Esa carpeta tiene "+cuantos+" documento(s). Si la quitas, los documentos se quedan guardados pero dejan de verse. ¿Seguir?")) return;
+  if(cuantos && !await nConfirma("Esa carpeta tiene "+cuantos+" documento(s). Si la quitas, los documentos se quedan guardados pero dejan de verse. ¿Seguir?")) return;
   P.carpetasExp = cs.filter(x=>x.id!==c.id);
   persist(); pintaCarpetasAjuste();
 });
@@ -17636,7 +18231,7 @@ function bloqueRetardos(r){
         : '<button class="btn sm" data-nmret="'+esc(r.id)+'">Descontar '+mx(f.total)+'</button>') +
     '<button class="btn sm ghost" data-nmretver="'+esc(r.id)+'">Ver los días</button></div>';
 }
-document.addEventListener("click", e=>{
+document.addEventListener("click", async e=>{
   const d = e.target.closest("[data-nmret]");
   if(d){
     const R = rangoNomina(nmPer, nmRef);
@@ -17657,7 +18252,7 @@ document.addEventListener("click", e=>{
     const txt = det.retardos.map(x=>"· "+x.fecha+": debía entrar "+x.debia+", llegó "+x.llego+
                  " ("+minutosTxt(x.min)+" tarde)").join("\n") +
       (det.faltas.length ? "\n\nFaltas:\n" + det.faltas.map(x=>"· "+x.fecha).join("\n") : "");
-    alert(txt || "Sin retardos ni faltas en el periodo.");
+    await nAvisa(txt || "Sin retardos ni faltas en el periodo.");
   }
 });
 
@@ -17769,7 +18364,7 @@ async function pagaNomina(folio){
 }
 async function reabreNomina(folio){
   const n = nominas.find(x=>x.folio===folio); if(!n) return;
-  if(n.pagada && !confirm("Esta nómina ya está marcada como pagada. ¿Reabrirla de todos modos?")) return;
+  if(n.pagada && !await nConfirma("Esta nómina ya está marcada como pagada. ¿Reabrirla de todos modos?")) return;
   nominas = nominas.filter(x=>x.folio!==folio);
   if(DB){ try{ await DB.collection("nominas").doc(folio).delete(); }catch(e){} }
   else lsSet("nominas", nominas);
@@ -18223,7 +18818,8 @@ const HUBS = window.HUBS = {
       {t:"asi",  ico:"horas",     d:"horas",    et:"Horas del periodo",      det:"Cuánto trabajó cada quien, día por día"},
       {t:"nom",  ico:"nom",       d:"nompend",  et:"Nómina del periodo",     det:"Lo que se le paga a cada quien, con sus horas extra"},
       {t:"nom",  ico:"historial", d:"nomcerr",  et:"Nóminas cerradas",       det:"Las ya congeladas, pagadas y por pagar", foco:"#nmCerradas"},
-      {t:"arc",  ico:"expediente",d:"exped",    et:"Expedientes",            det:"Contratos, identificaciones y papeles de cada persona", foco:"#cardExp"},
+      {t:"asi",  ico:"expediente",d:"exped",    et:"Expedientes",            det:"Contratos, identificaciones y papeles de cada persona", foco:"#cardExp",
+       ir:()=>!!(window.__personalImprenta && window.__personalImprenta.abreExpedientes && window.__personalImprenta.abreExpedientes())},
       {t:"set",  ico:"gente",     d:"equipo",   et:"Equipo y permisos",      det:"Quién entra, qué ve, quién cotiza y quién comisiona", foco:"#equipoCaja",
        ir:()=>!!(window.__personalImprenta && window.__personalImprenta.abreEquipo())}
     ]
@@ -18431,6 +19027,7 @@ function abreExpPedido(folio){
   if(puedeVerPrecios)
     bl.push({ico:"cot", et:"Cotización", det:"Como se la mandaste al cliente",
              n:1, ver:'data-expver="cot"'});
+  if(puedeVerPrecios && window.nvBloqueExp){ const nb = window.nvBloqueExp(g); if(nb) bl.push(nb); }
   if(op)
     bl.push({ico:"pro", et:"Orden de producción", det:"Lo que se mandó al taller",
              n:1, ver:'data-expver="orden"'});
@@ -18445,7 +19042,7 @@ function abreExpPedido(folio){
            n:docs.length, ver: docs.length ? 'data-expver="docs"' : ""});
 
   const reqs = reqsDePedido(folio);
-  bl.push({ico:"com", et:"Requisiciones", det: reqs.length ? reqs.map(r=>r.folio).join(", ") : "no se compró nada para este pedido",
+  bl.push({ico:"com", et:"Compras al proveedor", det: window.nvDetComprasExp ? window.nvDetComprasExp(folio) : (reqs.length ? reqs.map(r=>r.folio).join(", ") : "no se compró nada para este pedido"),
            n:reqs.length, ver: reqs.length ? 'data-expver="reqs"' : ""});
 
   const e = g.entregaReal;
@@ -18618,7 +19215,7 @@ async function liberaDiseno(folio){
   if(est === "sin"){ toast("Faltan archivos: no se puede liberar a medias"); return; }
   if(est === "revision"){ toast("Palomea «revisado» en cada ubicación antes de liberar"); return; }
   if(est === "liberado"){
-    if(!confirm("Esta orden ya está liberada. ¿Quitarle la liberación?")) return;
+    if(!await nConfirma("Esta orden ya está liberada. ¿Quitarle la liberación?")) return;
     quitaLiberacion(g, "lo quitó "+(usuarioActual().nombre||"diseño"));
     await guardaOrden(folio); renderDiseno(); toast("Liberación retirada");
     return;
@@ -18871,11 +19468,11 @@ $("#catqCat").addEventListener("change", e=>{
   catqCat = e.target.value; catqTope = CATQ_PAGINA;
   renderTabla("articulos"); catqPintaPie();
 });
-$("#catqPie").addEventListener("click", e=>{
+$("#catqPie").addEventListener("click", async e=>{
   if(e.target.id === "catqMas"){ catqTope += CATQ_PAGINA; renderTabla("articulos"); catqPintaPie(); return; }
   if(e.target.id === "catqTodos"){
     const n = catqLista().length;
-    if(n > 600 && !confirm("Son "+n.toLocaleString("es-MX")+" artículos. Pintarlos todos puede tardar unos segundos. ¿Seguir?")) return;
+    if(n > 600 && !await nConfirma("Son "+n.toLocaleString("es-MX")+" artículos. Pintarlos todos puede tardar unos segundos. ¿Seguir?")) return;
     catqTope = n; renderTabla("articulos"); catqPintaPie();
   }
 });
@@ -19039,11 +19636,11 @@ $("#maqLista").addEventListener("change", e=>{
     persist(); renderMaquinas(); renderTecnicas(); refrescaCostos();
   }
 });
-$("#maqLista").addEventListener("click", e=>{
+$("#maqLista").addEventListener("click", async e=>{
   const d = e.target.closest("[data-delmaq]"); if(!d) return;
   const m = maqDe(d.dataset.delmaq); if(!m) return;
   const usan = (cat.tecnicas||[]).filter(t=>t.maquinaId === m.id);
-  if(usan.length && !confirm("«"+(m.nombre||"Esta máquina")+"» la usan "+usan.length+" técnica(s): "+
+  if(usan.length && !await nConfirma("«"+(m.nombre||"Esta máquina")+"» la usan "+usan.length+" técnica(s): "+
       usan.map(t=>t.nombre).join(", ")+". Si la quitas, esas técnicas se quedan en cero. ¿Seguir?")) return;
   cat.maquinas = maquinas().filter(x=>x.id!==m.id);
   persist(); renderMaquinas(); renderTecnicas(); refrescaCostos();
@@ -19086,10 +19683,9 @@ function appsDelRol(){
     return true;
   });
 }
-function vistaInicio(){
-  try{ return localStorage.getItem("cotizador_inicio") === "apps" ? "apps" : "tablero"; }
-  catch(e){ return "tablero"; }
-}
+/* 21 dic 2026 (Carlos): Inicio es uno solo, el camino de un trabajo y los números. Se quitó el selector
+   Tablero / Aplicaciones; la rejilla de iconos ya no se enseña aunque alguien la haya dejado escogida. */
+function vistaInicio(){ return "tablero"; }
 function ponVistaInicio(v){
   try{ localStorage.setItem("cotizador_inicio", v); }catch(e){}
   aplicaVistaInicio();
@@ -19116,7 +19712,8 @@ function pintaLanzador(){
     /* Una cifra larga —«$12,000.00», «Cerrada»— no cabe de globito en la
        esquina: se encima con el icono de al lado. Sólo se pega arriba lo que
        de verdad es corto; lo demás baja al renglón de abajo, donde sí cabe. */
-    const dato = (d.n === "" || d.n === undefined) ? "" : String(d.n);
+    /* Un globito con 0 no avisa nada y llena la pantalla de ceros: se quita. */
+    const dato = (d.n === "" || d.n === undefined || String(d.n) === "0") ? "" : String(d.n);
     const corto = dato && dato.length <= 4;
     const sub = (dato && !corto ? dato + " · " : "") + (d.et || et[1] || "");
     return '<button class="lzApp'+(pide? " pide" : "")+'" data-tbtab="'+esc(t)+'" '+
@@ -19145,10 +19742,10 @@ const PASOS_TOUR = [
    txt:"En dos minutos te enseño el camino completo de un trabajo: cotizarlo, confirmarlo, producirlo y cobrarlo. Puedes salirte cuando quieras con la ✕, y volver a verlo desde el botón de Ayuda."},
 
   {tab:"inicio", sel:"#tabs", tit:"Todo está aquí",
-   txt:"Cotizar y Vender están arriba. Debajo encuentras Pedidos, Dinero, Materiales y Equipo. Los grupos empiezan abiertos; puedes plegarlos tocando su nombre."},
+   txt:"Cotizar y Vender están arriba. Debajo encuentras Pedidos, Dinero, Materiales y Equipo. Pedidos empieza abierto; los demás se abren tocando su nombre."},
 
-  {tab:"inicio", sel:"#inVista", tit:"Tu pantalla de inicio",
-   txt:"Dos vistas del mismo Inicio: el Tablero, con lo que urge y tus números del día, o las Aplicaciones, la rejilla de iconos. La que escojas se queda puesta."},
+  {tab:"inicio", sel:"#nvCaminos", tit:"Tu pantalla de inicio",
+   txt:"Arriba ves el camino de un trabajo: cotiza, produce, cobra y entrega, factura. Cada paso dice cuánto hay ahí y lo abre con un toque. Abajo, lo que urge y tus números del día."},
 
   {tab:"cot", sel:'[data-paso="cliente"]', tit:"1 · De quién es el trabajo",
    txt:"Cada cotización empieza con el cliente. El folio se pone solo y ya no se cambia: es el número con el que vas a encontrar este trabajo en todos lados."},
@@ -20001,7 +20598,7 @@ $("#btnConfirmar").addEventListener("click", async ()=>{
       return;
     }
     const sal = op ? (op.salidas || salidasDeBitacora(op)) : {arts:[], ins:[]};
-    if(op && !confirm("¿Cancelar la confirmación? La orden " + op.folio + " deja de ser válida." + avisoRegreso(op, sal))) return;
+    if(op && !await nConfirma("¿Cancelar la confirmación? La orden " + op.folio + " deja de ser válida." + avisoRegreso(op, sal))) return;
     const antes = {estado:cot.estado, op:cot.op};
     cot.estado = "borrador"; cot.op = null;
     renderEstado();
@@ -20067,7 +20664,7 @@ $("#tab-sav").addEventListener("click", async e=>{
   if(ddp){
     const [folio, id] = ddp.dataset.deldocped.split("|");
     const g = guardadas.find(g=>g.folio===folio); if(!g) return;
-    if(!confirm("¿Quitar este documento del pedido?")) return;
+    if(!await nConfirma("¿Quitar este documento del pedido?")) return;
     g.op.docs = (g.op.docs||[]).filter(d=>d.id!==id);
     await guardaOrden(folio); renderProduccion();
     return;
@@ -20093,7 +20690,7 @@ $("#tab-sav").addEventListener("click", async e=>{
       const op = al.op, empezo = opEmpezada(op, al.checklist);
       if(empezo){ toast("La orden " + op.folio + " ya está en producción (" + empezo + "). Ya no se puede borrar el pedido."); return; }
       const sal = op.salidas || salidasDeBitacora(op);
-      if(!confirm("¿Borrar el pedido " + f + "? Se cancela la orden " + op.folio + "." + avisoRegreso(op, sal))) return;
+      if(!await nConfirma("¿Borrar el pedido " + f + "? Se cancela la orden " + op.folio + "." + avisoRegreso(op, sal))) return;
       guardadas = guardadas.filter(g=>g.folio!==f);
       if(DB){ try{ await DB.collection("cotizaciones").doc(f).delete(); }catch(err){} } else lsSet("cots",guardadas);
       if(cot && cot.folio === f){ cot.estado = "borrador"; cot.op = null; renderEstado(); }
@@ -20298,11 +20895,12 @@ function htmlReq(r){
     '<style>body{font-family:system-ui,sans-serif;max-width:760px;margin:30px auto;padding:0 18px;color:#222}' +
     'table{border-collapse:collapse;width:100%;margin-top:14px}th,td{border:1px solid #ddd;padding:7px 9px;font-size:13px;text-align:left}' +
     'th{background:#f4f6f8}h1{font-size:22px;margin:0 0 4px}.sub{color:#666;font-size:13px}</style></head><body>' +
-    '<h1>Requisición de compra '+esc(r.folio)+'</h1>' +
+    '<h1>'+(window.nvTituloReq ? window.nvTituloReq(r) : 'Requisición de compra')+' '+esc(window.nvFolioReqTxt ? window.nvFolioReqTxt(r) : r.folio)+'</h1>' +
     '<p class="sub">'+esc((P.empresa&&P.empresa.nombre)||"")+' · '+esc(r.fecha)+' '+esc(r.hora||"")+'</p>' +
     '<table><tbody>' +
       '<tr><th>Proveedor</th><td>'+esc(pv.nombre||"—")+(pv.rfc?" · RFC "+esc(pv.rfc):"")+'</td></tr>' +
       '<tr><th>La pidió</th><td>'+esc(r.solicita||"—")+'</td></tr>' +
+      (window.nvLigasReqFilas ? window.nvLigasReqFilas(r) : '') +
       '<tr><th>Estado</th><td>'+esc((ESTADO_REQ[r.estado]||{}).txt||r.estado)+'</td></tr>' +
       (r.autoriza&&r.autoriza.quien ? '<tr><th>Autorizó</th><td>'+esc(r.autoriza.quien)+' · '+esc(r.autoriza.fecha||"")+'</td></tr>' : '') +
       (r.factura&&r.factura.folio ? '<tr><th>Factura</th><td>'+esc(r.factura.folio)+' · '+mx(num(r.factura.total))+'</td></tr>' : '') +
@@ -20968,12 +21566,14 @@ function reporte(tipo){
   if(tipo==="archivo"){
     const ops = ordenesArchivables();
     const filas = encabezado("Archivo de pedidos", "Generado el "+hoy).concat(
-      [["Cliente","Mes","Orden","Cotización","Trabajo","Confirmada","Entrega","Estatus","Orden de compra","Factura","Otros","Diseños"]],
+      [["Cliente","Mes","Orden","Cotización","Nota de venta","Compras al proveedor","Trabajo","Confirmada","Entrega","Estatus","OC del cliente","Factura","Otros","Diseños"]],
       ops.sort((a,b)=> (a.cliente||"")+mesDe(a) < (b.cliente||"")+mesDe(b) ? -1 : 1).map(g=>{
         const d = g.op.docs||[];
         const v = ventas.find(v=>v.folio===g.folio);
         const pide = v && v.factura && v.factura.requiere;
-        return [g.cliente||"Público general", mesDe(g), g.op.folio, g.folio, g.ref||g.desc||"",
+        const nvL = window.nvLigasDe ? window.nvLigasDe(g.folio) : null;
+        return [g.cliente||"Público general", mesDe(g), g.op.folio, g.folio, (nvL && nvL.nota) || "",
+          nvL ? nvL.ocs.filter(o=>!o.anulada).map(o=>o.folio||o.req).join(", ") : "", g.ref||g.desc||"",
           g.op.fecha, g.entrega||"", g.op.estatus||"Pendiente",
           d.filter(x=>x.clase==="oc").map(x=>x.nombre).join(", ") || "FALTA",
           d.filter(x=>x.clase==="factura").map(x=>x.nombre).join(", ") || (pide? "PENDIENTE" : "No aplica"),
@@ -20981,7 +21581,7 @@ function reporte(tipo){
           (g.apps||[]).filter(a=>a.art).length];
       })
     );
-    hojaXls(wb, "Archivo", filas, [26,10,16,16,28,12,12,18,28,28,8,9]);
+    hojaXls(wb, "Archivo", filas, [26,10,16,16,16,24,28,12,12,18,28,28,8,9]);
     bajaLibro(wb, "Archivo_"+hoy+".xlsx");
     return;
   }
@@ -21595,6 +22195,8 @@ function renderFolios(){
     ej("Cotización", armaFolio("cot", prox("cot"))) +
     ej("Orden de producción", armaFolio("op", prox("op"))) +
     ej("Requisición de compra", armaFolio("req", prox("req"))) +
+    ej("Nota de venta", armaFolio("nv", prox("nv"))) +
+    ej("Orden de compra", armaFolio("oc", prox("oc"))) +
     ej("Factura", (serieFacturaSugerida() || "—") + "-" +
         String(Math.max(1, num((P.empresa||{}).folioFactura, 1))).padStart(digitosFolio(),"0"));
 
@@ -21641,10 +22243,10 @@ $("#tab-set").addEventListener("change", e=>{
   foliosCfg().digitos = num(e.target.value, 6);
   persist(); renderFolios(); reexpideFolioAbierto();
 });
-$("#tab-set").addEventListener("click", e=>{
+$("#tab-set").addEventListener("click", async e=>{
   if(!e.target.closest("#folLetra")) return;
   if(!letrasFolio()){ toast("Primero escribe tus tres letras"); return; }
-  if(!confirm("¿Agregar una letra a la serie?\n\nLa serie pasa de " + serieFolio() + " a " +
+  if(!await nConfirma("¿Agregar una letra a la serie?\n\nLa serie pasa de " + serieFolio() + " a " +
       (letrasFolio() + sumaLetra(extraFolio())) + " y el consecutivo vuelve a empezar en 1.\n\n" +
       "Los folios que ya existen no se tocan: quedan en la serie anterior y siguen siendo válidos.")) return;
   creceSerie(true);
@@ -21672,14 +22274,14 @@ function renderClaves(){
   }).join("") || '<div class="empty">No hay nadie en el equipo todavía.</div>';
 }
 
-$("#clvLista").addEventListener("click", e=>{
+$("#clvLista").addEventListener("click", async e=>{
   const fila = e.target.closest("[data-clv]"); if(!fila) return;
   const u = equipo.find(x=>x.id===fila.dataset.clv); if(!u) return;
 
   if(e.target.closest("[data-clvsw]")){
     if(!clvOn(u) && clvPrimeroAdmin(u)) return;
     if(clvOn(u)){
-      if(tieneClave(u) && !confirm("¿Quitarle la clave a " + (u.nombre||"esta persona") + "?\n\n" +
+      if(tieneClave(u) && !await nConfirma("¿Quitarle la clave a " + (u.nombre||"esta persona") + "?\n\n" +
           "Sin clave no va a poder checar su entrada ni su salida en el reloj.")) return;
       u.pin = ""; delete clvAbierto[u.id];
       guardaEquipo(); renderClaves(); pintaNotaBloqueo();
@@ -21876,11 +22478,11 @@ $("#accesoVolver").addEventListener("click", ()=>{
 $("#accesoOtro").addEventListener("click", ()=>{
   bloqueado = false; olvidaSesion(); pideAcceso();
 });
-$("#accesoCheca").addEventListener("click", ()=>{
+$("#accesoCheca").addEventListener("click", async ()=>{
   const b = $("#accesoCheca"), u = equipo.find(x=>x.id===b.dataset.quien);
   if(!u) return;
   if(b.dataset.dentro){
-    if(!confirm("¿Terminar la jornada de " + (u.nombre||"") + "?\n\n" +
+    if(!await nConfirma("¿Terminar la jornada de " + (u.nombre||"") + "?\n\n" +
                 "Llevas " + horasTxt(desdeHace(u.id)) + " dentro. Se registra tu salida de las " +
                 horaAhora() + " con foto, y queda en tu asistencia.")) return;
   }
@@ -22103,7 +22705,7 @@ $("#tab-pro").addEventListener("change", async e=>{
     const DESPUES_DE_DISENO = ["En impresión","En aplicación","Control de calidad","Empacada","Lista para entregar"];
     const llevaArte = (g.apps||[]).length > 0, liberada = !!(g.op.diseno && g.op.diseno.liberado);
     if(DESPUES_DE_DISENO.includes(se.value) && llevaArte && !liberada){
-      if(!confirm("Diseño todavía no libera los archivos de "+g.op.folio+".\n\n¿Pasarla a «"+se.value+"» de todos modos?")){ renderProduccion(); return; }
+      if(!await nConfirma("Diseño todavía no libera los archivos de "+g.op.folio+".\n\n¿Pasarla a «"+se.value+"» de todos modos?")){ renderProduccion(); return; }
       g.op.bitacora = g.op.bitacora || [];
       g.op.bitacora.push({id:uid(), rol: rolActual(), autor: usuarioActual().nombre||"", fecha: hoyISO(), hora: horaAhora(),
         texto:"Se pasó a «"+se.value+"» sin diseño liberado."});
@@ -22937,7 +23539,7 @@ $("#cliFicha").addEventListener("click", async e=>{
   }
   if(e.target.closest("#csfCliente")){ $("#csfClienteFile").click(); return; }
   const del = e.target.closest("[data-delcli]");
-  if(del){ if(!confirm("¿Eliminar a "+(c.nombre||"este cliente")+" y su expediente?")) return;
+  if(del){ if(!await nConfirma("¿Eliminar a "+(c.nombre||"este cliente")+" y su expediente?")) return;
     clientes = clientes.filter(x=>x.id!==c.id); clienteSel=null;
     if(DB){ try{ await DB.collection("clientes").doc(c.id).delete(); }catch(err){} } else lsSet("clientes",clientes);
     renderClientes(); toast("Cliente eliminado"); return; }
@@ -23194,7 +23796,7 @@ function renderCajaContenido41(){
     w.innerHTML = '<div class="cajaEstado"><div><b>Caja cerrada</b><br><span style="color:var(--ink-2);font-size:13px">'+
       (esHoy? "Ábrela con el efectivo con el que arrancas el día." : "No se abrió caja este día.")+'</span>'+
       (yaCobrado ? '<br><span class="cajaAntes">Ya cobraste '+mx(yaCobrado)+' en efectivo hoy: entra solo al corte cuando la abras.</span>' : '')+'</div>'+
-      (esHoy? '<div style="margin-left:auto;display:flex;gap:8px;align-items:end">'+
+      (esHoy? '<div class="cajaAbreFila">'+
         '<div><label class="f" for="cajaFondo">Fondo inicial</label><input id="cajaFondo" type="number" min="0" step="10" value="500" style="width:130px"></div>'+
         '<button class="btn primary" id="cajaAbrir">Abrir caja</button></div>' : '')+'</div>';
     return;
@@ -23513,9 +24115,10 @@ $("#cb_ok").addEventListener("click", async ()=>{
   try{ venta.partidas = partidasDeCot(q, venta.total, venta.costo); }catch(e){}
   if(!crPuedeCobrar(venta.fecha))return;crRegistraCobro(venta,venta.fecha,num(venta.recibido),venta.pago,venta.cobroId41||(venta.cobroId41=uid()));
   const i = ventas.findIndex(v=>v.folio===venta.folio);
-  if(i>=0) ventas[i]=venta; else ventas.push(venta);
+  if(i>=0){ if(ventas[i].nota && !venta.nota) venta.nota = ventas[i].nota; ventas[i]=venta; } else ventas.push(venta);
   if(DB){ try{ await DB.collection("ventas").doc(venta.folio).set({venta,fecha:venta.fecha,total:venta.total}); }catch(e){ toast("No se pudo guardar la venta en la nube"); } }
   else lsSet("ventas",ventas);
+  if(window.nvEmiteNota && num(venta.recibido) > 0) try{ await window.nvEmiteNota(venta, q); }catch(e){ console.warn("nota de venta", e); }
   const j = guardadas.findIndex(g=>g.folio===q.folio);
   if(j<0){ const rec = JSON.parse(JSON.stringify(q)); rec._total = r.total; guardadas.push(rec); if(!DB) lsSet("cots",guardadas);
     if(DB){ try{ await DB.collection("cotizaciones").doc(rec.folio).set({cot:rec,fecha:rec.fecha,cliente:rec.cliente||"",total:r.total}); }catch(e){} } }
@@ -23653,21 +24256,21 @@ function chipCredito(c){
 }
 
 /* ---------- autorizar una factura con vencido ---------- */
-function autorizaFactura(idCliente){
+async function autorizaFactura(idCliente){
   const c = clienteDe(idCliente); if(!c) return;
   const r = creditoDe(c);
   if(!r.masVieja && !r.vencido){ toast("Este cliente no tiene nada vencido"); return; }
   /* La condición de Carlos: la autorización sólo existe si ya pagó lo más
      viejo. Mientras eso siga abierto, el botón no sirve. */
   if(r.masVieja && saldoDe(r.masVieja) > 0){
-    alert("Todavía no se puede autorizar.\n\n" +
+    await nAvisa("Todavía no se puede autorizar.\n\n" +
           "Lo más viejo que debe es el folio " + (r.masVieja.folio||"—") + " del " +
           (r.masVieja.fecha||"—") + ", con " + mx(saldoDe(r.masVieja)) + " pendientes " +
           "desde hace " + r.dias + " día(s).\n\n" +
           "Regístrale ese abono en Ventas → Cuentas por cobrar y vuelve aquí.");
     return;
   }
-  const nota = prompt("¿Por qué se autoriza?\n\nQueda escrito con tu nombre y la fecha.",
+  const nota = await nPregunta("¿Por qué se autoriza?\n\nQueda escrito con tu nombre y la fecha.",
                       "Pagó lo más viejo y se le factura hoy");
   if(nota === null) return;
   c.autoriza = {dia:hoyISO(), quien:(usuarioActual().nombre || "—"),
@@ -24115,6 +24718,7 @@ function detalleFila(v){
       ? '<span class="pill good">Facturada</span>'
       : '<span class="pill pend">Por facturar</span>') : '')+
     '<span class="amt">'+mx(v.total)+'</span>'+
+    (window.nvBotonNota ? window.nvBotonNota(v) : '')+
     (v.factura && v.factura.requiere ? '<button class="btn sm" data-fact="'+esc(v.folio)+'">Facturar</button>' : '')+
     '<button class="btn sm icon" data-delven="'+esc(v.folio)+'" title="Quitar del registro">✕</button></div>'+
     (ab ? detalleCuerpo(v) : '')+'</div>';
@@ -24172,6 +24776,80 @@ function anaDelta(cur, prev, conComp, puntos, etC){
   const cls = Math.abs(d) < 0.05 ? "" : d > 0 ? "sube" : "baja";
   return '<div class="d '+cls+'">'+(cls==="" ? "= igual" : (d>0?"▲ ":"▼ ")+txt)+' <small>vs '+esc(etC)+'</small></div>';
 }
+/* ---------- Ventas → Tablero del año (ventas-tablero.js; SQL 80 para años completos) ----------
+   Decisiones de Carlos (23 dic 2026): meta anual repartida en meses y editable,
+   comparar con el año pasado y, si se elige, con el antepasado. La meta la pone el
+   administrador y se guarda en el documento metas/<año>. */
+let vtAnio = Number(hoyISO().slice(0,4)), vtAnte = false, vtEdita = false, vtResumen = null, vtNota = "", vtCargando = 0;
+const vtMetas = {};
+async function vtLeeMeta(anio){
+  if(Object.prototype.hasOwnProperty.call(vtMetas, anio)) return vtMetas[anio];
+  let m = null;
+  try{
+    if(DB){ const r = await DB.collection("metas").doc(String(anio)).get(); m = r && r.exists ? (r.data() || null) : null; }
+    else m = lsGet("meta_"+anio, null);
+  }catch(e){ m = null; }
+  vtMetas[anio] = m; return m;
+}
+function vtPinta(){
+  const el = document.getElementById("vtBody"); if(!el || !vtResumen || !window.NuvoorVentasTablero) return;
+  window.NuvoorVentasTablero.pinta(el, {resumen:vtResumen, meta:vtMetas[vtAnio] || null, hoy:hoyISO(),
+    puedeMeta: rolActual()==="admin", conAnte:vtAnte, editaMeta:vtEdita, nota:vtNota});
+}
+async function renderTablero(){
+  const el = document.getElementById("vtBody"); if(!el) return;
+  if(!window.NuvoorVentasTablero){ el.innerHTML = '<div class="hint">No cargó el tablero. Recarga la página.</div>'; return; }
+  const T = window.NuvoorVentasTablero, anio = vtAnio, tok = ++vtCargando;
+  let r = null, nota = "";
+  if(DB && window.__ventasTablero){
+    try{ r = await window.__ventasTablero.resumen(anio); }
+    catch(e){ nota = "No pude leer el resumen completo ("+((e && e.message) || e)+"). Uso las ventas cargadas en este aparato."; }
+  }
+  if(!r){
+    r = T.agrega(ventas, anio, hoyISO(), veDetalle());
+    if(DB && !nota) nota = "Para ver años completos corre el SQL 80 en Lab → Base de datos. Mientras, el tablero usa las ventas más nuevas cargadas en este aparato.";
+  }
+  await vtLeeMeta(anio);
+  if(tok !== vtCargando) return;
+  vtResumen = r; vtNota = nota; vtPinta();
+}
+(function(){
+  const el = document.getElementById("vtBody"); if(!el) return;
+  const T = () => window.NuvoorVentasTablero;
+  const meses = () => Array.from({length:12}, (_,i)=> Number((document.getElementById("vtMetaM"+i)||{}).value) || 0);
+  const ponMeses = a => a.forEach((v,i)=>{ const x = document.getElementById("vtMetaM"+i); if(x) x.value = Math.round(v); });
+  el.addEventListener("click", async e=>{
+    const b = e.target.closest("[data-vt]"); if(!b) return;
+    const k = b.dataset.vt;
+    if(k === "anio"){ const n = vtAnio + Number(b.dataset.d); if(n > Number(hoyISO().slice(0,4))) return; vtAnio = n; vtEdita = false; el.innerHTML = '<div class="hint">Abriendo '+n+'…</div>'; return renderTablero(); }
+    if(k === "ante"){ vtAnte = !vtAnte; return vtPinta(); }
+    if(k === "meta-edita"){ if(rolActual()!=="admin") return; vtEdita = true; vtPinta(); const t = document.getElementById("vtMetaTotal"); if(t) t.focus(); return; }
+    if(k === "meta-cancela"){ vtEdita = false; return vtPinta(); }
+    if(k === "reparte-prev" || k === "reparte-parejo"){
+      const total = Number((document.getElementById("vtMetaTotal")||{}).value) || 0;
+      const d = T().datos(vtResumen, null, hoyISO());
+      ponMeses(T().reparte(total, k === "reparte-prev" ? d.series[1].meses : null));
+      const det = el.querySelector(".vt-forma details"); if(det) det.open = true;
+    }
+  });
+  el.addEventListener("input", e=>{
+    if(e.target.id === "vtMetaTotal"){ const a = meses(); ponMeses(T().reparte(Number(e.target.value) || 0, a.some(x=>x>0) ? a : null)); }
+    else if(/^vtMetaM\d+$/.test(e.target.id)){ const t = document.getElementById("vtMetaTotal"); if(t) t.value = meses().reduce((s,x)=>s+x,0); }
+  });
+  el.addEventListener("submit", async e=>{
+    if(!e.target.matches('[data-vt="meta-forma"]')) return;
+    e.preventDefault();
+    if(rolActual()!=="admin"){ toast("Sólo el administrador pone la meta."); return; }
+    const m = meses(), total = m.reduce((s,x)=>s+x,0);
+    if(!(total > 0)){ toast("Escribe una meta mayor a cero."); return; }
+    const doc = {anio: vtAnio, total, meses: m, guardada: hoyISO()};
+    try{
+      if(DB) await DB.collection("metas").doc(String(vtAnio)).set(doc); else lsSet("meta_"+vtAnio, doc);
+      vtMetas[vtAnio] = doc; vtEdita = false; vtPinta(); toast("Listo, guardé la meta de "+vtAnio+".");
+    }catch(er){ toast("No se guardó la meta: "+((er && er.message) || er)); }
+  });
+})();
+
 function renderAnalisis(){
   const vu = veDetalle();
   const todas = ventasValidas();
@@ -24876,7 +25554,7 @@ function facturaDe(g){
 }
 let facturando = null;
 
-/* BEGIN FACTURACION POS · mismos formularios, sólo pruebas */
+/* BEGIN FACTURACION POS · mismos formularios; pruebas o real según el negocio (SQL 65) */
 function nvFiscalCotSnapshot(q,v){
  try{
   const r=calcDe(q),iva=P.ivaOn?String(num(P.iva)):'pendiente';
@@ -24889,7 +25567,10 @@ function nvFiscalCotSnapshot(q,v){
 }
 function nvFiscalAbreImprenta(){
  if(!window.NuvoorFiscal)return;
- NuvoorFiscal.montar($('#modalFactura .body'),{
+ NuvoorFiscal.montar($('#fa_timbrado')||$('#modalFactura .body'),{
+  sinMarco:true,
+  puedeEmitir:real=>window.NuvoorFacturaUI?NuvoorFacturaUI.puedeEmitir(real):'',
+  alCambiar:info=>{if(window.NuvoorFacturaUI)NuvoorFacturaUI.alCambiar(info);},
   context:()=>({cliente:typeof SB!=='undefined'?SB:null,cuenta:typeof CUENTA!=='undefined'&&CUENTA?CUENTA.id:null,sistema:'taller',documento:facturando}),
   receptor:()=>({rfc:$('#fa_rfc').value,razon:$('#fa_razon').value,cp:$('#fa_cp').value,regimen:$('#fa_regimen').value,uso:$('#fa_uso').value,metodo:$('#fa_metodo').value,forma:FORMAS_SAT[$('#fa_pago').value]||'99'}),
   preparar:async()=>{
@@ -24913,7 +25594,7 @@ if(window.NuvoorFiscal)NuvoorFiscal.emisor($('#cardTimbrado .body'),()=>({client
 /* Facturar, cancelar y refacturar: sólo Administrador y Ventas. Diseño y Producción no lo ven.
    La base y la función del servidor lo vuelven a exigir; esto sólo evita mostrar el botón. */
 function puedeFacturarCFDI(){ const r = rolActual(); return r === "admin" || r === "ventas"; }
-function abreGeneraFactura(folio){
+async function abreGeneraFactura(folio){
   if(!puedeFacturarCFDI()){ toast("Facturar lo hacen Administrador y Ventas"); return; }
   const g = guardadas.find(g=>g.folio===folio) || (cot.folio===folio ? cot : null);
   if(!g){ toast("No encuentro esa cotización"); return; }
@@ -24928,13 +25609,13 @@ function abreGeneraFactura(folio){
     if(!paso.ok){
       const r = paso.cred;
       if(paso.tipo === "vencido"){
-        alert("No se le puede facturar a " + (cliCred.nombre||"este cliente") + ".\n\n" +
+        await nAvisa("No se le puede facturar a " + (cliCred.nombre||"este cliente") + ".\n\n" +
               paso.motivo + "\n\n" +
               "Para destrabarlo: que pague lo más viejo (folio " +
               ((r.masVieja && r.masVieja.folio) || "—") + ") y después autorízalo " +
               "en Clientes → su ficha.");
       }else{
-        alert("No se le puede facturar a " + (cliCred.nombre||"este cliente") + ".\n\n" +
+        await nAvisa("No se le puede facturar a " + (cliCred.nombre||"este cliente") + ".\n\n" +
               paso.motivo + "\n\n" +
               "Esto no se autoriza: o cobra algo de lo que debe, o súbele la " +
               "línea de crédito en su ficha si así lo decidiste.");
@@ -24947,9 +25628,8 @@ function abreGeneraFactura(folio){
   const v = ventas.find(v=>v.folio===folio);
   const cli = clientes.find(c=>c.id===g.clienteId);
   const f = facturaDe(g) || {};
-  $("#facResumen").innerHTML = '<b>'+esc(g.folio)+'</b> · '+esc(g.cliente||"sin cliente")+'<br>'+
-    r.qty+' pieza(s) · '+esc(g.desc||"Artículos personalizados")+' · Total <b>'+mx(r.total)+'</b>'+
-    (v? '' : '<br><span style="color:var(--warn)">Esta cotización todavía no se ha cobrado. La factura queda registrada de todos modos.</span>');
+  $("#facResumen").innerHTML = '<b>'+esc(g.folio)+'</b> · '+esc(g.cliente||"Sin cliente")+' · '+
+    r.qty+' pieza(s) · Total <b>'+mx(v? num(v.total) : r.total)+'</b>';
   $("#fa_regimen").innerHTML = opcionesSelect(REGIMENES, f.regimen || (cli? cli.regimen : "612"));
   $("#fa_uso").innerHTML = opcionesSelect(USOS_CFDI, f.uso || (cli? cli.uso : "G03"));
   $("#fa_rfc").value = f.rfc || (cli? cli.rfc : "");
@@ -24961,6 +25641,7 @@ function abreGeneraFactura(folio){
   $("#fa_fecha").value = f.fecha || hoyISO();
   $("#fa_guardaCliente").checked = false;
   $("#modalFactura").hidden = false;
+  if(window.NuvoorFacturaUI) NuvoorFacturaUI.abre({folio, venta:v||null, regimenes:REGIMENES, usos:USOS_CFDI});
   nvFiscalAbreImprenta();
 }
 $("#fa_cancel").addEventListener("click", ()=>{ $("#modalFactura").hidden = true; facturando = null; });
@@ -27368,6 +28049,8 @@ async function cv2RegistraPago(q){
   }
   if(DB){ try{ await DB.collection("ventas").doc(v.folio).set({venta:v, fecha:v.fecha, total:v.total}); }catch(e){ toast("No se pudo guardar el pago en la nube"); } }
   else lsSet("ventas", ventas);
+  /* La nota de venta sale aquí, al registrar el anticipo, el pago o el crédito (nota-venta.js). */
+  if(window.nvEmiteNota) try{ await window.nvEmiteNota(v, q); }catch(e){ console.warn("nota de venta", e); }
   if(crCajaPlan41() && pg.forma === "Efectivo" && monto > 0 && typeof cajaDe === "function"){
     await efectivoACaja(cajaDe(pg.fecha), {id:uid(), hora:horaAhora(), tipo:"venta", concepto:(pg.tipo === "anticipo" ? "Anticipo de " : "Pago de ") + (q.cliente||"cliente"), folio:q.folio, monto});
   }
@@ -27382,7 +28065,7 @@ function cv2EstadoPago(){
   if(!v) return "";
   const s = saldoDe(v);
   const pago = (v.pago === "Crédito" && !num(v.recibido)) ? "a crédito" : "pagó " + mx(num(v.recibido));
-  return '<span class="cv2Pago">' + pago + (s > 0.004 ? ' · <b>faltan ' + mx(s) + '</b>' : ' · <b>pagado completo</b>') + '</span>';
+  return '<span class="cv2Pago">' + pago + (s > 0.004 ? ' · <b>faltan ' + mx(s) + '</b>' : ' · <b>pagado completo</b>') + '</span>' + (window.nvChipEstado ? window.nvChipEstado(cot.folio) : '');
 }
 
 /* ---------------- los papeles y el resumen ---------------- */
@@ -27429,7 +28112,7 @@ function cv2PagoOrden(g){
   } else if(g.pago){
     t = g.pago.tipo === "credito" ? "a crédito" : g.pago.tipo === "total" ? "pagado completo" : "anticipo registrado";
   }
-  return '<p style="margin:10px 0 0"><b>Pago:</b> '+t+'</p>';
+  return '<p style="margin:10px 0 0"><b>Pago:</b> '+t+'</p>' + (window.nvLigasOrden ? window.nvLigasOrden(g) : '');
 }
 
 /* ---------- arranque ---------- */
@@ -27781,13 +28464,17 @@ function docReq(r){
     '<td style="text-align:right">'+mx(num(x.costo))+'</td>' +
     '<td style="text-align:right">'+mx(num(x.cant)*num(x.costo))+'</td></tr>').join("");
   $("#modalReq").hidden = true;   // si no, el documento queda debajo del modal
-  muestraDoc("Requisición · " + r.folio, membrete() +
-    '<h1 style="margin-bottom:4px">Requisición de compra</h1>' +
-    '<p style="color:#555">Folio <b>'+esc(r.folio)+'</b> · '+esc(r.fecha)+' '+esc(r.hora||"")+' · '+e.txt+'</p>' +
+  if(window.nvAseguraOC) window.nvAseguraOC(r, false);
+  const nvTit = window.nvTituloReq ? window.nvTituloReq(r) : "Requisición de compra";
+  if(r.oc && r.oc.folio && window.nvDocumentoOC){ muestraDoc("Orden de compra · " + r.oc.folio, window.nvDocumentoOC(r)); return; }
+  muestraDoc(nvTit + " · " + (r.oc && r.oc.folio ? r.oc.folio : r.folio), membrete() +
+    '<h1 style="margin-bottom:4px">'+nvTit+'</h1>' +
+    '<p style="color:#555">Folio <b>'+esc(window.nvFolioReqTxt ? window.nvFolioReqTxt(r) : r.folio)+'</b> · '+esc(r.fecha)+' '+esc(r.hora||"")+' · '+e.txt+'</p>' +
     '<table><tbody>' +
       '<tr><th style="width:32%">Proveedor</th><td>'+esc(pv.nombre||"—")+(pv.contacto?" · "+esc(pv.contacto):"")+'</td></tr>' +
       '<tr><th>La pide</th><td>'+esc(r.solicita||"—")+'</td></tr>' +
       '<tr><th>Se necesita para</th><td>'+esc(r.para||"—")+(r.urge==="urge"?" · URGENTE":"")+'</td></tr>' +
+      (window.nvLigasReqFilas ? window.nvLigasReqFilas(r) : '') +
       '<tr><th>Para qué es</th><td>'+esc(r.nota||"—")+'</td></tr>' +
       (r.autoriza && r.autoriza.quien
         ? '<tr><th>'+(r.autoriza.estado==="rechazada"?"Rechazada por":"Autorizada por")+'</th><td>'+esc(r.autoriza.quien)+' · '+esc(r.autoriza.fecha||"")+
@@ -27876,12 +28563,15 @@ async function avisaCancel(folio){
 /* ---------- el texto que se le manda al proveedor ---------- */
 function textoReq(r){
   const pv = provDe(r.provId) || {};
-  return "Requisición " + r.folio + (P.empresa&&P.empresa.nombre ? " · "+P.empresa.nombre : "") + "\n\n" +
+  if(window.nvAseguraOC) window.nvAseguraOC(r, false);
+  return (r.oc && r.oc.folio ? "Orden de compra " + r.oc.folio + " (requisición " + r.folio + ")" : "Requisición " + r.folio) +
+    (P.empresa&&P.empresa.nombre ? " · "+P.empresa.nombre : "") + "\n\n" +
     "Hola" + (pv.contacto ? " " + pv.contacto : "") + ", te paso nuestro pedido:\n\n" +
     (r.partidas||[]).map(x=> "• " + num(x.cant) + " × " + x.desc + (num(x.costo)? " (a " + mx(num(x.costo)) + ")" : "")).join("\n") +
     "\n\nTotal estimado: " + mx(totalReq(r)) +
     (r.para ? "\nLo necesitamos para el " + r.para : "") +
     (r.urge==="urge" ? "\nEs urgente: va para un pedido con fecha." : "") +
+    (window.nvLigasReqTexto ? window.nvLigasReqTexto(r) : "") +
     "\n\n¿Nos confirmas disponibilidad y tiempo de entrega? Gracias.";
 }
 
@@ -28018,7 +28708,7 @@ document.addEventListener("click", async e=>{
   if(e.target.closest("#pvBorrar")){
     if(!pvEdit) return;
     if(compras().some(r=>r.provId===pvEdit)){ toast("No se puede quitar: tiene requisiciones"); return; }
-    if(!confirm("¿Quitar este proveedor?")) return;
+    if(!await nConfirma("¿Quitar este proveedor?")) return;
     cat.proveedores = proveedores().filter(p=>p.id!==pvEdit);
     persist(); renderProveedores(); $("#modalProv").hidden = true; toast("Proveedor quitado");
     return;
@@ -28040,6 +28730,7 @@ document.addEventListener("click", async e=>{
           return Object.assign({}, x, {recibido: vieja ? num(vieja.recibido) : 0});
         })});
       r.estado = nec ? "porAutorizar" : "autorizada";
+      if(window.nvAseguraOC) window.nvAseguraOC(r, true);
       r.bitacora = r.bitacora || [];
       r.bitacora.push({f:hoyISO()+" "+horaAhora(),
         t:"La corrigió " + (usuarioActual().nombre||"alguien") +
@@ -28058,6 +28749,7 @@ document.addEventListener("click", async e=>{
         autoriza:{necesita:nec, estado:nec?"pendiente":"nolapide", quien:"", fecha:"", motivo:""},
         recibida:null, pagada:null, bitacora:[{f:hoyISO()+" "+horaAhora(), t:"La creó "+(usuarioActual().nombre||"alguien")+"."}]};
       compras().push(r);
+      if(window.nvAseguraOC) window.nvAseguraOC(r, true);
       if(solLigada){
         const s = solicitudes().find(x=>x.folio===solLigada);
         if(s){ s.estado = "atendida"; s.req = r.folio; }
@@ -28263,7 +28955,7 @@ async function accionReq(acc, folio){
     const url = acc==="wa"
       ? "https://wa.me/52" + (pv.tel||"").replace(/\D/g,"") + "?text=" + encodeURIComponent(texto)
       : "mailto:" + encodeURIComponent(pv.correo||"") +
-        "?subject=" + encodeURIComponent("Requisición " + r.folio + (P.empresa&&P.empresa.nombre ? " · "+P.empresa.nombre : "")) +
+        "?subject=" + encodeURIComponent((r.oc && r.oc.folio ? "Orden de compra " + r.oc.folio : "Requisición " + r.folio) + (P.empresa&&P.empresa.nombre ? " · "+P.empresa.nombre : "")) +
         "&body=" + encodeURIComponent(texto);
     if(!abreLink(url)){
       try{ await navigator.clipboard.writeText(texto); }catch(e){}
@@ -28281,12 +28973,14 @@ async function accionReq(acc, folio){
     if(!puedeAutorizar()){ toast("Solo el administrador puede autorizar"); return; }
     r.estado="autorizada"; r.autoriza = {necesita:true, estado:"autorizada", quien:yo, fecha:hoyISO()+" "+horaAhora(), motivo:""};
     anota("La autorizó "+yo+".");
-    persist(); renderCompras(); abreDetalleReq(folio); toast("Autorizada. Ya se le puede mandar al proveedor.");
+    if(window.nvAseguraOC) window.nvAseguraOC(r, true);
+    persist(); renderCompras(); abreDetalleReq(folio);
+    toast(r.oc && r.oc.folio ? "Autorizada como orden de compra " + r.oc.folio + ". Ya se le puede mandar al proveedor." : "Autorizada. Ya se le puede mandar al proveedor.");
     return;
   }
   if(acc==="rechaza"){
     if(!puedeAutorizar()){ toast("Solo el administrador puede rechazar"); return; }
-    const m = prompt("¿Por qué la rechazas? (lo ve quien la pidió)"); if(m===null) return;
+    const m = await nPregunta("¿Por qué la rechazas? (lo ve quien la pidió)"); if(m===null) return;
     r.estado="rechazada"; r.autoriza = {necesita:true, estado:"rechazada", quien:yo, fecha:hoyISO()+" "+horaAhora(), motivo:(m||"").trim()};
     anota("La rechazó "+yo+(m?": "+m:"")+".");
     persist(); renderCompras(); abreDetalleReq(folio); toast("Rechazada");
@@ -28315,7 +29009,7 @@ async function accionReq(acc, folio){
   if(acc==="cancela"){
     if(r.estado==="pagada"){ toast("Esa ya se pagó: no se puede cancelar"); return; }
     const hayMat = (r.partidas||[]).some(x=> num(x.recibido) > 0);
-    const m = prompt(hayMat
+    const m = await nPregunta(hayMat
       ? "Esta requisición ya recibió material. Si la cancelas, lo que entró al inventario SE QUEDA.\n\n¿Por qué la cancelas?"
       : "¿Por qué se cancela " + r.folio + "?\n\nEl folio no cambia: queda registrado como cancelado.");
     if(m === null) return;
@@ -28334,7 +29028,7 @@ async function accionReq(acc, folio){
   if(acc==="borra"){
     if(!puedeAutorizar()){ toast("Solo el administrador puede eliminar"); return; }
     if(!puedeBorrarReq(r)){ toast("Esta ya avanzó demasiado: cancélala para que quede el acuse"); return; }
-    if(!confirm("¿Eliminar " + r.folio + " por completo?\n\nNo queda rastro ni acuse. Si ya se la mandaste a alguien o quieres constancia, mejor cancélala.")) return;
+    if(!await nConfirma("¿Eliminar " + r.folio + " por completo?\n\nNo queda rastro ni acuse. Si ya se la mandaste a alguien o quieres constancia, mejor cancélala.")) return;
     cat.compras = compras().filter(x=>x.folio !== r.folio);
     persist(); renderCompras(); $("#modalReq").hidden = true;
     toast("Eliminada. El folio " + r.folio + " no se reutiliza.");
@@ -28344,7 +29038,7 @@ async function accionReq(acc, folio){
   if(acc==="descancela"){
     if(!puedeAutorizar()){ toast("Solo el administrador puede deshacerlo"); return; }
     if(!r.cancel) return;
-    if(!confirm("¿Deshacer la cancelación de "+r.folio+"?\n\nEl acuse anterior queda en la bitácora.")) return;
+    if(!await nConfirma("¿Deshacer la cancelación de "+r.folio+"?\n\nEl acuse anterior queda en la bitácora.")) return;
     r.estado = r.cancel.estadoPrevio || "autorizada";
     anota("El administrador deshizo la cancelación. Vuelve a "+((ESTADO_REQ[r.estado]||{}).txt||r.estado)+".");
     r.cancel = null;
@@ -28407,7 +29101,7 @@ async function accionReq(acc, folio){
     const total = totalReq(r);
     const c = cajaDe(hoyISO());
     if(!c.abierta){ toast("Abre la caja del día para registrar el pago"); return; }
-    if(!confirm("¿Registrar la salida de "+mx(total)+" en la caja de hoy?")) return;
+    if(!await nConfirma("¿Registrar la salida de "+mx(total)+" en la caja de hoy?")) return;
     c.movs.push({id:uid(), hora:horaAhora(), tipo:"salida", concepto:"Compra "+r.folio+" · "+((provDe(r.provId)||{}).nombre||""), folio:r.folio, monto:total});
     r.estado="pagada"; r.pagada = hoyISO()+" "+horaAhora();
     anota("Se pagó "+mx(total)+" y salió de la caja de hoy.");
@@ -28682,6 +29376,8 @@ async function nexusCotVerify(c,id){
 }
 function nexusCotRender(){
  const el=document.querySelector('#nexusCotRows');if(!el)return;
+ /* Diseño 2027: sin solicitudes, el panel se hace una línea al final (sólo presentación). */
+ const nxP=document.querySelector('#nexusCotPanel');if(nxP)nxP.classList.toggle('nxVacio',!(nexusCotRequests.length&&nexusCotAccount&&typeof CUENTA!=='undefined'&&CUENTA&&CUENTA.id===nexusCotAccount));
  if(!nexusCotAccount||typeof CUENTA==='undefined'||!CUENTA||CUENTA.id!==nexusCotAccount){el.innerHTML='<div class="empty">Conecta una cuenta y actualiza sus solicitudes.</div>';return;}
  el.innerHTML=nexusCotRequests.length?nexusCotRequests.map(r=>{
   const known=guardadas.find(g=>g.nexusRequestId===r.id);
@@ -28772,7 +29468,7 @@ async function nexusCotReview(folio){
    result=calcDe(rec);
   }finally{cat=beforeCat;P=beforeParams;}
   if(!result||!Number.isFinite(result.total)||result.total<0)throw new Error('El cálculo no produjo un importe válido.');
-  if(!window.confirm('Revisar la versión GUARDADA de '+folio+' por '+mx(result.total)+'. Guarda primero cualquier cambio del editor. ¿Confirmas que revisaste artículos, técnicas, medidas y personalización? No confirma el pedido ni registra pago.'))return;
+  if(!await nConfirma('Revisar la versión GUARDADA de '+folio+' por '+mx(result.total)+'. Guarda primero cualquier cambio del editor. ¿Confirmas que revisaste artículos, técnicas, medidas y personalización? No confirma el pedido ni registra pago.'))return;
   await nexusCotVerify(c,id);
   rec.nexusPricingStatus='reviewed';rec._total=result.total;rec._unit=result.precioUnit;
   const saved=await c.from('documentos').update({cuerpo:{...row.cuerpo,cot:rec,total:result.total},total:result.total}).eq('cuenta_id',id).eq('coleccion','cotizaciones').eq('doc_id',folio).eq('actualizado',row.actualizado).select('doc_id');
@@ -28789,10 +29485,10 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 
 </script>
 
-<script>window.BUILD="20261215-0815";</script>
+<script>window.BUILD="20261224-1600";</script>
 <script>
 (function(){
-  var mio = "20261215-0815";
+  var mio = "20261224-1600";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
@@ -28821,17 +29517,18 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
 <script src="suspension.js?v=20261104-1712"></script>
+<script src="nota-venta.js?v=20261220-2045"></script>
 <script src="personal/semana.js?v=20261212-1400"></script>
-<script src="personal/semana-ui.js?v=20261212-1400"></script>
-<script src="personal/actividades.js?v=20261125-1552"></script>
-<script src="personal/admin.js?v=20261125-1552"></script>
-<script src="personal/disputas.js?v=20261212-1400"></script><script src="personal/checkin.js?v=20261212-1400"></script><script src="personal/panel.js?v=20261212-1400"></script><script src="personal/guias.js?v=20261212-1400"></script>
-<script src="personal/pin-dueno.js?v=20261212-1400"></script><script src="personal/imprenta.js?v=20261214-0241"></script>
+<script src="personal/semana-ui.js?v=20261217-1019"></script>
+<script src="personal/actividades.js?v=20261217-1019"></script>
+<script src="personal/admin.js?v=20261217-1019"></script>
+<script src="personal/disputas.js?v=20261217-1019"></script><script src="personal/checkin.js?v=20261217-1019"></script><script src="personal/panel.js?v=20261219-2020"></script><script src="personal/guias.js?v=20261212-1400"></script>
+<script src="personal/pin-dueno.js?v=20261212-1400"></script><script src="personal/imprenta.js?v=20261217-1019"></script>
 <script src="personal/imprenta-permisos.js?v=20261201-1400"></script>
-<script src="cuenta.js?v=20261215-0815"></script>
+<script src="cuenta.js?v=20261224-1600"></script>
 <script src="menu-cajon.js?v=20261127-1900"></script>
-<script src="nuvoor-telefono.js?v=20261214-1735"></script>
-<script src="diagnostico.js?v=20261215-0815"></script>
+<script src="nuvoor-telefono.js?v=20261217-1019"></script>
+<script src="diagnostico.js?v=20261224-1600"></script>
 <script src="uso.js?v=20261110-1700" data-producto="imprenta" defer></script>
 </body>
 </html>

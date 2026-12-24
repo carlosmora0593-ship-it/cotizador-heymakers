@@ -1,4 +1,4 @@
-// SQL 54 · Planes Maker y Pro Multisucursal: migración, módulos, códigos y tope de timbres.
+// SQL 94 · Planes Maker y Pro Multisucursal: migración, módulos, códigos y tope de timbres.
 // Correr: node tests/planes-maker-pro.mjs   (PGLITE=ruta/a/pglite/dist/index.js para otra copia de PGlite)
 import fs from 'node:fs';import assert from 'node:assert/strict';import {randomUUID} from 'node:crypto';
 const {PGlite}=await import(process.env.PGLITE||'../tmp/stripe/qa/package/dist/index.js');const db=new PGlite();
@@ -35,7 +35,7 @@ for(const [k,prod,plan] of [['tb','taller','basico'],['tm','taller','maker'],['t
 }
 await query("insert into codigos(codigo,curso,plan) values('HM-AAAAAA','Curso QA','basico'),('HM-BBBBBB','Curso QA','pro')");
 
-const sql54=fs.readFileSync('sql/54-planes-maker-pro.sql','utf8');
+const sql54=fs.readFileSync('sql/94-planes-maker-pro.sql','utf8');
 await db.exec(sql54);
 const plan=async k=>(await one('select plan from cuentas where id=$1',[ids[k]])).plan;
 const esperado={tb:'maker',tm:'maker',tp:'pro',rb:'maker',rm:'pro',re:'pro',sb:'maker',sm:'pro',pr:'prueba',ni:'ninguno'};
@@ -83,12 +83,16 @@ assert.ok((await one("select count(*)::int n from lab_conceptos where clave like
 
 // ---- Timbres: 30 en Maker, 200 en Pro compartidos, recargas ----
 assert.deepEqual((await query("select plan,incluye from plan_timbres where plan in ('maker','pro') order by plan")).map(x=>[x.plan,x.incluye]),[['maker',30],['pro',200]]);
-const factura=(cuenta,doc)=>query(`insert into fiscal_pos_facturas(cuenta_id,sistema,documento,organizacion,secreto_nombre,origen_firma,solicitud,total_centavos)
- values($1,'taller',$2,'org_qa','FACTURAPI_POS_PRUEBA_QA','firma','{}',11600) returning id`,[cuenta,doc]);
+// Como el SQL 65: las facturas pueden ser de prueba ('test') o reales ('live'). Sólo las reales gastan timbres.
+await db.exec("alter table fiscal_pos_facturas drop constraint if exists fiscal_pos_facturas_ambiente_check; alter table fiscal_pos_facturas add constraint fiscal_pos_facturas_ambiente_check check (ambiente in ('test','live'))");
+const factura=(cuenta,doc,ambiente='live')=>query(`insert into fiscal_pos_facturas(cuenta_id,sistema,documento,organizacion,secreto_nombre,origen_firma,solicitud,total_centavos,ambiente)
+ values($1,'taller',$2,'org_qa','FACTURAPI_POS_PRUEBA_QA','firma','{}',11600,$3) returning id`,[cuenta,doc,ambiente]);
 for(let i=0;i<30;i++)await factura(ids.tm,'M'+i);
 let cupo=(await one('select timbres_cupo($1) c',[ids.tm])).c;assert.equal(cupo.usados,30);assert.equal(cupo.restantes,0);assert.equal(cupo.saldo,0);
 await assert.rejects(factura(ids.tm,'M30'),/TIMBRES_AGOTADOS/);
 assert.equal((await one("select count(*)::int n from fiscal_pos_facturas where cuenta_id=$1",[ids.tm])).n,30,'la factura rechazada no queda reservada');
+// Una factura de prueba no gasta timbres aunque el cupo esté en cero.
+await factura(ids.tm,'T-prueba','test');cupo=(await one('select timbres_cupo($1) c',[ids.tm])).c;assert.equal(cupo.usados,30,'la de prueba no cuenta');
 // Paquete pagado: entra una vez aunque Stripe avise dos.
 await query("select timbres_acredita($1,100,'timbres_100',15000,'checkout:cs_test_qa')",[ids.tm]);
 await query("select timbres_acredita($1,100,'timbres_100',15000,'checkout:cs_test_qa')",[ids.tm]);
@@ -125,4 +129,4 @@ assert.equal((await one('select rest_personal_listar($1) l',[ids.rm])).l.plan,'P
 // Convive con el 52 y el 53 vueltos a correr.
 for(const f of ['52-cfdi-cancelacion-refacturacion.sql','53_lab_facturar_ficha.sql'])await db.exec(fs.readFileSync('sql/'+f,'utf8'));
 await assert.rejects(factura(ids.tp,'P999').then(()=>Promise.all(Array.from({length:200},(_,i)=>factura(ids.tp,'Z'+i)))),/TIMBRES_AGOTADOS/);
-console.log('SQL 54 · Maker y Pro Multisucursal: migración única, Maker con todo, códigos Maker, 30/200 timbres con recargas: OK');
+console.log('SQL 94 · Maker y Pro Multisucursal: migración única, Maker con todo, códigos Maker, 30/200 timbres con recargas: OK');

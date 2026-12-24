@@ -1,0 +1,477 @@
+/* Nuvoor Imprenta · diseño 2027 (16 dic 2026).
+   Carlos: «los botones se ven tipo 2008, hagámoslos actuales».
+   Lo que se ve viejo es el brillo de gel: media capa blanca arriba, filo blanco por dentro,
+   resplandor del color y vidrio borroso en cada botón. Aquí se cambia por un estilo plano:
+   colores sólidos, una sombra apenas, la misma altura para todos los botones de un renglón,
+   un anillo claro al usar el teclado y nada que se quede «encendido» después de tocar en el celular.
+   · Va al final de la página: gana a las reglas viejas sin tocarlas. Para regresar al estilo
+     anterior basta con quitar el <link> de este archivo.
+   · Respeta el color de acento y las esquinas que cada negocio escogió en Ajustes (--accent, --radio-sm)
+     y los modos Día y Oscuro.
+   · No toca la hoja del cliente (#docPaper) ni lo impreso. */
+@media screen{
+:root{
+  --n27-alto:40px; --n27-alto-sm:34px;
+  --n27-neutro:color-mix(in srgb,var(--ink,#0c1220) 6%,var(--surface,#fff));
+  --n27-neutro-2:color-mix(in srgb,var(--ink,#0c1220) 11%,var(--surface,#fff));
+  --n27-tonal:color-mix(in srgb,var(--accent) 13%,var(--surface,#fff));
+  --n27-tonal-2:color-mix(in srgb,var(--accent) 21%,var(--surface,#fff));
+  --n27-tonal-tinta:color-mix(in srgb,var(--accent) 82%,var(--ink,#0c1220));
+  --n27-peligro:#b42318; --n27-peligro-suave:#fdeceb;
+  --n27-sombra:0 1px 2px rgba(12,18,32,.10);
+  --n27-sombra-menu:0 1px 3px rgba(12,18,32,.08),0 24px 48px -16px rgba(12,18,32,.32);
+  --n27-anillo:0 0 0 2px var(--surface,#fff),0 0 0 4px var(--accent);
+}
+:root[data-theme="dark"]{
+  --n27-tonal-tinta:color-mix(in srgb,var(--accent) 70%,#fff);
+  --n27-peligro:#ff8f86; --n27-peligro-suave:#3a1714;
+  --n27-sombra:0 1px 2px rgba(0,0,0,.4);
+  --n27-sombra-menu:0 1px 3px rgba(0,0,0,.4),0 28px 56px -18px rgba(0,0,0,.9);
+}
+
+/* ---------- Botones ---------- */
+.btn{
+  min-height:var(--n27-alto);padding:0 16px;justify-content:center;
+  border-radius:var(--radio-pill,999px);border:1px solid transparent;
+  background:var(--n27-neutro);background-image:none;color:var(--ink);
+  -webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none;
+  font-weight:600;letter-spacing:-.005em;line-height:1.1;
+  transition:background-color .15s,color .15s,box-shadow .15s,transform .1s,border-color .15s;
+  -webkit-tap-highlight-color:transparent;
+}
+.btn:hover{transform:none;border-color:transparent;box-shadow:none;background:var(--n27-neutro-2);filter:none}
+.btn:active{transform:scale(.97)}
+.btn:focus-visible{outline:none;box-shadow:var(--n27-anillo)}
+.btn.sm{min-height:var(--n27-alto-sm);padding:0 12px;font-size:12.5px}
+/* Principal: color sólido, sin brillo ni resplandor. */
+.btn.primary{
+  background:var(--accent);background-image:none;color:var(--accent-ink);
+  border-color:transparent;box-shadow:var(--n27-sombra);
+}
+.btn.primary:hover{background:color-mix(in srgb,var(--accent) 88%,#000);box-shadow:var(--n27-sombra);filter:none}
+:root[data-theme="dark"] .btn.primary:hover{background:color-mix(in srgb,var(--accent) 86%,#fff)}
+.btn.primary:focus-visible{box-shadow:var(--n27-anillo)}
+/* Secundario de bajo peso: sin borde punteado (eso también se veía viejo). */
+.btn.ghost{background:transparent;border:1px solid var(--line);border-style:solid;color:var(--ink-2)}
+.btn.ghost:hover{background:var(--n27-neutro);color:var(--ink)}
+.btn.icon{min-width:var(--n27-alto-sm);padding:0 10px;color:var(--ink-2)}
+.btn.icon:hover{color:var(--accent);background:var(--n27-tonal)}
+.btn:disabled,.btn[disabled],.btn[aria-disabled="true"]{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+.btn.primary:disabled{background:var(--n27-neutro-2);color:var(--ink-3)}
+
+/* ---------- Botón inteligente de Cotizar: se queda el degradado de la marca, se va el brillo ---------- */
+.sb{box-shadow:0 10px 24px -14px rgba(68,88,164,.8)}
+.sb::before{display:none}
+.sb.brilla::after{animation:none}
+
+/* ---------- Controles segmentados, pasos y menú lateral ---------- */
+.modoSwitch{background:var(--n27-neutro);border:0;-webkit-backdrop-filter:none;backdrop-filter:none;padding:3px}
+.modoSwitch button[aria-selected="true"]{
+  background:var(--surface);background-image:none;color:var(--ink);
+  box-shadow:0 1px 2px rgba(12,18,32,.12),0 1px 6px -2px rgba(12,18,32,.12)}
+:root[data-theme="dark"] .modoSwitch button[aria-selected="true"]{background:var(--n27-neutro-2);box-shadow:0 1px 2px rgba(0,0,0,.5)}
+.step{background-image:none;box-shadow:none}
+body.conBarra nav.tabs button[aria-selected="true"]{
+  background:var(--n27-tonal);background-image:none;box-shadow:none}
+body.conBarra nav.tabs button[aria-selected="true"] b{color:var(--n27-tonal-tinta);font-weight:650}
+body.conBarra nav.tabs button:not([aria-selected="true"]):hover{background:var(--n27-neutro)}
+.menuBtn{background:var(--n27-neutro);border-color:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+
+/* ---------- Campos ---------- */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),select,textarea{box-shadow:none}
+input:focus,select:focus,textarea:focus{box-shadow:0 0 0 3px var(--accent-soft)}
+
+/* ---------- «Volver» y migas ---------- */
+.secVolver{min-height:36px;border-color:transparent;background:var(--n27-neutro);box-shadow:none;font-weight:600}
+.secVolver:hover{border-color:transparent;background:var(--n27-neutro-2);color:var(--ink)}
+
+/* ---------- Etiquetas de estado: suaves, como las de las fichas (antes unas eran de color lleno y otras suaves) ---------- */
+.pill{font-weight:650;letter-spacing:0;padding:3px 9px}
+.pill.good{background:var(--good-soft);color:var(--good)}
+.pill.warn,.pill.pend{background:var(--warn-soft);color:var(--warn)}
+.pill.part{background:var(--cyan-soft);color:var(--cyan)}
+
+/* ---------- Fichas de cotizaciones, pedidos y facturas ---------- */
+.cotFicha{border-color:var(--line);box-shadow:none}
+.cotChip{font-weight:650;padding:3px 9px}
+.cotAcc{gap:8px}
+.cotAcc .btn.sm{min-height:38px;padding:0 16px;font-size:13.5px}
+.cotMasBtn{width:38px;height:38px;border-radius:50%;border:0;background:var(--n27-neutro);color:var(--ink-2);
+  font-size:18px;transition:background-color .15s,color .15s;-webkit-tap-highlight-color:transparent}
+.cotMasBtn:hover,.cotMasBtn[aria-expanded="true"]{background:var(--n27-tonal);color:var(--n27-tonal-tinta);border-color:transparent}
+.cotMasBtn:focus-visible{outline:none;box-shadow:var(--n27-anillo)}
+
+/* ---------- El menú ⋯ ---------- */
+.cotMenu{border-color:var(--line);border-radius:16px;box-shadow:var(--n27-sombra-menu);padding:6px;
+  animation:n27Menu .14s cubic-bezier(.2,.8,.25,1)}
+.cotMenu button{min-height:40px;font-size:14px;font-weight:550;color:var(--ink);border-radius:10px}
+.cotMenu button svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;
+  stroke-linecap:round;stroke-linejoin:round;color:var(--ink-3)}
+.cotMenu button:hover,.cotMenu button:focus-visible{background:var(--n27-neutro);outline:none}
+.cotMenu button.mal,.cotMenu button.mal svg{color:var(--n27-peligro)}
+.cotMenu button.mal:hover{background:var(--n27-peligro-suave)}
+.cotMenu hr{margin:5px 8px}
+.cotMenuFondo{display:none}
+@keyframes n27Menu{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
+
+@media (max-width:760px){
+  /* Las tres acciones de la ficha en un renglón: el principal se lleva lo que sobra. */
+  .cotAcc{display:grid;grid-template-columns:auto minmax(0,1fr) auto;justify-content:stretch}
+  .cotAcc .btn.sm{min-height:44px}
+  .cotAcc .btn.primary{width:100%}
+  .cotAcc>.btn:not(.primary):not([data-load]){grid-column:1/-1}
+  .cotMasBtn{width:44px;height:44px}
+
+  /* En el teléfono el menú sube desde abajo como hoja, por encima de la barra de abajo. */
+  .cotMenuFondo{display:block;position:fixed;inset:0;z-index:119;background:rgba(12,18,32,.38);
+    -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);animation:n27Fondo .18s ease-out}
+  .cotMenu.hoja{left:0!important;right:0;top:auto!important;bottom:0;min-width:0;width:100%;box-sizing:border-box;
+    border-radius:22px 22px 0 0;border-bottom:0;padding:6px 10px calc(10px + env(safe-area-inset-bottom,0px));
+    max-height:85vh;overflow:auto;animation:n27Hoja .24s cubic-bezier(.2,.8,.25,1)}
+  .cotMenu.hoja .cotMenuCab{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 8px 10px;text-align:center}
+  .cotMenu.hoja .cotMenuAsa{width:38px;height:5px;border-radius:3px;background:var(--n27-neutro-2);margin:4px 0 10px}
+  .cotMenu.hoja .cotMenuCab b{font-size:16px;font-weight:700;color:var(--ink)}
+  .cotMenu.hoja .cotMenuCab small{font-size:12.5px;color:var(--ink-3)}
+  .cotMenu.hoja button{min-height:52px;font-size:16px;padding:0 14px;gap:14px}
+  .cotMenu.hoja button svg{width:21px;height:21px}
+  .cotMenu.hoja .cotMenuCerrar{justify-content:center;margin-top:8px;background:var(--n27-neutro);font-weight:650;color:var(--ink)}
+  @keyframes n27Hoja{from{transform:translateY(100%)}to{transform:none}}
+  @keyframes n27Fondo{from{opacity:0}to{opacity:1}}
+}
+@media (prefers-reduced-motion:reduce){.cotMenu,.cotMenu.hoja,.cotMenuFondo{animation:none}}
+
+/* ---------- Avisos propios (nuvoor-2027.js): adiós a la ventanita gris del navegador ---------- */
+dialog.nAviso{position:fixed;inset:0;margin:auto;width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 48px);
+  box-sizing:border-box;overflow:auto;padding:22px 22px 18px;border:1px solid var(--line);border-radius:20px;
+  background:var(--surface,#fff);color:var(--ink);box-shadow:var(--n27-sombra-menu);
+  font:inherit;animation:n27Aviso .18s cubic-bezier(.2,.8,.25,1)}
+dialog.nAviso::backdrop{background:rgba(12,18,32,.42);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);animation:n27Fondo .18s ease-out}
+dialog.nAviso.sale{opacity:0;transform:scale(.98);transition:opacity .14s ease,transform .14s ease}
+.nAvisoTitulo{margin:0;font-size:17px;line-height:1.35;font-weight:700;letter-spacing:-.01em;color:var(--ink);white-space:pre-line}
+.nAvisoTexto{margin-top:8px;font-size:14.5px;line-height:1.5;color:var(--ink-2)}
+.nAvisoTexto p{margin:0 0 8px}
+.nAvisoTexto p:last-child{margin-bottom:0}
+.nAvisoCampo{display:block;width:100%;box-sizing:border-box;margin-top:14px;min-height:44px;padding:10px 12px;
+  border:1px solid var(--line);border-radius:12px;background:var(--surface,#fff);color:var(--ink);font:inherit;font-size:15px}
+.nAvisoCampo:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.nAvisoPie{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:20px}
+.nAvisoPie .btn{min-width:96px;justify-content:center}
+.nAvisoPie .btn.primary.peligro{background:var(--n27-peligro);border-color:var(--n27-peligro);color:#fff}
+.nAvisoPie .btn.primary.peligro:hover{background:color-mix(in srgb,var(--n27-peligro) 88%,#000)}
+@keyframes n27Aviso{from{opacity:0;transform:translateY(6px) scale(.98)}to{opacity:1;transform:none}}
+
+/* ---------- Las ✕ de cerrar y quitar: el mismo ícono en todas las pantallas ---------- */
+.nX{font-size:0!important;line-height:0!important;display:inline-grid;place-items:center;min-width:28px;min-height:28px;padding:0}
+.nX::before{content:"";width:14px;height:14px;background:currentColor;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E") center/contain no-repeat;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E") center/contain no-repeat}
+.btn.nX{width:36px;height:36px;min-height:36px;padding:0;border-radius:999px;justify-content:center}
+.btn.sm.nX{width:34px;height:34px;min-height:34px}
+.btn.nX::before{width:15px;height:15px}
+
+@media (max-width:760px){
+  dialog.nAviso.hoja{inset:auto 0 0 0;margin:0;width:100%;max-width:none;max-height:88vh;border-radius:22px 22px 0 0;border-bottom:0;
+    padding:8px 18px calc(16px + env(safe-area-inset-bottom,0px));animation:n27Hoja .24s cubic-bezier(.2,.8,.25,1)}
+  dialog.nAviso.hoja.sale{transform:translateY(24px)}
+  .nAvisoAsa{display:block;width:38px;height:5px;border-radius:3px;background:var(--n27-neutro-2);margin:4px auto 14px}
+  dialog.nAviso.hoja .nAvisoTitulo{font-size:18px}
+  dialog.nAviso.hoja .nAvisoTexto{font-size:15px}
+  dialog.nAviso.hoja .nAvisoPie{flex-direction:column-reverse;gap:10px;margin-top:22px}
+  dialog.nAviso.hoja .nAvisoPie .btn{width:100%;min-height:50px;font-size:16px}
+  dialog.nAviso.hoja .nAvisoCampo{font-size:16px;min-height:48px}
+
+  /* Tablas de Imprenta como tarjetas (nuvoor-telefono.js las marca): sin barra para moverse de lado. */
+  body.nbOn .tbl-wrap:has(> table.nbTarjetas){overflow:visible;border:0;background:none;box-shadow:none}
+  body.nbOn table.nbTarjetas td :is(input:not([type=checkbox]):not([type=radio]),select,textarea){width:100%;min-width:0;max-width:none;box-sizing:border-box;min-height:42px}
+  body.nbOn table.nbTarjetas tr{background:var(--surface,#fff);border-color:var(--line)}
+  body.nbOn table.nbTarjetas td.nbAcciones .btn{min-height:40px}
+  body.nbOn .nX{min-width:36px;min-height:36px}
+}
+@media (prefers-reduced-motion:reduce){dialog.nAviso,dialog.nAviso::backdrop,dialog.nAviso.hoja{animation:none}}
+
+/* ---------- Tercera parte: ventanas, campos, pantallas vacías y avisos de abajo ---------- */
+
+/* Ventanas (.modal): fondo sólido en lugar de vidrio, para que se lean bien sobre cualquier pantalla. */
+.modal>.card{background:var(--surface,#fff);-webkit-backdrop-filter:none;backdrop-filter:none;border-color:var(--line);
+  border-radius:20px;box-shadow:var(--n27-sombra-menu)}
+.modal>.card>header{background:var(--surface,#fff)}
+.modal{background:rgba(12,18,32,.42)}
+
+/* Desplegables: la misma flecha en todos los navegadores, sin el botón gris del sistema. */
+select:not([multiple]):not([size]){-webkit-appearance:none;appearance:none;padding-right:34px;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237b8a96' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 10px center;background-size:16px 16px}
+select:not([multiple]):not([size]):disabled{cursor:default;opacity:.7}
+/* Fecha y número: el calendario y las flechitas se ven tenues y se encienden al pasar. */
+input[type=date],input[type=time],input[type=datetime-local],input[type=month]{cursor:text}
+input::-webkit-calendar-picker-indicator{opacity:.55;cursor:pointer;border-radius:6px;padding:2px}
+input:hover::-webkit-calendar-picker-indicator,input:focus::-webkit-calendar-picker-indicator{opacity:.9}
+input[type=number]::-webkit-inner-spin-button{opacity:.35}
+input[type=number]:hover::-webkit-inner-spin-button,input[type=number]:focus::-webkit-inner-spin-button{opacity:.8}
+
+/* Pantallas vacías: un ícono arriba y, si hay botón para empezar, el botón ahí mismo. */
+.empty{border-style:dashed;border-color:var(--line);border-radius:16px;padding:24px 18px;
+  background:color-mix(in srgb,var(--surface-2,#f5fafd) 75%,transparent);font-size:13.5px;line-height:1.5;color:var(--ink-3)}
+.empty::before{content:"";display:block;width:30px;height:30px;margin:0 auto 10px;background:currentColor;opacity:.55;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 13l2.6-7.2A2 2 0 0 1 7.5 4.5h9a2 2 0 0 1 1.9 1.3L21 13'/%3E%3Cpath d='M3 13v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5h-5.5l-1 2h-5l-1-2z'/%3E%3C/svg%3E") center/contain no-repeat;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 13l2.6-7.2A2 2 0 0 1 7.5 4.5h9a2 2 0 0 1 1.9 1.3L21 13'/%3E%3Cpath d='M3 13v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5h-5.5l-1 2h-5l-1-2z'/%3E%3C/svg%3E") center/contain no-repeat}
+.empty b{color:var(--ink-2)}
+.nVacioAcc{display:flex;justify-content:center;margin-top:14px}
+.nVacioAcc .btn{min-height:40px}
+
+/* Avisos de abajo («Guardado», «Escribe el monto»…): con ícono, letra más clara y un poco más grandes. */
+.toast{display:flex;align-items:center;gap:10px;max-width:min(520px,calc(100vw - 32px));box-sizing:border-box;
+  padding:12px 18px 12px 14px;border-radius:16px;font-size:14px;font-weight:600;line-height:1.35;
+  box-shadow:var(--n27-sombra-menu);bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:130}
+.toast::before{content:"";flex:none;width:20px;height:20px;border-radius:50%;background:var(--good);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='white'/%3E%3Cpath d='M7 12.5l3.2 3.2L17 9' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='white'/%3E%3Cpath d='M7 12.5l3.2 3.2L17 9' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
+  -webkit-mask-mode:luminance;mask-mode:luminance}
+.toast[data-tono=aviso]::before{background:var(--warn);
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='white'/%3E%3Cpath d='M12 6.8v6.4' stroke='black' stroke-width='2.4' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='17' r='1.4' fill='black'/%3E%3C/svg%3E") center/contain no-repeat;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='11' fill='white'/%3E%3Cpath d='M12 6.8v6.4' stroke='black' stroke-width='2.4' stroke-linecap='round'/%3E%3Ccircle cx='12' cy='17' r='1.4' fill='black'/%3E%3C/svg%3E") center/contain no-repeat;
+  -webkit-mask-mode:luminance;mask-mode:luminance}
+.toast[data-tono=proceso]::before{background:none;-webkit-mask:none;mask:none;border:2.4px solid color-mix(in srgb,currentColor 30%,transparent);
+  border-top-color:currentColor;width:16px;height:16px;margin:2px;animation:n27Gira .8s linear infinite}
+@keyframes n27Gira{to{transform:rotate(360deg)}}
+
+@media (max-width:760px){
+  /* En el celular las ventanas suben desde abajo, como hoja, con una agarradera arriba. */
+  .modal:not(#modalPlano):not(#arranque):not(#modalCheca){place-items:end stretch;padding:max(28px,env(safe-area-inset-top,0px)) 0 0}
+  .modal:not(#modalPlano):not(#arranque):not(#modalCheca)>.card{width:100%!important;max-width:none!important;max-height:92vh!important;
+    overflow:auto;box-sizing:border-box;border-radius:22px 22px 0 0!important;border-bottom:0;
+    padding-bottom:env(safe-area-inset-bottom,0px);animation:n27Hoja .26s cubic-bezier(.2,.8,.25,1)}
+  .modal:not(#modalPlano):not(#arranque):not(#modalCheca)>.card::before{content:"";display:block;width:38px;height:5px;border-radius:3px;
+    background:var(--n27-neutro-2);margin:8px auto 0}
+  .modal:not(#modalPlano):not(#arranque):not(#modalCheca)>.card .row-actions{gap:10px}
+  .modal:not(#modalPlano):not(#arranque):not(#modalCheca)>.card .row-actions>.btn{flex:1 1 140px;min-height:48px;justify-content:center;font-size:15.5px}
+
+  /* Campos de 44 px y letra de 16: se tocan fácil y el iPhone ya no hace zoom al escribir. */
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),select,textarea{font-size:16px}
+  :not(td)>input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),:not(td)>select:not([multiple]):not([size]){min-height:44px;height:44px}
+  .toast{font-size:15px;width:max-content}
+}
+@media (prefers-reduced-motion:reduce){.modal>.card{animation:none!important}.toast[data-tono=proceso]::before{animation:none}}
+
+/* ---------- Inventario de producción · Mi inventario (17 dic) ----------
+   Carlos: «mejoremos toda esta área de artículos e inventario». Las tarjetas grandes de carpeta
+   ocupaban media pantalla cada dos; ahora son renglones compactos con el ícono a la izquierda,
+   hay un buscador para todo el inventario y dos atajos: lo que está en cero y lo que se está acabando. */
+#tab-inv .card{background:var(--surface,#fff);-webkit-backdrop-filter:none;backdrop-filter:none;border-color:var(--line)}
+#tab-inv .card>header{background:var(--surface,#fff);border-bottom:1px solid var(--line-soft)}
+
+.icBusca{display:flex;flex-direction:column;gap:10px;margin-bottom:6px}
+.icBuscaCampo{position:relative;display:block}
+.icBuscaCampo svg{position:absolute;left:14px;top:50%;width:18px;height:18px;transform:translateY(-50%);color:var(--ink-3);pointer-events:none}
+.icBuscaCampo input{height:44px;padding-left:42px;border-radius:999px;font-family:inherit}
+.icChips{display:flex;flex-wrap:wrap;gap:8px}
+.icChip{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 14px;border:1px solid var(--line);border-radius:999px;
+  background:var(--surface,#fff);color:var(--ink-2);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+.icChip::before{content:"";width:8px;height:8px;border-radius:50%;background:#DC2626}
+.icChip-poco::before{background:#D97706}
+.icChip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface,#fff)}
+.icResCab{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 2px 10px;font-size:13px;color:var(--ink-3)}
+.icResLista{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--surface,#fff)}
+.icRes{display:flex;align-items:center;gap:12px;min-height:58px;padding:10px 14px;border:0;border-top:1px solid var(--line-soft);background:none;
+  font:inherit;color:var(--ink);text-align:left;cursor:pointer}
+.icRes:first-child{border-top:0}
+.icResTxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.icResTxt b{font-size:14.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.icResTxt small{font-size:12.5px;color:var(--ink-3)}
+.icRes .icEstado{flex:none;margin:0}
+@media (hover:hover){.icRes:hover{background:var(--n27-neutro)}}
+
+/* Estados con punto de color: «Sin existencia», «Por acabarse», «Suficiente». */
+.icEstado{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:11.5px;padding:4px 10px;white-space:nowrap}
+.icEstado::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+
+/* Carpetas: renglones compactos con el ícono a la izquierda. */
+#icCarpetas .icTitResumen{display:flex;align-items:baseline;gap:8px;margin:20px 2px 10px;font-family:inherit;font-weight:700;font-size:15px;letter-spacing:-.01em}
+#icCarpetas .icTitResumen small{font-size:12.5px;font-weight:500;color:var(--ink-3)}
+#icCarpetas .svRej{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-bottom:6px}
+#icCarpetas .icCarp{display:grid;grid-template-columns:40px minmax(0,1fr);grid-template-areas:"ico nom" "ico sub" "ico est";
+  column-gap:12px;row-gap:1px;align-content:center;justify-items:start;min-height:72px;padding:12px 14px;text-align:left;border-radius:16px;box-shadow:none}
+#icCarpetas .icCarp .svIco{grid-area:ico;width:40px;height:40px;margin:0;align-self:center}
+#icCarpetas .icCarp b{grid-area:nom;font-family:inherit;font-weight:650;font-size:14.5px;line-height:1.25}
+#icCarpetas .icCarp small{grid-area:sub;font-size:12.5px;line-height:1.35}
+#icCarpetas .icCarp .icAgota,#icCarpetas .icCarp .tpRevisa{grid-area:est;position:static;margin-top:5px;padding:2px 8px;font-size:11px;font-weight:700}
+#icCarpetas .icCarp:hover{transform:none;box-shadow:none;border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+#icCarpetas .icCarp:hover .svIco{transform:none}
+#icCarpetas .icRejPedir{grid-template-columns:1fr;margin:14px 0 0}
+#icCarpetas .icPedirTile{grid-template-columns:44px minmax(0,1fr) auto;grid-template-areas:"ico nom num" "ico sub num";min-height:76px}
+#icCarpetas .icPedirTile .svIco{width:44px;height:44px}
+#icCarpetas .icPedirTile b{font-size:15.5px}
+#icCarpetas .icPedirTile .icNumPed{grid-area:num;align-self:center;margin:0 0 0 8px;min-width:30px;padding:5px 11px;font-size:14px;text-align:center}
+#icCarpetas .icPedirTile.alerta{background:color-mix(in srgb,#EF4444 6%,var(--surface,#fff));border-color:color-mix(in srgb,#EF4444 40%,var(--line));box-shadow:none}
+
+/* Adentro de una carpeta: cada cosa es una tarjeta con su estado arriba y campos parejos. */
+#icVelo .icFila{border-color:var(--line);border-radius:16px;padding:14px;transition:box-shadow .3s,border-color .3s}
+#icVelo .icFila.icDestaca{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+#icVelo .icCab b{font-size:15px;font-weight:650}
+#icVelo .icCampos label{font-size:11px;font-weight:700;letter-spacing:.04em}
+#icVelo .icDato{font-size:13px}
+#icVelo .icDato b{font-size:14px}
+#icVelo .icEnt .btn{min-height:36px;background:var(--n27-tonal);color:var(--n27-tonal-tinta);border-color:transparent}
+
+@media (max-width:760px){
+  #icCarpetas .svRej{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  #icCarpetas .icCarp{grid-template-columns:34px minmax(0,1fr);column-gap:10px;min-height:68px;padding:11px 12px}
+  #icCarpetas .icCarp .svIco{width:34px;height:34px}
+  #icCarpetas .icCarp b{font-size:14px}
+  #icCarpetas .icRejPedir{grid-template-columns:1fr}
+  #icCarpetas .icPedirTile{grid-template-columns:40px minmax(0,1fr) auto}
+  #icCarpetas .icPedirTile .svIco{width:40px;height:40px}
+  #icVelo .icCampos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}
+  #icVelo .icCampos>.icEstado{grid-column:1/-1;order:-1;justify-self:start;margin:0}
+  #icVelo .icCampos label{min-width:0}
+  #icVelo .icCampos label:has(.icEnt){grid-column:1/-1}
+  #icVelo .icNum{display:flex;width:100%}
+  #icVelo .icNum input{width:auto;flex:1;min-width:0}
+  #icVelo .icEnt .btn{min-height:44px;padding:0 16px}
+  #icVelo .icArt .icCampos{display:flex}
+}
+@media (prefers-reduced-motion:reduce){#icVelo .icFila{transition:none}}
+
+/* ---- Inventario de producción: lo de hoy debajo de los azulejos ---- */
+#tab-inv .lanzador{background:var(--surface,#fff);-webkit-backdrop-filter:none;backdrop-filter:none;border-color:var(--line)}
+.invHoy{display:flex;flex-direction:column;gap:14px;margin:0 0 18px}
+.invHoy[hidden],.invHoy:empty{display:none}
+.invDatos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.invDato{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-height:78px;padding:14px 14px 12px;border-radius:16px;
+  border:1px solid var(--line);background:var(--surface,#fff);color:inherit;font:inherit;text-align:left;cursor:pointer;box-shadow:none}
+.invDato b{font-size:28px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;color:var(--ink)}
+.invDato span{font-size:12.5px;color:var(--ink-3);line-height:1.25}
+.invDato-cero b{color:#C2362F}
+.invDato-poco b{color:#B45309}
+.invDato-pedir b{color:var(--accent,#4458A4)}
+.invDato:disabled{cursor:default}
+.invDato:disabled b{color:var(--ink-3)}
+@media (hover:hover){.invDato:not(:disabled):hover{background:var(--n27-neutro)}}
+.invHoyCaja{border:1px solid var(--line);border-radius:18px;background:var(--surface,#fff);padding:16px}
+.invHoyCab{display:flex;align-items:center;gap:10px;margin:0 0 10px}
+.invHoyCab h3{flex:1;margin:0;font-size:15.5px;font-weight:700}
+.invHoyNota{margin:12px 2px 0;font-size:12.5px;line-height:1.45;color:var(--ink-3)}
+.invHoyBien{font-size:14px;color:var(--ink-2)}
+@media (max-width:760px){
+  .invDatos{gap:8px}
+  .invDato{min-height:72px;padding:12px}
+  .invDato b{font-size:24px}
+  .invHoyCaja{padding:14px 12px}
+}
+
+/* ---- Cotizaciones y pedidos: lo pendiente debajo de los azulejos (17 dic 2026) ---- */
+#tab-sav .lanzador{background:var(--surface,#fff);-webkit-backdrop-filter:none;backdrop-filter:none;border-color:var(--line)}
+.savDato-cot b{color:var(--accent,#4458A4)}
+.invDato.savDato-cot b{white-space:nowrap}
+.savDato-ped b{color:#D6127F}
+.savDato-cxc b{color:#0E7C57}
+.savDer{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.savMonto{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}
+.savDer .icEstado{margin:0;padding:2px 8px;font-size:11px}
+.icEstado.savEst-cot{background:#E8ECF8;color:#33438A}
+.icEstado.savEst-ped{background:#FCE7F3;color:#9D174D}
+.icEstado.savEst-ok{background:#DCFCE7;color:#166534}
+.icEstado.savEst-rev{background:#FEF3C7;color:#92400E}
+.savVacio{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.savVacio span{font-size:14px;color:var(--ink-3)}
+.savVacio .btn{margin-top:4px}
+/* Solicitudes Nexus: sin solicitudes, una sola línea al final de la sección en vez de
+   una tarjeta grande arriba de todo. Con solicitudes vuelve arriba, completa. */
+#tab-sav:not([hidden]){display:flex;flex-direction:column}
+#tab-sav>*{min-width:0}
+#nexusCotPanel.nxVacio{order:9;margin-top:4px!important;box-shadow:none}
+#nexusCotPanel.nxVacio>header{padding-top:12px;padding-bottom:4px;border-bottom:0}
+#nexusCotPanel.nxVacio>header h2{font-size:14px;font-weight:600;color:var(--ink-2)}
+#nexusCotPanel.nxVacio .body{padding-top:0;padding-bottom:12px}
+#nexusCotPanel.nxVacio .hint,#nexusCotPanel.nxVacio #nexusCotRows{display:none}
+#nexusCotPanel.nxVacio #nexusCotStatus{margin:0;font-size:12.5px;color:var(--ink-3)}
+
+
+/* ---- Cotizar: en el teléfono, el número del paso junto a su título ----
+   Antes el título bajaba a su propio renglón y el número se quedaba solo arriba. */
+@media (max-width:560px){
+  body.cotGuiado [data-paso]:not(.guiaHecho)>header{column-gap:10px;row-gap:4px}
+  body.cotGuiado [data-paso]:not(.guiaHecho)>header h2{flex:1 1 0;min-width:0}
+  body.cotGuiado [data-paso]:not(.guiaHecho)>header .chev{order:2}
+  body.cotGuiado [data-paso]:not(.guiaHecho)>header .hint{order:3;flex:1 1 100%;margin:0 0 0 32px;text-align:left}
+  body.cotGuiado [data-paso]:not(.guiaHecho)>header .hint:empty{display:none}
+  body.cotGuiado [data-paso]:not(.guiaHecho)>header .btn{order:4}
+}
+
+/* ---- Inicio en el teléfono: letra que se lee y sin rayitas sueltas ---- */
+@media (max-width:680px){
+  #tab-inicio .nvMetric::before{display:none}
+  #tab-inicio .nvLabel{font-size:12px;margin-bottom:10px}
+  #tab-inicio .nvMetric small{font-size:11.5px}
+  #tab-inicio .nvBtn{font-size:12.5px}
+  .inicioSeg{justify-content:stretch}
+  .inicioSeg>.seg{width:100%;display:flex}
+  .inicioSeg>.seg>button{flex:1}
+}
+
+/* ---- Vender: la fila de modelos se desliza sin barra visible ---- */
+.svVProds{scrollbar-width:none}
+.svVProds::-webkit-scrollbar{display:none}
+
+/* ===== Diseño 2027 · grupos 2, 3 y 4 (17 dic 2026) ===== */
+/* Las secciones de azulejos: la caja de azulejos blanca, como Inventario y Cotizaciones. */
+.secLz.lanzador{background:var(--surface,#fff);-webkit-backdrop-filter:none;backdrop-filter:none;border-color:var(--line)}
+/* Ajustes ya trae sus propias tarjetas: sin la caja de afuera, que las encerraba dos veces. */
+#lz_set.bntHost{background:none!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border-radius:0!important}
+#lz_set.bntHost .bntBloque>h3,#lz_set.bntHost .bntBloque>p{padding:0 4px}
+/* Lo de hoy en cada sección: el color del número dice de qué se trata. */
+.secDato-azul b{color:var(--accent,#4458A4)}
+.secDato-verde b{color:#0E7C57}
+.secDato-rosa b{color:#BE185D}
+.secDato-ambar b{color:#B45309}
+.secDato-rojo b{color:#C2362F}
+.secDato-gris b{color:var(--ink-2)}
+.secDato b{white-space:nowrap}
+.icEstado.savEst-mal{background:#FEE2E2;color:#991B1B}
+.icEstado.savEst-gris{background:var(--n27-neutro,#F1F3F6);color:var(--ink-2)}
+:root[data-theme="dark"] .secDato-verde b{color:#34D399}
+:root[data-theme="dark"] .secDato-rosa b{color:#F472B6}
+:root[data-theme="dark"] .secDato-ambar b{color:#FBBF24}
+:root[data-theme="dark"] .secDato-rojo b{color:#F87171}
+:root[data-theme="dark"] .icEstado.savEst-cot{background:rgba(129,140,248,.18);color:#C7D2FE}
+:root[data-theme="dark"] .icEstado.savEst-ped{background:rgba(244,114,182,.16);color:#FBCFE8}
+:root[data-theme="dark"] .icEstado.savEst-ok{background:rgba(52,211,153,.16);color:#A7F3D0}
+:root[data-theme="dark"] .icEstado.savEst-rev{background:rgba(251,191,36,.16);color:#FDE68A}
+:root[data-theme="dark"] .icEstado.savEst-mal{background:rgba(248,113,113,.16);color:#FECACA}
+/* Inventario: el buscador de arriba. */
+.secBusca{display:flex;align-items:center;gap:10px;min-height:50px;padding:0 16px;border:1px solid var(--line);border-radius:16px;background:var(--surface,#fff);color:var(--ink-3);cursor:text}
+.secBusca svg{width:20px;height:20px;flex:none}
+.secBusca input{flex:1;min-width:0;border:0!important;background:none!important;box-shadow:none!important;outline:0;padding:12px 0!important;font-size:15.5px;color:var(--ink)}
+.secBusca:focus-within{border-color:var(--accent,#4458A4);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent,#4458A4) 18%,transparent)}
+.invHoyResto{display:flex;flex-direction:column;gap:14px}
+.invHoyResto[hidden]{display:none!important}
+
+/* Producción y Diseño: título y botones en una línea, filtros en una sola fila que se desliza. */
+#tab-pro .card>header,#tab-dis .card>header,#tab-cli .card>header{flex-wrap:wrap;row-gap:8px}
+#tab-pro .card>header .btn,#tab-dis .card>header .btn,#tab-cli .card>header .btn{white-space:nowrap}
+#proVivo,#tab-dis .periodbar>.hintbar{background:none;padding:0;color:var(--ink-3);font-size:12px;line-height:1.45}
+/* Caja por turnos: el texto en una sola voz. */
+#tab-caj .cajaAbreFila{margin-left:auto;display:flex;gap:8px;align-items:flex-end}
+#cortesLista>.empty{border:0;background:none;padding:6px 2px;text-align:left}
+#cortesLista>.empty::before{display:none}
+@media (max-width:560px){
+  #tab-pro .card>header h2,#tab-dis .card>header h2,#tab-cli .card>header h2{flex:1 1 auto;margin-right:auto}
+  #proResumen,#disResumen{order:9;flex:1 1 100%;margin-left:0!important;text-align:left}
+  #proFiltro,#disFiltro{flex:1 1 100%;max-width:100%;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}
+  #proFiltro::-webkit-scrollbar,#disFiltro::-webkit-scrollbar{display:none}
+  #proFiltro>button,#disFiltro>button{flex:none;white-space:nowrap}
+  #proBuscar,#disBuscar{flex:1 1 100%;width:100%!important;max-width:none!important}
+  #proVivo,#tab-dis .periodbar>.hintbar{flex:1 1 100%}
+  /* Clientes: el buscador abajo del título, a todo lo ancho; y sin la caja de
+     «elige un cliente», que en el teléfono sólo empuja la lista. */
+  #cliBuscar{order:9;flex:1 1 100%;width:100%!important;max-width:none!important;margin-left:0!important}
+  #cliFicha:has(>.empty:only-child){display:none}
+  /* Caja: el fondo y el botón de abrir, a lo ancho y juntos. */
+  #tab-caj .cajaAbreFila{margin-left:0;flex:1 1 100%}
+  #tab-caj .cajaAbreFila>div{flex:1}
+  #tab-caj .cajaAbreFila input{width:100%!important}
+  #tab-caj .cajaAbreFila .btn{min-height:44px}
+}
+/* 17 dic 2026: Expedientes del personal dentro de Personal › Equipo y acceso */
+#np-equipo>#cardExp{margin-top:18px}
+}

@@ -1,18 +1,21 @@
 // configurar-emisor-cfdi · Ajustes del negocio → Facturación electrónica (autoservicio).
-// Exclusivamente ambiente TEST de Facturapi. Requiere los SQL 55 y 56.
+// Ambiente TEST de Facturapi y, con el SQL 65, el modo real (LIVE). Requiere los SQL 55 y 56.
 //
 // POST multipart/form-data (configurar):
 //   negocio_id, rfc, razon_social, regimen, cp, serie, folio, cer (archivo), key (archivo), password,
 //   aceptacion_id y aceptacion_pdf (el PDF que armó el navegador con pdf-lib)
 //   · cer/key/password son obligatorios la primera vez; después son opcionales (sólo cambian datos o folio).
 //   · Cada vez que se cargan sellos hace falta una aceptación del aviso vigente (de las últimas 2 horas).
-// POST JSON {accion:'estado'|'aceptar'|'prueba', negocio_id}
+// POST JSON {accion:'estado'|'aceptar'|'prueba'|'activar_real'|'volver_a_pruebas', negocio_id}
+//   · activar_real {confirmo:true}: crea (una sola vez) la llave LIVE de la organización y la guarda en Vault.
+//     Sólo funciona si Nuvoor encendió FACTURACION_REAL=activada y su cuenta de Facturapi tiene plan activo.
+//   · volver_a_pruebas: las facturas nuevas vuelven a salir sin validez fiscal. La llave real se conserva.
 //   · aceptar: registra quién acepta el Aviso de Privacidad y la Carta de Responsabilidad CSD, con la hora
 //     del servidor, su correo, la versión y la huella del texto. Devuelve el sello de auditoría para el PDF.
 //
 // Secretos: SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY (de Supabase) y FACTURAPI_USER_KEY (la pone Carlos).
 // El .cer, el .key y la contraseña viajan en memoria directo a Facturapi: no se guardan ni se escriben en logs.
-import {AUTOSERVICIO,EmisorError,REGIMENES,ajustaSerie,errorFacturapi,leeCer,llaveAutoservicio,olvidaLlave,organizaciones,revisaCer,userKey,validaDatos} from '../_shared/emisor-cfdi.ts';
+import {AUTOSERVICIO,EmisorError,REGIMENES,ajustaSerie,errorFacturapi,leeCer,llaveAutoservicio,olvidaLlave,organizaciones,realActivada,revisaCer,userKey,validaDatos} from '../_shared/emisor-cfdi.ts';
 import {PacError} from '../_shared/pac.ts';
 import {AVISO_VERSION,avisoParaPantalla,hexUtf16,sha256Hex} from '../_shared/aviso-legal.ts';
 const SB=(Deno.env.get('SUPABASE_URL')||'').replace(/\/+$/,''),SERVICE=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||'';
@@ -27,7 +30,7 @@ async function rpc(name:string,data:any,token?:string){
  catch(_){throw new EmisorError('No pudimos consultar tu negocio. Intenta de nuevo.',503);}
  if(!r.ok){
   const d=await r.json().catch(()=>({}));
-  if(d.code==='PGRST202'||/function .* does not exist|Could not find the function/i.test(String(d.message||'')))throw new EmisorError('Falta instalar el SQL '+(/aviso|expediente/.test(name)?'56':'55')+' en Nuvoor. Avísale a Nuvoor.',503);
+  if(d.code==='PGRST202'||/function .* does not exist|Could not find the function/i.test(String(d.message||'')))throw new EmisorError('Falta instalar el SQL '+(/live/.test(name)?'65':/aviso|expediente/.test(name)?'56':'55')+' en Nuvoor. Avísale a Nuvoor.',503);
   throw new EmisorError(String(d.message||'No se pudo guardar la configuración').slice(0,240),r.status===401||r.status===403||d.code==='42501'?403:409);
  }
  return r.status===204?null:r.json();
@@ -115,7 +118,7 @@ async function ficha(user:any,cuenta:string,token:string|null){
  const f=token?await rpc('fiscal_emisor_ficha',{p_cuenta:cuenta},token):null;
  let ctx:any=null;
  if(!f||f.puede_editar){try{ctx=await rpc('fiscal_emisor_autoservicio_contexto',{p_actor:user.id,p_cuenta:cuenta});}catch(e){if(!f)throw e;}}
- const out:any=f?{...f}:{conectado:!!ctx?.activo,autoservicio:!!ctx?.autoservicio,rfc:ctx?.rfc||'',razon:ctx?.razon||'',regimen:ctx?.regimen||'',cp:ctx?.cp||'',serie_cfdi:ctx?.serie_cfdi,folio_cfdi:ctx?.folio_cfdi,puede_editar:true,negocio:ctx?.negocio,ambiente:'test'};
+ const out:any=f?{...f}:{conectado:!!ctx?.activo,autoservicio:!!ctx?.autoservicio,rfc:ctx?.rfc||'',razon:ctx?.razon||'',regimen:ctx?.regimen||'',cp:ctx?.cp||'',serie_cfdi:ctx?.serie_cfdi,folio_cfdi:ctx?.folio_cfdi,puede_editar:true,negocio:ctx?.negocio,ambiente:ctx?.ambiente==='live'?'live':'test',live_desde:ctx?.live_desde||null,live_listo:!!ctx?.live_listo};
  out.disponible=(Deno.env.get('FACTURAPI_USER_KEY')||'').startsWith('sk_user_');
  out.regimenes=Object.fromEntries(Object.entries(REGIMENES).map(([k,v])=>[k,{nombre:v.nombre,moral:v.moral,fisica:v.fisica}]));
  if(ctx?.activo&&ctx?.autoservicio&&ctx.organizacion&&out.disponible){
@@ -124,13 +127,17 @@ async function ficha(user:any,cuenta:string,token:string|null){
    if(v)out.csd_vigencia_hasta=v.toISOString();
    out.sellos_cargados=!!o?.certificate?.has_certificate;
    const s=(await api.series(ctx.organizacion)).find((x:any)=>String(x?.series||'').toUpperCase()===String(ctx.serie_cfdi||''));
-   if(s&&Number(s.next_folio_test)>0)out.folio_cfdi=Number(s.next_folio_test);
+   const sig=out.ambiente==='live'?s?.next_folio:s?.next_folio_test;
+   if(s&&Number(sig)>0)out.folio_cfdi=Number(sig);
    out.en_vivo=true;
   }catch(_){out.en_vivo=false;}
  }
+ out.ambiente=out.ambiente==='live'?'live':'test';
+ // Modo real (SQL 65). disponible: Nuvoor ya lo encendió para todos; listo: este negocio ya tiene su llave real guardada.
+ out.real={disponible:realActivada()&&out.disponible,ambiente:out.ambiente,desde:out.live_desde||ctx?.live_desde||null,listo:!!(out.live_listo??ctx?.live_listo)};
  if(out.csd_vigencia_hasta){const dias=Math.floor((new Date(out.csd_vigencia_hasta).getTime()-Date.now())/86400000);out.dias_para_vencer=dias;}
  if(token){
-  // Aviso legal (SQL 56) y cupo de timbres del plan (SQL 54). Si falta alguno, la pantalla lo omite.
+  // Aviso legal (SQL 56) y cupo de timbres del plan (SQL 94). Si falta alguno, la pantalla lo omite.
   // fiscal_emisor_ficha trae la aceptación vigente (fecha, versión y, para el admin, correo y ruta del PDF);
   // aquí se le suma el texto actual del aviso para la pantalla.
   const ac=out.aviso&&typeof out.aviso==='object'?out.aviso:null;
@@ -169,6 +176,27 @@ async function prueba(user:any,cuenta:string){
  return {ok:true,uuid,serie:d.series||ctx.serie_cfdi||'',folio:d.folio_number??null,estado:d.status||'',pdf_base64:pdf,ambiente:'test'};
 }
 
+// ---------- Modo real ----------
+// Sólo el admin, con sellos vigentes y confirmación explícita. La llave LIVE se crea una sola vez en Facturapi
+// y se guarda cifrada en Vault (SQL 65); nunca regresa al navegador.
+async function activarReal(user:any,cuenta:string,body:any){
+ if(body.confirmo!==true)throw new EmisorError('Confirma que quieres que tus facturas nuevas tengan validez fiscal ante el SAT.',422);
+ if(!realActivada())throw new EmisorError('La facturación real todavía no está encendida en Nuvoor. Avísale a Nuvoor.',503);
+ const ctx=await rpc('fiscal_emisor_autoservicio_contexto',{p_actor:user.id,p_cuenta:cuenta});
+ if(!ctx.activo||!ctx.autoservicio||!ctx.organizacion)throw new EmisorError('Primero conecta tus sellos digitales en esta misma pantalla.',409);
+ const api=organizaciones(userKey()),o=await api.obtener(ctx.organizacion),vence=vigencia(o);
+ if(!o?.certificate?.has_certificate)throw new EmisorError('Facturapi no tiene tus sellos. Súbelos de nuevo antes de activar la facturación real.',422);
+ if(!vence||vence.getTime()<=Date.now())throw new EmisorError('Tus sellos digitales (CSD) ya vencieron. Tramita unos nuevos en el SAT y vuelve a subirlos.',422);
+ // Si ya había llave real guardada se reutiliza: no se crea otra en Facturapi.
+ const llave=ctx.live_listo?null:await api.llaveLive(ctx.organizacion);
+ await rpc('fiscal_emisor_live_activa',{p_actor:user.id,p_cuenta:cuenta,p_org:ctx.organizacion,p_llave:llave});
+ return {ok:true,ficha:await ficha(user,cuenta,null)};
+}
+async function volverAPruebas(user:any,cuenta:string){
+ await rpc('fiscal_emisor_live_desactiva',{p_actor:user.id,p_cuenta:cuenta});
+ return {ok:true,ficha:await ficha(user,cuenta,null)};
+}
+
 Deno.serve(async(req:Request)=>{
  if(req.method==='OPTIONS')return new Response('ok',{headers:CORS});
  if(req.method!=='POST')return respuesta(405,{error:'Método no permitido'});
@@ -190,11 +218,13 @@ Deno.serve(async(req:Request)=>{
   if(body.accion==='estado')return respuesta(200,await ficha(user,cuenta,token));
   if(body.accion==='prueba')return respuesta(200,await prueba(user,cuenta));
   if(body.accion==='aceptar')return respuesta(200,await aceptar(user,cuenta,body,req));
+  if(body.accion==='activar_real')return respuesta(200,await activarReal(user,cuenta,body));
+  if(body.accion==='volver_a_pruebas')return respuesta(200,await volverAPruebas(user,cuenta));
   throw new EmisorError('Acción no válida');
  }catch(e){
   // Nunca se regresa ni se registra el contenido del formulario: sólo el mensaje ya preparado.
-  if(e instanceof PacError)return respuesta(e.status||400,{error:e.message,ambiente:'test'});
+  if(e instanceof PacError)return respuesta(e.status||400,{error:e.message});
   console.error('configurar-emisor-cfdi: error inesperado',(e as Error)?.name||'Error');
-  return respuesta(500,{error:'No se pudo completar la configuración. Intenta de nuevo; tus sellos no se guardaron.',ambiente:'test'});
+  return respuesta(500,{error:'No se pudo completar la configuración. Intenta de nuevo; tus sellos no se guardaron.'});
  }
 });

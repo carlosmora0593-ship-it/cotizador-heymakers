@@ -41,3 +41,19 @@ verify_jwt = false
 # también la sesión vigente y la membresía/rol de cada negocio en el servidor.
 [functions.facturacion-ventas]
 verify_jwt = true
+
+# Aviso por cada negocio nuevo (SQL 74). La llama la base, sin sesión: sólo
+# revisa la lista de avisos pendientes, así que llamarla de más no manda nada
+# nuevo. La prueba del Lab sí revisa que seas del equipo de Nuvoor.
+[functions.aviso-alta]
+verify_jwt = false
+
+# Nuvoor IA (SQL 75 y 76): Meta llama sin sesión (webhook con firma X-Hub-Signature-256)
+# y la página app.nuvoor.mx/nexus/ manda su sesión; la función revisa las dos cosas.
+[functions.nuvoor-ia]
+verify_jwt = false
+
+# Contador de visitas de nuvoor.mx (SQL 93). La llama la página pública, sin
+# sesión. Sólo suma visitas; no enseña ningún dato.
+[functions.visita]
+verify_jwt = false

@@ -13,8 +13,8 @@ create table cuentas(id uuid primary key,producto text,nombre text,plan text def
 create table perfiles(id uuid,cuenta_id uuid,cuenta_activa uuid,rol text);
 create table membresias(usuario_id uuid,cuenta_id uuid,rol text);`);
 for(const file of ['18-stripe.sql','22-stripe-planes.sql','23-stripe-seguro.sql','23-stripe-seguro.sql']) await db.exec(fs.readFileSync('sql/'+file,'utf8'));
-// SQL 54 reemplaza la tabla de claves de transferencia; aquí se carga sólo esa parte.
-{const t=fs.readFileSync('sql/54-planes-maker-pro.sql','utf8'),i=t.indexOf('create or replace function public.plan_interno_de'),fin='grant execute on function public.aplica_pago(bigint) to authenticated;';await db.exec(t.slice(i,t.indexOf(fin)+fin.length));}
+// SQL 94 reemplaza la tabla de claves de transferencia; aquí se carga sólo esa parte.
+{const t=fs.readFileSync('sql/94-planes-maker-pro.sql','utf8'),i=t.indexOf('create or replace function public.plan_interno_de'),fin='grant execute on function public.aplica_pago(bigint) to authenticated;';await db.exec(t.slice(i,t.indexOf(fin)+fin.length));}
 console.log('SQL real PostgreSQL embebido: 18 → 22 → 23; 23 repetido: OK');
 const USER=randomUUID(), API='https://fake.supabase.test';
 let current, handler, faults={}, seq=0, calls=[], sessions=new Map(), subscriptions=new Map(), invoices=new Map(), fiscal=new Map(), idem=new Map(), coupons=new Map(), recargas=new Map();

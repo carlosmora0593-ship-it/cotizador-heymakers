@@ -1,0 +1,51 @@
+/* Nuvoor Lab · Nexus privado (SQL 75) · 22 dic 2026. Usa las variables del Lab (día y noche). */
+.lnNexus{overflow:hidden}
+.lnNota{padding:12px 16px 0;font-size:13px;color:var(--ink-3)}
+.lnForm{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px}
+.lnForm input{font:inherit;font-size:13px;padding:8px 10px;border-radius:9px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink);min-width:200px;flex:1}
+.lnLista{list-style:none;margin:0;padding:4px 16px 14px}
+.lnLista li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.lnLista li:last-child{border-bottom:0}
+.lnLista li div{flex:1;min-width:0}
+.lnLista b{display:block;font-size:13.5px;color:var(--ink)}
+.lnLista small{font-size:12px;color:var(--ink-3)}
+
+/* Logo de Nuvoor IA en el recuadro animado (22 dic 2026) */
+.lnOrb{position:relative;overflow:hidden;width:30px;height:30px;border-radius:10px;flex-shrink:0;box-shadow:0 0 16px rgba(121,204,224,.5)}
+.lnOrb::before{content:"";position:absolute;inset:-60%;background:conic-gradient(from 0deg,#79cce0,#4458a4,#a78bfa,#49a6de,#79cce0);animation:lnGira 4s linear infinite}
+.lnOrb picture{display:contents}
+.lnOrb img{position:absolute;inset:2px;width:calc(100% - 4px);height:calc(100% - 4px);border-radius:8px;object-fit:cover}
+@keyframes lnGira{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.lnOrb::before{animation:none}}
+
+/* Nuvoor IA en Lab (SQL 90 · 23 dic 2026): negocios, plan y tope */
+.lnPagina{display:flex;flex-direction:column;gap:20px}
+.lnTitulo{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.lnTitulo h1{margin:0;font-size:22px;color:var(--ink);flex:1}
+.lnTitulo .lnOrb{width:40px;height:40px;border-radius:12px}
+.lnTitulo a.laBtn{text-decoration:none}
+.lnResumen{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:14px 16px 4px}
+.lnResumen div{background:var(--surface-2,var(--surface));border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.lnResumen b{display:block;font-size:20px;color:var(--ink)}
+.lnResumen small{font-size:12px;color:var(--ink-3)}
+.lnNegLista li{display:grid;grid-template-columns:minmax(0,1.6fr) auto minmax(0,1fr) minmax(120px,.8fr) auto;align-items:center;gap:12px}
+.lnNegDatos,.lnNegRedes{display:flex;flex-wrap:wrap;gap:6px}
+.lnChip{font-size:11.5px;padding:3px 8px;border-radius:999px;background:rgba(139,124,246,.14);color:var(--ink)}
+.lnChip.gris{background:var(--line);color:var(--ink-3)}
+.lnChip.info{background:rgba(34,211,238,.16)}
+.lnRed{font-size:11.5px;padding:3px 8px;border-radius:999px;color:#fff;background:#888}
+.lnRed-whatsapp{background:#1f9d55}.lnRed-messenger{background:#2f6bed}.lnRed-instagram{background:#c13584}
+.lnSin{font-size:12px;color:var(--ink-3)}
+.lnUso span{display:block;font-size:12px;color:var(--ink-2,var(--ink))}
+.lnUso i{display:block;height:5px;margin-top:4px;border-radius:5px;background:linear-gradient(90deg,#8B7CF6 var(--p,0%),var(--line) var(--p,0%))}
+.lnPlan{display:flex;flex-wrap:wrap;gap:6px;grid-column:1/-1}
+.lnPlan select,.lnPlan input{font:inherit;font-size:13px;padding:7px 9px;border-radius:9px;border:1px solid var(--line-2);background:var(--surface);color:var(--ink)}
+.lnPlan input{width:120px}
+@media (max-width:900px){
+  .lnNegLista li{grid-template-columns:1fr;gap:8px}
+  .lnResumen{grid-template-columns:repeat(3,1fr)}
+  .lnResumen b{font-size:17px}
+}
+.lnPlan{align-items:center}
+.lnPlan select{width:auto;min-width:200px}
+.lnPlan label{font-size:12px;color:var(--ink-3)}
