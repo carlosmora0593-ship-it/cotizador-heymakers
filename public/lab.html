@@ -536,7 +536,7 @@ body.sin-sesion .telon{display:none!important}
       <button data-v="tablero" aria-current="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 12 3l9 7v11h-7v-7h-4v7H3Z"/></svg>Tablero</button>
       <p>NEGOCIOS</p><button data-v="cuentas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h18v13H3ZM7 8V3h10v5M3 13h18"/></svg>Negocios y cuentas <span class="cuenta" id="n_cuentas">0</span></button>
       <button data-v="altas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M8.5 3a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7M19 8v6M22 11h-6"/></svg>Registros nuevos <span class="cuenta" id="n_altas">·</span></button>
-      <button data-v="nexus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8v4l3 2"/></svg>Nuvoor IA</button>
+      <button data-v="nexus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8v4l3 2"/></svg>Nuvoor CRM</button>
       <button data-v="usuarios"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M13 3a4 4 0 0 1 0 8M22 21v-2a4 4 0 0 0-4-4"/></svg>Personas y accesos <span class="cuenta" id="n_usuarios">—</span></button>
       <button data-v="diagnosticos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v18H4ZM8 8l2 2 5-5M8 15h8"/></svg>Diagnósticos</button>
       <button data-v="codigos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5-6 7 6 7M16 5l6 7-6 7M14 3l-4 18"/></svg>Códigos de curso</button>
@@ -565,7 +565,7 @@ body.sin-sesion .telon{display:none!important}
       <a href="tiendita/" target="_blank" rel="noopener">
         <span class="pt" style="background:#77A945"></span>Nuvoor Store<small>abarrotes · punto de venta</small></a>
       <a href="ia/" target="_blank" rel="noopener">
-        <span class="pt" style="background:#8B7CF6"></span>Nuvoor IA<small>mensajes con IA</small></a>
+        <span class="pt" style="background:#8B7CF6"></span>Nuvoor CRM<small>ventas y mensajes con IA</small></a>
     </div>
     <div class="sidepie">
       <button class="btn sm" id="btnExporta">Exportar cuentas</button>
@@ -3301,7 +3301,7 @@ async function mueveSuscripcion(c, acc) {
 
 /* ================= pintar ================= */
 function pinta() {
-  const titulos = { usuarios:"Personas y accesos", incidencias:"Incidencias de acceso", seguridad:"Seguridad", tablero: "Tablero", cuentas: "Negocios y cuentas", altas: "Registros nuevos", nexus: "Nuvoor IA", agenda: "Agenda", soporte: "Soporte",
+  const titulos = { usuarios:"Personas y accesos", incidencias:"Incidencias de acceso", seguridad:"Seguridad", tablero: "Tablero", cuentas: "Negocios y cuentas", altas: "Registros nuevos", nexus: "Nuvoor CRM", agenda: "Agenda", soporte: "Soporte",
     cobros: "Registro anterior de cobros", transferencias: "Transferencias por confirmar", equipo: "Equipo Nuvoor", numeros: "Números",
     facturas:"Pagos y facturas", conceptos:"Productos y servicios", anuncios: "Anuncios", anunciantes:"Anunciantes", tips: "Tips del tablero", base: "Base de datos",
     codigos: "Códigos de curso", descuentos: "Códigos de descuento", diagnosticos: "Diagnósticos", uso: "Uso y visitas" };

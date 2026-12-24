@@ -41,20 +41,20 @@ async function cargaNegocios(){
   })();
   return S.negCargando;
 }
-const PLANES = {pro:"Nuvoor IA Pro", empresa:"Nuvoor IA Empresa", nuvoor:"Incluido en Nuvoor Pro"};
+const PLANES = {pro:"Nuvoor CRM Pro", empresa:"Nuvoor CRM Empresa", nuvoor:"Incluido en Nuvoor Pro"};
 const ESTADOS = {prueba:"Prueba", activo:"Activo", pausado:"Pausado"};
 const REDES = {whatsapp:"WhatsApp", messenger:"Messenger", instagram:"Instagram"};
 const num = n => Number(n || 0).toLocaleString("es-MX");
 
 function tarjetaNegocios(){
   if(!S.neg && !S.negError && !S.negCargando) cargaNegocios();
-  const cabeza = '<header><h2>Negocios de Nuvoor IA</h2><span class="pista">Quién lo usa, con qué redes y cuántas pláticas lleva este mes</span></header>';
+  const cabeza = '<header><h2>Negocios de Nuvoor CRM</h2><span class="pista">Quién lo usa, con qué redes y cuántas pláticas lleva este mes</span></header>';
   if(S.negError === "sql") return '<section class="tarjeta lnNexus lnNeg">' + cabeza + '<div class="vacio">Falta correr el <b>SQL 90 · Nuvoor IA en Lab</b> en Base de datos.</div></section>';
   if(S.negError === "permiso") return '<section class="tarjeta lnNexus lnNeg">' + cabeza + '<div class="vacio">Esta lista sólo la ve el equipo de Nuvoor.</div></section>';
   if(S.negError) return '<section class="tarjeta lnNexus lnNeg">' + cabeza + '<div class="vacio">No se pudo traer la lista. <button type="button" class="laBtn" data-ln="recarga-neg">Intentar de nuevo</button></div></section>';
   if(!S.neg) return '<section class="tarjeta lnNexus lnNeg">' + cabeza + '<div class="vacio">Trayendo los negocios…</div></section>';
   const lista = Array.isArray(S.neg.negocios) ? S.neg.negocios : [], puede = !!S.neg.puede_cambiar;
-  if(!lista.length) return '<section class="tarjeta lnNexus lnNeg">' + cabeza + '<div class="vacio">Todavía no hay negocios en Nuvoor IA.</div></section>';
+  if(!lista.length) return '<section class="tarjeta lnNexus lnNeg">' + cabeza + '<div class="vacio">Todavía no hay negocios en Nuvoor CRM.</div></section>';
   const total = lista.reduce((a, n) => a + Number(n.platicas || 0), 0);
   const fila = n => {
     const redes = (n.redes || []).map(r => '<span class="lnRed lnRed-' + esc(r) + '">' + esc(REDES[r] || r) + '</span>').join('') || '<span class="lnSin">Sin redes</span>';

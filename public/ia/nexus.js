@@ -8,7 +8,9 @@
   "use strict";
   const A = window.NEXUS_AJUSTES || { NOMBRE: "Nexus", PLANES: {}, PAQUETES: [], AVISO_PAQUETES: 0.9 };
   const R = window.NexusRespuestas;
-  const NOMBRE = A.NOMBRE || "Nexus";
+  const NOMBRE = A.NOMBRE || "Nuvoor CRM";
+  // El producto se llama Nuvoor CRM; quien contesta es su asistente (Nuvoor IA, o el nombre que le ponga el negocio).
+  const ASIS = A.ASISTENTE || "Nuvoor IA";
   // El ejemplo (?demo=1) sólo abre en una copia local o de pruebas: en app.nuvoor.mx Nexus es privado.
   const LOCAL = location.protocol === "file:" || /^(localhost|127\.0\.0\.1|qa\.invalid)$/.test(location.hostname);
   const DEMO = LOCAL && /[?&]demo=1\b/.test(location.search);
@@ -54,7 +56,7 @@
   const tonoCompleto = (p) => { const e = p && TONOS[p.estilo] ? p.estilo : "cercano"; return Object.assign({ nombre: "", usa: "", nunca: "", pasa: "", ejemplos: "" }, TONOS[e].v, p || {}, { estilo: e }); };
   let demoTono = {};
   // Nombre que el negocio le pone a su asistente (SQL 88); sin nombre se llama como la app.
-  const nombreIA = (p) => String((p && p.nombre) || "").replace(/\s+/g, " ").trim().slice(0, 40) || NOMBRE;
+  const nombreIA = (p) => String((p && p.nombre) || "").replace(/\s+/g, " ").trim().slice(0, 40) || ASIS;
   // Vista previa sin IA: frases de ejemplo sin precios, para ver el tono al instante.
   const FRASES = {
     cercano: ["¡Hola!", "Sí hacemos tarjetas de presentación.", "Las hacemos en varios papeles, con acabado mate o brillante.", "¿Cuántas necesitas?", "Si quieres, te armo la cotización en PDF ahorita.",
@@ -743,7 +745,7 @@
       [p.canal, "Conecta WhatsApp, Messenger o Instagram", "aj-canales", "Conectar"],
       [p.base && p.precios, "Llena tu base con al menos 3 respuestas y tus precios", "negocio", "Abrir mi base"],
       [probado(), "Pruébalo como cliente", "probar", "Probar"],
-      [p.personalidad, "Elige cómo habla " + NOMBRE, "aj-personalidad", "Elegir"],
+      [p.personalidad, "Elige cómo habla " + ASIS, "aj-personalidad", "Elegir"],
       [p.horario, "Pon el horario de tu equipo", "aj-horarios", "Poner horario"],
       [p.citas || (S.citasCfg && S.citasCfg.decidido), "¿Tu negocio agenda citas?", "citas", ""],
       [p.cobro, "Escribe tu forma de pago", "aj-cobro", "Escribir"],
@@ -759,7 +761,7 @@
   function vBandeja() {
     const b = S.bandeja;
     const sub = S.falta76 ? `Falta correr el SQL 76 en Lab → Base de datos para recibir mensajes de Meta.`
-      : b && b.canales ? `${b.canales} ${b.canales === 1 ? "canal conectado" : "canales conectados"}. ${b.ia_sola ? esc(NOMBRE) + " contesta sola y te pasa lo que no sabe." : esc(NOMBRE) + " propone y alguien de tu equipo manda."}`
+      : b && b.canales ? `${b.canales} ${b.canales === 1 ? "canal conectado" : "canales conectados"}. ${b.ia_sola ? esc(ASIS) + " contesta sola y te pasa lo que no sabe." : esc(ASIS) + " propone y alguien de tu equipo manda."}`
       : `Todavía no hay canales conectados. ${esDueno() ? "Conéctalos en Ajustes → Conectar redes sociales." : "El dueño los conecta en Ajustes → Conectar redes sociales."}`;
     const tabs = `<div class="chips" role="group" aria-label="Bandeja">${[["platicas", "Pláticas"], ["probar", "Pruébalo como cliente"]].map(([k, t]) => `<button class="chip" data-sub="${k}" aria-pressed="${S.sub === k}">${t}</button>`).join("")}</div>`;
     return `<div class="cab"><div><h1>Bandeja</h1><div class="sub">${sub}</div></div>${tabs}</div>${vTurno()}${vAvisoWA()}${vPasos()}${S.sub === "probar" ? vProbar() : vPlaticas()}`;
@@ -769,10 +771,10 @@
   function vTurno() {
     const h = S.bandeja && S.bandeja.horario;
     const son = `<button class="chip" data-a="sonido" aria-pressed="${S.sonido}" title="Suena cuando escribe un cliente">${S.sonido ? "Sonido encendido" : "Sonido apagado"}</button>`;
-    if (!h || !h.activo) return `<div class="turno"><span class="sub">${h ? `Sin horario: ${esc(NOMBRE)} contesta de inmediato.${esDueno() ? " Puedes poner tu horario en Ajustes." : ""}` : ""}</span>${son}</div>`;
-    const t = { en_horario: [`Si nadie contesta en ${h.espera} min, ${esc(NOMBRE)} contesta lo que está en tu base.`, "ok"],
-                fuera_horario: [`${esc(NOMBRE)} contesta y cotiza con los precios de tu base.`, "ia"],
-                nadie_hoy: [`Nadie marcó que trabaja hoy. ${esc(NOMBRE)} contesta como fuera de horario.`, "aviso"] }[h.modo] || ["", ""];
+    if (!h || !h.activo) return `<div class="turno"><span class="sub">${h ? `Sin horario: ${esc(ASIS)} contesta de inmediato.${esDueno() ? " Puedes poner tu horario en Ajustes." : ""}` : ""}</span>${son}</div>`;
+    const t = { en_horario: [`Si nadie contesta en ${h.espera} min, ${esc(ASIS)} contesta lo que está en tu base.`, "ok"],
+                fuera_horario: [`${esc(ASIS)} contesta y cotiza con los precios de tu base.`, "ia"],
+                nadie_hoy: [`Nadie marcó que trabaja hoy. ${esc(ASIS)} contesta como fuera de horario.`, "aviso"] }[h.modo] || ["", ""];
     return `<div class="turno"><span class="pill ${t[1]}">${{ en_horario: "En horario", fuera_horario: "Fuera de horario", nadie_hoy: "Nadie trabaja hoy" }[h.modo] || ""}</span><span class="sub">${t[0]}</span>
       <button class="chip" data-a="hoy" aria-pressed="${h.trabajo_hoy}">${h.trabajo_hoy ? "Hoy trabajo" : "Hoy no trabajo"}</button>${son}</div>`;
   }
@@ -812,7 +814,7 @@
   function espera(p) {
     if (!p.espera_hasta) return "";
     const min = Math.ceil((Date.parse(p.espera_hasta) - Date.now()) / 60000);
-    return `<span class="pill espera">${min > 0 ? `${esc(NOMBRE)} en ${min} min` : `${esc(NOMBRE)} contesta ya`}</span>`;
+    return `<span class="pill espera">${min > 0 ? `${esc(ASIS)} en ${min} min` : `${esc(ASIS)} contesta ya`}</span>`;
   }
 
   function vMensaje(m, animar) {
@@ -830,7 +832,7 @@
     if (m.estado === "retenido") return `<div class="m ret${nuevo}"><small>${m.media && m.media.propuesta ? "Propuesta de la IA · no se mandó" : "No se mandó"}</small>${t}
       <div class="pie"><button class="btn" data-a="usar" data-id="${esc(m.id)}">Usar esta respuesta</button>${hora}</div></div>`;
     const porque = MOTIVO[m.motivo_ia] ? " · " + MOTIVO[m.motivo_ia] : "";
-    const quien = m.de === "persona" ? esc(m.autor_nombre || "Tu equipo") : m.de === "filtro" ? `${esc(NOMBRE)}${porque} · filtro, no cuenta en tu límite` : m.de === "base" ? `${esc(NOMBRE)}${porque} · desde tu base, sin IA` : `${esc(NOMBRE)}${porque} · IA revisada`;
+    const quien = m.de === "persona" ? esc(m.autor_nombre || "Tu equipo") : m.de === "filtro" ? `${esc(ASIS)}${porque} · filtro, no cuenta en tu límite` : m.de === "base" ? `${esc(ASIS)}${porque} · desde tu base, sin IA` : `${esc(ASIS)}${porque} · IA revisada`;
     const botones = m.media && m.media.botones && m.media.botones.length ? `<div class="botones">${m.media.botones.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : "";
     const pdf = m.media && m.media.cotizacion ? `<button class="btn pdf" data-a="pdf" data-id="${esc(m.media.cotizacion)}">Ver PDF ${esc(m.media.folio || "")}</button><div class="archivo-acc"><button class="btn mini" data-a="cobra" data-id="${esc(m.media.cotizacion)}">Mandar forma de pago</button><button class="btn mini" data-a="pagada" data-id="${esc(m.media.cotizacion)}">Marcar pagada</button></div>` : "";
     return `<div class="m ${m.de === "persona" ? "per" : "nexo"}${nuevo}"><small>${quien}</small>${t}${botones}${pdf}${ver ? `<div class="archivo-acc">${ver}</div>` : ""}<div class="pie">${estado}${hora}</div></div>`;
@@ -844,17 +846,17 @@
     const asig = per ? `<select data-asigna="1" aria-label="Quién atiende esta plática"><option value="">Sin asignar</option>${per.map((x) => `<option value="${esc(x.usuario)}" ${(S.personas.asignadas || {})[p.id] === x.usuario ? "selected" : ""}>${esc(x.soy_yo ? "Yo" : x.nombre || "Sin nombre")}</option>`).join("")}</select>` : "";
     const etiqueta = asig + `<select data-et="1" aria-label="Etiqueta">${Object.entries(ETIQUETA).map(([k, t]) => `<option value="${k}" ${p.etiqueta === k ? "selected" : ""}>${t}</option>`).join("")}</select>`;
     return `<div class="hcab"><button class="btn atras" data-a="cierra" aria-label="Volver a las pláticas">‹</button>${avatar(p.id, p.red, p.nombre || p.telefono, "chico")}<div><b>${esc(p.nombre || p.telefono || "Cliente de " + red[0])}</b><small>${esc(red[0])}${p.telefono ? " · " + esc(p.telefono) : ""}</small></div>
-        ${etiqueta}<button class="btn" data-ficha="${esc(p.id)}">Ficha</button><button class="btn" data-a="toma">${p.ia_activa ? "La tomo yo" : "Que siga " + esc(NOMBRE)}</button></div>
+        ${etiqueta}<button class="btn" data-ficha="${esc(p.id)}">Ficha</button><button class="btn" data-a="toma">${p.ia_activa ? "La tomo yo" : "Que siga " + esc(ASIS)}</button></div>
       ${p.necesita_persona ? `<div class="msg aviso">Necesita a una persona: ${esc(p.motivo || "la IA no estaba segura")}.</div>` : ""}
-      ${p.espera_hasta ? `<div class="msg espera">Si nadie contesta, ${esc(NOMBRE)} contesta a las ${esc(HORA.format(new Date(p.espera_hasta)))} con lo que está en tu base.</div>` : ""}
+      ${p.espera_hasta ? `<div class="msg espera">Si nadie contesta, ${esc(ASIS)} contesta a las ${esc(HORA.format(new Date(p.espera_hasta)))} con lo que está en tu base.</div>` : ""}
       ${viejo ? '<div class="sub" style="color:#7a4300">Pasaron más de 24 horas desde el último mensaje del cliente: Meta no deja contestar hasta que vuelva a escribir.</div>' : ""}
       <div class="msgs">${(S.hilo.mensajes || []).map((m) => vMensaje(m, animar)).join("") || '<div class="sub">Sin mensajes.</div>'}</div>
       ${S.cotizando ? vCotiza() : ""}${S.mockup ? vMockup() : ""}${S.pago ? vPago() : ""}
       <div class="compone"><textarea data-k="borrador" rows="${Math.min(7, Math.max(2, (S.borrador.match(/\n/g) || []).length + 2))}" maxlength="4096" placeholder="Escribe tu respuesta…" aria-label="Respuesta">${esc(S.borrador)}</textarea>
         <div class="acc"><button class="btn" data-a="cotizar" aria-pressed="${S.cotizando}">Cotizar</button><button class="btn pri" data-a="enviar" ${S.enviando ? "disabled" : ""}>${S.enviando ? "Mandando…" : "Enviar"}</button></div></div>
       <div class="sub">${S.bandeja && S.bandeja.horario && S.bandeja.horario.activo
-        ? `Con horario, ${esc(NOMBRE)} espera ${S.bandeja.horario.espera} min a que alguien conteste. Si la tomas tú, deja de contestar esta plática hasta que pulses «Que siga ${esc(NOMBRE)}».`
-        : `Si contestas tú, ${esc(NOMBRE)} deja de contestar esta plática hasta que pulses «Que siga ${esc(NOMBRE)}».`}</div>`;
+        ? `Con horario, ${esc(ASIS)} espera ${S.bandeja.horario.espera} min a que alguien conteste. Si la tomas tú, deja de contestar esta plática hasta que pulses «Que siga ${esc(ASIS)}».`
+        : `Si contestas tú, ${esc(ASIS)} deja de contestar esta plática hasta que pulses «Que siga ${esc(ASIS)}».`}</div>`;
   }
 
   const vendibles = () => S.base.filter((p) => CON_PRECIO.has(p.tipo) && p.precio != null && p.precio !== "" && p.activo !== false);
@@ -873,9 +875,9 @@
     const chat = S.chat.map((m) => m.de === "cli"
       ? `<div class="burb cli"><small>Tú, como cliente</small>${esc(m.texto)}</div>`
       : m.tipo === "sin_ia"
-        ? `<div class="burb nexo"><small>${esc(NOMBRE)} · sin IA, desde tu base${m.filtro ? " · no cuenta en tu límite" : ""}</small>${esc(m.texto)}${m.botones && m.botones.length ? `<div class="botones">${m.botones.map((b) => `<span>${esc(b)}</span>`).join("")}</div>` : ""}</div>`
+        ? `<div class="burb nexo"><small>${esc(ASIS)} · sin IA, desde tu base${m.filtro ? " · no cuenta en tu límite" : ""}</small>${esc(m.texto)}${m.botones && m.botones.length ? `<div class="botones">${m.botones.map((b) => `<span>${esc(b)}</span>`).join("")}</div>` : ""}</div>`
         : m.tipo === "ia_ok"
-          ? `<div class="burb nexo"><small>${esc(NOMBRE)} · IA revisada</small>${esc(m.texto)}</div>`
+          ? `<div class="burb nexo"><small>${esc(ASIS)} · IA revisada</small>${esc(m.texto)}</div>`
           : `<div class="burb ia"><small>Pasaría a una persona</small>${esc(m.motivo || "Esta pregunta no está en tu base.")}${m.propuesta ? `<br><i>La IA proponía: «${esc(m.propuesta)}»</i>` : ""}<br>Si se repite, agrégala en Mi negocio como respuesta frecuente.</div>`).join("");
     return `<div class="dos">
         <section class="tarj" aria-label="Prueba como cliente"><h2>Pruébalo como cliente</h2>
@@ -884,7 +886,7 @@
           <form data-f="prueba" class="escribe" style="margin-top:10px"><input name="texto" maxlength="400" placeholder="Escribe como cliente…" aria-label="Pregunta del cliente"><button class="btn pri">Enviar</button></form>
           ${S.chat.length ? '<button class="btn" data-a="limpia" style="margin-top:8px">Empezar de nuevo</button>' : ""}
         </section>
-        <section class="tarj" aria-label="Cómo contesta"><h2>Cómo contesta ${esc(NOMBRE)}</h2>
+        <section class="tarj" aria-label="Cómo contesta"><h2>Cómo contesta ${esc(ASIS)}</h2>
           <div class="sub">1. Si sólo piden información, manda tu saludo con botones y la plática queda como «Sólo info». Esas respuestas no cuentan en tu límite.<br>
           2. Si vuelven a escribir, ya son prospectos. Lo que está en tu base (precios, fechas, reglas, respuestas frecuentes) lo contesta sin IA.<br>
           3. Lo demás lo contesta la IA y un revisor la checa antes de mandarla: si da un precio, una liga o un dato que no está en tu base, no se manda y te la pasa.<br>
@@ -1058,11 +1060,11 @@
       const color = u.pct >= 100 ? "var(--rojo)" : u.pct >= 80 ? "var(--naranja)" : "var(--verde)";
       return `<div class="uso"><div class="fila"><b>${esc(x.nombre || "Número de WhatsApp")}</b><span>${x.enviadas.toLocaleString("es-MX")} de ${u.gratis.toLocaleString("es-MX")} gratis</span></div>
         <div class="barra"><i style="width:${pct}%;background:${color}"></i></div>
-        <small>${x.prueba ? "Número de prueba: Meta no lo cobra. " : ""}${esc(NOMBRE)}: ${x.por_ia.toLocaleString("es-MX")} · Tu equipo: ${x.por_equipo.toLocaleString("es-MX")}${u.extra && !x.prueba ? ` · ${u.extra.toLocaleString("es-MX")} se cobran, unos ${(u.extra * m.usd).toLocaleString("es-MX", { style: "currency", currency: "USD" })} dólares` : ""}</small>
+        <small>${x.prueba ? "Número de prueba: Meta no lo cobra. " : ""}${esc(ASIS)}: ${x.por_ia.toLocaleString("es-MX")} · Tu equipo: ${x.por_equipo.toLocaleString("es-MX")}${u.extra && !x.prueba ? ` · ${u.extra.toLocaleString("es-MX")} se cobran, unos ${(u.extra * m.usd).toLocaleString("es-MX", { style: "currency", currency: "USD" })} dólares` : ""}</small>
         ${!x.prueba && u.pct >= 80 ? `<div class="msg aviso">${u.pct >= 100 ? "Ya pasaste las respuestas gratis de este mes. Meta cobra cada respuesta extra; no cortamos nada." : `Vas en ${u.pct}% de las respuestas gratis del mes.`}</div>` : ""}</div>`; };
     return `<section class="tarj" aria-label="Respuestas de WhatsApp" style="display:flex;flex-direction:column;gap:9px"><h2>Respuestas de WhatsApp del mes</h2>
       ${n.length ? n.map(uno).join("") : '<div class="sub">Cuando conectes un número de WhatsApp, aquí ves cuántas respuestas lleva.</div>'}
-      <small class="sub">Meta da 1,000 respuestas gratis al mes por número y cobra unos 0.0085 dólares por cada una después, a la tarjeta de tu negocio. Cuentan las de tu equipo y las de ${esc(NOMBRE)}. Messenger e Instagram no cobran por mensaje.</small></section>`;
+      <small class="sub">Meta da 1,000 respuestas gratis al mes por número y cobra unos 0.0085 dólares por cada una después, a la tarjeta de tu negocio. Cuentan las de tu equipo y las de ${esc(ASIS)}. Messenger e Instagram no cobran por mensaje.</small></section>`;
   }
 
   // Quién atiende una plática (nombre corto), si el SQL 78 ya corrió.
@@ -1164,9 +1166,9 @@
           <div class="sub" style="margin-bottom:8px">Cada quien lo marca en su Bandeja. Tú puedes cambiarlo aquí.</div>
           ${(h.personas || []).map(persona).join("")}</section>
         <section class="tarj" aria-label="Quién contesta"><h2>Quién contesta</h2>
-          <div class="paso"><span class="pill ok">En horario</span><div class="sub">Contesta tu equipo. Si nadie contesta en ${h.espera} minutos, ${esc(NOMBRE)} contesta sólo lo que está en tu base y cotiza con tus precios. Lo demás se queda para tu equipo.</div></div>
-          <div class="paso"><span class="pill ia">Fuera de horario</span><div class="sub">Contesta ${esc(NOMBRE)} y cotiza con los precios de tu base.</div></div>
-          <div class="paso"><span class="pill aviso">Nadie trabaja hoy</span><div class="sub">Contesta ${esc(NOMBRE)}, como fuera de horario.</div></div>
+          <div class="paso"><span class="pill ok">En horario</span><div class="sub">Contesta tu equipo. Si nadie contesta en ${h.espera} minutos, ${esc(ASIS)} contesta sólo lo que está en tu base y cotiza con tus precios. Lo demás se queda para tu equipo.</div></div>
+          <div class="paso"><span class="pill ia">Fuera de horario</span><div class="sub">Contesta ${esc(ASIS)} y cotiza con los precios de tu base.</div></div>
+          <div class="paso"><span class="pill aviso">Nadie trabaja hoy</span><div class="sub">Contesta ${esc(ASIS)}, como fuera de horario.</div></div>
           <div class="sub" style="margin-top:6px">Cada mensaje dice quién lo mandó y por qué entró la IA. Una plática nueva queda con quien la conteste primero.</div></section>
       </div></div>`;
   }
@@ -1184,7 +1186,7 @@
     const kpi = (t, n, x, cls) => `<div class="kpi${cls ? " " + cls : ""}"><span>${t}</span><b>${n}</b><small>${x}</small></div>`;
     const dias = `<div class="chips" role="group" aria-label="Periodo">${[[1, "Hoy"], [7, "7 días"], [30, "30 días"]].map(([d, t]) => `<button class="chip" data-diassup="${d}" aria-pressed="${S.diasSup === d}">${t}</button>`).join("")}</div>`;
     const ev = (e) => `<div class="ev"><span class="hr">${esc(cuando(e.creado))}</span><div><b>${esc(e.cliente || "Cliente")}</b><div class="sub">${esc(e.detalle || "")}</div></div><span class="pill ${TIPO_SUP[e.tipo][1]}">${TIPO_SUP[e.tipo][0]}</span></div>`;
-    return `<div class="kpis">${kpi("Acciones de " + esc(NOMBRE), c.total || 0, `en ${c.platicas || 0} ${c.platicas === 1 ? "plática" : "pláticas"}`)}${kpi("Salieron solas", c.salio || 0, `${c.cotizo || 0} con cotización`)}
+    return `<div class="kpis">${kpi("Acciones de " + esc(ASIS), c.total || 0, `en ${c.platicas || 0} ${c.platicas === 1 ? "plática" : "pláticas"}`)}${kpi("Salieron solas", c.salio || 0, `${c.cotizo || 0} con cotización`)}
         ${kpi("Detenidas por el revisor", c.detenida || 0, "no salieron")}${kpi("Pasaron a tu equipo", (c.persona || 0) + (c.falla || 0), `${c.falla || 0} por una falla`)}</div>
       <div class="dos"><section class="tarj" aria-label="Lo que hizo"><div class="cabtarj"><h2>Lo que hizo</h2>${dias}</div>
           ${(v.eventos || []).length ? `<div class="evs">${v.eventos.map(ev).join("")}</div>` : '<div class="sub">Todavía no hay movimientos en este periodo. Se cuentan desde que corriste el SQL 85.</div>'}</section>
@@ -1448,7 +1450,7 @@
         : f.archivos.length ? `<div class="ficha-cots">${f.archivos.map((x) => `<div class="fila"><b>${QUE_ARCHIVO[x.clase] || "Archivo"}</b><span>${esc(x.nombre || x.texto || (x.de === "cliente" ? "lo mandó el cliente" : "lo mandaste tú"))}</span><small>${esc(DIA.format(new Date(x.creado)))}</small><button class="btn mini" data-a="archivo" data-id="${esc(x.id)}">Ver</button></div>`).join("")}</div>`
         : '<div class="sub">Todavía no hay fotos ni documentos en esta plática.</div>'}
       <h3>Cotizaciones</h3>
-      ${(f.cotizaciones || []).length ? `<div class="ficha-cots">${f.cotizaciones.map((c) => `<div class="fila"><b>${esc(c.folio)}</b><span>${dinero(c.total)}</span><small>${esc(DIA.format(new Date(c.creado)))}${c.hecha_por === "ia" ? " · por " + esc(NOMBRE) : ""}</small><button class="btn mini" data-a="pagada" data-id="${esc(c.id)}" data-folio="${esc(c.folio)}" data-total="${esc(c.total)}">Marcar pagada</button></div>`).join("")}</div>${S.pago && S.ficha ? vPago() : ""}` : '<div class="sub">Todavía no le mandas cotización.</div>'}
+      ${(f.cotizaciones || []).length ? `<div class="ficha-cots">${f.cotizaciones.map((c) => `<div class="fila"><b>${esc(c.folio)}</b><span>${dinero(c.total)}</span><small>${esc(DIA.format(new Date(c.creado)))}${c.hecha_por === "ia" ? " · por " + esc(ASIS) : ""}</small><button class="btn mini" data-a="pagada" data-id="${esc(c.id)}" data-folio="${esc(c.folio)}" data-total="${esc(c.total)}">Marcar pagada</button></div>`).join("")}</div>${S.pago && S.ficha ? vPago() : ""}` : '<div class="sub">Todavía no le mandas cotización.</div>'}
     </section></div>`;
   }
 
@@ -1593,7 +1595,7 @@
     return `<form class="tono" data-f="personalidad" aria-label="Personalidad">
       <div class="col">
         <section class="tarj" aria-label="Nombre del asistente"><h2>Nombre de tu asistente</h2>
-          <label class="campo">Así se presenta con tus clientes<input name="nombre" maxlength="40" data-k="pz-nombre" value="${esc(p.nombre || "")}" placeholder="${esc(NOMBRE)}"></label>
+          <label class="campo">Así se presenta con tus clientes<input name="nombre" maxlength="40" data-k="pz-nombre" value="${esc(p.nombre || "")}" placeholder="${esc(ASIS)}"></label>
           <div class="sub">Por ejemplo «Sofi» o «Asistente de ${esc(S.negocio ? S.negocio.nombre : "tu negocio")}». Lo cambias cuando quieras.</div></section>
         <section class="tarj" aria-label="Estilo base"><h2>Estilo base</h2><div class="estilos" role="group" aria-label="Estilo base">${estilos}</div>
           ${p.estilo === "propio" ? `<div class="como-tu"><b>Cómo copia tu forma de escribir</b>
@@ -1631,7 +1633,7 @@
       ${filas.length ? `<div class="tablaw"><table class="tabla"><thead><tr><th>Quién</th><th><span class="largo">Pláticas</span><span class="corto">Plát.</span></th><th><span class="largo">Contesta en</span><span class="corto">Tarda</span></th><th class="largo">Mensajes</th><th><span class="largo">Cotizaciones</span><span class="corto">Cotiz.</span></th></tr></thead><tbody>
         ${filas.map((f) => `<tr class="${f.es_ia ? "es-ia" : ""}"><td><span class="quien"><span class="avg chico">${f.es_ia ? "IA" : esc(iniciales(f.nombre))}</span>${esc(f.nombre)}</span></td><td>${f.platicas}</td><td>${minutos(f.respuesta_min)}</td><td class="largo">${f.mensajes}</td><td>${f.cotizaciones}</td></tr>`).join("")}
       </tbody></table></div>` : `<div class="sub">Todavía no hay respuestas en estos ${r.dias} días.</div>`}
-      <div class="sub" style="margin-top:8px">Últimos ${r.dias} días. «Contesta en» es el promedio entre el mensaje del cliente y la respuesta. ${esc(NOMBRE)} incluye lo que contestó desde tu base y el filtro.</div></section>`;
+      <div class="sub" style="margin-top:8px">Últimos ${r.dias} días. «Contesta en» es el promedio entre el mensaje del cliente y la respuesta. ${esc(ASIS)} incluye lo que contestó desde tu base y el filtro.</div></section>`;
   }
 
   function vMiCuenta(e) {
@@ -1664,7 +1666,7 @@
           <button class="btn pri con-ms" data-a="con-ms" ${puede && !S.ocupado ? "" : "disabled"}>Conectar Messenger</button>
           <button class="btn pri con-ig" data-a="con-ig" ${puede && !S.ocupado ? "" : "disabled"}>Conectar Instagram</button></div>
         <div class="sub">${pista || "Se abre la ventana oficial de Meta. Para Messenger eliges tu página de Facebook; para Instagram, la página que tiene tu Instagram profesional vinculado."}</div>
-        <div class="wa-mismo"><b>WhatsApp con tu mismo número</b><span class="sub">En la ventana de Meta elige el número que ya usas en la app WhatsApp Business: sigues contestando desde tu celular, ${esc(NOMBRE)} ve las mismas pláticas y trae hasta 180 días de historial. Necesitas la app 2.24.17 o más nueva. Los grupos no se pasan.</span></div>
+        <div class="wa-mismo"><b>WhatsApp con tu mismo número</b><span class="sub">En la ventana de Meta elige el número que ya usas en la app WhatsApp Business: sigues contestando desde tu celular, ${esc(ASIS)} ve las mismas pláticas y trae hasta 180 días de historial. Necesitas la app 2.24.17 o más nueva. Los grupos no se pasan.</span></div>
         ${[["TikTok", "TT", "#0a0e1a"], ["Correo", "@", "#7a5af8"]].map(([n, kk, c]) => `<div class="canal"><span class="ic" style="background:${c}">${kk}</span><div><b>${n}</b><div class="sub">Después de Meta</div></div><span class="pill">Pronto</span></div>`).join("")}
       </section>`;
   }
@@ -1672,7 +1674,7 @@
   function vComo() {
     const k = S.canales; if (!k) return "";
     return `
-      <section class="tarj" aria-label="Cómo contesta"><h2>Cómo contesta ${esc(NOMBRE)}</h2>
+      <section class="tarj" aria-label="Cómo contesta"><h2>Cómo contesta ${esc(ASIS)}</h2>
         <div class="chips" role="group" aria-label="Cómo contesta">${[[true, "Contesta sola"], [false, "Sólo propone"]].map(([v, t]) => `<button class="chip" data-iasola="${v}" aria-pressed="${k.ia_sola === v}">${t}</button>`).join("")}</div>
         <div class="sub" style="margin-top:8px">${k.ia_sola ? "Contesta sola lo que sabe y te pasa lo que no. El saludo del filtro no cuenta en tu límite." : "Deja la respuesta lista en la bandeja y alguien de tu equipo la manda."}</div></section>
 `;
@@ -1768,7 +1770,7 @@
       S.vista = ir; pinta(); if (ir === "plan") await cargaCanales(); return pinta();
     }
     if (b.dataset.diassup) { S.diasSup = Number(b.dataset.diassup); await cargaSupervisor(); return pinta(); }
-    if (b.dataset.a === "a-base") { S.vista = "negocio"; S.msg = ""; S.editando = { tipo: "respuesta", titulo: b.dataset.q, detalle: "", claves: "" }; pinta(); const t = raiz.querySelector('form[data-f="pieza"] [name="detalle"]'); if (t) t.focus(); return aviso("Escribe la respuesta y guárdala: desde ahí " + NOMBRE + " ya la contesta."); }
+    if (b.dataset.a === "a-base") { S.vista = "negocio"; S.msg = ""; S.editando = { tipo: "respuesta", titulo: b.dataset.q, detalle: "", claves: "" }; pinta(); const t = raiz.querySelector('form[data-f="pieza"] [name="detalle"]'); if (t) t.focus(); return aviso("Escribe la respuesta y guárdala: desde ahí " + ASIS + " ya la contesta."); }
     if (b.dataset.a === "ped-pago") { S.pagoPed = S.pagoPed === b.dataset.id ? null : b.dataset.id; return pinta(); }
     if (b.dataset.a === "ped-msg") {
       const p = ((S.pedidos && S.pedidos.pedidos) || []).find((x) => x.id === b.dataset.id); if (!p) return;
@@ -1870,11 +1872,11 @@
     if (a === "hoy") {
       const h = S.bandeja && S.bandeja.horario; if (!h) return;
       try { await rpc("nexus_ia_trabajo_hoy", { p_negocio: S.negocio.id, p_trabaja: !h.trabajo_hoy, p_usuario: null }); await cargaBandeja(true);
-            aviso(h.trabajo_hoy ? `Listo, hoy no trabajas. Si nadie más trabaja, contesta ${NOMBRE}.` : "Listo, hoy trabajas. Te suena cuando escriba un cliente."); }
+            aviso(h.trabajo_hoy ? `Listo, hoy no trabajas. Si nadie más trabaja, contesta ${ASIS}.` : "Listo, hoy trabajas. Te suena cuando escriba un cliente."); }
       catch (er) { aviso(leeError(er), true); }
       return;
     }
-    if (a === "toma") { try { await rpc("nexus_ia_toma", { p_platica: S.abierta, p_ia: !S.hilo.platica.ia_activa }); await cargaBandeja(); aviso(S.hilo.platica.ia_activa ? `Listo, ${NOMBRE} sigue con esta plática.` : "Listo, la tomas tú. La IA ya no contesta esta plática."); } catch (er) { aviso(leeError(er), true); } return; }
+    if (a === "toma") { try { await rpc("nexus_ia_toma", { p_platica: S.abierta, p_ia: !S.hilo.platica.ia_activa }); await cargaBandeja(); aviso(S.hilo.platica.ia_activa ? `Listo, ${ASIS} sigue con esta plática.` : "Listo, la tomas tú. La IA ya no contesta esta plática."); } catch (er) { aviso(leeError(er), true); } return; }
     if (a === "usar") { const m = (S.hilo.mensajes || []).find((x) => String(x.id) === b.dataset.id); S.borrador = m ? m.texto : S.borrador; pinta(); const t = raiz.querySelector('[data-k="borrador"]'); if (t) t.focus(); return; }
     if (a === "cotizar") { S.cotizando = !S.cotizando; return pinta(); }
     if (a === "cierra") { S.abierta = null; S.hilo = null; S.cotizando = false; S.mockup = null; return pinta(); }
@@ -2036,7 +2038,7 @@
       try {
         await rpc("nexus_ia_guarda_horario", { p_negocio: S.negocio.id, p_activo: !!d.activo, p_horario: horario, p_espera: Number(d.espera) || 5 });
         S.ocupado = false; await cargaHorario(); await cargaBandeja(true);
-        return aviso(d.activo ? "Listo, guardé tu horario." : `Listo. Sin horario, ${NOMBRE} contesta de inmediato.`);
+        return aviso(d.activo ? "Listo, guardé tu horario." : `Listo. Sin horario, ${ASIS} contesta de inmediato.`);
       } catch (er) { S.ocupado = false; return aviso(leeError(er), true); }
     }
     if (f.dataset.f === "cobro") {

@@ -2,7 +2,8 @@
    El nombre del agente puede cambiar (por ejemplo a «Torio» después de revisar la marca en el IMPI):
    se cambia aquí y toda la página de Nexus lo toma. Precios decididos por Carlos, todos más IVA. */
 window.NEXUS_AJUSTES = {
-  NOMBRE: "Nuvoor IA",      // decidido por Carlos el 22 dic 2026 (antes «Nexus», que ya está registrado en el IMPI)
+  NOMBRE: "Nuvoor CRM",     // Carlos, 24 dic 2026: «creo que lo mejor será llamarlo nuvoor CRM» (antes Nuvoor IA y, antes, Nexus)
+  ASISTENTE: "Nuvoor IA",   // el asistente que contesta dentro de Nuvoor CRM, si el negocio no le pone otro nombre
   SIGLAS: "ia",            // letras de respaldo si no carga el logo
   // Logo de Carlos (22 dic 2026), dentro del recuadro animado. Rutas desde /ia/.
   // El GIF original pesaba 17 MB; este WebP animado pesa unos 110 KB.

@@ -42,19 +42,19 @@ await t('contesta sin IA desde la base y deja a la IA lo que no sabe', async () 
 await t('el nombre del agente sale de ajustes.js', async () => {
   const m = monta();
   await hasta(() => m.$('main'));
-  assert.equal(m.w.document.title, 'Nuvoor IA');
+  assert.equal(m.w.document.title, 'Nuvoor CRM');
   // El logo de Carlos va dentro del recuadro animado, ligero y con versión quieta.
   assert.equal(m.$('.lado .orb img').getAttribute('src'), 'img/nuvoor-ia.webp');
   assert.equal(m.$('.lado .orb source').getAttribute('srcset'), 'img/nuvoor-ia-quieto.webp');
   assert.ok(fs.statSync('public/ia/img/nuvoor-ia.webp').size < 200 * 1024, 'el logo animado debe pesar menos de 200 KB');
   // Con el nombre cambiado en ajustes.js, toda la página dice el nuevo nombre.
   const dom = new JSDOM('<!doctype html><body><div id="nexus"></div></body>', { runScripts: 'outside-only', url: 'https://qa.invalid/ia/?demo=1' });
-  dom.window.eval(fs.readFileSync('public/ia/ajustes.js', 'utf8') + ';window.NEXUS_AJUSTES.NOMBRE="Torio";window.NEXUS_AJUSTES.SIGLAS="to";');
+  dom.window.eval(fs.readFileSync('public/ia/ajustes.js', 'utf8') + ';window.NEXUS_AJUSTES.NOMBRE="Torio";window.NEXUS_AJUSTES.ASISTENTE="Tori";window.NEXUS_AJUSTES.SIGLAS="to";');
   dom.window.eval(fs.readFileSync('public/ia/respuestas.js', 'utf8')); dom.window.eval(fs.readFileSync('public/ia/nexus.js', 'utf8'));
   await hasta(() => dom.window.document.querySelector('main'));
   assert.equal(dom.window.document.title, 'Torio');
-  assert.match(dom.window.document.body.textContent, /Torio contesta sola/);
-  assert.doesNotMatch(dom.window.document.body.textContent, /Nuvoor IA|Nexus/);
+  assert.match(dom.window.document.body.textContent, /Tori contesta sola/);
+  assert.doesNotMatch(dom.window.document.body.textContent, /Nuvoor IA|Nuvoor CRM|Nexus/);
 });
 
 await t('bandeja: probar como cliente', async () => {

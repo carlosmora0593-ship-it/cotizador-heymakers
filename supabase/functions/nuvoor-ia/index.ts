@@ -685,7 +685,7 @@ export function pdfCotizacion(c) {
   if (c.notas) { T(40, y, "Notas", 9, true); y -= 14;
     for (const r of String(c.notas).match(/.{1,95}(\s|$)/g) || []) { T(40, y, r.trim(), 9); y -= 12; } y -= 8; }
   ops.push("0.4 0.43 0.5 rg");
-  T(40, 40, "Precios en pesos mexicanos. Cotización hecha con Nuvoor IA.", 8);
+  T(40, 40, "Precios en pesos mexicanos. Cotización hecha con Nuvoor CRM.", 8);
   const contenido = ops.join("\n");
   const objs = [
     "<< /Type /Catalog /Pages 2 0 R >>",
@@ -1340,12 +1340,12 @@ export async function sincronizaCalendario(negocioId, forzar = false, f = fetch)
 const icsTexto = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 const icsFecha = (ms) => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 export function citasEnICS(feed) {
-  const l = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Nuvoor//Nuvoor IA//ES", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+  const l = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Nuvoor//Nuvoor CRM//ES", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
     "X-WR-CALNAME:" + icsTexto("Citas de " + txt(feed.nombre, 80)), "REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H"];
   for (const c of feed.citas || []) {
     const ini = Date.parse(c.inicio); if (!isFinite(ini)) continue;
     l.push("BEGIN:VEVENT", "UID:" + c.id + "@nuvoor.mx", "DTSTAMP:" + icsFecha(Date.now()), "DTSTART:" + icsFecha(ini), "DTEND:" + icsFecha(ini + (Number(c.minutos) || 30) * 60000),
-      "SUMMARY:" + icsTexto((c.servicio || "Cita") + (c.cliente ? " · " + c.cliente : "")), "DESCRIPTION:" + icsTexto((c.notas ? c.notas + "\n" : "") + "Agendada en Nuvoor IA"),
+      "SUMMARY:" + icsTexto((c.servicio || "Cita") + (c.cliente ? " · " + c.cliente : "")), "DESCRIPTION:" + icsTexto((c.notas ? c.notas + "\n" : "") + "Agendada en Nuvoor CRM"),
       "STATUS:" + (c.estado === "confirmada" ? "CONFIRMED" : "TENTATIVE"), "END:VEVENT");
   }
   l.push("END:VCALENDAR");
