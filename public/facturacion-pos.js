@@ -24,7 +24,7 @@
   const classes=box.options.classes||{primary:'btn primary',secondary:'btn'};
   for(const pq of paquetes){
    const b=document.createElement('button');b.type='button';b.className=classes.secondary;
-   b.textContent='Comprar '+Number(pq.cantidad)+' timbres · $'+(Number((pq.iva_aparte?pq.base_centavos:pq.precio_centavos)||0)/100).toLocaleString('es-MX')+(pq.iva_aparte?' + IVA':'');
+   b.textContent='Comprar '+Number(pq.cantidad)+' timbres · $'+(Number((pq.iva_aparte?pq.base_centavos:pq.precio_centavos)||0)/100).toLocaleString('es-MX')+(pq.iva_aparte?' + IVA ($'+(Number(pq.precio_centavos||0)/100).toLocaleString('es-MX',{minimumFractionDigits:2})+')':'');
    b.addEventListener('click',async()=>{b.disabled=true;try{
      const {data}=await context.cliente.auth.getSession();if(!data?.session)throw Error('Vuelve a iniciar sesión');
      const url=String(window.CONFIG?.SUPABASE_URL||'').replace(/\/+$/,'');

@@ -1236,7 +1236,7 @@ async function pintaTimbres(){
     (Number(t.saldo)>0?' Además tienes <b>'+Number(t.saldo)+'</b> timbres comprados que no caducan.':'')+
     (Number(t.disponibles)<=0?' <b>Ya no te quedan timbres:</b> para seguir facturando compra un paquete.':'')+
     (paquetes.length&&admin?'<span style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">'+paquetes.map(p=>
-      '<button class="btn sm" type="button" data-timbres="'+escTxt(p.clave)+'">'+Number(p.cantidad)+' timbres · '+(p.iva_aparte?pesos(p.base_centavos)+' + IVA':pesos(p.precio_centavos))+'</button>').join("")+'</span>':'')+
+      '<button class="btn sm" type="button" data-timbres="'+escTxt(p.clave)+'">'+Number(p.cantidad)+' timbres · '+(p.iva_aparte?pesos(p.base_centavos)+' + IVA ('+pesos(p.precio_centavos)+')':pesos(p.precio_centavos))+'</button>').join("")+'</span>':'')+
     (paquetes.length&&!admin&&vigente()?' Pídele al dueño del negocio que compre un paquete.':'')+
     '</div><p class="suscFila" id="suscTimbresMsg" role="status" hidden></p>';
   caja.querySelectorAll("[data-timbres]").forEach(b=>b.addEventListener("click",()=>compraTimbres(b.dataset.timbres,b)));
@@ -1338,7 +1338,7 @@ function abrePlanes(){
     const p=PLANES_NUVOOR[k],precio=ciclo==="anual"?p.anual:p.mensual,actual=planVigenteClave()===k&&vigente()&&!esPrueba();
     return '<div class="planCard'+(k==="pro"?" destacado":"")+'" data-plan="'+k+'">'+
       '<h3>'+p.nombre+'</h3><p class="para">'+p.para+'</p>'+
-      (promo?'<div class="precio">$'+p.promo+'<span> + IVA / mes los primeros 3 meses</span></div><p class="para">Después $'+p.mensual+' + IVA al mes ('+pesosIva(p.mensual)+' en total).</p>'
+      (promo?'<div class="precio">$'+p.promo+'<span> + IVA / mes los primeros 3 meses</span></div><p class="para">'+pesosIva(p.promo)+' MXN en total al mes. Después $'+p.mensual+' + IVA al mes ('+pesosIva(p.mensual)+' en total).</p>'
             :'<div class="precio">$'+precio.toLocaleString("es-MX")+'<span> + IVA / '+(ciclo==="anual"?"año":"mes")+'</span></div><p class="para">'+pesosIva(precio)+' MXN en total.</p>')+
       '<ul>'+p.incluye.map(i=>"<li>"+i+"</li>").join("")+'</ul>'+
       '<button class="btn '+(k==="pro"?"primary":"")+'" data-contratar="'+k+'"'+(actual||!admin?" disabled":"")+'>'+
