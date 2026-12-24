@@ -11,7 +11,7 @@
    PARA AGREGAR UNA PESTAÑA: suma un objeto a PESTANAS; recibe los datos ya agrupados. */
 (function(){
 "use strict";
-const ZONA = "America/Mexico_City", INICIO = "2026-11-10", TOPE = 20000, CADA = 60000;
+const VER = "20261224-1545", ZONA = "America/Mexico_City", INICIO = "2026-11-10", TOPE = 20000, CADA = 60000;
 const HORA = new Intl.DateTimeFormat("es-MX", {timeZone: ZONA, hour: "numeric", minute: "2-digit"});
 const H24 = new Intl.DateTimeFormat("en-US", {timeZone: ZONA, hour: "numeric", hourCycle: "h23"});
 const PAIS = (() => { try { return new Intl.DisplayNames(["es-MX", "es"], {type: "region"}); } catch (_) { return null; } })();
@@ -59,27 +59,72 @@ const MAPA = {
 const EDO = {}, PAI = {};
 "Aguascalientes:21.9,-102.3;Baja California Sur:24.1,-109.9;Baja California:32.5,-117.0;Campeche:19.0,-90.4;Chiapas:16.8,-93.0;Chihuahua:31.7,-106.4;Coahuila:25.5,-101.0;Colima:19.2,-103.7;Durango:24.0,-104.7;Guanajuato:20.6,-101.2;Guerrero:17.7,-99.5;Hidalgo:20.1,-98.7;Jalisco:20.7,-103.4;Ciudad de México:19.4,-99.2;Michoacán:19.7,-101.2;Morelos:18.9,-99.1;Estado de México:19.6,-99.9;Nayarit:21.5,-104.9;Nuevo León:25.7,-100.3;Oaxaca:17.0,-96.7;Puebla:19.0,-98.2;Querétaro:20.6,-100.4;Quintana Roo:20.6,-86.9;San Luis Potosí:22.2,-100.9;Sinaloa:24.8,-107.4;Sonora:29.1,-110.9;Tabasco:18.0,-92.9;Tamaulipas:23.7,-97.9;Tlaxcala:19.3,-98.2;Veracruz:19.4,-96.8;Yucatán:21.0,-89.6;Zacatecas:22.8,-102.6".split(";").forEach(t => { const [n, c] = t.split(":"); EDO[n] = c.split(",").map(Number); });
 "AD43,2;AE25,55;AF35,69;AG17,-62;AL41,20;AM40,45;AO-9,13;AR-35,-58;AS-14,-171;AT48,16;AU-34,151;AW13,-70;AX60,20;AZ40,50;BA44,18;BB13,-60;BD24,90;BE51,4;BF12,-2;BG43,23;BH26,51;BI-3,29;BJ6,2;BM32,-65;BN5,115;BO-17,-68;BQ12,-68;BR-23,-47;BS25,-77;BT27,90;BW-25,26;BY54,28;BZ17,-88;CA46,-76;CD-4,15;CG-4,15;CH47,8;CI5,-4;CL-33,-71;CM4,10;CN34,116;CO5,-74;CR10,-84;CU23,-82;CW12,-69;CY35,33;CZ50,14;DE50,9;DJ12,43;DK56,11;DM15,-61;DO18,-70;DZ37,3;EC-1,-79;EE59,25;EG30,31;ES40,-4;ET9,39;FI60,25;FJ-18,178;FK-52,-58;FM7,158;FO62,-7;FR49,2;GA0,9;GB52,-0;GD12,-62;GE42,45;GF5,-52;GG49,-3;GH6,-0;GI36,-5;GL64,-52;GM13,-17;GN10,-14;GP16,-62;GQ4,9;GR38,24;GT15,-91;GU14,145;GW12,-16;GY7,-58;HK22,114;HN14,-87;HR46,16;HT19,-72;HU47,19;ID-6,107;IE53,-6;IL32,35;IM54,-4;IN19,77;IQ33,44;IR36,51;IS64,-22;IT45,10;JE49,-2;JM18,-77;JO32,36;JP36,140;KE-1,37;KG43,75;KH12,105;KM-12,43;KN17,-63;KR37,127;KW29,48;KY19,-81;KZ43,77;LA18,103;LB34,36;LC14,-61;LI47,10;LK7,80;LR6,-11;LS-29,27;LT55,25;LU50,6;LV57,24;LY33,13;MA34,-7;MC44,7;MD47,29;ME42,19;MF18,-63;MG-19,48;MH7,171;MK42,21;ML13,-8;MM17,96;MN48,107;MO22,114;MQ15,-61;MR18,-16;MS17,-62;MT36,14;MU-20,57;MV4,74;MW-14,34;MX19,-99;MY3,102;MZ-26,33;NA-23,17;NC-22,166;NE14,2;NG6,3;NI12,-86;NL52,5;NO60,11;NP28,85;NR-1,167;NU-19,-170;NZ-37,175;OM24,58;PA9,-80;PE-12,-77;PF-18,-150;PG-9,147;PH15,121;PK34,73;PL52,21;PM47,-56;PR18,-66;PS32,35;PT39,-9;PW8,135;PY-25,-58;QA25,52;RE-21,55;RO44,26;RS45,20;RU56,38;RW-2,30;SA25,47;SB-9,160;SC-5,55;SD16,33;SE59,18;SG1,104;SI46,15;SK48,17;SL8,-13;SM44,12;SN15,-17;SO2,45;SR6,-55;SS5,32;ST0,7;SV14,-89;SX18,-63;SY34,36;SZ-26,31;TC22,-72;TD12,15;TG6,1;TH14,101;TJ39,69;TL-9,126;TM38,58;TN37,10;TR41,29;TT11,-62;TV-9,179;TW25,122;TZ-7,39;UA50,31;UG0,33;US40,-83;UY-35,-56;UZ41,69;VA42,12;VC13,-61;VE10,-67;VG18,-65;VI18,-65;VN21,106;VU-18,168;WS-14,-172;XK43,21;YE15,44;YT-13,45;ZA-26,28;ZM-15,28;ZW-18,31".split(";").forEach(t => { PAI[t.slice(0, 2)] = t.slice(2).split(",").map(Number); });
-const MW = 640, MH = 410, ALTO = 128;
-/* Mesa inclinada: lo de abajo queda más cerca. Regresa [x, y] en el dibujo. */
+const MW = 640, MH = 410, ALTO = 128, ZMAX = 14;
+/* Mesa inclinada: lo de abajo queda más cerca. «m» es la ventana que se está viendo. Regresa [x, y] en el dibujo. */
 function pone(m, lat, lon) {
   const u = (lon - m.x) / (m.X - m.x), v = (m.Y - lat) / (m.Y - m.y), k = .84 + .16 * v;
-  return [MW / 2 + (u - .5) * (MW + 16) * k, 74 + (MH - 92) * Math.pow(v, 1.08)];
+  return [MW / 2 + (u - .5) * (MW + 16) * k, 74 + (MH - 92) * (v < 0 ? v * .7 : Math.pow(v, 1.08))];
 }
-const suelo = {};
-/* La cuadrícula de la mesa, en la misma perspectiva. */
-const REJA = (() => { let d = ""; const m = MAPA.mx, f = (u, v) => { const [x, y] = pone(m, m.Y - v * (m.Y - m.y), m.x + u * (m.X - m.x)); return x.toFixed(1) + " " + y.toFixed(1); };
+/* La ventana según el acercamiento: centro y aumento. */
+function ventana() {
+  const m = MAPA[S.mapa], z = S.cam.z, w = (m.X - m.x) / z, h = (m.Y - m.y) / z;
+  if (z <= 1) return {x: m.x, X: m.X, y: m.y, Y: m.Y};
+  const cx = Math.max(m.x + w / 2, Math.min(m.X - w / 2, S.cam.x)), cy = Math.max(m.y + h / 2, Math.min(m.Y - h / 2, S.cam.y));
+  S.cam.x = cx; S.cam.y = cy; return {x: cx - w / 2, X: cx + w / 2, y: cy - h / 2, Y: cy + h / 2};
+}
+const cabe = (w, lat, lon, a) => lon >= w.x - a && lon <= w.X + a && lat >= w.y - a && lat <= w.Y + a;
+/* La cuadrícula de la mesa. */
+const REJA = (() => { let d = ""; const f = (u, v) => { const [x, y] = pone({x: 0, X: 1, y: 0, Y: 1}, 1 - v, u); return x.toFixed(1) + " " + y.toFixed(1); };
   for (let i = 0; i <= 12; i++) d += "M" + f(i / 12, 0) + "L" + f(i / 12, 1); for (let i = 0; i <= 8; i++) d += "M" + f(0, i / 8) + "L" + f(1, i / 8); return d; })();
-function piso(cual) {
-  if (suelo[cual]) return suelo[cual];
-  const m = MAPA[cual]; let d = "";
+
+/* Orillas de los estados y sitio de cada ciudad: se bajan sólo al abrir esta sección. Sin ellos el mapa sigue sirviendo por estado. */
+let GEO = null, CIU = null;
+function traeMapa() {
+  if (S.pideMapa) return; S.pideMapa = true;
+  ["lab-mapa.js", "lab-ciudades.js"].forEach(f => { const e = document.createElement("script"); e.src = f + "?v=" + VER; e.onload = () => { if (window.NUVOOR_MAPA && window.NUVOOR_CIUDADES && !GEO) { armaMapa(); if (enUso() && !gesto.n) dibuja(); } }; document.head.appendChild(e); });
+}
+function armaMapa() {
+  const arcos = NUVOOR_MAPA.a.split("|").map(t => { const n = t.split(" ").map(Number), p = []; let x = 0, y = 0; for (let i = 0; i < n.length; i += 2) { x += n[i]; y += n[i + 1]; p.push([x / 100, y / 100]); } return p; });
+  CIU = {}; NUVOOR_CIUDADES.split(";").forEach(t => { const [n, c] = t.split(":"); CIU[n] = c.split(",").map(Number); });
+  const edos = {}; Object.entries(NUVOOR_MAPA.e).forEach(([n, pol]) => {
+    const p = pol.map(l => l.flatMap(i => i < 0 ? arcos[~i].slice().reverse() : arcos[i])), c = {x: 999, X: -999, y: 999, Y: -999}; p.forEach(r => r.forEach(([x, y]) => { c.x = Math.min(c.x, x); c.X = Math.max(c.X, x); c.y = Math.min(c.y, y); c.Y = Math.max(c.Y, y); })); edos[n] = {p, c}; });
+  GEO = {arcos, edos, mallas: {}};
+}
+/* Puntos de tierra cada «paso» grados, con el estado al que pertenecen. Se calcula una vez por nivel. */
+function malla(paso) {
+  if (GEO.mallas[paso]) return GEO.mallas[paso];
+  const l = [], alto = paso * .84;
+  Object.entries(GEO.edos).forEach(([n, e]) => { let r = Math.floor(e.c.y / alto);
+    for (; r * alto <= e.c.Y; r++) { const y = r * alto, cruces = [];
+      e.p.forEach(an => { for (let i = 0, j = an.length - 1; i < an.length; j = i++) { const [a, b] = an[i], [c, d] = an[j]; if ((b > y) !== (d > y)) cruces.push((c - a) * (y - b) / (d - b) + a); } });
+      cruces.sort((a, b) => a - b);
+      for (let q = 0; q + 1 < cruces.length; q += 2) for (let k = Math.ceil((cruces[q] - (r & 1 ? paso / 2 : 0)) / paso); ; k++) { const x = k * paso + (r & 1 ? paso / 2 : 0); if (x > cruces[q + 1]) break; l.push([y, x, n]); } } });
+  return GEO.mallas[paso] = l;
+}
+let SUELO = {};
+/* Un punto redondo hecho con ocho lados: se pinta mucho más rápido que un trazo con punta redonda. */
+const bola = g => { const r = g / 2, b = (r * .293).toFixed(1), c = (r * .707).toFixed(1); return "l" + [b, -c, c, -b, c, b, b, c, -b, c, -c, b, -c, -b].join(" ") + "z"; };
+function suelo(w) {
+  const m = MAPA[S.mapa], z = S.cam.z, mx = S.mapa === "mx", gr = mx && GEO && z > 1.6 ? Math.min(7.5, (z < 3.2 ? .3 : z < 7 ? .15 : .075) * z / 31.6 * MW * .4) : Math.min(9, m.r * Math.sqrt(z)), B = bola(gr), mitad = gr / 2, pt = (lat, lon) => { const [x, y] = pone(w, lat, lon); return "M" + (x - mitad).toFixed(1) + " " + y.toFixed(1) + B; };
+  if (mx && GEO && z > 1.6) {
+    const paso = z < 3.2 ? .3 : z < 7 ? .15 : .075; let a = "", b = "";
+    malla(paso).forEach(p => { if (cabe(w, p[0], p[1], 0)) { if (p[2] === S.edo) b += pt(p[0], p[1]); else a += pt(p[0], p[1]); } });
+    return '<path class="uvSuelo' + (S.edo ? " lejos" : "") + '" d="' + a + '"></path>' + (b ? '<path class="uvSuelo cerca" d="' + b + '"></path>' : "");
+  }
+  const k = S.mapa + z.toFixed(3) + w.x.toFixed(3) + w.y.toFixed(3); if (SUELO.k === k) return SUELO.h; let d = "";
   m.f.split(".").forEach((fila, r) => { let c = 0;
-    for (const h of fila) { const b = parseInt(h, 16);
-      for (let i = 3; i >= 0; i--, c++) if (b >> i & 1) { const [x, y] = pone(m, m.Y - r * m.dy, m.x + (r % 2 ? m.dx / 2 : 0) + c * m.dx); d += "M" + x.toFixed(1) + " " + y.toFixed(1) + "h0"; } } });
-  return suelo[cual] = d;
+    for (const h of fila) { const bits = parseInt(h, 16);
+      for (let i = 3; i >= 0; i--, c++) if (bits >> i & 1) { const lat = m.Y - r * m.dy, lon = m.x + (r % 2 ? m.dx / 2 : 0) + c * m.dx; if (cabe(w, lat, lon, 0)) d += pt(lat, lon); } } });
+  SUELO = {k, h: '<path class="uvSuelo" d="' + d + '"></path>'}; return SUELO.h;
+}
+function orillas(w) {
+  if (!GEO || S.mapa !== "mx") return ""; let d = "";
+  GEO.arcos.forEach(a => { let sig = false; for (let i = 0; i < a.length; i++) { const en = cabe(w, a[i][1], a[i][0], .3 / S.cam.z), [x, y] = pone(w, a[i][1], a[i][0]); if (en) { d += (sig ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1); sig = true; } else { if (sig && i) d += "L" + x.toFixed(1) + " " + y.toFixed(1); sig = false; } } });
+  return '<path class="uvOrilla" style="opacity:' + (S.cam.z > 1.6 ? .75 : .3) + '" d="' + d + '"></path>';
 }
 
 /* ---------- estado ---------- */
-const S = {rango: "30", desde: "", hasta: "", tab: "dias", dia: null, mapa: "mx", prod: "", todos: {},
+const S = {rango: "30", desde: "", hasta: "", tab: "dias", dia: null, mapa: "mx", cam: {x: -102, y: 23.5, z: 1}, edo: null, pideMapa: false, prod: "", todos: {},
   base: null, otra: null, uso: null, usoOtra: null, sinTiempo: false, sinLugar: false, error: "", usoError: "", falta: false, usoFalta: false,
   cargando: false, cargandoUso: false, cuando: 0, pide: 0, recortado: false, visto: false};
 const enUso = () => { try { return vista === "uso" && !!document.getElementById("uv"); } catch (_) { return false; } };
@@ -275,27 +320,110 @@ function vQuien(d) {
     : vacio("Nadie entró en estas fechas."));
 }
 
-/* La mesa: un haz de luz por lugar, más alto entre más visitas. */
-function vMapa(d) {
-  const mx = S.mapa === "mx", m = MAPA[S.mapa];
-  const lug = (mx ? Object.values(d.lugares).map(x => ({n: x.e, v: x.visitas, c: EDO[x.e]})) : Object.values(d.paises).map(x => ({n: nomPais(x.k), v: x.visitas, c: PAI[x.k]}))).sort((a, b) => b.v - a.v);
-  const con = lug.filter(x => x.c), max = Math.max(1, ...con.map(x => x.v)), tot = lug.reduce((t, x) => t + x.v, 0);
-  const H = con.map((x, i) => { const [px, py] = pone(m, x.c[0], x.c[1]); return {...x, px, py, i, h: Math.min(py - 8, 12 + (ALTO - 12) * x.v / max)}; });
-  const haces = H.slice().sort((a, b) => a.py - b.py).map(x => '<g class="uvHaz" style="--i:' + x.i + '"' + tip(x.n + "|" + pl(x.v, "visita", "visitas") + " · " + pct(x.v, tot)) + '><rect class="toca" x="' + (x.px - 13).toFixed(1) + '" y="' + (x.py - x.h - 8).toFixed(1) + '" width="26" height="' + (x.h + 18).toFixed(1) + '"></rect>' +
-      '<ellipse cx="' + x.px.toFixed(1) + '" cy="' + x.py.toFixed(1) + '" rx="13" ry="5.5"></ellipse><ellipse class="n" cx="' + x.px.toFixed(1) + '" cy="' + x.py.toFixed(1) + '" rx="5" ry="2.2"></ellipse><path class="luz" d="M' + (x.px - 5).toFixed(1) + ' ' + x.py.toFixed(1) + 'L' + (x.px - 1.6).toFixed(1) + ' ' + (x.py - x.h).toFixed(1) + 'h3.2L' + (x.px + 5).toFixed(1) + ' ' + x.py.toFixed(1) + 'z"></path><circle cx="' + x.px.toFixed(1) + '" cy="' + (x.py - x.h).toFixed(1) + '" r="4"></circle></g>').join("");
-  /* Nombre sólo a los más altos, y sólo donde no tape otro haz ni otro nombre. */
-  const chico = innerWidth <= 760, tn = chico ? 24 : 21, tl = chico ? 19 : 15.5, ocupa = H.map(x => [x.px - 6, x.py - x.h - 5, 12, x.h + 8]); let nombres = "", van = 0;
-  const choca = c => c[0] < 2 || c[0] + c[2] > MW - 2 || c[1] < 0 || ocupa.some(p => c[0] < p[0] + p[2] && p[0] < c[0] + c[2] && c[1] < p[1] + p[3] && p[1] < c[1] + c[3]);
-  H.forEach(x => { if (van >= (chico ? 3 : 4)) return; const w = Math.max(x.n.length * tl * .56, String(x.v).length * tn * .62) + 4, al = tn + tl + 3, top = x.py - x.h;
-    const op = [[x.px + 9, top - 8, "start"], [x.px - 9 - w, top - 8, "end"], [x.px - w / 2, top - al - 8, "middle"], [x.px + 9, top + 14, "start"], [x.px - 9 - w, top + 14, "end"]].find(o => !choca([o[0], o[1], w, al])); if (!op) return;
-    ocupa.push([op[0], op[1], w, al]); van++; const tx = (op[2] === "start" ? op[0] : op[2] === "end" ? op[0] + w : op[0] + w / 2).toFixed(1);
-    nombres += '<text class="uvNom" style="--i:' + x.i + '" text-anchor="' + op[2] + '" x="' + tx + '" y="' + (op[1] + tn * .85).toFixed(1) + '"><tspan class="n">' + fNum(x.v) + '</tspan><tspan class="l" x="' + tx + '" dy="' + (tl + 2) + '">' + esc(x.n) + '</tspan></text>'; });
-  const lista = lug.slice(0, innerWidth > 1320 ? 7 : 5).map(x => '<li><span>' + esc(x.n) + '</span>' + barra(x.v, max) + '<b>' + fNum(x.v) + '</b></li>').join("");
-  const cuerpo = S.sinLugar ? vacio("Para ver el lugar falta correr <b>93-visitas-origen.sql</b> en Base de datos. Cuenta desde ese momento.")
-    : '<div class="uvMesa"><svg viewBox="0 0 ' + MW + ' ' + MH + '" role="img" aria-label="' + esc("Mapa de " + (mx ? "México" : "el mundo") + ". " + (lug.slice(0, 5).map(x => x.n + " " + x.v).join(", ") || "Sin datos")) + '"><defs><linearGradient id="uvLuz" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#3f9fe0" stop-opacity=".15"></stop><stop offset="1" stop-color="#b9f1ff"></stop></linearGradient></defs><path class="uvReja" d="' + REJA + '"></path><path class="uvSuelo" style="stroke-width:' + m.r + '" d="' + piso(S.mapa) + '"></path>' + haces + nombres + '</svg></div>' +
-      (tot ? '<ol class="uvTop">' + lista + '</ol>' : vacio(d.visitas ? (mx && Object.keys(d.paises).length ? "Nadie de México en estas fechas. Prueba con Mundo." : "Estas visitas son de antes de medir el lugar. Las nuevas aparecen aquí solas.") : "Nadie entró en estas fechas."));
-  return panel("uvMapa", "Desde dónde", "Lugar aproximado, sin contar robots", cuerpo + (S.sinLugar ? "" : '<p class="uvNota">La ciudad puede fallar, sobre todo con datos del celular. <a href="https://db-ip.com" target="_blank" rel="noopener">IP Geolocation by DB-IP</a></p>'), botones("data-uv-mapa", [["mx", "México"], ["mu", "Mundo"]], S.mapa, "Mapa"), "uvMapaP");
+/* La mesa: un haz de luz por lugar, más alto entre más visitas. De lejos son estados o países; de cerca, ciudades. */
+const cerca = () => S.mapa === "mx" && S.cam.z > 1.6 && !!CIU;
+function sitios(d) {
+  if (S.mapa === "mu") return Object.values(d.paises).map(x => ({n: nomPais(x.k), v: x.visitas, c: PAI[x.k], ir: x.k === "MX" ? "MX" : ""}));
+  if (!cerca()) return Object.values(d.lugares).map(x => ({n: x.e, v: x.visitas, c: EDO[x.e], ir: EDO[x.e] ? x.e : ""}));
+  const l = [];
+  Object.values(d.lugares).forEach(x => Object.entries(x.ciudades).forEach(([c, v]) => { const cdmx = x.e === "Ciudad de México", sin = !c && !cdmx;
+    l.push({n: sin ? x.e + ", sin ciudad" : c || x.e, e: x.e, v, sin, c: sin ? centro(x.e) : CIU[x.e + "|" + c]}); }));
+  return l;
 }
+/* Donde no se supo la ciudad, la marca va al centro del estado y se dibuja hueca. */
+function centro(e) { const g = GEO && GEO.edos[e]; if (!g) return EDO[e]; if (g.m) return g.m; const l = malla(.15).filter(p => p[2] === e); if (!l.length) return EDO[e]; const y = l.reduce((t, p) => t + p[0], 0) / l.length, x = l.reduce((t, p) => t + p[1], 0) / l.length;
+  return g.m = l.reduce((m, p) => Math.hypot(p[0] - y, p[1] - x) < Math.hypot(m[0] - y, m[1] - x) ? p : m).slice(0, 2); }
+function escena(d) {
+  const w = ventana(), z = S.cam.z, todos = sitios(d).sort((a, b) => b.v - a.v), tot = todos.reduce((t, x) => t + x.v, 0), max = Math.max(1, ...todos.map(x => x.v));
+  const H = todos.filter(x => x.c && cabe(w, x.c[0], x.c[1], 0)).map((x, i) => { const [px, py] = pone(w, x.c[0], x.c[1]); return {...x, px, py, i, h: Math.min(py - 8, 12 + (ALTO - 12) * x.v / max)}; });
+  const haces = H.slice().sort((a, b) => a.py - b.py).map(x => { const X = x.px.toFixed(1), Y = x.py.toFixed(1), T = (x.py - x.h).toFixed(1);
+    return '<g class="uvHaz' + (x.sin ? " sin" : "") + (S.edo && x.e !== S.edo && cerca() ? " otro" : "") + '" style="--i:' + Math.min(x.i, 14) + '"' + (x.ir ? ' data-uv-ir="' + esc(x.ir) + '" role="button" tabindex="0" aria-label="' + esc("Acercar a " + x.n) + '"' : "") +
+      tip(x.n + (x.e && !x.sin && x.n !== x.e ? ", " + x.e : "") + "|" + pl(x.v, "visita", "visitas") + " · " + pct(x.v, tot) + (x.sin ? "|Se supo el estado, pero no la ciudad" : x.ir ? "|Toca para acercarte" : cerca() ? "|Ciudad aproximada" : "")) + '><rect class="toca" x="' + (x.px - 15).toFixed(1) + '" y="' + (x.py - x.h - 10).toFixed(1) + '" width="30" height="' + (x.h + 24).toFixed(1) + '"></rect>' +
+      '<ellipse cx="' + X + '" cy="' + Y + '" rx="13" ry="5.5"></ellipse>' + (x.sin ? "" : '<ellipse class="n" cx="' + X + '" cy="' + Y + '" rx="5" ry="2.2"></ellipse>') +
+      '<path class="luz" d="M' + (x.px - 5).toFixed(1) + ' ' + Y + 'L' + (x.px - 1.6).toFixed(1) + ' ' + T + 'h3.2L' + (x.px + 5).toFixed(1) + ' ' + Y + 'z"></path><circle cx="' + X + '" cy="' + T + '" r="4"></circle></g>'; }).join("");
+  /* Nombre sólo donde no tape otro haz ni otro nombre; primero los de más visitas. */
+  const chico = innerWidth <= 760, tn = chico ? 24 : 21, tl = chico ? 19 : 15.5, porPx = MW / ((document.querySelector("#uvMesa svg") || {}).clientWidth || (chico ? 330 : 490)), bot = (chico ? 48 : 40) * porPx,
+    ocupa = H.map(x => [x.px - 6, x.py - x.h - 5, 12, x.h + 8]).concat([[MW - bot, MH - 2 * bot - 6 * porPx, bot, 2 * bot + 6 * porPx]]), tope = cerca() ? (chico ? 6 : 12) : chico ? 3 : 4; let nombres = "", van = 0;
+  const choca = c => c[0] < 2 || c[0] + c[2] > MW - 2 || c[1] < 0 || c[1] + c[3] > MH || ocupa.some(p => c[0] < p[0] + p[2] && p[0] < c[0] + c[2] && c[1] < p[1] + p[3] && p[1] < c[1] + c[3]);
+  (S.edo && cerca() ? H.filter(x => x.e === S.edo).concat(H.filter(x => x.e !== S.edo)) : H).forEach(x => { if (van >= tope) return; const et = x.sin ? "Sin ciudad" : x.n, an = Math.max(et.length * tl * .56, String(x.v).length * tn * .62) + 4, al = tn + tl + 3, top = x.py - x.h;
+    const op = [[x.px + 9, top - 8, "start"], [x.px - 9 - an, top - 8, "end"], [x.px - an / 2, top - al - 8, "middle"], [x.px + 9, top + 14, "start"], [x.px - 9 - an, top + 14, "end"], [x.px - an / 2, x.py + 8, "middle"]].find(o => !choca([o[0], o[1], an, al])); if (!op) return;
+    ocupa.push([op[0], op[1], an, al]); van++; const tx = (op[2] === "start" ? op[0] : op[2] === "end" ? op[0] + an : op[0] + an / 2).toFixed(1);
+    nombres += '<text class="uvNom" style="--i:' + Math.min(x.i, 14) + '" text-anchor="' + op[2] + '" x="' + tx + '" y="' + (op[1] + tn * .85).toFixed(1) + '"><tspan class="n">' + fNum(x.v) + '</tspan><tspan class="l" x="' + tx + '" dy="' + (tl + 2) + '">' + esc(et) + '</tspan></text>'; });
+  return '<path class="uvReja" d="' + REJA + '"></path>' + suelo(w) + orillas(w) + haces + nombres;
+}
+/* La lista de abajo: estados, o las ciudades del estado (o de lo que se ve) al acercarse. */
+function listaMapa(d) {
+  const w = ventana(), n = innerWidth > 1320 ? 7 : 5, ce = cerca();
+  let l = sitios(d); if (ce) l = l.filter(x => S.edo ? x.e === S.edo : x.c && cabe(w, x.c[0], x.c[1], 0)); l.sort((a, b) => (a.sin ? 1 : 0) - (b.sin ? 1 : 0) || b.v - a.v);
+  const max = Math.max(1, ...l.map(x => x.v)), corta = ce ? Math.max(n, 12) : n, tit = S.cam.z > 1 ? '<div class="uvDonde"><p><b>' + esc(!ce ? (S.mapa === "mx" ? "Estados" : "Países") : S.edo || "A la vista") + '</b> ' + (ce ? pl(l.reduce((t, x) => t + x.v, 0), "visita", "visitas") : "") + '</p><button type="button" class="uvTodoMx" data-uv="lejos">' + (S.mapa === "mx" ? "Ver todo México" : "Ver todo el mundo") + '</button></div>' : "";
+  if (!l.length) return tit + vacio(ce ? "Sin visitas de esta zona en estas fechas." : d.visitas ? (S.mapa === "mx" && Object.keys(d.paises).length ? "Nadie de México en estas fechas. Prueba con Mundo." : "Estas visitas son de antes de medir el lugar. Las nuevas aparecen aquí solas.") : "Nadie entró en estas fechas.");
+  return tit + '<ol class="uvTop' + (ce ? " ciu" : "") + '">' + l.slice(0, corta).map(x => { const c = '<span>' + (x.sin ? '<i class="uvHueco"></i>Sin ciudad' : esc(x.n)) + '</span>' + barra(x.v, max, x.sin ? "#7f8da8" : "") + '<b>' + fNum(x.v) + '</b>';
+    return '<li>' + (x.ir ? '<button type="button" data-uv-ir="' + esc(x.ir) + '" aria-label="' + esc(x.n + ", " + pl(x.v, "visita", "visitas") + ". Acercar") + '">' + c + '</button>' : '<div>' + c + '</div>') + '</li>'; }).join("") + '</ol>' + (l.length > corta ? '<p class="uvNota">Y ' + fNum(l.length - corta) + ' más en la pestaña Lugar.</p>' : "");
+}
+const notaMapa = () => (cerca() ? "<b>Ciudad aproximada.</b> Con datos del celular puede salir otra. «Sin ciudad» es cuando sólo se supo el estado. " : S.mapa === "mx" ? "Toca un estado para ver sus ciudades. " : "Toca México para acercarte. ") +
+  '<a href="https://db-ip.com" target="_blank" rel="noopener">IP Geolocation by DB-IP</a> · Ciudades: <a href="https://www.geonames.org" target="_blank" rel="noopener">GeoNames</a>';
+function vMapa(d) {
+  const mx = S.mapa === "mx", l = sitios(d).sort((a, b) => b.v - a.v);
+  const cuerpo = S.sinLugar ? vacio("Para ver el lugar falta correr <b>93-visitas-origen.sql</b> en Base de datos. Cuenta desde ese momento.")
+    : '<div class="uvMesa' + (S.cam.z > 1 ? " cerca" : "") + '" id="uvMesa"><svg viewBox="0 0 ' + MW + ' ' + MH + '" role="group" tabindex="0" aria-label="' + esc("Mapa de " + (mx ? "México" : "el mundo") + ". " + (l.slice(0, 5).map(x => x.n + " " + x.v).join(", ") || "Sin datos") + ". Usa más y menos para acercar, y las flechas para moverte.") + '"><defs><linearGradient id="uvLuz" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#3f9fe0" stop-opacity=".15"></stop><stop offset="1" stop-color="#b9f1ff"></stop></linearGradient></defs><g id="uvEscena">' + escena(d) + '</g></svg>' +
+      '<div class="uvZoom"><button type="button" data-uv="mas" aria-label="Acercar">+</button><button type="button" data-uv="menos" aria-label="Alejar"' + (S.cam.z > 1 ? "" : " disabled") + '>−</button></div></div><div id="uvListaM">' + listaMapa(d) + '</div>';
+  return panel("uvMapa", "Desde dónde", "Lugar aproximado, sin contar robots", cuerpo + (S.sinLugar ? "" : '<p class="uvNota" id="uvNotaM">' + notaMapa() + '</p>'), botones("data-uv-mapa", [["mx", "México"], ["mu", "Mundo"]], S.mapa, "Mapa"), "uvMapaP");
+}
+/* Redibuja sólo el mapa y su lista. */
+function dibuja(sinLista) {
+  const e = document.getElementById("uvEscena"); if (!e) return; const d = datos(), z = S.cam.z, q = s => document.querySelector("#uvMesa " + s);
+  e.innerHTML = escena(d); document.getElementById("uvMesa").classList.toggle("cerca", z > 1); q('[data-uv="menos"]').disabled = z <= 1; q('[data-uv="mas"]').disabled = z >= (S.mapa === "mx" ? ZMAX : 5);
+  if (!sinLista) { pone1("uvListaM", listaMapa(d)); pone1("uvNotaM", notaMapa()); }
+}
+let vuela = 0, cuadro = 0;
+const luego = () => { if (!cuadro) cuadro = requestAnimationFrame(() => { cuadro = 0; dibuja(true); }); };
+function acerca(cam) {
+  const tz = Math.max(1, Math.min(S.mapa === "mx" ? ZMAX : 5, cam.z)), a = {...S.cam}, b = {x: cam.x ?? a.x, y: cam.y ?? a.y, z: tz}, t0 = performance.now(), n = ++vuela, dura = matchMedia("(prefers-reduced-motion:reduce)").matches ? 0 : 480; globo(null);
+  if (a.z <= 1.001) { a.x = (MAPA[S.mapa].x + MAPA[S.mapa].X) / 2; a.y = (MAPA[S.mapa].y + MAPA[S.mapa].Y) / 2; }
+  const paso = t => { if (n !== vuela) return; const p = dura ? Math.min(1, (t - t0) / dura) : 1, k = 1 - Math.pow(1 - p, 3), z = a.z * Math.pow(b.z / a.z, k), f = a.z === b.z ? k : (1 / a.z - 1 / z) / (1 / a.z - 1 / b.z);
+    S.cam = {x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z}; dibuja(p < 1); if (p < 1) requestAnimationFrame(paso); };
+  requestAnimationFrame(paso);
+}
+function irA(e) {
+  if (e === "MX") { S.mapa = "mx"; S.cam = {x: -102, y: 23.5, z: 1}; S.edo = null; pintaVisitas(); return; }
+  const g = GEO && GEO.edos[e], m = MAPA.mx; S.edo = e;
+  if (!g) { const c = EDO[e]; if (c) acerca({x: c[1], y: c[0], z: 5}); return; }
+  const c = g.c; acerca({x: (c.x + c.X) / 2, y: (c.y + c.Y) / 2 + (c.Y - c.y) * .06, z: Math.min(ZMAX, .8 * Math.min((m.X - m.x) / (c.X - c.x), (m.Y - m.y) / (c.Y - c.y)))});
+}
+const lejos = () => { S.edo = null; acerca({z: 1}); };
+const aumenta = (f, x, y) => { const z = S.cam.z * f; if (z <= 1.05) { lejos(); return; } if (f < 1 && z < 2.2) S.edo = null;
+  /* Desde lejos, el botón va hacia donde está la gente, no al centro del mapa. */
+  if (x == null && S.cam.z <= 1) { const l = sitios(datos()).filter(p => p.c), t = l.reduce((a, p) => a + p.v, 0); if (t) { x = l.reduce((a, p) => a + p.c[1] * p.v, 0) / t; y = l.reduce((a, p) => a + p.c[0] * p.v, 0) / t; } }
+  acerca({x, y, z}); };
+
+/* Dedos y ratón: arrastrar mueve, pellizcar acerca, doble toque acerca ahí. */
+const gesto = {p: new Map(), n: 0, movio: false};
+const enMapa = (svg, cx, cy) => { const r = svg.getBoundingClientRect(), w = ventana(), v = Math.max(0, Math.min(1, Math.pow(Math.max(0, ((cy - r.top) / r.height * MH - 74) / (MH - 92)), 1 / 1.08))), u = ((cx - r.left) / r.width * MW - MW / 2) / ((MW + 16) * (.84 + .16 * v)) + .5; return [w.x + u * (w.X - w.x), w.Y - v * (w.Y - w.y)]; };
+const mesa = e => e.target.closest && e.target.closest("#uvMesa svg");
+document.addEventListener("pointerdown", e => { const s = mesa(e); if (!s || (e.pointerType === "mouse" && e.button)) return; if (!gesto.p.size) gesto.movio = false; vuela++; gesto.p.set(e.pointerId, [e.clientX, e.clientY]); gesto.n = gesto.p.size; gesto.svg = s; });
+document.addEventListener("pointermove", e => {
+  const a = gesto.p.get(e.pointerId); if (!a || !gesto.svg.isConnected) return; const P = [...gesto.p.values()], r = gesto.svg.getBoundingClientRect(), w = ventana(), antes = P.length > 1 ? Math.hypot(P[0][0] - P[1][0], P[0][1] - P[1][1]) : 0;
+  const dx = e.clientX - a[0], dy = e.clientY - a[1]; if (P.length === 1 && !gesto.movio && Math.hypot(dx, dy) < 6) return;
+  if (P.length === 1 && S.cam.z <= 1) return;
+  if (!gesto.movio) { gesto.movio = true; globo(null); try { gesto.svg.setPointerCapture(e.pointerId); } catch (_) {} if (S.cam.z <= 1) S.cam = {x: (w.x + w.X) / 2, y: (w.y + w.Y) / 2, z: 1}; }
+  a[0] = e.clientX; a[1] = e.clientY; const q = P.length;
+  S.cam.x -= dx / q / r.width * MW / (MW + 16) * (w.X - w.x); S.cam.y += dy / q / r.height * MH / (MH - 92) * (w.Y - w.y);
+  if (q > 1) { const d = Math.hypot(P[0][0] - P[1][0], P[0][1] - P[1][1]); if (antes > 8) { /* acerca donde están los dedos, no al centro */
+    const [x, y] = enMapa(gesto.svg, (P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2), z0 = S.cam.z; S.cam.z = Math.max(1, Math.min(S.mapa === "mx" ? ZMAX : 5, z0 * d / antes)); const k = 1 - z0 / S.cam.z; S.cam.x += (x - S.cam.x) * k; S.cam.y += (y - S.cam.y) * k; } }
+  luego();
+}, {passive: true});
+const suelta = e => { if (!gesto.p.delete(e.pointerId)) return; gesto.n = gesto.p.size; if (!gesto.n && gesto.movio) { if (S.cam.z < 1.6) S.edo = null; if (S.cam.z <= 1.05) S.cam.z = 1; dibuja(); } };
+document.addEventListener("pointerup", suelta); document.addEventListener("pointercancel", suelta);
+document.addEventListener("dblclick", e => { const s = mesa(e); if (!s) return; e.preventDefault(); const [x, y] = enMapa(s, e.clientX, e.clientY); aumenta(2, x, y); });
+document.addEventListener("wheel", e => { const s = mesa(e); if (!s || !(e.ctrlKey || e.metaKey)) return; e.preventDefault(); vuela++; const [x, y] = enMapa(s, e.clientX, e.clientY), z0 = S.cam.z, w = ventana(); if (z0 <= 1) { S.cam.x = (w.x + w.X) / 2; S.cam.y = (w.y + w.Y) / 2; }
+  S.cam.z = Math.max(1, Math.min(S.mapa === "mx" ? ZMAX : 5, z0 * Math.exp(-e.deltaY / 180))); const k = 1 - z0 / S.cam.z; S.cam.x += (x - S.cam.x) * k; S.cam.y += (y - S.cam.y) * k; if (S.cam.z < 1.6) S.edo = null; luego(); clearTimeout(gesto.t); gesto.t = setTimeout(() => dibuja(), 160); }, {passive: false});
+document.addEventListener("click", e => { const g = e.target.closest && e.target.closest("#uvEscena [data-uv-ir]"); if (g && !gesto.movio) irA(g.dataset.uvIr); });
+document.addEventListener("keydown", e => {
+  const s = mesa(e); if (!s) return; const g = e.target.closest("[data-uv-ir]"), z = S.cam.z, w = ventana(), px = (w.X - w.x) / 6, py = (w.Y - w.y) / 6;
+  if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); irA(g.dataset.uvIr); s.focus({preventScroll: true}); }
+  else if (e.key === "+" || e.key === "=") aumenta(1.8); else if (e.key === "-") aumenta(1 / 1.8); else if (e.key === "Escape" && z > 1) lejos();
+  else if (z > 1 && /^Arrow/.test(e.key)) { e.preventDefault(); acerca({x: S.cam.x + (e.key === "ArrowRight" ? px : e.key === "ArrowLeft" ? -px : 0), y: S.cam.y + (e.key === "ArrowUp" ? py : e.key === "ArrowDown" ? -py : 0), z}); }
+});
 
 function vCifras(d) {
   const n = d.lista.length, f = (et, v, s) => '<li><span>' + et + '<small>' + s + '</small></span><b>' + v + '</b></li>', st = S.sinTiempo;
@@ -431,14 +559,14 @@ function pintaVisitas() {
   const d = datos();
   if (d.hasta < INICIO) { pone1("uvCabina", '<section class="uvP">' + vacio("El contador empezó el " + esc(rvFecha(INICIO, true)) + ". Antes de esa fecha nadie estaba contando.") + '</section>'); S.pintado = false; return; }
   if (!document.getElementById("uvZ1")) { pone1("uvCabina", ""); document.getElementById("uvCabina").innerHTML = '<div id="uvZ1"></div><div id="uvZ2"></div><div id="uvZ3"></div><div id="uvZ4"></div><div id="uvZ5"></div>'; }
-  pone1("uvZ1", vQuien(d)); pone1("uvZ2", vMapa(d)); pone1("uvZ3", vCifras(d)); pone1("uvZ4", vPulso(d)); bien("uvZ5", vExplora(d));
+  pone1("uvZ1", vQuien(d)); if (!gesto.n) pone1("uvZ2", vMapa(d)); pone1("uvZ3", vCifras(d)); pone1("uvZ4", vPulso(d)); bien("uvZ5", vExplora(d));
   S.pintado = true;
 }
 function pintaUso() { if (enUso()) bien("uvSistemas", vSistemas()); }
 function pintaTodo() { pintaVisitas(); pintaUso(); }
 
 function pantalla() {
-  S.pintado = false; queueMicrotask(() => { if (!enUso()) return; carga(); setTimeout(() => { const r = document.getElementById("uv"); if (r) r.classList.remove("entra"); }, 1600); });
+  S.pintado = false; queueMicrotask(() => { if (!enUso()) return; traeMapa(); carga(); setTimeout(() => { const r = document.getElementById("uv"); if (r) r.classList.remove("entra"); }, 1600); });
   return '<div id="uv" class="entra"><div class="uvArriba"><div id="uvVivo" class="uvVivo" role="status"></div><div id="uvCorte" class="uvCorte"></div></div>' +
     '<div id="uvMandos" class="uvMandos">' + vMandos() + '</div>' +
     '<h2 class="uvH">nuvoor.mx</h2><div id="uvCabina" class="uvCabina">' + vacio("Leyendo las visitas…") + '</div>' +
@@ -465,7 +593,9 @@ document.addEventListener("click", e => {
   const b = e.target.closest("#uv button, #uv summary"); if (!b) return; const t = b.dataset;
   if (t.uvRango != null) { S.rango = t.uvRango; S.dia = null; carga(); }
   else if (t.uvTab != null) { S.tab = t.uvTab; pintaVisitas(); const f = document.querySelector('#uv [data-uv-tab="' + S.tab + '"]'); if (f) f.focus({preventScroll: true}); }
-  else if (t.uvMapa != null) { S.mapa = t.uvMapa; pintaVisitas(); }
+  else if (t.uvMapa != null) { S.mapa = t.uvMapa; S.cam = {x: 0, y: 20, z: 1}; S.edo = null; pintaVisitas(); }
+  else if (t.uvIr != null) irA(t.uvIr);
+  else if (t.uv === "mas") aumenta(1.8); else if (t.uv === "menos") aumenta(1 / 1.8); else if (t.uv === "lejos") { lejos(); const m = document.querySelector("#uvMesa svg"); if (m) m.focus({preventScroll: true}); }
   else if (t.uvProd != null) { S.prod = t.uvProd; pintaUso(); }
   else if (t.uvTodos != null) { S.todos[t.uvTodos] = true; pintaTodo(); }
   else if (t.uvDia != null) {

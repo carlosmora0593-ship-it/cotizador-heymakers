@@ -8,20 +8,25 @@
 
    La base cambia cada mes. Para renovarla (cada 2 o 3 meses está bien):
      mkdir -p tmp/lugares && cd tmp/lugares
-     npm pack dbip-city-lite @ip-location-db/asn-mmdb @ip-location-db/iptoasn-asn-mmdb
+     npm pack dbip-city-lite @ip-location-db/asn-mmdb @ip-location-db/iptoasn-asn-mmdb; npm i all-the-cities
      (descomprime los tres y el .mmdb.gz de adentro)
-     node ../../supabase/functions/visita/hacer-lugares.mjs CIUDAD.mmdb ASN.mmdb ASN2.mmdb
+     node ../../supabase/functions/visita/hacer-lugares.mjs CIUDAD.mmdb ASN.mmdb ASN2.mmdb node_modules/all-the-cities/index.js
 
    Licencia: IP Geolocation by DB-IP (https://db-ip.com), CC BY 4.0. El Lab
    lleva la liga a DB-IP donde se ven los lugares; no se puede quitar.
+   Los nombres de ciudad salen de GeoNames (https://www.geonames.org), CC BY 4.0:
+   DB-IP pone muchas colonias como si fueran ciudad, y aquí se cambian por la
+   ciudad de más de 15,000 habitantes a la que pertenecen.
    Las redes de centros de datos salen de dos listas (DB-IP/RouteViews e
    iptoasn) y sólo se usa lo que coincide en las dos.
    ------------------------------------------------------------------ */
 import fs from "node:fs";
 import zlib from "node:zlib";
+import path from "node:path";
+import { createRequire } from "node:module";
 
-const [, , CIUDAD, ASN_A, ASN_B] = process.argv;
-if (!CIUDAD || !ASN_A || !ASN_B) { console.error("Uso: node hacer-lugares.mjs ciudad.mmdb asn.mmdb asn2.mmdb"); process.exit(1); }
+const [, , CIUDAD, ASN_A, ASN_B, GEONAMES] = process.argv;
+if (!GEONAMES) { console.error("Uso: node hacer-lugares.mjs ciudad.mmdb asn.mmdb asn2.mmdb all-the-cities/index.js"); process.exit(1); }
 
 /* ---------- lector mínimo de .mmdb (formato abierto de MaxMind) ---------- */
 function abre(archivo) {
@@ -84,31 +89,40 @@ function rangos(archivo, familia, etiqueta) {
 }
 
 /* ---------- lugares ---------- */
-const CIUDADES = { "Heróica Zitácuaro": "Zitácuaro", "San Miguel de Cozumel": "Cozumel", "Ciudad López Mateos": "Atizapán", "Ciudad Nezahualcoyotl": "Nezahualcóyotl", "Iguala de la Independencia": "Iguala" };
 const ESTADOS = { "Mexico City": "Ciudad de México", "México": "Estado de México", "Mexico": "Estado de México" };
-const CORRIENTE = /^(colonia|fraccionamiento|fracc|ejido|residencial|unidad|condominio|granjas?|lomas|jardines|villas?|rancho|barrio|sector|ampliaci|privada|delegaci|conjunto|hacienda)\b/i;
+/* GeoNames numera los estados en el orden del INEGI. */
+const CLAVES = ["Aguascalientes", "Baja California", "Baja California Sur", "Campeche", "Chiapas", "Chihuahua", "Coahuila", "Colima", "Ciudad de México", "Durango", "Guanajuato", "Guerrero", "Hidalgo", "Jalisco", "Estado de México", "Michoacán",
+  "Morelos", "Nayarit", "Nuevo León", "Oaxaca", "Puebla", "Querétaro", "Quintana Roo", "San Luis Potosí", "Sinaloa", "Sonora", "Tabasco", "Tamaulipas", "Tlaxcala", "Veracruz", "Yucatán", "Zacatecas"];
+/* Como le dice la gente, no el nombre oficial. */
+const APODOS = { "Santiago de Querétaro": "Querétaro", "Santa María Chimalhuacán": "Chimalhuacán", "Tuxtla": "Tuxtla Gutiérrez", "Victoria de Durango": "Durango", "Ciudad López Mateos": "Atizapán", "Juárez": "Ciudad Juárez", "Ciudad Lázaro Cárdenas": "Lázaro Cárdenas",
+  "Ciudad Apodaca": "Apodaca", "Ciudad General Escobedo": "Escobedo", "Ciudad Nezahualcoyotl": "Nezahualcóyotl", "Zacapú": "Zacapu", "Jiquílpan de Juárez": "Jiquilpan", "San Miguel de Cozumel": "Cozumel", "Los Reyes de Salgado": "Los Reyes", "San Pedro Garza García": "San Pedro" };
+const COLA = / de (Juárez|Soto|los Aldama|Morelos|Enríquez|Hidalgo|Ocampo|Ruiz|Codallos|Núñez|Verduzco|Ramos|la Independencia|Zaragoza|Guerrero|los Bravo|Galeana|Arista|Degollado|Alatorre|Rodríguez|Mier|Allende|Camargo|Herrera|Porfirio Díaz|Carranza|Obregón)$/;
+const sin = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const limpia = c => String(c || "").replace(/\s*[(\[].*$/, "").replace(/\s+City$/, "").replace(/\d+$/, "").trim();
+const bonito = n => APODOS[n] || (/^(Dolores Hidalgo|San Miguel de Allende)/.test(n) ? n : n.replace(/^Her[oó]ica (Ciudad de )?/, "").replace(/^Ciudad de /, "").replace(COLA, "")).replace(/ (Cuna de la|de Alzate|de Fabela|de Mora|de Villada|de Mirafuentes|de Mariano Escobedo|de Felipe Villanueva|de Figueroa|de Alarcón|de Navarro|de Zúñiga|de Gordiano|de Espinosa).*$/, "");
+/* Fraccionamientos grandes que GeoNames lista como ciudad: se usa la ciudad de junto. */
+const FRACC = /^(Fraccionamiento|Colonia|Centro (Familiar|Habitacional)|Jardines|Hacienda|Villas? del|Terrazas|Pórticos|Parques?|Mitras|Las Pintas|Rodolfo S)|[(]|Sección|Siglo XXI/i;
+const REALES = {};
+createRequire(import.meta.url)(path.resolve(GEONAMES)).forEach(c => {
+  if (c.country !== "MX" || c.population < 15000 || FRACC.test(c.name)) return;
+  const e = CLAVES[+c.adminCode - 1]; if (!e) return;
+  (REALES[e] ||= []).push({ n: bonito(c.name), hab: c.population, lat: c.loc.coordinates[1], lon: c.loc.coordinates[0], llave: [sin(c.name), sin(bonito(c.name))] });
+});
+const km = (a, b, c, d) => Math.hypot((a - c) * 111, (b - d) * 111 * Math.cos(a * Math.PI / 180));
+const PUNTOS = { "MX|Ciudad de México|": [19.41, -99.15] };   // dónde va cada ciudad en el mapa del Lab
 function lugar(d) {
-  const p = d.country?.iso_code || d.country_code || "";
+  const p = d.country?.iso_code || "";
   if (p !== "MX") return p;
-  const crudo = d.subdivisions?.[0]?.names?.en || "", est = ESTADOS[crudo] || crudo;
-  let c = limpia(d.city?.names?.en); c = CIUDADES[c] || c;
+  const crudo = d.subdivisions?.[0]?.names?.en || "", est = ESTADOS[crudo] || crudo, nom = limpia(d.city?.names?.en), lat = d.location?.latitude, lon = d.location?.longitude;
   /* La alcaldía exacta no es confiable por IP: en la capital sólo se dice Ciudad de México. */
-  if (est === "Ciudad de México" || CORRIENTE.test(c)) c = "";
-  return "MX|" + est + "|" + c;
+  if (est === "Ciudad de México" || !lat || !lon) return "MX|" + est + "|";
+  const cerca = (REALES[est] || []).map(c => ({ c, k: km(lat, lon, c.lat, c.lon) })).sort((a, b) => a.k - b.k);
+  const x = cerca.find(o => o.k < 40 && (o.c.llave.includes(sin(nom)) || o.c.llave.includes(sin(bonito(nom))))) || cerca.find(o => o.k < 12 && o.c.hab >= 50000) || cerca.find(o => o.k < 4);
+  if (!x) return "MX|" + est + "|";
+  const l = "MX|" + est + "|" + x.c.n; PUNTOS[l] = [x.c.lat, x.c.lon];
+  return l;
 }
 const v4 = rangos(CIUDAD, 4, lugar), v6 = rangos(CIUDAD, 6, lugar);
-/* Una ciudad con muy pocos bloques casi siempre es una colonia o un pueblo mal puesto: se dice sólo el estado. */
-const veces = {}; v4.L.forEach((l, i) => { if (l.startsWith("MX|")) veces[l] = (veces[l] || 0) + (v4.S[i + 1] ?? v4.S[i]) - v4.S[i]; });
-const MIN = +process.env.MIN || 70;        // bloques de 256 direcciones
-const junta = r => {
-  const S = [], L = [];
-  r.L.forEach((l, i) => {
-    if (l.startsWith("MX|") && !(veces[l] >= MIN)) l = l.replace(/\|[^|]*$/, "|");
-    if (!L.length || L[L.length - 1] !== l) { S.push(r.S[i]); L.push(l); }
-  });
-  return { S, L };
-};
 /* Fuera de México sólo importa el país, y los cachitos de menos de 1,024 direcciones se pegan al bloque de junto. */
 const alisa = (r, min) => {
   const S = [], L = [];
@@ -119,7 +133,7 @@ const alisa = (r, min) => {
   }
   return { S, L };
 };
-const c4 = alisa(junta(v4), 4), c6 = alisa(junta(v6), 256);
+const c4 = alisa(v4, 4), c6 = alisa(v6, 256);
 
 /* ---------- centros de datos ---------- */
 /* Nubes y hospedajes. No van Cloudflare, Akamai ni Fastly: por ahí sale gente real (Relay privado de Apple, WARP). */
@@ -150,5 +164,9 @@ const gz = zlib.gzipSync(Buffer.concat([largo, cab, ...partes]), { level: 9 });
 fs.writeFileSync(new URL("./lugares.ts", import.meta.url),
   "// Lo arma hacer-lugares.mjs; no se edita a mano. Base de DB-IP (https://db-ip.com), CC BY 4.0, del " + v4.fecha + ".\n" +
   "export const LUGARES_GZ = \"" + gz.toString("base64") + "\";\n");
+/* El mapa del Lab necesita saber dónde poner cada ciudad: sale de la misma base, para que siempre coincidan. */
+const ciudades = tabla.filter(t => /^MX\|.*\|.+/.test(t) || t === "MX|Ciudad de México|").filter(t => PUNTOS[t]).sort()
+  .map(t => t.slice(3) + ":" + PUNTOS[t].map(n => n.toFixed(2)).join(",")).join(";");
+fs.writeFileSync(new URL("../../../public/lab-ciudades.js", import.meta.url), "/* Lo arma supabase/functions/visita/hacer-lugares.mjs. Base de DB-IP (https://db-ip.com), CC BY 4.0, del " + v4.fecha + "; nombres de GeoNames, CC BY 4.0. */\nwindow.NUVOOR_CIUDADES=" + JSON.stringify(ciudades) + ";\n");
 console.log({ fecha: v4.fecha, lugares: tabla.length, ciudadesMX: tabla.filter(t => /^MX\|.*\|.+/.test(t)).length, v4: c4.S.length, v6: c6.S.length, nubes4: d4.S.length, nubes6: d6.S.length, KB: Math.round(gz.length / 1024) });
 if (process.env.VER) console.log(tabla.filter(t => t.startsWith("MX")).join("\n"));

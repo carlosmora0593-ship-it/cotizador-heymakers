@@ -66,15 +66,25 @@
 .uvLey li span{flex:1}.uvLey small{display:block;color:var(--t3);font-size:12px}.uvLey b{font-size:16px;font-weight:500}
 
 /* mesa con haces de luz */
-.uvMesa svg{display:block;width:100%;overflow:visible}
+.uvMesa{position:relative;touch-action:pan-y}.uvMesa svg{display:block;width:100%;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.uvMesa.cerca svg{touch-action:none;cursor:grab}.uvMesa.cerca svg:active{cursor:grabbing}
+.uvZoom{position:absolute;right:0;bottom:6px;display:grid;gap:4px}
+#uv .uvZoom button{width:36px;height:36px;border:1px solid var(--l2);border-radius:4px;background:#0b1122e6;font-size:20px;line-height:1}#uv .uvZoom button:hover{border-color:var(--luz)}#uv .uvZoom button[disabled]{opacity:.35;cursor:default}
+#uv .uvTodoMx{flex:none;border:1px solid var(--l2);border-radius:4px;background:#0b1122e6;padding:5px 12px;font-size:13px;font-weight:600;min-height:34px}#uv .uvTodoMx:hover{border-color:var(--luz)}
+.uvOrilla{fill:none;stroke:#79cce0;stroke-width:1.1;stroke-linejoin:round;pointer-events:none}
+.uvSuelo.lejos{fill:#26406c}.uvSuelo.cerca{fill:#4d86d6}
+.uvHaz[role=button]{cursor:pointer}.uvHaz.otro{opacity:.5}
+.uvHaz.sin ellipse{fill:none;stroke:#b4c2dd;stroke-dasharray:3 3}.uvHaz.sin .luz{fill:#8b9bbb55}.uvHaz.sin circle{fill:#0b1122;stroke:#b4c2dd;stroke-width:1.6}
+.uvHueco{display:inline-block;width:9px;height:9px;border-radius:50%;border:1.5px dashed #b4c2dd;margin-right:7px}
+.uvDonde{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0 8px}#uv .uvDonde p{margin:0;padding:0;color:var(--t2);font-size:13.5px}.uvDonde b{color:var(--t1);font-size:15px;margin-right:6px}
 .uvReja{fill:none;stroke:#3a6fb0;stroke-width:.7;opacity:.22}
-.uvSuelo{fill:none;stroke:#3862a6;stroke-linecap:round}
+.uvSuelo{fill:#3862a6}
 .uvHaz .toca{fill:transparent}.uvHaz .luz{fill:url(#uvLuz)}.uvHaz circle{fill:#e8fbff;stroke:#79cce066;stroke-width:5}.uvHaz ellipse{fill:#3f9fe033;stroke:#79cce0;stroke-width:1}.uvHaz ellipse.n{fill:#b9f1ff;stroke:none}
 .uvNom{pointer-events:none;paint-order:stroke;stroke:#0b1122;stroke-width:4px;stroke-linejoin:round;fill:var(--t1)}
 .uvNom .n{font-size:21px;font-weight:600}.uvNom .l{font-size:15.5px;fill:var(--t2)}
 .uvHaz:hover .luz{fill:#c8f3fd}
-.uvTop{display:grid;gap:5px;margin-top:6px!important}
-.uvTop li{display:grid;grid-template-columns:150px 1fr 42px;gap:12px;align-items:center;font-size:13.5px}.uvTop b{text-align:right;font-weight:600}
+.uvTop{display:grid;gap:2px;margin-top:6px!important}
+.uvTop li>*{display:grid;grid-template-columns:150px 1fr 42px;gap:12px;align-items:center;font-size:13.5px;width:100%;text-align:left}#uv .uvTop button{padding:2px 0;border-radius:3px}#uv .uvTop button:hover{background:#79cce014}.uvTop li>div{padding:2px 0}.uvTop b{text-align:right;font-weight:600}
 .uvB{display:block;height:6px;border-radius:0 3px 3px 0;background:#1a2643;min-width:40px}.uvB i{display:block;height:100%;border-radius:0 3px 3px 0;background:var(--azul)}
 
 /* cifras */
@@ -164,7 +174,7 @@
   .uvAcc{width:100%;margin:0}#uv .uvAcc button{flex:1;min-height:44px}#uv .uvSeg button{min-height:42px}
   .uvP{padding:14px}.uvP>header{flex-wrap:wrap}.uvCabina #uvCifras .uvTel{grid-template-columns:repeat(2,minmax(0,1fr))}.uvTel li{display:block}.uvTel li b{display:block;margin-top:2px}
   .uvNom .n{font-size:24px}.uvNom .l{font-size:19px}.uvNom{stroke-width:6px}
-  .uvTop li{grid-template-columns:128px 1fr 36px}.uvLeyF{justify-content:flex-start}.uvGraf{height:200px}
+  .uvTop li>*{grid-template-columns:128px 1fr 36px}#uv .uvTop button{min-height:40px}#uv .uvZoom button{width:44px;height:44px}#uv .uvTodoMx{min-height:42px}.uvLeyF{justify-content:flex-start}.uvGraf{height:200px}
   /* tablas como fichas: nada se corta ni hay que deslizar de lado */
   .uvT.alta{max-height:none}
   #uv thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
