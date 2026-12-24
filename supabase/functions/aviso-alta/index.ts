@@ -42,7 +42,7 @@ const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&":
 
 /* ---------- Cómo se dicen las cosas ---------- */
 const SISTEMAS = { taller: "Imprenta", restaurant: "Restaurant", tiendita: "Store", salud: "Salud" };
-const PLANES = { prueba: "Prueba", basico: "Básico", maker: "Maker", pro: "Pro Multisucursal" };
+const PLANES = { prueba: "Prueba", basico: "Básico", maker: "Maker", pro: "Pro" };
 const sistemaDe = (d) => (Array.isArray(d.sistemas) && d.sistemas.length ? d.sistemas : ["taller"]).map((s) => SISTEMAS[s] || s).join(" + ");
 const fecha = (t, conHora) => {
   const x = new Date(t || Date.now());

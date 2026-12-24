@@ -55,7 +55,7 @@ let invitacion=null;const LS_INVITA="nuvoor_invitacion_pendiente";
 const AVISO={version:"2026-12-15",url:"./aviso-de-privacidad.html"};
 const ESTADOS_MX=["Aguascalientes","Baja California","Baja California Sur","Campeche","Chiapas","Chihuahua","Ciudad de México","Coahuila","Colima","Durango","Estado de México","Guanajuato","Guerrero","Hidalgo","Jalisco","Michoacán","Morelos","Nayarit","Nuevo León","Oaxaca","Puebla","Querétaro","Quintana Roo","San Luis Potosí","Sinaloa","Sonora","Tabasco","Tamaulipas","Tlaxcala","Veracruz","Yucatán","Zacatecas"];
 let completarDestino=null,completarPideAviso=false;
-const nombrePlan=p=>p==="pro"||p==="multiempresa"?"Pro Multisucursal":"Maker";
+const nombrePlan=p=>p==="pro"||p==="multiempresa"?"Pro":"Maker";
 const textoAlta=()=>invitacion?"Crear cuenta · "+invitacion.dias+" días gratis":"Crear cuenta";
 let sb=null,sesion=null,negocios=[],cuenta=null,productos=[],modo="entrar",requested=[],negociosDisponible=false,skipAutoOpenOnce=false,accessMode="login",accessTransition=0,firstAccessReveal=true,launchTimer=null;
 function esc(s){return String(s||"").replace(/[&<>\"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
@@ -224,11 +224,27 @@ function puedeContratar(){return !!cuenta&&["admin","dueno","owner"].includes(St
    viejas (basico, multiempresa) se leen como Maker y Pro. */
 const PLANES_ACCESO=[
   {id:"maker",name:"Maker",monthly:199,annual:1990,promo:99,description:"1 sucursal · hasta 5 usuarios · 30 timbres CFDI al mes · todos los módulos"},
-  {id:"pro",name:"Pro Multisucursal",monthly:499,annual:4990,promo:199,description:"Hasta 4 sucursales con el mismo RFC · usuarios sin límite · 200 timbres CFDI al mes · reportes consolidados · sin anuncios externos"}
+  {id:"pro",name:"Pro",monthly:499,annual:4990,promo:199,description:"1 sucursal · usuarios sin límite · 200 timbres CFDI al mes · sin anuncios externos"}
 ];
 const planNuevo=p=>p==="basico"?"maker":p==="multiempresa"?"pro":p;
 function etiquetaPlan(plan,producto){const k=planNuevo(plan);return (producto==="taller"?"imprenta":producto==="restaurant"?"restaurant":"store")+"_"+k+"_v2";}
 function formatoPrecio(n){return "$"+Number(n||0).toLocaleString("es-MX");}
+/* Complemento Multisucursal: por sucursal, más IVA; el cobro lo pone crear-pago. */
+const SUCURSAL_ACCESO={maker:{mensual:149,anual:1490},pro:{mensual:298,anual:2980}};
+function sucursalesAcceso(){
+  let sel=$("#licenseSucursales");const ciclo=$("#licenseCycle");
+  if(!sel&&ciclo){
+    const lab=document.createElement("label");lab.className="licenseCycleLabel";lab.htmlFor="licenseSucursales";lab.textContent="Sucursales adicionales (Multisucursal)";
+    sel=document.createElement("select");sel.id="licenseSucursales";
+    sel.innerHTML=[0,1,2,3,4].map(n=>'<option value="'+n+'">'+(n?n+" más":"Ninguna")+'</option>').join("");
+    ciclo.after(lab);lab.after(sel);sel.onchange=()=>pintaLicencias();
+  }
+  const n=Number(sel&&sel.value||0);return Number.isInteger(n)&&n>=0&&n<=4?n:0;
+}
+function textoSucursalesAcceso(id,ciclo,n){
+  if(!n||!SUCURSAL_ACCESO[id])return "";const t=SUCURSAL_ACCESO[id][ciclo==="anual"?"anual":"mensual"]*n;
+  return "Más "+n+(n===1?" sucursal":" sucursales")+": "+formatoPrecio(t)+" + IVA ("+conIva(t)+") al "+(ciclo==="anual"?"año":"mes")+".";
+}
 /* Planes 2026: precios MÁS IVA (16 %); conIva es el total que se cobra. */
 function conIva(n){return "$"+(Math.round(Number(n||0)*116)/100).toLocaleString("es-MX",{minimumFractionDigits:2,maximumFractionDigits:2});}
 function pintaLicencias(){
@@ -240,9 +256,9 @@ function pintaLicencias(){
   const producto=productos[0]||cuenta.producto||"taller",esImprenta=producto==="taller",ciclo=$("#licenseCycle").value||"mensual";
   host.innerHTML='<span class="help">'+esc(P[producto].name)+' · '+esc(cuenta.nombre||"este negocio")+'</span>'+(cuenta.stripe_cliente&&puedeContratar()?'<button class="btn secondaryBtn" id="stripeManage" type="button">Administrar mi suscripción</button>':"");
   const planes=PLANES_ACCESO,actual=vigencia(cuenta)&&!cuenta.es_prueba?planNuevo(cuenta.plan):"";
-  $("#licenseIntro").textContent="Los dos planes traen todos los módulos de "+P[producto].name+". Pro Multisucursal es para hasta 4 sucursales con el mismo RFC.";
-  const admin=puedeContratar();
-  cards.innerHTML=planes.map(x=>'<article class="licCard"><b>'+x.name+'</b><strong>'+formatoPrecio(ciclo==="anual"?x.annual:x.monthly)+' <small>+ IVA / '+(ciclo==="anual"?"año":"mes")+' · '+conIva(ciclo==="anual"?x.annual:x.monthly)+' en total</small></strong><small>'+x.description+'</small><small>'+(ciclo==="mensual"?"Primera contratación con tarjeta: $"+x.promo+" + IVA ("+conIva(x.promo)+") al mes los primeros 3 meses; después $"+x.monthly+" + IVA ("+conIva(x.monthly)+"). OXXO no lleva promoción.":"Equivale a 10 meses. El pago anual no lleva promoción.")+'</small><button type="button" '+(admin&&actual!==x.id?'data-plan="'+x.id+'"':'disabled')+'>'+(actual===x.id?"Es tu plan actual":admin?"Contratar":"Pídele al dueño del negocio que contrate")+'</button></article>').join("");
+  $("#licenseIntro").textContent="Los dos planes traen todos los módulos de "+P[producto].name+". Con Multisucursal sumas hasta 4 sucursales a cualquiera de los dos: $149 + IVA al mes por sucursal en Maker y $298 + IVA en Pro.";
+  const admin=puedeContratar(),nSuc=sucursalesAcceso();
+  cards.innerHTML=planes.map(x=>'<article class="licCard"><b>'+x.name+'</b>'+(nSuc?'<small><b>'+textoSucursalesAcceso(x.id,ciclo,nSuc)+'</b></small>':'')+'<strong>'+formatoPrecio(ciclo==="anual"?x.annual:x.monthly)+' <small>+ IVA / '+(ciclo==="anual"?"año":"mes")+' · '+conIva(ciclo==="anual"?x.annual:x.monthly)+' en total</small></strong><small>'+x.description+'</small><small>'+(ciclo==="mensual"?"Primera contratación con tarjeta: $"+x.promo+" + IVA ("+conIva(x.promo)+") al mes los primeros 3 meses; después $"+x.monthly+" + IVA ("+conIva(x.monthly)+"). OXXO no lleva promoción.":"Equivale a 10 meses. El pago anual no lleva promoción.")+'</small><button type="button" '+(admin&&actual!==x.id?'data-plan="'+x.id+'"':'disabled')+'>'+(actual===x.id?"Es tu plan actual":admin?"Contratar":"Pídele al dueño del negocio que contrate")+'</button></article>').join("");
   cards.querySelectorAll("[data-plan]").forEach(b=>b.addEventListener("click",()=>abrePagoAcceso(b.dataset.plan,producto,ciclo)));
   $("#licenseCycle").onchange=()=>pintaLicencias();
   const manage=$("#stripeManage");if(manage)manage.onclick=()=>administraStripeAcceso();
@@ -252,10 +268,11 @@ function pintaLicencias(){
 }
 function abrePagoAcceso(plan,producto,ciclo){
   if(!puedeContratar()){const n=$("#paymentNotice");n.hidden=false;n.textContent="Pídele al dueño del negocio que contrate.";return;}
-  const data={plan,producto,ciclo,cuenta:cuenta.id};pagoSeleccionado=data;
+  const data={plan,producto,ciclo,cuenta:cuenta.id,sucursales:sucursalesAcceso()};pagoSeleccionado=data;
   const x=PLANES_ACCESO.find(p=>p.id===planNuevo(plan))||PLANES_ACCESO[0],mensual=ciclo==="mensual";
   $("#paymentTitle").textContent="Contratar "+P[producto].name+" · "+x.name;
   $("#paymentPrice").textContent=mensual?"$"+x.promo+" + IVA ("+conIva(x.promo)+") al mes los primeros 3 meses con tarjeta si es tu primera contratación; después "+formatoPrecio(x.monthly)+" + IVA ("+conIva(x.monthly)+") al mes.":formatoPrecio(x.annual)+" + IVA MXN / año ("+conIva(x.annual)+" en total).";
+  if(data.sucursales)$("#paymentPrice").textContent+=" "+textoSucursalesAcceso(x.id,ciclo,data.sucursales);
   $("#paymentChoices").hidden=false;$("#paymentTransfer").hidden=true;$("#paymentModalNote").hidden=true;$("#paymentModalNote").textContent="";
   $("#paymentCodeOpen").hidden=false;$("#paymentCodeBox").hidden=true;$("#paymentCodeInput").value="";$("#paymentCodeResult").hidden=true;
   $("#paymentModal").hidden=false;$("#paymentModal").setAttribute("aria-hidden","false");
@@ -272,7 +289,7 @@ async function iniciarPagoAcceso(forma){
   }
   try{
     const {data}=await sb.auth.getSession();if(!data.session)throw new Error("Tu sesión terminó. Vuelve a entrar.");
-    const body={plan:pagoSeleccionado.plan,ciclo:forma==="transferencia"?"anual":forma==="oxxo"?"mensual":pagoSeleccionado.ciclo,forma,producto:pagoSeleccionado.producto,cuenta_id:pagoSeleccionado.cuenta,codigo:pagoSeleccionado.codigo||undefined,app:params.get("app")||""};
+    const body={sucursales:pagoSeleccionado.sucursales||0,plan:pagoSeleccionado.plan,ciclo:forma==="transferencia"?"anual":forma==="oxxo"?"mensual":pagoSeleccionado.ciclo,forma,producto:pagoSeleccionado.producto,cuenta_id:pagoSeleccionado.cuenta,codigo:pagoSeleccionado.codigo||undefined,app:params.get("app")||""};
     const url=String(CONFIG.SUPABASE_URL).replace(/\/+$/,""),r=await fetch(url+"/functions/v1/crear-pago",{method:"POST",headers:{"Content-Type":"application/json","apikey":CONFIG.SUPABASE_ANON_KEY,"Authorization":"Bearer "+data.session.access_token},body:JSON.stringify(body)});
     const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"No se pudo preparar el pago.");
     if(forma==="transferencia"){

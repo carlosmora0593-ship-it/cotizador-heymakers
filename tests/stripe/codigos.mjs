@@ -12,7 +12,7 @@ create schema auth; create table auth.users(id uuid primary key);
 create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 create table staff(id uuid primary key);
 create function public.es_staff() returns boolean language sql as $$ select exists(select 1 from staff where id=auth.uid()) $$;
-create table cuentas(id uuid primary key,producto text,nombre text,plan text default 'prueba',estado text default 'activa',vence timestamptz,ciclo text);
+create table cuentas(id uuid primary key,producto text,nombre text,plan text default 'prueba',estado text default 'activa',vence timestamptz,ciclo text,principal_id uuid,sucursales_extra int not null default 0);
 create table perfiles(id uuid,cuenta_id uuid,cuenta_activa uuid,rol text);
 create table membresias(usuario_id uuid,cuenta_id uuid,rol text);`);
 for(const f of ['18-stripe.sql','22-stripe-planes.sql','23-stripe-seguro.sql','62-codigos-de-descuento.sql','62-codigos-de-descuento.sql'])

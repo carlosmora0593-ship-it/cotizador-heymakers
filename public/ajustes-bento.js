@@ -168,7 +168,7 @@
  function tPlan(){
   const C=G('CUENTA')||{},PL=G('PLANES_NUVOOR')||{};
   const k=String(C.plan||'prueba');
-  const nom={pro:'Pro Multisucursal',maker:'Maker',basico:'Maker',prueba:'Prueba gratis',ninguno:'Sin plan'}[k]||((PL[k]&&PL[k].nombre)||k);
+  const nom={pro:'Pro',maker:'Maker',basico:'Maker',prueba:'Prueba gratis',ninguno:'Sin plan'}[k]||((PL[k]&&PL[k].nombre)||k);
   const T=VIVO.timbres,rest=T&&Number.isFinite(+T.restantes)&&+T.incluye>0?String(T.restantes):'—';
   const ia=C.creditos_ia!=null?C.creditos_ia:(C.ia_creditos!=null?C.ia_creditos:null);
   const vence=C.vence?fecha(C.vence):'';

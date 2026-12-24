@@ -107,10 +107,10 @@ async function quienEres(token: string): Promise<any | null> {
 const ROLES = ["admin", "ventas", "diseno", "produccion"];
 
 // Cuántas personas caben en cada plan. 0 = sin límite.
-// Planes 2026: Maker hasta 5 personas; Pro Multisucursal sin tope.
+// Planes 2026: Maker hasta 5 personas; Pro sin tope.
 // basico y multiempresa son nombres de antes: cuentan como Maker y Pro.
 const TOPE_USUARIOS: Record<string, number> = { maker: 5, basico: 5, pro: 0, multiempresa: 0, prueba: 0 };
-const NOMBRE_PLAN: Record<string, string> = { maker: "Maker", basico: "Maker", pro: "Pro Multisucursal", multiempresa: "Pro Multisucursal", prueba: "de prueba" };
+const NOMBRE_PLAN: Record<string, string> = { maker: "Maker", basico: "Maker", pro: "Pro", multiempresa: "Pro", prueba: "de prueba" };
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -181,7 +181,7 @@ Deno.serve(async (req) => {
     if (tope > 0 && cuantos >= tope) {
       return resp(402, {
         error: "El plan " + (NOMBRE_PLAN[suPlan] || suPlan) + " permite " + tope +
-          " usuarios y ya los tienes. Con Pro Multisucursal das de alta a todos los que necesites.",
+          " usuarios y ya los tienes. Con Pro das de alta a todos los que necesites.",
       });
     }
 

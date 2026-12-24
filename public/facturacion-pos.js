@@ -11,7 +11,7 @@
   if(getContext()?.cuenta!==c.cuenta)throw Error('La cuenta cambió. Vuelve a abrir la venta');
   const d=await r.json().catch(()=>({}));if(!r.ok){const e=Error(d.error||'No se pudo consultar la facturación');e.codigo=d.codigo||'';throw e;}return d;
  }
- /* Timbres: el plan trae 30 (Maker) o 200 (Pro Multisucursal) al mes y la
+ /* Timbres: el plan trae 30 (Maker) o 200 (Pro) al mes, más 30 por sucursal del complemento, y la
     base los cuenta antes de timbrar. Cuando se acaban se ofrecen los
     paquetes que el Lab tenga dados de alta; el precio lo pone el servidor. */
  async function ofrecerTimbres(box,context){

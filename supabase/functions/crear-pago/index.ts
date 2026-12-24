@@ -163,17 +163,18 @@ const PROMO_PRO = { secreto: "STRIPE_CUPON_PRO", descuento: 34800, nombre: "Aper
    Van en centavos porque así los pide Stripe. */
 /* Dos planes, iguales en Imprenta, Restaurant y Store (planes 2026):
      Maker            $199 + IVA al mes ($230.84) · anual $1,990 + IVA ($2,308.40) · 1 sucursal · 5 usuarios · 30 timbres
-     Pro Multisucursal $499 + IVA al mes ($578.84) · anual $4,990 + IVA ($5,788.40) · hasta 4 sucursales · usuarios sin tope · 200 timbres
+     Pro              $499 + IVA al mes ($578.84) · anual $4,990 + IVA ($5,788.40) · 1 sucursal · usuarios sin tope · 200 timbres
+     Multisucursal se suma a cualquiera de los dos (SUCURSAL_EXTRA, abajo).
    Lo que se cobra (y lo que está aquí) es el total con IVA.
    Las claves llevan _v2 para no confundirlas con los precios anteriores en
    los recibos viejos. El anual sigue la regla de antes: diez meses. */
 const PLANES: Record<string, { nombre: string; mensual: number; anual: number; promo: { secreto: string; descuento: number; nombre: string } }> = {
   imprenta_maker_v2:   { nombre: "Nuvoor Imprenta · Maker", mensual: 23084, anual: 230840, promo: PROMO_MAKER },
-  imprenta_pro_v2:     { nombre: "Nuvoor Imprenta · Pro Multisucursal (hasta 4 sucursales)", mensual: 57884, anual: 578840, promo: PROMO_PRO },
+  imprenta_pro_v2:     { nombre: "Nuvoor Imprenta · Pro", mensual: 57884, anual: 578840, promo: PROMO_PRO },
   restaurant_maker_v2: { nombre: "Nuvoor Restaurant · Maker", mensual: 23084, anual: 230840, promo: PROMO_MAKER },
-  restaurant_pro_v2:   { nombre: "Nuvoor Restaurant · Pro Multisucursal (hasta 4 sucursales)", mensual: 57884, anual: 578840, promo: PROMO_PRO },
+  restaurant_pro_v2:   { nombre: "Nuvoor Restaurant · Pro", mensual: 57884, anual: 578840, promo: PROMO_PRO },
   store_maker_v2:      { nombre: "Nuvoor Store · Maker", mensual: 23084, anual: 230840, promo: PROMO_MAKER },
-  store_pro_v2:        { nombre: "Nuvoor Store · Pro Multisucursal (hasta 4 sucursales)", mensual: 57884, anual: 578840, promo: PROMO_PRO },
+  store_pro_v2:        { nombre: "Nuvoor Store · Pro", mensual: 57884, anual: 578840, promo: PROMO_PRO },
 };
 /* Lo que mandaba una pantalla vieja (todavía en caché) se lleva al plan
    nuevo que le corresponde. Estándar → Maker; Multiempresa → Pro. */
@@ -214,6 +215,26 @@ function urlVuelta(sitio: string, cuentaId: string, producto: string, app: strin
   return u.toString();
 }
 /* Lee el cupón que Carlos creó en Stripe. Nunca lo crea ni lo cambia. */
+/* Complemento Multisucursal (24 dic 2026): hasta 4 sucursales además de la
+   principal. Por sucursal, más IVA: Maker $149 al mes ($1,490 al año) y Pro
+   $298 ($2,980 al año). Aquí va el total con IVA, como en PLANES. El anual
+   sigue la regla de 10 meses de los planes. */
+const SUCURSAL_EXTRA: Record<"maker" | "pro", { mensual: number; anual: number }> = {
+  maker: { mensual: 17284, anual: 172840 },
+  pro: { mensual: 34568, anual: 345680 },
+};
+const MAX_SUCURSALES = 4;
+function nivelSucursal(clave: string): "maker" | "pro" | null {
+  if (/_pro_v2$/.test(clave)) return "pro";
+  if (/_maker_v2$/.test(clave)) return "maker";
+  return null;
+}
+function leeSucursales(v: unknown): number | null {
+  if (v === undefined || v === null || v === "") return 0;
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 0 && n <= MAX_SUCURSALES ? n : null;
+}
+
 async function leeCupon(promo: { secreto: string; descuento: number; nombre: string }) {
   const id = (Deno.env.get(promo.secreto) || "").trim();
   if (!id) throw new Error("La promoción de apertura todavía no está lista. Intenta más tarde o elige el pago anual.");
@@ -379,7 +400,7 @@ Deno.serve(async (req) => {
     const llaveTurno = { p_cuenta: cuentaId, p_token: crypto.randomUUID() };
     if (!await rpc("stripe_toma", llaveTurno)) return resp(409, { error: "Hay un cobro en proceso. Espera unos segundos e intenta de nuevo." });
     turno = llaveTurno;
-    const cuenta = await una("cuentas?select=producto,plan,vence,stripe_cliente,stripe_suscripcion,nombre,pago_previo&id=eq." + esc(cuentaId));
+    const cuenta = await una("cuentas?select=producto,plan,vence,stripe_cliente,stripe_suscripcion,nombre,pago_previo,principal_id&id=eq." + esc(cuentaId));
     if (!cuenta) return resp(404, { error: "No se encontró el negocio elegido" });
     const productoCuenta = productoCanonico(cuenta.producto || "");
     const productoPedido = productoCanonico(productoSolicitado || productoCuenta);
@@ -394,6 +415,15 @@ Deno.serve(async (req) => {
     const periodo = metodo === "transferencia" ? "anual" :
       metodo === "oxxo" ? "mensual" : (ciclo === "anual" ? "anual" : "mensual");
     const monto = periodo === "anual" ? P.anual : P.mensual;
+    /* Sucursales del complemento: sólo en los planes 2026 y desde la principal. */
+    const sucursales = leeSucursales(datos.sucursales);
+    if (sucursales === null) return resp(400, { error: "Elige de 0 a 4 sucursales adicionales." });
+    const nivel = nivelSucursal(clave);
+    if (sucursales > 0 && !nivel) return resp(400, { error: "El complemento Multisucursal es para los planes Maker y Pro." });
+    if (sucursales > 0 && cuenta.principal_id) return resp(409, { error: "Esta es una sucursal: contrata el complemento desde el negocio principal." });
+    const porSucursal = nivel ? SUCURSAL_EXTRA[nivel][periodo === "anual" ? "anual" : "mensual"] : 0;
+    const extra = sucursales * porSucursal;
+    const total = monto + extra;
 
     if (codigo && metodo === "transferencia")
       return resp(400, { error: "Los códigos de descuento aplican con tarjeta u OXXO." });
@@ -402,7 +432,7 @@ Deno.serve(async (req) => {
       if (!codigo) return resp(400, { error: "Escribe el código." });
       const d = await revisaCodigo(codigo, cuentaId, productoCuenta, clave, periodo, metodo, monto, false);
       if (!d.ok) return resp(200, { ok: false, motivo: d.motivo });
-      return resp(200, { ok: true, codigo: d.codigo, original: monto / 100, descuento: d.descuento / 100, total: d.total / 100,
+      return resp(200, { ok: true, codigo: d.codigo, original: total / 100, descuento: d.descuento / 100, total: (d.total + extra) / 100,
         duracion: metodo === "oxxo" ? "una_vez" : d.duracion, meses: d.meses, ciclo: periodo });
     }
 
@@ -411,11 +441,11 @@ Deno.serve(async (req) => {
       const subs = await stripe("subscriptions?customer=" + esc(cuenta.stripe_cliente) + "&status=all&limit=100", undefined, "GET");
       if (!Array.isArray(subs.data)) throw new Error("No se pudo comprobar la suscripción actual");
       if (subs.has_more || (subs.data || []).some((s: any) => !["canceled", "incomplete_expired"].includes(s.status)))
-        return resp(409, { error: "Ya tienes una suscripción. Usa Administrar mi suscripción para actualizar tu tarjeta o cancelarla; para cambiar de plan contacta a Nuvoor." });
+        return resp(409, { error: "Ya tienes una suscripción. Usa Administrar mi suscripción para actualizar tu tarjeta o cancelarla; para cambiar de plan o sumar sucursales contacta a Nuvoor." });
     }
 
     const control = await una("stripe_control?select=intento&cuenta_id=eq." + esc(cuentaId));
-    const huella = [clave, periodo, metodo, app === "android" ? "android" : "web", codigo].join(":");
+    const huella = [clave, periodo, metodo, app === "android" ? "android" : "web", codigo, sucursales].join(":");
     let intento = control && control.intento;
     if (intento) {
       // Recuperar la respuesta perdida con el mismo cuerpo y clave antes de permitir otro intento.
@@ -449,14 +479,14 @@ Deno.serve(async (req) => {
       if (!banco) return resp(503, { error: "La transferencia todavía no está configurada. Elige tarjeta u OXXO." });
       const ref = "NV-" + String(cuentaId).slice(0, 6).toUpperCase() + "-" + crypto.randomUUID().slice(0, 6).toUpperCase();
       const guardado = await graba("pagos_pendientes", "POST", {
-        cuenta_id: cuentaId, plan: clave, ciclo: periodo, monto: monto / 100,
+        cuenta_id: cuentaId, plan: clave, ciclo: periodo, monto: total / 100, sucursales,
         referencia: ref, forma: "transferencia", estado: "esperando",
       });
       if (guardado.error) return resp(500, { error: "No pudimos registrar la transferencia. Intenta de nuevo." });
       return resp(200, {
         forma: "transferencia",
         referencia: ref,
-        monto: monto / 100,
+        monto: total / 100,
         banco,
         aviso: "Haz la transferencia y mándanos el comprobante. En cuanto entre, tu cuenta queda activa por " +
                (periodo === "anual" ? "un año" : "un mes") + ".",
@@ -493,8 +523,17 @@ Deno.serve(async (req) => {
       success_url: urlVuelta(sitio, cuentaId, productoCuenta, app || "", "ok").replace(/(#|$)/, "&sesion={CHECKOUT_SESSION_ID}$1"),
       cancel_url: urlVuelta(sitio, cuentaId, productoCuenta, app || "", "cancelado"),
       client_reference_id: cuentaId,
-      metadata: { cuenta_id: cuentaId, plan: clave, ciclo: periodo, ...metaCodigo },
+      metadata: { cuenta_id: cuentaId, plan: clave, ciclo: periodo, sucursales: String(sucursales), ...metaCodigo },
     };
+    const lineaSucursales = (recurrente: boolean) => sucursales > 0 ? [{
+      quantity: sucursales,
+      price_data: {
+        currency: "mxn",
+        unit_amount: porSucursal,
+        ...(recurrente ? { recurring: { interval: periodo === "anual" ? "year" : "month" } } : {}),
+        product_data: { name: "Nuvoor · Multisucursal, sucursal adicional" + (recurrente ? "" : " · " + (periodo === "anual" ? "un año" : "un mes")) },
+      },
+    }] : [];
 
     let cuerpo: any;
     if (metodo === "oxxo") {
@@ -511,13 +550,13 @@ Deno.serve(async (req) => {
             unit_amount: monto,
             product_data: { name: P.nombre + " · " + (periodo === "anual" ? "un año" : "un mes") },
           },
-        }],
-        payment_intent_data: { metadata: { cuenta_id: cuentaId, plan: clave, ciclo: periodo, suelto: "si", ...metaCodigo } },
+        }, ...lineaSucursales(false)],
+        payment_intent_data: { metadata: { cuenta_id: cuentaId, plan: clave, ciclo: periodo, suelto: "si", sucursales: String(sucursales), ...metaCodigo } },
       };
       if (conCodigo) cuerpo.discounts = [{ coupon: (await aseguraCuponCodigo(conCodigo, false)).id }];
     } else {
       const suscripcion: Record<string, unknown> = {
-        metadata: { cuenta_id: cuentaId, plan: clave, ciclo: periodo, ...(conCodigo ? { codigo: conCodigo.codigo } : {}) },
+        metadata: { cuenta_id: cuentaId, plan: clave, ciclo: periodo, sucursales: String(sucursales), ...(conCodigo ? { codigo: conCodigo.codigo } : {}) },
       };
       /* Sólo la primera vez que el negocio paga: si ya pagó antes o ya tuvo
          un plan de paga, no vuelve a tocarle la promoción. */
@@ -547,7 +586,7 @@ Deno.serve(async (req) => {
             recurring: { interval: periodo === "anual" ? "year" : "month" },
             product_data: { name: P.nombre },
           },
-        }],
+        }, ...lineaSucursales(true)],
         subscription_data: suscripcion,
         discounts: descuentos,
       };

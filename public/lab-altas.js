@@ -6,7 +6,7 @@
 (function(){
 "use strict";
 const SISTEMAS = {taller:"Imprenta", restaurant:"Restaurant", tiendita:"Store", salud:"Salud"};
-const PLANES = {prueba:"Prueba", basico:"Básico", maker:"Maker", pro:"Pro Multisucursal"};
+const PLANES = {prueba:"Prueba", basico:"Básico", maker:"Maker", pro:"Pro"};
 const S = {datos:null, error:"", cargando:null, msg:"", msgMal:false, ocupado:false};
 
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));

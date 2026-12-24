@@ -1,5 +1,5 @@
 -- ============================================================
---  94 · Dos planes: Maker y Pro Multisucursal
+--  94 · Dos planes, Maker y Pro, y el complemento Multisucursal
 --  Para Imprenta, Restaurant y Store. Va DESPUÉS de todos los SQL
 --  hasta el 93 (en especial 51, 52, 62, 63, 65, 67 y 69).
 --  Se puede correr más de una vez.
@@ -16,8 +16,9 @@
 --  2. Maker abre el 100 % de los módulos: ya no hay FUNCION_PRO,
 --     FUNCION_MAKER ni topes de cotizaciones y clientes.
 --  3. Códigos de curso (Hey Makers): todos activan Maker completo.
---  4. Timbres al mes: Maker 30, Pro 200 (Pro se comparte entre las
---     sucursales del mismo dueño). Se revisan ANTES de timbrar; si se
+--  4. Timbres al mes: Maker 30, Pro 200, más 30 por cada sucursal
+--     del complemento (plan_timbres.por_sucursal), en una sola bolsa
+--     para la principal y sus sucursales. Se revisan ANTES de timbrar; si se
 --     acabaron, se usa el saldo de paquetes de recarga y si tampoco
 --     hay, la base no deja reservar la factura (TIMBRES_AGOTADOS).
 --  5. Paquetes de recarga: salen de Productos y servicios del Lab
@@ -253,6 +254,9 @@ returns text language sql immutable set search_path = public as $$
 $$;
 grant execute on function public.plan_interno_de(text) to authenticated, service_role;
 
+alter table public.pagos_pendientes add column if not exists sucursales int not null default 0;
+alter table public.pagos_pendientes drop constraint if exists pagos_pendientes_sucursales_check;
+alter table public.pagos_pendientes add constraint pagos_pendientes_sucursales_check check (sucursales between 0 and 4);
 create or replace function public.aplica_pago(p_id bigint)
 returns void
 language plpgsql security definer set search_path = public
@@ -290,7 +294,8 @@ begin
          ciclo = p.ciclo,
          vence = v,
          forma_pago = p.forma,
-         cobro_fallido = null
+         cobro_fallido = null,
+         sucursales_extra = least(greatest(coalesce(p.sucursales, 0), 0), 4)
    where id = p.cuenta_id;
   perform set_config('makers.cambio_autorizado', coalesce(permiso_anterior, ''), true);
 
@@ -348,11 +353,21 @@ begin
   return jsonb_build_object('personas', v_lista, 'cuenta', p_cuenta, 'nombre', v_cuenta.nombre,
     'limite', (public.rest_personal_cupo(p_cuenta)->>'limite')::integer,
     'usados', (public.rest_personal_cupo(p_cuenta)->>'usados')::integer,
-    'plan', case v_cuenta.plan when 'pro' then 'Pro Multisucursal' when 'multiempresa' then 'Pro Multisucursal'
+    'plan', case v_cuenta.plan when 'pro' then 'Pro' when 'multiempresa' then 'Pro'
                                when 'prueba' then 'Prueba' when 'ninguno' then 'Sin plan' else 'Maker' end);
 end $$;
 
 -- ---------- 7. Timbres incluidos ----------
+-- Complemento Multisucursal (sección 10): la principal de cada sucursal.
+alter table public.cuentas add column if not exists principal_id uuid references public.cuentas(id) on delete set null;
+alter table public.cuentas add column if not exists sucursales_extra int not null default 0;
+create or replace function public.sucursal_principal(p_cuenta uuid)
+returns uuid language sql stable security definer set search_path = public as $$
+  select coalesce((select principal_id from public.cuentas where id = p_cuenta), p_cuenta)
+$$;
+revoke all on function public.sucursal_principal(uuid) from public, anon, authenticated;
+-- Timbres que suma cada sucursal del complemento. Se cambia aquí, por plan.
+alter table public.plan_timbres add column if not exists por_sucursal int not null default 30;
 insert into public.plan_timbres (plan, incluye, sobre) values
   ('maker', 30, 0), ('pro', 200, 0), ('basico', 30, 0), ('multiempresa', 200, 0)
 on conflict (plan) do update set incluye = excluded.incluye, sobre = excluded.sobre;
@@ -382,21 +397,14 @@ revoke all on public.timbres_recargas, public.timbres_consumos from anon, authen
 grant select, insert on public.timbres_recargas to service_role;
 grant select, insert on public.timbres_consumos to service_role;
 
--- Las cuentas que comparten timbres: en Pro, todas las sucursales del mismo
--- dueño y del mismo sistema; en Maker, sólo la cuenta.
+-- Las cuentas que comparten timbres: la principal y las sucursales ligadas
+-- a ella con el complemento Multisucursal (sección 10). La principal va primero.
 create or replace function public.timbres_grupo(p_cuenta uuid)
 returns uuid[] language plpgsql stable security definer set search_path = public as $$
-declare v_plan text; v_producto text; v_owner uuid; v_ids uuid[];
+declare v_p uuid := public.sucursal_principal(p_cuenta); v_ids uuid[];
 begin
-  select plan, coalesce(producto,'taller') into v_plan, v_producto from public.cuentas where id = p_cuenta;
-  if v_plan in ('pro','multiempresa') then
-    select usuario_id into v_owner from public.membresias where cuenta_id = p_cuenta and rol = 'admin' order by creado, usuario_id limit 1;
-    if v_owner is not null then
-      select array_agg(c.id order by c.id) into v_ids from public.cuentas c
-       where coalesce(c.producto,'taller') = v_producto and c.plan in ('pro','multiempresa')
-         and (c.id = p_cuenta or v_owner = (select m.usuario_id from public.membresias m where m.cuenta_id = c.id and m.rol = 'admin' order by m.creado, m.usuario_id limit 1));
-    end if;
-  end if;
+  select array_agg(c.id order by (c.id <> v_p), c.creado, c.id) into v_ids
+    from public.cuentas c where c.id = v_p or c.principal_id = v_p;
   return coalesce(v_ids, array[p_cuenta]);
 end $$;
 revoke all on function public.timbres_grupo(uuid) from public, anon, authenticated;
@@ -405,12 +413,15 @@ revoke all on function public.timbres_grupo(uuid) from public, anon, authenticat
 -- p_excluir: la factura que se está reservando, para no contarla dos veces.
 create or replace function public.timbres_cupo(p_cuenta uuid, p_excluir uuid default null)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
-declare v_plan text; v_grupo uuid[]; v_incluye int; v_mes date; v_plan_usados int; v_extra_mes int; v_saldo int;
+declare v_plan text; v_extra int; v_grupo uuid[]; v_incluye int; v_mes date; v_plan_usados int; v_extra_mes int; v_saldo int;
 begin
-  select plan into v_plan from public.cuentas where id = p_cuenta;
+  perform 1 from public.cuentas where id = p_cuenta;
   if not found then raise exception 'No se encontró el negocio'; end if;
+  -- El plan y las sucursales pagadas son los de la principal.
+  select plan, sucursales_extra into v_plan, v_extra from public.cuentas where id = public.sucursal_principal(p_cuenta);
   v_grupo := public.timbres_grupo(p_cuenta);
-  select coalesce(incluye, 0) into v_incluye from public.plan_timbres where plan = coalesce(v_plan, 'ninguno');
+  select coalesce(incluye, 0) + coalesce(por_sucursal, 0) * least(greatest(coalesce(v_extra, 0), 0), 4)
+    into v_incluye from public.plan_timbres where plan = coalesce(v_plan, 'ninguno');
   v_incluye := coalesce(v_incluye, 0);
   v_mes := date_trunc('month', now() at time zone 'America/Mexico_City')::date;
   select count(*) filter (where k.factura_id is null), count(*) filter (where k.factura_id is not null)
@@ -432,7 +443,8 @@ begin
     'extra_usados_mes', v_extra_mes,
     'saldo', greatest(0, v_saldo),
     'disponibles', greatest(0, v_incluye - v_plan_usados) + greatest(0, v_saldo),
-    'sucursales', coalesce(array_length(v_grupo, 1), 1));
+    'sucursales', coalesce(array_length(v_grupo, 1), 1),
+    'sucursales_pagadas', coalesce(v_extra, 0));
 end $$;
 revoke all on function public.timbres_cupo(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.timbres_cupo(uuid, uuid) to service_role;
@@ -538,13 +550,15 @@ grant execute on function public.mis_timbres(date) to authenticated;
 --  500 por $600 + IVA. precio_incluye_iva = false: el IVA se suma al precio.
 insert into public.lab_conceptos (clave, tipo, concepto, clave_sat, unidad_sat, precio_centavos, precio_incluye_iva, serie, orden, nota) values
  ('imprenta_maker_v2_mes',   'suscripcion', 'Suscripción mensual Nuvoor Imprenta - Plan Maker',                                  '81112106','E48', 19900, false, 'N', 11, 'Planes 2026: 1 sucursal, 5 usuarios, 30 timbres. Más IVA.'),
- ('imprenta_pro_v2_mes',     'suscripcion', 'Suscripción mensual Nuvoor Imprenta - Plan Pro Multisucursal, hasta 4 sucursales',  '81112106','E48', 49900, false, 'N', 12, 'Planes 2026: hasta 4 sucursales, 200 timbres. Más IVA.'),
+ ('imprenta_pro_v2_mes',     'suscripcion', 'Suscripción mensual Nuvoor Imprenta - Plan Pro',                                    '81112106','E48', 49900, false, 'N', 12, 'Planes 2026: usuarios sin límite, 200 timbres. Más IVA.'),
  ('restaurant_maker_v2_mes', 'suscripcion', 'Suscripción mensual Nuvoor Restaurant - Plan Maker',                                '81112106','E48', 19900, false, 'N', 13, 'Planes 2026. Más IVA.'),
- ('restaurant_pro_v2_mes',   'suscripcion', 'Suscripción mensual Nuvoor Restaurant - Plan Pro Multisucursal, hasta 4 sucursales','81112106','E48', 49900, false, 'N', 14, 'Planes 2026. Más IVA.'),
+ ('restaurant_pro_v2_mes',   'suscripcion', 'Suscripción mensual Nuvoor Restaurant - Plan Pro',                                  '81112106','E48', 49900, false, 'N', 14, 'Planes 2026. Más IVA.'),
  ('store_maker_v2_mes',      'suscripcion', 'Suscripción mensual Nuvoor Store - Plan Maker',                                     '81112106','E48', 19900, false, 'N', 15, 'Planes 2026. Más IVA.'),
- ('store_pro_v2_mes',        'suscripcion', 'Suscripción mensual Nuvoor Store - Plan Pro Multisucursal, hasta 4 sucursales',     '81112106','E48', 49900, false, 'N', 16, 'Planes 2026. Más IVA.'),
+ ('store_pro_v2_mes',        'suscripcion', 'Suscripción mensual Nuvoor Store - Plan Pro',                                       '81112106','E48', 49900, false, 'N', 16, 'Planes 2026. Más IVA.'),
  ('promocion_maker_v2',      'promocion',   'Promoción de apertura Plan Maker, meses 1 a 3',                                     '81112106','E48',  9900, false, 'N', 81, 'Se factura como el plan de $199 + IVA con descuento hasta $99 + IVA.'),
- ('promocion_pro_v2',        'promocion',   'Promoción de apertura Plan Pro Multisucursal, meses 1 a 3',                         '81112106','E48', 19900, false, 'N', 82, 'Se factura como el plan de $499 + IVA con descuento hasta $199 + IVA.'),
+ ('promocion_pro_v2',        'promocion',   'Promoción de apertura Plan Pro, meses 1 a 3',                         '81112106','E48', 19900, false, 'N', 82, 'Se factura como el plan de $499 + IVA con descuento hasta $199 + IVA.'),
+ ('sucursal_maker_v2_mes',   'suscripcion', 'Complemento Multisucursal Nuvoor, sucursal adicional del Plan Maker',              '81112106','E48', 14900, false, 'N', 17, 'Por sucursal, hasta 4 además de la principal. Más IVA.'),
+ ('sucursal_pro_v2_mes',     'suscripcion', 'Complemento Multisucursal Nuvoor, sucursal adicional del Plan Pro',                '81112106','E48', 29800, false, 'N', 18, 'Por sucursal, hasta 4 además de la principal. Más IVA.'),
  ('timbres_500',             'timbres',     'Paquete de 500 timbres adicionales de facturación electrónica Nuvoor',              '84111506','E48', 60000, false, 'T', 91, 'Más IVA.')
 on conflict (clave) do nothing;
 -- Si una corrida anterior de este SQL ya los dejó con IVA incluido, se pasan a más IVA.
@@ -579,6 +593,459 @@ $$;
 revoke all on function public.facturacion_concepto_de_plan(text,text) from public, anon;
 grant execute on function public.facturacion_concepto_de_plan(text,text) to authenticated, service_role;
 
+-- ---------- 10. Complemento Multisucursal (decisión de Carlos, 24 dic 2026) ----------
+-- Maker y Pro son dos planes aparte. Multisucursal se suma a cualquiera y da
+-- hasta 4 sucursales además de la principal: $149 + IVA al mes por sucursal en
+-- Maker y $298 + IVA en Pro (el cobro lo pone crear-pago). La principal guarda
+-- cuántas pagó (sucursales_extra); cada sucursal es un negocio con principal_id.
+-- Las sucursales siguen el plan, el estado y el vencimiento de su principal, y
+-- comparten la bolsa de timbres (sección 7).
+alter table public.cuentas drop constraint if exists cuentas_sucursales_extra_check;
+alter table public.cuentas add constraint cuentas_sucursales_extra_check check (sucursales_extra between 0 and 4);
+alter table public.cuentas drop constraint if exists cuentas_principal_no_propia;
+alter table public.cuentas add constraint cuentas_principal_no_propia check (principal_id is null or principal_id <> id);
+create index if not exists cuentas_por_principal on public.cuentas(principal_id) where principal_id is not null;
+
+-- Desde el navegador nadie cambia su principal ni las sucursales pagadas.
+create or replace function public.protege_sucursales()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if coalesce(current_setting('makers.cambio_autorizado', true), '') = 'si' then return new; end if;
+  -- Rol de quien llama (PostgREST lo pone en la sesión; dentro de funciones
+  -- security definer current_user ya no es el del navegador).
+  if coalesce(nullif(current_setting('request.jwt.claim.role', true), ''),
+              nullif(current_setting('request.jwt.claims', true), '')::jsonb->>'role',
+              current_user::text) in ('authenticated', 'anon') then
+    if tg_op = 'INSERT' then
+      new.principal_id := null; new.sucursales_extra := 0;
+    else
+      new.principal_id := old.principal_id; new.sucursales_extra := old.sucursales_extra;
+    end if;
+  end if;
+  return new;
+end $$;
+drop trigger if exists protege_sucursales on public.cuentas;
+create trigger protege_sucursales before insert or update on public.cuentas
+  for each row execute function public.protege_sucursales();
+
+-- Cuando cambia la principal, sus sucursales la siguen. Las que sobran (si
+-- pagó menos de las que tiene) quedan vencidas hasta que se paguen o se desliguen.
+create or replace function public.sucursales_siguen_principal()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare permiso text;
+begin
+  if new.principal_id is not null then return null; end if;
+  if (new.plan, new.estado, new.vence, new.ciclo, new.sucursales_extra)
+     is not distinct from (old.plan, old.estado, old.vence, old.ciclo, old.sucursales_extra) then return null; end if;
+  if not exists (select 1 from public.cuentas where principal_id = new.id) then return null; end if;
+  permiso := current_setting('makers.cambio_autorizado', true);
+  perform set_config('makers.cambio_autorizado', 'si', true);
+  with s as (select id, row_number() over (order by creado, id) n from public.cuentas where principal_id = new.id)
+  update public.cuentas c
+     set plan = new.plan, ciclo = new.ciclo, vence = new.vence,
+         estado = case when s.n <= new.sucursales_extra then new.estado else 'vencida' end
+    from s where c.id = s.id;
+  perform set_config('makers.cambio_autorizado', coalesce(permiso, ''), true);
+  return null;
+end $$;
+drop trigger if exists zz_sucursales_siguen_principal on public.cuentas;
+create trigger zz_sucursales_siguen_principal after update on public.cuentas
+  for each row execute function public.sucursales_siguen_principal();
+
+-- Lo que el webhook de Stripe aplica ahora también trae las sucursales pagadas.
+create or replace function public.stripe_aplica(
+ p_cuenta uuid,p_token uuid,p_evento text,p_sesion text,p_cambios jsonb,p_sumar text default null)
+returns boolean language plpgsql security definer set search_path=public as $$
+declare c public.cuentas%rowtype; v timestamptz;
+begin
+ perform 1 from public.stripe_control where cuenta_id=p_cuenta and token=p_token
+ and hasta>clock_timestamp() for update;
+ if not found then raise exception 'La operación de cobro perdió su turno'; end if;
+ if p_evento is null or p_evento='' then raise exception 'Falta el evento'; end if;
+ select * into strict c from public.cuentas where id=p_cuenta for update;
+ insert into public.stripe_entregas(evento,cuenta_id,sesion)
+ values(p_evento,p_cuenta,p_sesion) on conflict do nothing;
+ if not found then return false; end if;
+ if p_sumar is not null then
+   if p_sumar not in ('mensual','anual') or p_sesion is null then raise exception 'Periodo inválido'; end if;
+   v := greatest(coalesce(c.vence,now()),now())
+      + case when p_sumar='anual' then interval '1 year' else interval '1 month' end + interval '1 day';
+ end if;
+ update public.cuentas set
+   plan=coalesce(p_cambios->>'plan',plan),
+   ciclo=coalesce(p_cambios->>'ciclo',ciclo),
+   estado=coalesce(p_cambios->>'estado',estado),
+   forma_pago=coalesce(p_cambios->>'forma_pago',forma_pago),
+   stripe_suscripcion=coalesce(p_cambios->>'stripe_suscripcion',stripe_suscripcion),
+   vence=coalesce(v,(p_cambios->>'vence')::timestamptz,vence),
+   cobro_fallido=case when p_cambios ? 'cobro_fallido' then (p_cambios->>'cobro_fallido')::timestamptz else cobro_fallido end,
+   pago_previo=pago_previo or coalesce((p_cambios->>'pago_previo')::boolean,false),
+   sucursales_extra=case when p_cambios ? 'sucursales_extra'
+     then least(greatest(coalesce((p_cambios->>'sucursales_extra')::int,0),0),4) else sucursales_extra end
+ where id=p_cuenta;
+ return true;
+end $$;
+revoke all on function public.stripe_aplica(uuid,uuid,text,text,jsonb,text) from public,anon,authenticated;
+grant execute on function public.stripe_aplica(uuid,uuid,text,text,jsonb,text) to service_role;
+
+-- El dueño agrega una sucursal desde su negocio principal. Nace con el plan
+-- de la principal y pide sus datos de alta (SQL 63) antes de guardar nada.
+create or replace function public.crear_sucursal(p_principal uuid, p_nombre text default null)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare pr public.cuentas%rowtype; usadas int; nueva uuid; permiso text;
+begin
+  if auth.uid() is null then raise exception 'SIN_SESION'; end if;
+  select * into pr from public.cuentas where id = p_principal for update;
+  if not found then raise exception 'No se encontró el negocio principal'; end if;
+  if pr.principal_id is not null then raise exception 'Agrega la sucursal desde el negocio principal'; end if;
+  if not exists (select 1 from public.membresias where cuenta_id = p_principal and usuario_id = auth.uid() and rol = 'admin') then
+    raise exception 'Sólo el administrador del negocio principal puede agregar sucursales' using errcode = '42501';
+  end if;
+  if pr.estado <> 'activa' or pr.plan not in ('maker','pro') or (pr.vence is not null and pr.vence <= now()) then
+    raise exception 'Tu plan necesita estar activo para agregar sucursales';
+  end if;
+  select count(*) into usadas from public.cuentas where principal_id = p_principal;
+  if usadas >= pr.sucursales_extra then
+    raise exception 'SIN_SUCURSALES_LIBRES: ya usaste las % sucursales de tu complemento', pr.sucursales_extra
+      using hint = 'Agrega sucursales al complemento Multisucursal desde Mi plan.';
+  end if;
+  permiso := current_setting('makers.cambio_autorizado', true);
+  perform set_config('makers.cambio_autorizado', 'si', true);
+  insert into public.cuentas (id, nombre, producto, plan, estado, vence, ciclo, es_prueba, principal_id, alta_completa)
+    values (gen_random_uuid(), coalesce(nullif(left(trim(coalesce(p_nombre,'')), 120), ''), left(pr.nombre, 100) || ' · sucursal ' || (usadas + 2)),
+            pr.producto, pr.plan, pr.estado, pr.vence, pr.ciclo, false, p_principal, false)
+    returning id into nueva;
+  insert into public.membresias (usuario_id, cuenta_id, rol) values (auth.uid(), nueva, 'admin');
+  perform set_config('makers.cambio_autorizado', coalesce(permiso, ''), true);
+  return nueva;
+end $$;
+revoke all on function public.crear_sucursal(uuid, text) from public, anon;
+grant execute on function public.crear_sucursal(uuid, text) to authenticated;
+
+-- Para Mi plan: sucursales pagadas, usadas y la lista, a quien es del negocio.
+create or replace function public.sucursales_estado(p_cuenta uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v_p uuid; pr public.cuentas%rowtype; v_lista jsonb; v_admin boolean;
+begin
+  if auth.uid() is null or not exists (select 1 from public.membresias where cuenta_id = p_cuenta and usuario_id = auth.uid()) then
+    raise exception 'Sin permiso para este negocio' using errcode = '42501';
+  end if;
+  v_p := public.sucursal_principal(p_cuenta);
+  select * into pr from public.cuentas where id = v_p;
+  v_admin := exists (select 1 from public.membresias where cuenta_id = v_p and usuario_id = auth.uid() and rol = 'admin');
+  select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'nombre', c.nombre, 'estado', c.estado) order by c.creado, c.id), '[]'::jsonb)
+    into v_lista from public.cuentas c where c.principal_id = v_p;
+  return jsonb_build_object(
+    'principal', v_p, 'es_principal', v_p = p_cuenta, 'principal_nombre', pr.nombre,
+    'pagadas', pr.sucursales_extra, 'usadas', jsonb_array_length(v_lista),
+    'libres', greatest(pr.sucursales_extra - jsonb_array_length(v_lista), 0),
+    'puede_agregar', v_admin and pr.plan in ('maker','pro') and pr.estado = 'activa' and (pr.vence is null or pr.vence > now())
+                     and pr.sucursales_extra > jsonb_array_length(v_lista),
+    'sucursales', v_lista);
+end $$;
+revoke all on function public.sucursales_estado(uuid) from public, anon;
+grant execute on function public.sucursales_estado(uuid) to authenticated;
+
+-- Lab: cuántas sucursales pagó un negocio (cortesía o arreglo manual) y ligar
+-- o desligar un negocio que ya existía como sucursal de otro.
+create or replace function public.lab_sucursales_extra(p_cuenta uuid, p_cantidad int)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare antes int; permiso text;
+begin
+  if not public.es_staff() then raise exception 'Sólo el equipo de Nuvoor' using errcode = '42501'; end if;
+  if p_cantidad is null or p_cantidad not between 0 and 4 then raise exception 'Las sucursales extra van de 0 a 4'; end if;
+  select sucursales_extra into antes from public.cuentas where id = p_cuenta and principal_id is null for update;
+  if not found then raise exception 'Elige un negocio principal, no una sucursal'; end if;
+  permiso := current_setting('makers.cambio_autorizado', true);
+  perform set_config('makers.cambio_autorizado', 'si', true);
+  update public.cuentas set sucursales_extra = p_cantidad where id = p_cuenta;
+  perform set_config('makers.cambio_autorizado', coalesce(permiso, ''), true);
+  insert into public.lab_bitacora (cuenta_id, quien, que, antes, despues)
+    values (p_cuenta, auth.uid(), 'Cambió las sucursales del complemento', jsonb_build_object('sucursales_extra', antes), jsonb_build_object('sucursales_extra', p_cantidad));
+  return public.lab_sucursales(p_cuenta);
+end $$;
+
+create or replace function public.lab_liga_sucursal(p_sucursal uuid, p_principal uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare s public.cuentas%rowtype; pr public.cuentas%rowtype; usadas int; permiso text;
+begin
+  if not public.es_staff() then raise exception 'Sólo el equipo de Nuvoor' using errcode = '42501'; end if;
+  select * into s from public.cuentas where id = p_sucursal for update;
+  if not found then raise exception 'No se encontró la sucursal'; end if;
+  if p_principal is not null then
+    select * into pr from public.cuentas where id = p_principal for update;
+    if not found or pr.principal_id is not null then raise exception 'La principal debe ser un negocio principal'; end if;
+    if p_principal = p_sucursal then raise exception 'Un negocio no puede ser su propia sucursal'; end if;
+    if coalesce(pr.producto,'taller') <> coalesce(s.producto,'taller') then raise exception 'La sucursal debe ser del mismo sistema que la principal'; end if;
+    if exists (select 1 from public.cuentas where principal_id = p_sucursal) then raise exception 'Ese negocio ya tiene sus propias sucursales'; end if;
+    select count(*) into usadas from public.cuentas where principal_id = p_principal and id <> p_sucursal;
+    if usadas >= pr.sucursales_extra then raise exception 'La principal ya usa las % sucursales que pagó', pr.sucursales_extra; end if;
+  end if;
+  permiso := current_setting('makers.cambio_autorizado', true);
+  perform set_config('makers.cambio_autorizado', 'si', true);
+  update public.cuentas set principal_id = p_principal where id = p_sucursal;
+  if p_principal is not null then
+    update public.cuentas set plan = pr.plan, estado = pr.estado, vence = pr.vence, ciclo = pr.ciclo where id = p_sucursal;
+  end if;
+  perform set_config('makers.cambio_autorizado', coalesce(permiso, ''), true);
+  insert into public.lab_bitacora (cuenta_id, quien, que, antes, despues)
+    values (p_sucursal, auth.uid(), case when p_principal is null then 'Desligó la sucursal' else 'Ligó la sucursal a su principal' end,
+            jsonb_build_object('principal_id', s.principal_id), jsonb_build_object('principal_id', p_principal));
+  return public.lab_sucursales(coalesce(p_principal, s.principal_id, p_sucursal));
+end $$;
+
+create or replace function public.lab_sucursales(p_cuenta uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v_p uuid; pr public.cuentas%rowtype;
+begin
+  if not public.es_staff() then raise exception 'Sólo el equipo de Nuvoor' using errcode = '42501'; end if;
+  v_p := public.sucursal_principal(p_cuenta);
+  select * into pr from public.cuentas where id = v_p;
+  return jsonb_build_object('principal', v_p, 'principal_nombre', pr.nombre, 'plan', pr.plan, 'pagadas', pr.sucursales_extra,
+    'sucursales', coalesce((select jsonb_agg(jsonb_build_object('id', c.id, 'nombre', c.nombre, 'estado', c.estado) order by c.creado, c.id)
+                              from public.cuentas c where c.principal_id = v_p), '[]'::jsonb));
+end $$;
+revoke all on function public.lab_sucursales(uuid), public.lab_sucursales_extra(uuid, int), public.lab_liga_sucursal(uuid, uuid) from public, anon;
+grant execute on function public.lab_sucursales(uuid), public.lab_sucursales_extra(uuid, int), public.lab_liga_sucursal(uuid, uuid) to authenticated;
+
+-- ---------- 11. Facturar desde la ficha con precios más IVA ----------
+-- Iguales a las del SQL 53, salvo que ahora aceptan conceptos con precio más
+-- IVA (los de este SQL) y los facturan con su precio con IVA.
+create or replace function public.lab_cuenta_pagos(p_cuenta uuid)
+returns jsonb language plpgsql stable security definer set search_path=public as $$
+declare v_producto text;
+begin
+  if not public.es_staff() then
+    raise exception 'Sólo el equipo de Nuvoor' using errcode = '42501';
+  end if;
+  if not public.lab_puede_facturar() then
+    return jsonb_build_object('puede_facturar', false, 'filas', '[]'::jsonb);
+  end if;
+  select producto into v_producto from public.cuentas where id = p_cuenta;
+  if not found then raise exception 'No se encontró el negocio'; end if;
+  return jsonb_build_object(
+    'puede_facturar', true,
+    'ambiente', 'pruebas',
+    'conexion', (select jsonb_build_object('disponible', disponible, 'mensaje', mensaje)
+                   from public.facturapi_conexion where id),
+    'mes', to_char(public.nuvoor_mes_mx(now()), 'YYYY-MM'),
+    'conceptos', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'clave', clave, 'tipo', tipo, 'concepto', concepto, 'clave_sat', clave_sat,
+               'unidad_sat', unidad_sat, 'unidad_nombre', unidad_nombre,
+               'precio_centavos', case when precio_incluye_iva then precio_centavos
+                                       else round(precio_centavos * (1 + iva))::bigint end,
+               'iva', iva, 'serie', serie) order by orden, id)
+        from public.lab_conceptos
+       where activo and precio_centavos > 0
+         and tipo in ('suscripcion','timbres','otro')), '[]'::jsonb),
+    'filas', coalesce((
+      select jsonb_agg(to_jsonb(x) order by x.pagado desc) from (
+        select p.id pago_id, split_part(p.referencia, ':', 1) via, p.importe_centavos, p.moneda,
+               p.pagado, p.plan, p.ciclo, p.prueba, p.origen,
+               coalesce(f.forma_pago, p.forma_pago,
+                        case when p.referencia like 'checkout:%' then '01'
+                             when p.referencia like 'invoice:%' then '04' end) forma_pago,
+               coalesce(f.concepto_clave, public.facturacion_concepto_de_plan(p.plan, v_producto)) concepto,
+               public.nuvoor_mes_mx(p.pagado) < public.nuvoor_mes_mx(now()) mes_cerrado,
+               f.id factura_id, f.estado, f.uuid_sat, f.serie, f.folio, f.motivo, f.receptor,
+               f.proveedor_id is not null documento,
+               (f.pdf_ref is not null) pdf, (f.xml_ref is not null) xml,
+               exists(select 1 from public.facturapi_cola q where q.factura_id = f.id and q.solicitada) en_cola
+          from public.pagos_suscripcion p
+          left join public.facturas_suscripcion f on f.pago_id = p.id
+         where p.cuenta_id = p_cuenta
+         order by p.pagado desc
+         limit 24) x), '[]'::jsonb));
+end $$;
+revoke all on function public.lab_cuenta_pagos(uuid) from public, anon;
+grant execute on function public.lab_cuenta_pagos(uuid) to authenticated;
+
+create or replace function public.lab_factura_manual(p_cuenta uuid, p_pago uuid, p_datos jsonb)
+returns jsonb language plpgsql security definer set search_path=public as $$
+declare
+  v_rfc text := upper(btrim(coalesce(p_datos #>> '{receptor,rfc}', '')));
+  v_razon text := upper(btrim(regexp_replace(coalesce(p_datos #>> '{receptor,razon}', ''), '\s+', ' ', 'g')));
+  v_regimen text := btrim(coalesce(p_datos #>> '{receptor,regimen}', ''));
+  v_cp text := btrim(coalesce(p_datos #>> '{receptor,cp}', ''));
+  v_uso text := btrim(coalesce(p_datos #>> '{receptor,uso}', ''));
+  v_forma text := btrim(coalesce(p_datos ->> 'forma_pago', ''));
+  v_cant integer;
+  v_con public.lab_conceptos%rowtype;
+  v_pago public.pagos_suscripcion%rowtype;
+  v_fac public.facturas_suscripcion%rowtype;
+  v_importe bigint;
+  v_fecha date;
+  v_precio bigint;
+  v_desc bigint;
+  v_item jsonb;
+  v_body jsonb;
+begin
+  if not public.lab_puede_facturar() then
+    raise exception 'Necesitas permiso de facturación del dueño de Nuvoor' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.cuentas where id = p_cuenta) then
+    raise exception 'No se encontró el negocio';
+  end if;
+
+  -- Receptor, como viene en su constancia.
+  if v_rfc in ('XAXX010101000', 'XEXX010101000') then
+    raise exception 'Público en general no se factura aparte: va en la factura global del mes.';
+  end if;
+  if v_rfc !~ '^[A-ZÑ&]{3,4}[0-9]{6}[A-Z0-9]{3}$' then
+    raise exception 'Revisa el RFC: 12 o 13 caracteres, como en su constancia.';
+  end if;
+  if length(v_razon) not between 1 and 300 then
+    raise exception 'Falta la razón social, igual que en su constancia.';
+  end if;
+  if v_regimen not in ('601','603','605','606','607','608','610','611','612','614','615','616','620','621','622','623','624','625','626') then
+    raise exception 'Elige el régimen fiscal de su constancia.';
+  end if;
+  if v_cp !~ '^[0-9]{5}$' then
+    raise exception 'El código postal lleva 5 números.';
+  end if;
+  if v_uso not in ('G01','G03','S01') then
+    raise exception 'Elige el uso del CFDI.';
+  end if;
+  if v_forma not in ('01','03','04','28') then
+    raise exception 'Elige la forma de pago.';
+  end if;
+
+  select * into v_con from public.lab_conceptos
+   where clave = p_datos ->> 'concepto' and activo and precio_centavos > 0
+     and tipo in ('suscripcion','timbres','otro');
+  if not found then
+    raise exception 'Elige un producto o servicio activo de Productos y servicios.';
+  end if;
+  begin
+    v_cant := coalesce(nullif(p_datos ->> 'cantidad', '')::integer, 1);
+  exception when others then
+    raise exception 'La cantidad va de 1 a 24.';
+  end;
+  if v_cant not between 1 and 24 then
+    raise exception 'La cantidad va de 1 a 24.';
+  end if;
+
+  if p_pago is null then
+    -- Cobro que no pasó por Stripe: se anota como pago del negocio.
+    begin
+      v_importe := round((p_datos ->> 'importe')::numeric * 100)::bigint;
+      v_fecha := (p_datos ->> 'fecha')::date;
+    exception when others then
+      raise exception 'Escribe el importe y la fecha del cobro.';
+    end;
+    if v_importe is null or v_importe <= 0 or v_importe > 10000000 then
+      raise exception 'Escribe el importe que cobraste, con IVA.';
+    end if;
+    if v_fecha is null or v_fecha > (now() at time zone 'America/Mexico_City')::date
+       or date_trunc('month', v_fecha)::date <> public.nuvoor_mes_mx(now()) then
+      raise exception 'La fecha del cobro tiene que ser de este mes y no puede ser futura.';
+    end if;
+    insert into public.pagos_suscripcion
+      (cuenta_id, referencia, importe_centavos, moneda, pagado, plan, ciclo, prueba, origen, forma_pago, registro)
+    values
+      (p_cuenta, 'manual:' || gen_random_uuid(), v_importe, 'mxn',
+       (v_fecha + time '12:00') at time zone 'America/Mexico_City',
+       v_con.clave, '', true, 'manual', v_forma, auth.uid())
+    returning * into v_pago;
+  else
+    select * into v_pago from public.pagos_suscripcion
+     where id = p_pago and cuenta_id = p_cuenta for update;
+    if not found then raise exception 'Ese pago no es de este negocio.'; end if;
+  end if;
+
+  if v_pago.moneda <> 'mxn' then
+    raise exception 'Sólo se facturan pagos en pesos.';
+  end if;
+  if not v_pago.prueba then
+    raise exception 'Este pago es real y la facturación real todavía no está prendida. Se activa con la llave Live de Facturapi.';
+  end if;
+  if public.nuvoor_mes_mx(v_pago.pagado) < public.nuvoor_mes_mx(now()) then
+    raise exception 'Ese pago es de un mes cerrado: va en la factura global y ya no se factura aparte.';
+  end if;
+
+  insert into public.facturas_suscripcion (cuenta_id, pago_id, periodo, concepto, total, estado, motivo)
+  values (p_cuenta, v_pago.id, public.nuvoor_mes_mx(v_pago.pagado), v_con.concepto,
+          v_pago.importe_centavos / 100.0, 'pendiente', 'En cola para timbrar')
+  on conflict (pago_id) where pago_id is not null do nothing;
+  select * into v_fac from public.facturas_suscripcion where pago_id = v_pago.id for update;
+
+  if v_fac.estado = 'timbrada' and v_fac.uuid_sat is not null then
+    raise exception 'Este pago ya tiene factura (%). Reenvía la misma; no se timbra otra.',
+      coalesce(nullif(coalesce(v_fac.serie,'') || coalesce(v_fac.folio,''), ''), 'sin folio');
+  end if;
+  if v_fac.estado = 'cancelada' then
+    raise exception 'La factura de este pago está cancelada.';
+  end if;
+  if exists (select 1 from public.facturapi_cola
+              where factura_id = v_fac.id and solicitada and hasta is not null and hasta > now()) then
+    raise exception 'Esta factura se está timbrando en este momento. Espera unos segundos.';
+  end if;
+
+  if v_fac.proveedor_id is not null then
+    -- Facturapi ya tiene el documento: se reanuda el mismo, sin cambiar nada.
+    update public.facturapi_cola set solicitada = true, solicitante = auth.uid(), actualizada = clock_timestamp()
+     where factura_id = v_fac.id;
+    insert into public.lab_bitacora (cuenta_id, quien, que, despues)
+    values (p_cuenta, auth.uid(), 'Reanudó factura manual (prueba)', jsonb_build_object('factura', v_fac.id));
+    return jsonb_build_object('factura_id', v_fac.id, 'pago_id', v_pago.id, 'reanuda', true);
+  end if;
+
+  -- Importes: precio con IVA × cantidad; si se cobró menos, la diferencia es descuento.
+  -- Desde el SQL 94 hay precios más IVA: la factura lleva el precio con IVA.
+  if not v_con.precio_incluye_iva then
+    v_con.precio_centavos := round(v_con.precio_centavos * (1 + v_con.iva))::bigint;
+  end if;
+  v_precio := v_con.precio_centavos * v_cant;
+  v_desc := v_precio - v_pago.importe_centavos;
+  if v_desc < 0 then
+    raise exception 'El pago (% pesos) es mayor que el precio del concepto (% pesos). Revisa el concepto o la cantidad.',
+      to_char(v_pago.importe_centavos / 100.0, 'FM999G999D00'), to_char(v_precio / 100.0, 'FM999G999D00');
+  end if;
+
+  v_item := jsonb_build_object(
+    'quantity', v_cant,
+    'product', jsonb_build_object(
+      'description', v_con.concepto, 'product_key', v_con.clave_sat,
+      'unit_key', v_con.unidad_sat, 'unit_name', v_con.unidad_nombre,
+      'price', round(v_con.precio_centavos / 100.0, 2), 'tax_included', true,
+      'taxes', jsonb_build_array(jsonb_build_object('type', 'IVA', 'rate', v_con.iva)),
+      'sku', v_con.clave));
+  if v_desc > 0 then v_item := v_item || jsonb_build_object('discount', round(v_desc / 100.0, 2)); end if;
+
+  v_body := jsonb_build_object(
+    'type', 'I', 'series', v_con.serie,
+    'payment_form', v_forma, 'payment_method', 'PUE', 'use', v_uso, 'currency', 'MXN',
+    'customer', jsonb_build_object('legal_name', v_razon, 'tax_id', v_rfc, 'tax_system', v_regimen,
+                                   'address', jsonb_build_object('zip', v_cp)),
+    'items', jsonb_build_array(v_item),
+    'external_id', 'nuvoor-' || v_fac.id,
+    'idempotency_key', 'nuvoor-' || v_fac.id || '-' || floor(extract(epoch from clock_timestamp()))::bigint,
+    'pdf_custom_section', 'PRUEBA. Sin validez fiscal. Pago del '
+       || to_char(v_pago.pagado at time zone 'America/Mexico_City', 'DD/MM/YYYY') || '.');
+
+  update public.facturas_suscripcion
+     set receptor = jsonb_build_object('rfc', v_rfc, 'razon', v_razon, 'regimen', v_regimen, 'cp', v_cp, 'uso', v_uso),
+         concepto_clave = v_con.clave, concepto = v_con.concepto, forma_pago = v_forma, manual = true,
+         estado = 'pendiente', motivo = 'En cola para timbrar'
+   where id = v_fac.id;
+
+  insert into public.facturapi_cola (factura_id, solicitada, solicitante, solicitud)
+  values (v_fac.id, true, auth.uid(), v_body)
+  on conflict (factura_id) do update
+    set solicitada = true, solicitante = excluded.solicitante, solicitud = excluded.solicitud,
+        token = null, hasta = null, actualizada = clock_timestamp();
+
+  insert into public.lab_bitacora (cuenta_id, quien, que, despues)
+  values (p_cuenta, auth.uid(), 'Pidió factura manual (prueba)',
+          jsonb_build_object('factura', v_fac.id, 'pago', v_pago.id, 'concepto', v_con.clave,
+                             'total', round(v_pago.importe_centavos / 100.0, 2), 'rfc', v_rfc,
+                             'forma_pago', v_forma, 'otro_cobro', p_pago is null));
+  return jsonb_build_object('factura_id', v_fac.id, 'pago_id', v_pago.id, 'reanuda', false);
+end $$;
+revoke all on function public.lab_factura_manual(uuid, uuid, jsonb) from public, anon;
+grant execute on function public.lab_factura_manual(uuid, uuid, jsonb) to authenticated;
+
 -- ---------- 9. Para que el Lab sepa que ya está ----------
 create or replace function public.nuvoor_planes_v2_disponible()
 returns boolean language sql stable set search_path = public as $$ select true $$;
@@ -599,4 +1066,4 @@ grant execute on function public.lab_planes_v2_resumen() to authenticated;
 
 notify pgrst, 'reload schema';
 commit;
-select '94 · Planes Maker y Pro Multisucursal' as migracion;
+select '94 · Planes Maker y Pro, complemento Multisucursal' as migracion;

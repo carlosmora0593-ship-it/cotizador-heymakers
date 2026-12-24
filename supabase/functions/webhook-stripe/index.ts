@@ -101,14 +101,14 @@ async function stripe(ruta: string, cuerpo?: any, metodo = "POST") {
 
    Van en centavos porque así los pide Stripe. */
 const PLANES: Record<string, { nombre: string; mensual: number; anual: number }> = {
-  // Planes 2026: Maker y Pro Multisucursal.
-  // Planes 2026: precios más IVA; aquí va el total cobrado ($199/$499 + 16 %).
+  // Planes 2026: Maker y Pro, más el complemento Multisucursal.
+  // Planes 2026: precios más IVA; aquí va el total cobrado ($199/$499 + 16 %). Pro ya no lleva sucursales.
   imprenta_maker_v2: { nombre: "Nuvoor Imprenta · Maker", mensual: 23084, anual: 230840 },
-  imprenta_pro_v2: { nombre: "Nuvoor Imprenta · Pro Multisucursal", mensual: 57884, anual: 578840 },
+  imprenta_pro_v2: { nombre: "Nuvoor Imprenta · Pro", mensual: 57884, anual: 578840 },
   restaurant_maker_v2: { nombre: "Nuvoor Restaurant · Maker", mensual: 23084, anual: 230840 },
-  restaurant_pro_v2: { nombre: "Nuvoor Restaurant · Pro Multisucursal", mensual: 57884, anual: 578840 },
+  restaurant_pro_v2: { nombre: "Nuvoor Restaurant · Pro", mensual: 57884, anual: 578840 },
   store_maker_v2: { nombre: "Nuvoor Store · Maker", mensual: 23084, anual: 230840 },
-  store_pro_v2: { nombre: "Nuvoor Store · Pro Multisucursal", mensual: 57884, anual: 578840 },
+  store_pro_v2: { nombre: "Nuvoor Store · Pro", mensual: 57884, anual: 578840 },
   // Precios de antes: un ticket de OXXO que se generó antes del cambio se
   // sigue reconociendo con el importe que tenía.
   imprenta_basico: { nombre: "Nuvoor Imprenta · Básico", mensual: 19900, anual: 199000 },
@@ -214,6 +214,24 @@ function corresponde(plan: string, producto: string) {
   return !!PLAN_INTERNO[plan] && prefijo.test(plan);
 }
 
+/* Complemento Multisucursal (24 dic 2026): total con IVA por sucursal, igual que crear-pago. */
+const SUCURSAL_EXTRA: Record<string, { mensual: number; anual: number }> = {
+  maker: { mensual: 17284, anual: 172840 },
+  pro: { mensual: 34568, anual: 345680 },
+};
+function nivelSucursal(clave: string): "maker" | "pro" | null {
+  if (/_pro_v2$/.test(clave || "")) return "pro";
+  if (/_maker_v2$/.test(clave || "")) return "maker";
+  return null;
+}
+function sucursalesDe(meta: any, clave: string): number {
+  const v = meta?.sucursales;
+  if (v === undefined || v === null || v === "" || v === "0") return 0;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 0 || n > 4 || !nivelSucursal(clave)) throw new Error("Sucursales del pago fuera de rango");
+  return n;
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("Método no permitido", { status: 405 });
   const crudo = await req.text();
@@ -280,12 +298,15 @@ Deno.serve(async (req) => {
       const monto = actual.metadata.ciclo === "anual" ? precio.anual : precio.mensual;
       /* Con código de descuento (SQL 62) el total lo fijó crear-pago: el subtotal es el
          precio del plan y el total es exactamente el que se calculó en la base. */
+      // Complemento Multisucursal: las sucursales extra se suman al importe del plan.
+      const nSuc = sucursalesDe(actual.metadata, p);
+      const extra = nSuc * (SUCURSAL_EXTRA[nivelSucursal(p) || "maker"]?.[actual.metadata.ciclo === "anual" ? "anual" : "mensual"] || 0);
       const codigoPago = actual.metadata?.codigo;
       const importeBueno = codigoPago
-        ? actual.amount_subtotal === monto && actual.amount_total === Number(actual.metadata?.total_codigo)
-        : actual.amount_total === monto;
+        ? actual.amount_subtotal === monto + extra && actual.amount_total === Number(actual.metadata?.total_codigo) + extra
+        : actual.amount_total === monto + extra;
       if (actual.currency !== "mxn" || !importeBueno) throw new Error("Importe de OXXO inesperado");
-      cambios = { plan: PLAN_INTERNO[p], ciclo: actual.metadata.ciclo, estado: "activa", forma_pago: "oxxo", pago_previo: true, cobro_fallido: null };
+      cambios = { plan: PLAN_INTERNO[p], ciclo: actual.metadata.ciclo, estado: "activa", forma_pago: "oxxo", pago_previo: true, cobro_fallido: null, sucursales_extra: nSuc };
       sumar = actual.metadata.ciclo; sesion = actual.id;
       pagoFiscal = {p_cuenta:cuentaId,p_referencia:"checkout:"+actual.id,p_centavos:actual.amount_total,p_moneda:actual.currency,
         p_fecha:new Date(Number(actual.created || ev.created)*1000).toISOString(),p_plan:p,p_ciclo:actual.metadata.ciclo,p_prueba:actual.livemode!==true};
@@ -321,7 +342,7 @@ Deno.serve(async (req) => {
       cambios = {
         stripe_suscripcion: sub.id, plan: PLAN_INTERNO[sub.metadata.plan], ciclo: sub.metadata.ciclo,
         estado: vivo ? "activa" : sub.status === "canceled" ? "cancelada" : "vencida",
-        forma_pago: "tarjeta", pago_previo: true,
+        forma_pago: "tarjeta", pago_previo: true, sucursales_extra: sucursalesDe(sub.metadata, sub.metadata?.plan),
         cobro_fallido: ["past_due", "unpaid"].includes(sub.status) ? new Date().toISOString() : null,
       };
       if (vivo) cambios.vence = new Date((fin + 86400) * 1000).toISOString();

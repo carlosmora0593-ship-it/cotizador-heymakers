@@ -123,9 +123,10 @@ function exigeEscrituraNuvoor(){
 }
 
 /* Desde diciembre de 2026 hay dos planes, iguales en Imprenta, Restaurant y
-   Store. Maker abre TODOS los módulos para una sucursal; Pro Multisucursal
-   suma sucursales (hasta 4 con el mismo RFC), usuarios sin límite, más
-   timbres, reportes consolidados y quita los anuncios externos. Ya no hay
+   Store. Maker abre TODOS los módulos para una sucursal; Pro suma usuarios
+   sin límite, más timbres y quita los anuncios externos. Multisucursal es un
+   complemento de cualquiera de los dos: hasta 4 sucursales más, por sucursal
+   (SUCURSAL_NUVOOR, abajo). Ya no hay
    pantallas cerradas por plan: lo que cambia es la escala.
    'basico' y 'multiempresa' son claves viejas: el SQL 94 las pasa a Maker y
    Pro, y aquí se leen igual por si alguna cuenta llega antes de correrlo. */
@@ -138,11 +139,33 @@ const PLANES_NUVOOR = {
   maker:{nombre:"Imprenta · Maker", corto:"Maker", mensual:199, anual:1990, promo:99, timbres:30,
     para:"Todo tu negocio en una sucursal, sin módulos cerrados.",
     incluye:["1 sucursal","Hasta 5 usuarios","30 timbres CFDI al mes","Todos los módulos: cotizador y punto de venta, mesa de diseño, producción, reloj checador, prenómina, vales y almacén de herramienta"]},
-  pro:{nombre:"Imprenta · Pro Multisucursal", corto:"Pro Multisucursal", mensual:499, anual:4990, promo:199, timbres:200,
-    para:"Varias sucursales con el mismo RFC.",
-    incluye:["Hasta 4 sucursales con el mismo RFC","Usuarios sin límite","200 timbres CFDI al mes","Reportes consolidados","Sin anuncios externos"]}
+  pro:{nombre:"Imprenta · Pro", corto:"Pro", mensual:499, anual:4990, promo:199, timbres:200,
+    para:"Para un equipo grande que factura mucho.",
+    incluye:["1 sucursal","Usuarios sin límite","200 timbres CFDI al mes","Sin anuncios externos"]}
 };
 window.__planesNuvoor = PLANES_NUVOOR;
+/* Complemento Multisucursal (24 dic 2026): hasta 4 sucursales además de la
+   principal, por sucursal y más IVA. El anual sigue la regla de 10 meses. El
+   cobro real lo pone crear-pago; esto sólo enseña el precio. */
+const SUCURSAL_NUVOOR = {maker:{mensual:149, anual:1490}, pro:{mensual:298, anual:2980}, max:4, timbres:30};
+window.__sucursalNuvoor = SUCURSAL_NUVOOR;
+function sucursalesElegidas(){
+  let sel=q("#sucursalesSel");
+  const ciclo=q("#cicloSel");
+  if(!sel&&ciclo&&ciclo.parentNode){
+    const lab=document.createElement("label");lab.htmlFor="sucursalesSel";lab.textContent="Sucursales adicionales";lab.style.marginLeft="12px";
+    sel=document.createElement("select");sel.id="sucursalesSel";sel.style.width="auto";
+    sel.innerHTML=[0,1,2,3,4].map(n=>'<option value="'+n+'">'+(n?n+" más":"Ninguna")+'</option>').join("");
+    ciclo.parentNode.insertBefore(lab,ciclo.nextSibling);lab.after(sel);
+    sel.addEventListener("change",()=>abrePlanes());
+  }
+  const n=Number(sel&&sel.value||0);return Number.isInteger(n)&&n>=0&&n<=4?n:0;
+}
+function textoSucursales(k,ciclo,n){
+  if(!n||!SUCURSAL_NUVOOR[k])return "";
+  const u=SUCURSAL_NUVOOR[k][ciclo==="anual"?"anual":"mensual"],t=u*n;
+  return "Más "+n+(n===1?" sucursal":" sucursales")+": $"+t.toLocaleString("es-MX")+" + IVA ("+pesosIva(t)+") al "+(ciclo==="anual"?"año":"mes")+".";
+}
 /* Planes 2026: los precios son MÁS IVA (16 %). conIva da el total que se cobra. */
 const conIva = n => Math.round(Number(n||0)*116)/100;
 const pesosIva = n => "$"+conIva(n).toLocaleString("es-MX",{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -404,7 +427,7 @@ window.__anuncios = async function(){
       .select("id,titulo,imagen,enlace,alt,lugar,interna,giros,estados")
       .order("orden", {ascending:true}).order("id", {ascending:true});
     if(error) return [];
-    /* Pro Multisucursal no ve anuncios externos: sólo los del propio Nuvoor. */
+    /* Pro no ve anuncios externos: sólo los del propio Nuvoor. */
     return sinAnunciosExternos() ? (data || []).filter(a=>a && a.interna) : (data || []);
   }catch(e){ return []; }
 };
@@ -856,7 +879,7 @@ async function revisaCodigo(mostrar){
       if(mostrar && avi){
         avi.hidden = false; avi.className = "authCodMsg bien";
         avi.textContent = "Código válido" + (data.curso ? " · " + data.curso : "") +
-          ". Empiezas con el plan " + (data.plan === "pro" || data.plan === "multiempresa" ? "Pro Multisucursal" : "Maker") + ", con todo incluido," +
+          ". Empiezas con el plan " + (data.plan === "pro" || data.plan === "multiempresa" ? "Pro" : "Maker") + ", con todo incluido," +
           " por " + data.dias + " días.";
       }
       return data;
@@ -1202,7 +1225,7 @@ function pintaSuscripcion(){
 }
 
 /* ---------- Timbres CFDI del mes ----------
-   Maker trae 30 al mes y Pro Multisucursal 200, compartidos entre sus
+   Maker trae 30 al mes y Pro 200, más 30 por sucursal del complemento, compartidos entre sus
    sucursales. La base (SQL 94) los cuenta antes de timbrar; aquí sólo se
    enseñan y se ofrece comprar un paquete cuando hace falta. Si el SQL 94
    todavía no está, la sección no aparece. */
@@ -1281,10 +1304,11 @@ function agregaModalStripe(){
 }
 function abrePagoStripe(planElegido,ciclo){
   if(!puedeGestionarPlan()){(window.nAvisa||alert)("Pídele al dueño del negocio que contrate.");return;}
-  pagoStripeElegido={plan:planElegido,ciclo,cuenta_id:CUENTA.id};agregaModalStripe();
+  pagoStripeElegido={plan:planElegido,ciclo,cuenta_id:CUENTA.id,sucursales:sucursalesElegidas()};agregaModalStripe();
   const p=PLANES_NUVOOR[planElegido],promo=ciclo==="mensual"&&promoDisponible();
   q("#nuvoorStripeTitulo").textContent="Contratar "+p.nombre;
   q("#nuvoorStripePrecio").textContent=promo?"$"+p.promo+" + IVA ("+pesosIva(p.promo)+") al mes los primeros 3 meses con tarjeta; después $"+p.mensual+" + IVA ("+pesosIva(p.mensual)+") al mes.":"$"+(ciclo==="anual"?p.anual:p.mensual).toLocaleString("es-MX")+" + IVA MXN / "+(ciclo==="anual"?"año":"mes")+" ("+pesosIva(ciclo==="anual"?p.anual:p.mensual)+" en total).";
+  if(pagoStripeElegido.sucursales)q("#nuvoorStripePrecio").textContent+=" "+textoSucursales(planElegido,ciclo,pagoStripeElegido.sucursales);
   q("#nuvoorStripeOpciones").hidden=false;q("#nuvoorStripeTransfer").hidden=true;q("#nuvoorStripeAviso").hidden=true;q("#nuvoorStripeAviso").textContent="";
   q("#nuvoorCodigoAbre").hidden=false;q("#nuvoorCodigoCaja").hidden=true;q("#nuvoorCodigoTxt").value="";q("#nuvoorCodigoRes").hidden=true;
   q("#modalPagoStripe").hidden=false;
@@ -1298,7 +1322,7 @@ async function revisaCodigoStripe(){
   if(!codigo){txt.focus();return;}
   b.disabled=true;b.textContent="Revisando…";res.hidden=true;
   try{
-    const r=await fetch(FUNCIONES+"crear-pago",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+SESION.access_token,"apikey":CONFIG.SUPABASE_ANON_KEY},body:JSON.stringify({plan:pagoStripeElegido.plan,ciclo:pagoStripeElegido.ciclo,forma:"tarjeta",producto:"taller",cuenta_id:pagoStripeElegido.cuenta_id,codigo,revisar_codigo:true})});
+    const r=await fetch(FUNCIONES+"crear-pago",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+SESION.access_token,"apikey":CONFIG.SUPABASE_ANON_KEY},body:JSON.stringify({sucursales:pagoStripeElegido.sucursales||0,plan:pagoStripeElegido.plan,ciclo:pagoStripeElegido.ciclo,forma:"tarjeta",producto:"taller",cuenta_id:pagoStripeElegido.cuenta_id,codigo,revisar_codigo:true})});
     const d=await leeJson(r);if(!r.ok)throw new Error(d.error||"No se pudo revisar el código.");
     res.hidden=false;
     if(!d.ok){res.className="nuvoorCodigoRes mal";res.textContent=d.motivo||"Ese código no aplica.";return;}
@@ -1314,8 +1338,9 @@ async function iniciaPagoStripe(forma){
   const precioPlan=PLANES_NUVOOR[pagoStripeElegido.plan];
   if(forma==="oxxo")q("#nuvoorStripePrecio").textContent=pesosIva(precioPlan.mensual)+" MXN / mes con OXXO, IVA incluido. La promoción es sólo para tarjeta.";
   else if(forma==="transferencia")q("#nuvoorStripePrecio").textContent=pesosIva(precioPlan.anual)+" MXN / año por transferencia, IVA incluido.";
+  if((forma==="oxxo"||forma==="transferencia")&&pagoStripeElegido.sucursales)q("#nuvoorStripePrecio").textContent+=" "+textoSucursales(pagoStripeElegido.plan,forma==="transferencia"?"anual":"mensual",pagoStripeElegido.sucursales);
   try{
-    const r=await fetch(FUNCIONES+"crear-pago",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+SESION.access_token,"apikey":CONFIG.SUPABASE_ANON_KEY},body:JSON.stringify({plan:pagoStripeElegido.plan,ciclo:forma==="transferencia"?"anual":forma==="oxxo"?"mensual":pagoStripeElegido.ciclo,forma,producto:"taller",cuenta_id:pagoStripeElegido.cuenta_id,codigo:pagoStripeElegido.codigo||undefined,app:new URLSearchParams(location.search).get("app")||""})});
+    const r=await fetch(FUNCIONES+"crear-pago",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+SESION.access_token,"apikey":CONFIG.SUPABASE_ANON_KEY},body:JSON.stringify({sucursales:pagoStripeElegido.sucursales||0,plan:pagoStripeElegido.plan,ciclo:forma==="transferencia"?"anual":forma==="oxxo"?"mensual":pagoStripeElegido.ciclo,forma,producto:"taller",cuenta_id:pagoStripeElegido.cuenta_id,codigo:pagoStripeElegido.codigo||undefined,app:new URLSearchParams(location.search).get("app")||""})});
     const data=await leeJson(r);if(!r.ok)throw new Error(data.error||"No se pudo preparar el pago.");
     if(typeof window.__diagEligio==="function"){try{await window.__diagEligio(pagoStripeElegido.plan);}catch(_){}}
     if(forma==="transferencia"){
@@ -1330,16 +1355,41 @@ async function abrirPortalStripe(){
   if(!puedeGestionarPlan())return;
   try{const r=await fetch(FUNCIONES+"portal-suscripcion",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+SESION.access_token,"apikey":CONFIG.SUPABASE_ANON_KEY},body:JSON.stringify({cuenta_id:CUENTA.id,app:new URLSearchParams(location.search).get("app")||""})});const data=await leeJson(r);if(!r.ok||!data.url)throw new Error(data.error||"No se pudo abrir la administración.");location.assign(data.url);}catch(e){(window.nAvisa||alert)("No se pudo abrir la administración: "+e.message);}
 }
+/* Tus sucursales: cuántas pagó la principal, cuáles ya existen y el botón
+   para abrir la siguiente. Si el SQL 94 todavía no está, no se muestra nada. */
+async function pintaSucursales(){
+  const grid=q("#planesGrid");if(!grid||!CUENTA||!SB)return;
+  let box=q("#sucursalesBox");
+  if(!box){box=document.createElement("div");box.id="sucursalesBox";box.className="para";box.style.margin="0 0 12px";grid.parentNode.insertBefore(box,grid);}
+  let d=null;try{const r=await SB.rpc("sucursales_estado",{p_cuenta:CUENTA.id});if(!r.error)d=r.data;}catch(_){}
+  if(!d||(!d.pagadas&&!d.usadas)){box.hidden=true;return;}
+  box.hidden=false;
+  const lista=(d.sucursales||[]).map(x=>escTxt(x.nombre)+(x.estado!=="activa"?" (sin pagar)":"")).join(", ");
+  box.innerHTML=(d.es_principal?'<b>Multisucursal:</b> usas '+Number(d.usadas)+' de '+Number(d.pagadas)+' sucursales adicionales'+(lista?' · '+lista:'')+'.'
+      :'<b>Sucursal de '+escTxt(d.principal_nombre||"tu negocio principal")+'.</b> El plan y los timbres los paga la principal.')+
+    (d.es_principal&&d.puede_agregar?' <button class="btn sm" type="button" id="sucursalAgrega">Agregar sucursal</button>':'');
+  const b=q("#sucursalAgrega");
+  if(b)b.addEventListener("click",async()=>{
+    const nombre=(window.prompt&&window.prompt("Nombre de la nueva sucursal"))||"";
+    b.disabled=true;
+    try{const r=await SB.rpc("crear_sucursal",{p_principal:d.principal,p_nombre:nombre});if(r.error)throw r.error;
+      (window.nAvisa||alert)("Listo. Entra a la nueva sucursal desde Cambiar de negocio y captura sus datos.");pintaSucursales();}
+    catch(e){(window.nAvisa||alert)(String(e.message||e).replace(/^SIN_SUCURSALES_LIBRES:\s*/,"Ya no tienes lugares: "));b.disabled=false;}
+  });
+}
 function abrePlanes(){
   pintaSuscripcion();
   const ciclo=q("#cicloSel").value,admin=puedeGestionarPlan();
   const promo=ciclo==="mensual"&&promoDisponible();
+  const nSuc=sucursalesElegidas();
+  pintaSucursales();
   q("#planesGrid").innerHTML=Object.keys(PLANES_NUVOOR).map(k=>{
     const p=PLANES_NUVOOR[k],precio=ciclo==="anual"?p.anual:p.mensual,actual=planVigenteClave()===k&&vigente()&&!esPrueba();
     return '<div class="planCard'+(k==="pro"?" destacado":"")+'" data-plan="'+k+'">'+
       '<h3>'+p.nombre+'</h3><p class="para">'+p.para+'</p>'+
       (promo?'<div class="precio">$'+p.promo+'<span> + IVA / mes los primeros 3 meses</span></div><p class="para">'+pesosIva(p.promo)+' MXN en total al mes. Después $'+p.mensual+' + IVA al mes ('+pesosIva(p.mensual)+' en total).</p>'
             :'<div class="precio">$'+precio.toLocaleString("es-MX")+'<span> + IVA / '+(ciclo==="anual"?"año":"mes")+'</span></div><p class="para">'+pesosIva(precio)+' MXN en total.</p>')+
+      (nSuc?'<p class="para"><b>'+textoSucursales(k,ciclo,nSuc)+'</b> Cada una trae '+SUCURSAL_NUVOOR.timbres+' timbres más al mes.</p>':'')+
       '<ul>'+p.incluye.map(i=>"<li>"+i+"</li>").join("")+'</ul>'+
       '<button class="btn '+(k==="pro"?"primary":"")+'" data-contratar="'+k+'"'+(actual||!admin?" disabled":"")+'>'+
       (actual?"Es tu plan actual":admin?"Elegir forma de pago":"Pídele al dueño del negocio que contrate")+'</button></div>';

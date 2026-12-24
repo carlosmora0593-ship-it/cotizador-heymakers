@@ -44,23 +44,24 @@ function diagRecomienda(){
   const razones = [];
 
   /* Desde diciembre de 2026 hay dos planes. Maker ya trae todos los módulos
-     para una sucursal, así que Pro Multisucursal se recomienda sólo cuando
-     el negocio crece hacia afuera: varias sucursales, mucho volumen de
-     facturas o un equipo grande que además cotiza mucho. */
-  if(tiene("sucursales")) razones.push("quieres manejar varias sucursales");
+     para una sucursal, así que Pro se recomienda sólo con mucho volumen de
+     facturas o un equipo grande que además cotiza mucho. Varias sucursales
+     no cambian el plan: se suman con el complemento Multisucursal. */
+  const multi = tiene("sucursales");
   if(tiene("factura") && diagResp.cotiza === "muchas")
     razones.push("facturas y haces más de 50 cotizaciones al mes, y los 30 timbres de Maker se te pueden quedar cortos");
   else if(diagResp.gente === "4mas" && diagResp.cotiza === "muchas")
     razones.push("son cuatro o más y haces más de 50 cotizaciones al mes");
 
-  if(razones.length) return {plan:"pro", razones:razones};
+  if(razones.length) return {plan:"pro", razones:razones.concat(multi?["quieres manejar varias sucursales, que sumas con Multisucursal"]:[]), multi:multi};
 
   if(tiene("compras")) razones.push("pides material a proveedores");
   if(tiene("inventario")) razones.push("llevas inventario");
   if(tiene("factura")) razones.push("facturas a tus clientes");
   if(tiene("caja")) razones.push("quieres llevar el corte de caja");
   if(tiene("utilidad")) razones.push("quieres saber cuánto ganas");
-  if(razones.length) return {plan:"maker", razones:razones};
+  if(multi) razones.push("quieres manejar varias sucursales, que sumas con Multisucursal");
+  if(razones.length) return {plan:"maker", razones:razones, multi:multi};
 
   return {plan:"maker", razones:["con una sucursal Maker ya te da todos los módulos"]};
 }
@@ -83,7 +84,8 @@ function diagTermina(){
   const precio = (planes[r.plan] || {}).mensual;
 
   diagQ("#diagSello").textContent = "Te recomendamos";
-  diagQ("#diagTitulo").textContent = "Plan " + nombre + (precio ? " · $" + precio + " + IVA al mes ($" + (Math.round(precio * 116) / 100).toLocaleString("es-MX", { minimumFractionDigits: 2 }) + " en total)" : "");
+  const suc = (window.__sucursalNuvoor || {})[r.plan];
+  diagQ("#diagTitulo").textContent = "Plan " + nombre + (r.multi && suc ? " + Multisucursal" : "") + (precio ? " · $" + precio + " + IVA al mes ($" + (Math.round(precio * 116) / 100).toLocaleString("es-MX", { minimumFractionDigits: 2 }) + " en total)" : "");
   diagQ("#diagPorque").textContent = "Porque " + diagFrase(r.razones) +
     " Si crees que te queda mejor el otro, está a un clic.";
 

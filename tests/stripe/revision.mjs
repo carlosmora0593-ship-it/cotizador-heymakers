@@ -9,12 +9,14 @@ await db.exec(`create role anon; create role authenticated; create role service_
 create schema auth; create table auth.users(id uuid primary key);
 create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 create function public.es_staff() returns boolean language sql as $$ select true $$;
-create table cuentas(id uuid primary key,producto text,nombre text,plan text default 'prueba',estado text default 'activa',vence timestamptz,ciclo text);
+create table cuentas(id uuid primary key,producto text,nombre text,plan text default 'prueba',estado text default 'activa',vence timestamptz,ciclo text,principal_id uuid,sucursales_extra int not null default 0);
 create table perfiles(id uuid,cuenta_id uuid,cuenta_activa uuid,rol text);
 create table membresias(usuario_id uuid,cuenta_id uuid,rol text);`);
 for(const file of ['18-stripe.sql','22-stripe-planes.sql','23-stripe-seguro.sql','23-stripe-seguro.sql']) await db.exec(fs.readFileSync('sql/'+file,'utf8'));
 // SQL 94 reemplaza la tabla de claves de transferencia; aquí se carga sólo esa parte.
-{const t=fs.readFileSync('sql/94-planes-maker-pro.sql','utf8'),i=t.indexOf('create or replace function public.plan_interno_de'),fin='grant execute on function public.aplica_pago(bigint) to authenticated;';await db.exec(t.slice(i,t.indexOf(fin)+fin.length));}
+{const t=fs.readFileSync('sql/94-planes-maker-pro.sql','utf8'),i=t.indexOf('create or replace function public.plan_interno_de'),fin='grant execute on function public.aplica_pago(bigint) to authenticated;';await db.exec(t.slice(i,t.indexOf(fin)+fin.length));
+ // y el stripe_aplica de la sección 10, que guarda las sucursales pagadas.
+ const j=t.indexOf('create or replace function public.stripe_aplica('),fin2='grant execute on function public.stripe_aplica(uuid,uuid,text,text,jsonb,text) to service_role;';await db.exec(t.slice(j,t.indexOf(fin2)+fin2.length));}
 console.log('SQL real PostgreSQL embebido: 18 → 22 → 23; 23 repetido: OK');
 const USER=randomUUID(), API='https://fake.supabase.test';
 let current, handler, faults={}, seq=0, calls=[], sessions=new Map(), subscriptions=new Map(), invoices=new Map(), fiscal=new Map(), idem=new Map(), coupons=new Map(), recargas=new Map();
@@ -72,7 +74,7 @@ globalThis.fetch=async(input,opts={})=>{
    if(!idem.has(opts.headers['Idempotency-Key'])) assert.ok(p.get('expires_at')>Date.now()/1000+1800-5);
    const key=opts.headers['Idempotency-Key'];assert.ok(key);
    if(idem.has(key)){assert.equal(idem.get(key).body,opts.body,'reintento con cuerpo exacto');return json(idem.get(key).response);}
-   const id='cs_'+(++seq),s={id,status:'open',url:'https://checkout.stripe.test/'+id,mode:p.get('mode'),customer:p.get('customer'),currency:'mxn',amount_total:+p.get('line_items[0][price_data][unit_amount]'),payment_status:'unpaid',metadata:Object.fromEntries([...p].filter(([k])=>/^metadata\[/.test(k)).map(([k,v])=>[k.slice(9,-1),v]))};
+   const id='cs_'+(++seq),s={id,status:'open',url:'https://checkout.stripe.test/'+id,mode:p.get('mode'),customer:p.get('customer'),currency:'mxn',amount_total:[0,1,2].reduce((t,i)=>t+(+p.get('line_items['+i+'][price_data][unit_amount]')||0)*(+p.get('line_items['+i+'][quantity]')||(i?0:1)),0),payment_status:'unpaid',metadata:Object.fromEntries([...p].filter(([k])=>/^metadata\[/.test(k)).map(([k,v])=>[k.slice(9,-1),v]))};
    idem.set(key,{body:opts.body,response:s});sessions.set(id,s);
    if(faults.lostResponse){faults.lostResponse=false;throw Error('Respuesta perdida después de crear Checkout');}
    return json(s);
@@ -109,6 +111,27 @@ for(const [prod,plan,clave,m,a,[cupon,desc]] of plans)for(const ciclo of ['mensu
 }
 assert.equal(calls.filter(c=>c.path==='coupons'&&c.method!=='GET').length,0,'nunca crea cupones');assert.equal(coupons.size,2);
 console.log('26 precios más IVA en servidor (Maker y Pro en 3 sistemas, claves viejas), cupones de Carlos sin crear nada y prueba restante: OK');
+// Complemento Multisucursal: segunda línea, $149 + IVA (Maker) o $298 + IVA (Pro) por sucursal, hasta 4.
+for(const [plan,ciclo,unidad,intervalo] of [['maker','mensual',17284,'month'],['pro','mensual',34568,'month'],['maker','anual',172840,'year'],['pro','anual',345680,'year']]){
+ await seed('taller');const r=await pay({plan,ciclo,sucursales:3});assert.equal(r.status,200,await r.clone().text());
+ const c=calls.filter(c=>c.path==='checkout/sessions').at(-1);
+ assert.equal(+c.p.get('line_items[1][price_data][unit_amount]'),unidad,plan+' '+ciclo);assert.equal(+c.p.get('line_items[1][quantity]'),3);
+ assert.equal(c.p.get('line_items[1][price_data][recurring][interval]'),intervalo);assert.equal(c.p.get('metadata[sucursales]'),'3');
+ assert.equal(c.p.get('subscription_data[metadata][sucursales]'),'3');
+}
+await seed('taller');assert.equal((await pay({plan:'maker',sucursales:5})).status,400,'más de 4 no');
+await seed('taller');assert.equal((await pay({plan:'maker',sucursales:-1})).status,400);
+await seed('taller');assert.equal((await pay({plan:'maker',sucursales:1.5})).status,400);
+{const principal=current;await seed('taller',{principal_id:principal});assert.equal((await pay({plan:'maker',sucursales:1})).status,409,'una sucursal no paga su propio plan');}
+await seed('taller');let rs=await pay({plan:'maker',sucursales:2,forma:'oxxo'});let bs=await rs.json();let css=sessions.get(bs.id);
+let cx=calls.filter(c=>c.path==='checkout/sessions').at(-1);assert.equal(cx.p.has('line_items[1][price_data][recurring][interval]'),false,'OXXO cobra una vez');
+assert.equal(css.amount_total,23084+2*17284);css.status='complete';css.payment_status='paid';
+assert.equal((await event('checkout.session.completed',css)).status,200);assert.equal((await account()).sucursales_extra,2,'OXXO deja pagadas 2 sucursales');
+{const t={...css,id:'cs_suc_trucado',amount_total:23084+17284};sessions.set(t.id,t);assert.equal((await event('checkout.session.completed',t)).status,503,'una sucursal pagada no da dos');}
+await seed('taller',{stripe_cliente:'cus_suc'});
+{const sub={id:'sub_suc',customer:'cus_suc',created:100,status:'active',current_period_end:Math.floor(Date.now()/1000)+30*86400,metadata:{cuenta_id:current,plan:'imprenta_pro_v2',ciclo:'mensual',sucursales:'4'},latest_invoice:{status:'paid'}};subscriptions.set(sub.id,sub);
+ assert.equal((await event('customer.subscription.created',sub)).status,200);assert.equal((await account()).sucursales_extra,4,'tarjeta deja pagadas 4');}
+console.log('Multisucursal: segunda línea por sucursal en mensual y anual, tope 4, sucursal no paga, OXXO y tarjeta guardan lo pagado: OK');
 await seed('restaurant',{plan:'maker'});await pay({plan:'pro'});assert.equal(calls.filter(c=>c.path==='checkout/sessions').at(-1).p.has('discounts[0][coupon]'),false,'quien ya tuvo plan no repite promoción');
 await seed();coupons.get('cupon_maker_carlos').amount_off=1;
 assert.equal((await pay()).status,500,'cupón incorrecto se bloquea');coupons.get('cupon_maker_carlos').amount_off=11600;

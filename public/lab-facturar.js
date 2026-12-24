@@ -26,7 +26,7 @@ function mensaje(e){
  return m||'No se pudo completar. Vuelve a intentar.';
 }
 function concepto(clave){return (s.datos?.conceptos||[]).find(c=>c.clave===clave)||null;}
-/* Planes 2026: Maker o Pro Multisucursal en los tres productos ('basico' y 'multiempresa' son claves viejas). */
+/* Planes 2026: Maker o Pro en los tres productos ('basico' y 'multiempresa' son claves viejas). */
 function sugiere(c){const p=String(c?.planReal||c?.plan||''),m=/(multi|pro)/.test(p)?'pro':'maker',pr=c?.producto==='restaurant'?'restaurant':c?.producto==='tiendita'?'store':'imprenta';return pr+'_'+m+'_v2_mes';}
 function fiscalFicha(c){return c&&c.rfc?{rfc:c.rfc||'',razon:c.razon||'',regimen:c.regimen||'601',cp:c.cp||'',uso:c.uso||'G03'}:null;}
 
