@@ -42,6 +42,12 @@ verify_jwt = false
 [functions.facturacion-ventas]
 verify_jwt = true
 
+# Ajustes → Facturación electrónica (sellos y modo real, SQL 55, 56 y 65). Igual que
+# facturacion-ventas: conserva la verificación JWT y además revisa la sesión y que
+# quien llama sea administrador del negocio.
+[functions.configurar-emisor-cfdi]
+verify_jwt = true
+
 # Aviso por cada negocio nuevo (SQL 74). La llama la base, sin sesión: sólo
 # revisa la lista de avisos pendientes, así que llamarla de más no manda nada
 # nuevo. La prueba del Lab sí revisa que seas del equipo de Nuvoor.
