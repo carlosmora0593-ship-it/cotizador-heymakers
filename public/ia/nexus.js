@@ -14,8 +14,6 @@
   // El ejemplo (?demo=1) sólo abre en una copia local o de pruebas: en app.nuvoor.mx Nexus es privado.
   const LOCAL = location.protocol === "file:" || /^(localhost|127\.0\.0\.1|qa\.invalid)$/.test(location.hostname);
   const DEMO = LOCAL && /[?&]demo=1\b/.test(location.search);
-  // Maqueta de funciones por aprobar (24 dic 2026): sólo con ?demo=1&maqueta=1, con datos de ejemplo.
-  const MAQUETA = DEMO && /[?&]maqueta=1\b/.test(location.search);
   const raiz = document.getElementById("nexus");
   const TIPOS = [
     ["producto", "Productos"], ["servicio", "Servicios"], ["paquete", "Paquetes"], ["fecha", "Fechas y sedes"],
@@ -219,6 +217,15 @@
       { usuario: "u3", nombre: "Sofía (ejemplo)", correo: "sofia@example.com", rol: "equipo", soy_yo: false, platicas: 0 }],
     invitaciones: [{ id: "i1", correo: "luis@example.com", nombre: "Luis (ejemplo)", rol: "equipo" }] };
   const DEMO_ASIGNADAS = { p1: "u1", p2: "u1", p4: "u2" };
+  // Anuncios, mensajes programados y reparto de ejemplo (SQL 95).
+  const DEMO_ANUNCIOS = [
+    { anuncio: "120201", titulo: "Stands para Expo Hogar (ejemplo)", red: "facebook", prospectos: 64, ventas: 9, vendido: 162000 },
+    { anuncio: "120202", titulo: "Video de montaje en 1 día (ejemplo)", red: "instagram", prospectos: 41, ventas: 7, vendido: 118500 },
+    { anuncio: "120203", titulo: "Promo escuelas (ejemplo)", red: "facebook", prospectos: 52, ventas: 3, vendido: 36000 },
+    { anuncio: "120204", titulo: "Reel de mamparas (ejemplo)", red: "instagram", prospectos: 18, ventas: 2, vendido: 24800 },
+    { anuncio: null, titulo: "", red: null, prospectos: 35, ventas: 6, vendido: 71200 }];
+  const DEMO_PROG = [];
+  const DEMO_REPARTO = { auto: true, modo: "turnos", no: ["u3"] };
   // Embudo de ejemplo (SQL 82): etapa, valor y datos de la ficha. Clientes y montos inventados.
   const DEMO_FICHA = {
     p1: { etapa: "cotizado", folio: "COT-0001", monto: 42920, empresa: "Muebles Laura (ejemplo)", correo: "laura@example.com", notas: "Quiere el stand junto a la entrada." },
@@ -301,6 +308,25 @@
       return { id, total }; }
     if (n === "nexus_ia_envio_pausa") { const e = DEMO_ENV.envios.find((x) => x.id === a.p_envio); if (e) e.estado = a.p_estado; return null; }
     if (n === "nexus_ia_guarda_envios_dia") { DEMO_ENV.envios_dia = a.p_dia; return null; }
+    // SQL 95 de ejemplo: anuncios, programados y reparto.
+    if (n === "nexus_ia_anuncios") {
+      const mes = (a.p_mes || new Date().toISOString().slice(0, 7) + "-01").slice(0, 7) + "-01", red = a.p_red || "todas", ant = mes < new Date().toISOString().slice(0, 7);
+      const filas = DEMO_ANUNCIOS.filter((x) => red === "todas" || x.red === red).map((x) => ant ? Object.assign({}, x, { prospectos: Math.max(1, Math.round(x.prospectos * 0.7)), ventas: Math.round(x.ventas * 0.6), vendido: Math.round(x.vendido * 0.6) }) : Object.assign({}, x));
+      const hoy = new Date(); const m0 = hoy.toISOString().slice(0, 7) + "-01", h = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1), m1 = h.getFullYear() + "-" + String(h.getMonth() + 1).padStart(2, "0") + "-01";
+      return { mes, red, meses: [m0, m1], filas };
+    }
+    if (n === "nexus_ia_programados") { const pl = DEMO_PLATICAS.find((x) => x.id === a.p_platica), cl = pl.mensajes.filter((m) => m.de === "cliente").map((m) => Date.parse(m.creado)).pop();
+      return { limite: cl ? new Date(cl + 864e5 - 12e4).toISOString() : null, programados: DEMO_PROG.filter((x) => x.platica === a.p_platica).map((x) => Object.assign({}, x)) }; }
+    if (n === "nexus_ia_programa") { const lim = demoRpc("nexus_ia_programados", { p_platica: a.p_platica }).limite;
+      if (!String(a.p_texto || "").trim()) throw new Error("Escribe el mensaje que quieres programar.");
+      if (Date.parse(a.p_cuando) < Date.now() + 60e3) throw new Error("Elige una hora que todavía no pase.");
+      if (!lim || Date.parse(a.p_cuando) > Date.parse(lim)) throw new Error("Para esa hora ya habrán pasado 24 horas del último mensaje del cliente. Meta sólo deja mandar un mensaje aprobado (en Envíos).");
+      const id = "g" + Date.now(); DEMO_PROG.push({ id, platica: a.p_platica, texto: String(a.p_texto).trim(), cuando: a.p_cuando, estado: "pendiente", error: "", autor: "Ana (ejemplo)" }); return { ok: true, id }; }
+    if (n === "nexus_ia_programado_cancela") { const x = DEMO_PROG.find((y) => y.id === a.p_id); if (!x || x.estado !== "pendiente") throw new Error("Ese mensaje ya salió o ya no estaba programado."); x.estado = "cancelado"; return { ok: true }; }
+    if (n === "nexus_ia_reparto") return { auto: DEMO_REPARTO.auto, modo: DEMO_REPARTO.modo, abierto: true, esperan: 0,
+      personas: DEMO_EQUIPO.miembros.map((m, i) => ({ usuario: m.usuario, nombre: m.nombre, recibe: !DEMO_REPARTO.no.includes(m.usuario), hoy: i < 2, abiertas: Object.values(DEMO_ASIGNADAS).filter((u) => u === m.usuario).length + [3, 1, 0][i] })) };
+    if (n === "nexus_ia_guarda_reparto") { DEMO_REPARTO.auto = !!a.p_auto; DEMO_REPARTO.modo = a.p_modo; return { ok: true }; }
+    if (n === "nexus_ia_recibe_chats") { DEMO_REPARTO.no = DEMO_REPARTO.no.filter((u) => u !== a.p_usuario).concat(a.p_recibe ? [] : [a.p_usuario]); return { ok: true }; }
     if (n === "nexus_ia_fotos") return { p2: demoFoto("#f4a7c0", "#c13584"), p3: demoFoto("#a9c4ff", "#2f6bed") };
     if (n === "nexus_ia_mensajes") { const p = DEMO_PLATICAS.find((x) => x.id === a.p_platica); p.no_leidos = 0; const { mensajes, ...pl } = p;
       return { platica: pl, mensajes: mensajes.map((m) => Object.assign({}, m)), cotizaciones: mensajes.filter((m) => m.media.cotizacion).map((m) => ({ id: m.media.cotizacion, folio: m.media.folio, total: m.media.total || 0 })) }; }
@@ -441,7 +467,7 @@
       try { S.fotos = (await rpc("nexus_ia_fotos", { p_negocio: S.negocio.id })) || {}; } catch (e) { S.fotos = S.fotos || {}; }
       revisaNuevos();
       S.falta76 = false;
-      if (S.abierta) S.hilo = await rpc("nexus_ia_mensajes", { p_platica: S.abierta });
+      if (S.abierta) { S.hilo = await rpc("nexus_ia_mensajes", { p_platica: S.abierta }); await cargaProgramados(); }
     } catch (e) {
       if (esFalta76(e)) { S.falta76 = true; S.bandeja = null; } else if (!silencio) { S.msg = leeError(e); S.mal = true; }
     }
@@ -449,6 +475,7 @@
   async function cargaEquipo() {
     try { S.equipo = await rpc("nexus_ia_equipo", { p_negocio: S.negocio.id }); S.falta78 = false; }
     catch (e) { if (esFalta76(e)) S.falta78 = true; else aviso(leeError(e), true); }
+    if (esDueno()) await cargaReparto();
   }
   async function cargaPersonas() {
     try { S.personas = await rpc("nexus_ia_personas", { p_negocio: S.negocio.id }); } catch (e) { S.personas = null; }
@@ -511,6 +538,21 @@
   async function cargaEmbudo() {
     try { S.embudo = await rpc("nexus_ia_embudo", { p_negocio: S.negocio.id, p_red: S.redEmbudo || "todas" }); S.falta82 = false; }
     catch (e) { if (esFalta76(e)) S.falta82 = true; else aviso(leeError(e), true); }
+    await cargaAnuncios();
+  }
+  // SQL 95 (Nuvoor CRM). Sin ese SQL se avisa al dueño y lo demás sigue igual.
+  async function cargaAnuncios() {
+    try { S.anuncios = await rpc("nexus_ia_anuncios", { p_negocio: S.negocio.id, p_mes: S.anunMes || null, p_red: S.anunRed || "todas" }); S.falta95 = false; }
+    catch (e) { S.anuncios = null; if (esFalta76(e)) S.falta95 = true; }
+  }
+  async function cargaProgramados() {
+    if (!S.abierta) { S.prog = null; return; }
+    try { S.prog = await rpc("nexus_ia_programados", { p_platica: S.abierta }); S.falta95 = false; }
+    catch (e) { S.prog = null; if (esFalta76(e)) S.falta95 = true; }
+  }
+  async function cargaReparto() {
+    try { S.reparto = await rpc("nexus_ia_reparto", { p_negocio: S.negocio.id }); S.falta95 = false; }
+    catch (e) { S.reparto = null; if (esFalta76(e)) S.falta95 = true; }
   }
   async function abreFicha(id) {
     try { S.ficha = await rpc("nexus_ia_ficha", { p_platica: id }); S.falta82 = false;
@@ -853,9 +895,9 @@
       ${p.espera_hasta ? `<div class="msg espera">Si nadie contesta, ${esc(ASIS)} contesta a las ${esc(HORA.format(new Date(p.espera_hasta)))} con lo que está en tu base.</div>` : ""}
       ${viejo ? '<div class="sub" style="color:#7a4300">Pasaron más de 24 horas desde el último mensaje del cliente: Meta no deja contestar hasta que vuelva a escribir.</div>' : ""}
       <div class="msgs">${(S.hilo.mensajes || []).map((m) => vMensaje(m, animar)).join("") || '<div class="sub">Sin mensajes.</div>'}</div>
-      ${S.cotizando ? vCotiza() : ""}${S.mockup ? vMockup() : ""}${S.pago ? vPago() : ""}${MAQUETA && S.mqProg ? vProgramar() : ""}${MAQUETA && S.mqProgramado && S.mqProgramado.pl === S.abierta ? `<div class="msg espera"><b>Programado para el ${esc(S.mqProgramado.cuando)}</b> · ${esc(S.mqProgramado.texto)} <button class="enlace" data-a="mq-prog-quita">Quitar</button></div>` : ""}
+      ${S.cotizando ? vCotiza() : ""}${S.mockup ? vMockup() : ""}${S.pago ? vPago() : ""}${vProgramados()}${S.progAbierto ? vProgramar() : ""}
       <div class="compone"><textarea data-k="borrador" rows="${Math.min(7, Math.max(2, (S.borrador.match(/\n/g) || []).length + 2))}" maxlength="4096" placeholder="Escribe tu respuesta…" aria-label="Respuesta">${esc(S.borrador)}</textarea>
-        <div class="acc">${MAQUETA ? `<button class="btn" data-a="mq-prog" aria-pressed="${!!S.mqProg}">Programar</button>` : ""}<button class="btn" data-a="cotizar" aria-pressed="${S.cotizando}">Cotizar</button><button class="btn pri" data-a="enviar" ${S.enviando ? "disabled" : ""}>${S.enviando ? "Mandando…" : "Enviar"}</button></div></div>
+        <div class="acc"><button class="btn" data-a="prog" aria-pressed="${!!S.progAbierto}">Programar</button><button class="btn" data-a="cotizar" aria-pressed="${S.cotizando}">Cotizar</button><button class="btn pri" data-a="enviar" ${S.enviando ? "disabled" : ""}>${S.enviando ? "Mandando…" : "Enviar"}</button></div></div>
       <div class="sub">${S.bandeja && S.bandeja.horario && S.bandeja.horario.activo
         ? `Con horario, ${esc(ASIS)} espera ${S.bandeja.horario.espera} min a que alguien conteste. Si la tomas tú, deja de contestar esta plática hasta que pulses «Que siga ${esc(ASIS)}».`
         : `Si contestas tú, ${esc(ASIS)} deja de contestar esta plática hasta que pulses «Que siga ${esc(ASIS)}».`}</div>`;
@@ -1132,7 +1174,7 @@
         <div class="sub" style="margin:-2px 0 12px">Si ya tiene cuenta de Nuvoor entra de inmediato. Si no, entra sola la primera vez que inicie sesión con ese correo. No mandamos correo de invitación: avísale tú.</div>
         <div class="personas">${(e.miembros || []).map(tarjeta).join("")}</div>
         ${pend ? `<h3>Por entrar</h3>${pend}` : ""}
-      </section>${MAQUETA ? vReparto() : ""}
+      </section>${vReparto()}
       <div class="dos">
         <section class="tarj" aria-label="Roles"><h2>Qué puede hacer cada rol</h2>
           ${Object.entries(ROL).map(([k, [t, d]]) => `<div class="paso"><span class="pill${k === "dueno" ? " ia" : ""}">${t}</span><div><div class="sub">${d}</div></div></div>`).join("")}
@@ -1403,53 +1445,71 @@
 
   /* ---------- Embudo y ficha del cliente (SQL 82) ---------- */
   const nombreEtapa = (k, et) => esc((et || ETAPA_NOMBRE)[k] || ETAPA_NOMBRE[k] || k);
-  // ---------- Maqueta: anuncios, mensaje programado y reparto automático (por aprobar) ----------
-  const MQ_ANUNCIOS = [
-    { nombre: "Stands para Expo Hogar (ejemplo)", red: "facebook", prospectos: 64, ventas: 9, vendido: 162000 },
-    { nombre: "Video de montaje en 1 día (ejemplo)", red: "instagram", prospectos: 41, ventas: 7, vendido: 118500 },
-    { nombre: "Promo escuelas (ejemplo)", red: "facebook", prospectos: 52, ventas: 3, vendido: 36000 },
-    { nombre: "Reel de mamparas (ejemplo)", red: "instagram", prospectos: 18, ventas: 2, vendido: 24800 },
-    { nombre: "Sin anuncio: te escribieron directo", red: "", prospectos: 35, ventas: 6, vendido: 71200 }];
-  const etMaq = '<span class="pill maq">Maqueta</span>';
+  // ---------- Nuvoor CRM (SQL 95): anuncios, mensajes programados y reparto automático ----------
+  const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+  const nombreMes = (d) => { const [y, m] = String(d).slice(0, 7).split("-").map(Number); return MESES[m - 1] ? MESES[m - 1].replace(/^./, (c) => c.toUpperCase()) + " " + y : String(d); };
   function vAnuncios() {
-    const red = S.mqRed || "todas", lista = MQ_ANUNCIOS.filter((a) => red === "todas" || a.red === red || (red === "todas" && !a.red));
-    const orden = S.mqOrden || "ventas";
-    const fil = lista.slice().sort((a, b) => (orden === "prospectos" ? b.prospectos - a.prospectos : b.vendido - a.vendido));
-    const max = Math.max(1, ...fil.map((a) => (orden === "prospectos" ? a.prospectos : a.vendido)));
-    const ic = (r) => r === "facebook" ? icono("messenger", "chico") : r === "instagram" ? icono("instagram", "chico") : '<span class="mq-sin">·</span>';
-    return `<section class="tarj mq-anuncios"><div class="cabtarj"><h2>¿Qué anuncio te trae clientes? ${etMaq}</h2>
-        <select data-mq="mes" aria-label="Mes"><option>Diciembre 2026</option><option>Noviembre 2026</option></select></div>
-      <div class="chips">${[["todas", "Todos"], ["facebook", "Facebook"], ["instagram", "Instagram"]].map(([k, t]) => `<button class="chip" data-mqred="${k}" aria-pressed="${red === k}">${t}</button>`).join("")}
-        <span class="mq-sep"></span>${[["ventas", "Más vende"], ["prospectos", "Más prospectos"]].map(([k, t]) => `<button class="chip" data-mqorden="${k}" aria-pressed="${orden === k}">${t}</button>`).join("")}</div>
-      <ol class="mq-rank">${fil.map((a, i) => { const v = orden === "prospectos" ? a.prospectos : a.vendido;
-        return `<li><span class="mq-pos">${i + 1}</span>${ic(a.red)}<div class="mq-an"><b>${esc(a.nombre)}</b><small>${a.prospectos} prospectos · ${a.ventas} ${a.ventas === 1 ? "venta" : "ventas"} · ${Math.round(a.ventas / a.prospectos * 100)}% cierra</small>
-          <div class="barra"><i style="width:${Math.round(v / max * 100)}%"></i></div></div><b class="mq-v">${orden === "prospectos" ? a.prospectos : dinero(a.vendido)}</b></li>`; }).join("")}</ol>
-      <div class="sub">Sale de los clientes que llegan al tocar un anuncio de «Enviar mensaje». Meta manda de qué anuncio vino y ${esc(NOMBRE)} lo junta con lo que se cotizó y se vendió.</div></section>`;
+    if (S.falta95) return esDueno() ? `<section class="tarj mq-anuncios"><h2>¿Qué anuncio te trae clientes?</h2><div class="sub">Falta correr el SQL 95 en Lab → Base de datos para ver qué anuncio vende más.</div></section>` : "";
+    const a = S.anuncios; if (!a) return "";
+    const orden = S.anunOrden || "ventas";
+    const fil = (a.filas || []).slice().sort((x, y) => (orden === "prospectos" ? y.prospectos - x.prospectos : (y.vendido - x.vendido) || (y.ventas - x.ventas)));
+    const max = Math.max(1, ...fil.map((x) => (orden === "prospectos" ? x.prospectos : Number(x.vendido) || 0)));
+    const ic = (r) => r === "facebook" ? icono("messenger", "chico") : r === "instagram" ? icono("instagram", "chico") : '<span class="mq-sin" aria-hidden="true">·</span>';
+    const meses = (a.meses || []).length ? a.meses : [a.mes];
+    const conAnuncio = fil.some((x) => x.anuncio);
+    const fila = (x, i) => { const v = orden === "prospectos" ? x.prospectos : Number(x.vendido) || 0;
+      return `<li><span class="mq-pos">${i + 1}</span>${ic(x.red)}<div class="mq-an"><b>${x.anuncio ? esc(x.titulo || "Anuncio " + x.anuncio) : "Sin anuncio: te escribieron directo"}</b>
+        <small>${x.prospectos} ${x.prospectos === 1 ? "prospecto" : "prospectos"} · ${x.ventas} ${x.ventas === 1 ? "venta" : "ventas"} · ${x.prospectos ? Math.round(x.ventas / x.prospectos * 100) : 0}% cierra</small>
+        <div class="barra"><i style="width:${Math.round(v / max * 100)}%"></i></div></div><b class="mq-v">${orden === "prospectos" ? x.prospectos : dinero(v)}</b></li>`; };
+    return `<section class="tarj mq-anuncios"><div class="cabtarj"><h2>¿Qué anuncio te trae clientes?</h2>
+        <select data-anunmes="1" aria-label="Mes">${meses.map((m) => `<option value="${esc(m)}" ${String(m).slice(0, 7) === String(a.mes).slice(0, 7) ? "selected" : ""}>${esc(nombreMes(m))}</option>`).join("")}</select></div>
+      <div class="chips">${[["todas", "Todos"], ["facebook", "Facebook"], ["instagram", "Instagram"]].map(([k, t]) => `<button class="chip" data-anunred="${k}" aria-pressed="${(a.red || "todas") === k}">${t}</button>`).join("")}
+        <span class="mq-sep"></span>${[["ventas", "Más vende"], ["prospectos", "Más prospectos"]].map(([k, t]) => `<button class="chip" data-anunorden="${k}" aria-pressed="${orden === k}">${t}</button>`).join("")}</div>
+      ${fil.length ? `<ol class="mq-rank">${fil.map(fila).join("")}</ol>` : `<div class="sub vacio">Nadie llegó en ${esc(nombreMes(a.mes).toLowerCase())}${(a.red || "todas") !== "todas" ? " por anuncios de esta red" : ""}.</div>`}
+      <div class="sub">${conAnuncio ? "" : "Todavía nadie llegó por un anuncio. "}Cuenta a los clientes que tocan un anuncio de «Enviar mensaje» en Facebook o Instagram: Meta dice de qué anuncio vienen. Una venta es Ganado en el embudo o una cotización pagada.</div></section>`;
+  }
+  // Mensaje programado. Las horas se eligen en la hora de México (sin horario de verano).
+  const MX = 6 * 36e5;
+  const horaMX = (h, dias) => { const d = new Date(Date.now() - MX); d.setUTCDate(d.getUTCDate() + dias); d.setUTCHours(h, 0, 0, 0); return new Date(d.getTime() + MX); };
+  const opcionHora = (k) => { if (k === "1h") return new Date(Date.now() + 36e5); if (k === "hoy6") return horaMX(18, 0); if (k === "man9") return horaMX(9, 1);
+    if (k === "lun9") { const hoy = new Date(Date.now() - MX).getUTCDay(); return horaMX(9, (8 - hoy) % 7 || 7); }
+    const t = Date.parse(String(k || "") + ":00-06:00"); return isNaN(t) ? null : new Date(t); };
+  const aLocalMX = (d) => new Date(d.getTime() - MX).toISOString().slice(0, 16);
+  function vProgramados() {
+    const lista = ((S.prog && S.prog.programados) || []).filter((x) => x.estado === "pendiente" || x.estado === "enviando" || x.estado === "vencido" || x.estado === "fallo");
+    if (!lista.length) return "";
+    const est = { pendiente: "Programado", enviando: "Saliendo", vencido: "No salió: pasaron 24 horas", fallo: "No salió" };
+    return `<div class="prog-lista">${lista.map((x) => { const d = new Date(x.cuando);
+      return `<div class="msg ${x.estado === "pendiente" || x.estado === "enviando" ? "espera" : "aviso"}"><b>${est[x.estado]} · ${esc(DIA.format(d) + " " + HORA.format(d))}</b> · ${esc(x.texto)}${x.error && x.estado === "fallo" ? ` <small>(${esc(x.error)})</small>` : ""}
+        ${x.estado === "pendiente" ? ` <button class="enlace" data-progcancela="${esc(x.id)}">Cancelar</button>` : ""}</div>`; }).join("")}</div>`;
   }
   function vProgramar() {
-    const p = S.hilo && S.hilo.platica; if (!p) return "";
-    const ult = (S.hilo.mensajes || []).filter((m) => m.de === "cliente").map((m) => Date.parse(m.creado) || 0).pop() || Date.parse(p.ultimo_cliente) || Date.now();
-    const en24 = new Date(ult + 864e5);
-    const op = [["1h", "En 1 hora", 36e5], ["hoy6", "Hoy a las 6 p.m.", null], ["man9", "Mañana 9 a.m.", null], ["lun9", "El lunes 9 a.m.", null]];
-    // Horas en la zona del negocio (México, sin horario de verano): se arma la fecha en UTC corrida 6 horas.
-    const MX = 6 * 36e5, a = (h, dias) => { const d = new Date(Date.now() - MX); d.setUTCDate(d.getUTCDate() + dias); d.setUTCHours(h, 0, 0, 0); return new Date(d.getTime() + MX); };
-    const cuando = (k) => { if (k === "1h") return new Date(Date.now() + 36e5); if (k === "hoy6") return a(18, 0); if (k === "man9") return a(9, 1);
-      const hoy = new Date(Date.now() - MX).getUTCDay(); return a(9, (8 - hoy) % 7 || 7); };
-    const sel = S.mqCuando ? cuando(S.mqCuando) : null, fuera = sel && sel > en24;
-    return `<div class="mq-prog"><div class="cabtarj"><b>¿Cuándo sale? ${etMaq}</b><button class="btn mini" data-a="mq-prog-cierra">Cerrar</button></div>
-      <div class="chips">${op.map(([k, t]) => `<button class="chip" data-mqcuando="${k}" aria-pressed="${S.mqCuando === k}">${t}</button>`).join("")}<input type="datetime-local" aria-label="Otra fecha y hora" class="mq-fecha"></div>
-      ${sel ? `<div class="msg${fuera ? " aviso" : ""}">${fuera ? `Para esa hora ya habrán pasado 24 horas del último mensaje del cliente. WhatsApp sólo deja mandar un mensaje aprobado por Meta, que cuesta unos ${dinero(PRECIO_PROMO())} si es de promoción. Messenger e Instagram no dejan mandarlo.` : "Sale dentro de las 24 horas del último mensaje del cliente: va tal cual lo escribiste y no cuesta."}</div>` : ""}
-      <div class="sub">Escribe el mensaje abajo y pulsa programar.</div>
-      <div class="acc"><button class="btn pri" data-a="mq-prog-ok" data-cuando="${sel ? esc(DIA.format(sel) + " " + HORA.format(sel)) : ""}" ${sel ? "" : "disabled"}>${sel ? "Programar para el " + esc(DIA.format(sel) + " " + HORA.format(sel)) : "Elige cuándo"}</button></div></div>`;
+    if (S.falta95) return `<div class="mq-prog"><div class="cabtarj"><b>¿Cuándo sale?</b><button class="btn mini" data-a="prog-cierra">Cerrar</button></div><div class="sub">Falta correr el SQL 95 en Lab → Base de datos para programar mensajes.</div></div>`;
+    const limite = S.prog && S.prog.limite ? new Date(S.prog.limite) : null;
+    const op = [["1h", "En 1 hora"], ["hoy6", "Hoy a las 6 p.m."], ["man9", "Mañana 9 a.m."], ["lun9", "El lunes 9 a.m."]];
+    const sel = S.progCuando ? opcionHora(S.progCuando) : null;
+    const pasada = sel && sel.getTime() < Date.now() + 60e3, fuera = sel && (!limite || sel > limite);
+    const red = S.hilo && S.hilo.platica && S.hilo.platica.red;
+    return `<div class="mq-prog"><div class="cabtarj"><b>¿Cuándo sale?</b><button class="btn mini" data-a="prog-cierra">Cerrar</button></div>
+      <div class="chips">${op.map(([k, t]) => `<button class="chip" data-progcuando="${k}" aria-pressed="${S.progCuando === k}">${t}</button>`).join("")}
+        <input type="datetime-local" data-progfecha="1" aria-label="Otra fecha y hora" class="mq-fecha" value="${S.progCuando && S.progCuando.includes("T") ? esc(S.progCuando) : ""}" min="${aLocalMX(new Date(Date.now() + 2 * 60e3))}"></div>
+      ${sel ? `<div class="msg${pasada || fuera ? " aviso" : ""}">${pasada ? "Esa hora ya pasó. Elige otra."
+        : fuera ? `Para esa hora ya habrán pasado 24 horas del último mensaje del cliente${limite ? ` (se cumplen el ${esc(DIA.format(limite) + " a las " + HORA.format(limite))})` : ""}. ${red === "whatsapp" ? `WhatsApp sólo deja mandar un mensaje aprobado por Meta, desde Envíos, que cuesta unos ${dinero(PRECIO_PROMO())} si es de promoción.` : "Messenger e Instagram no dejan escribirle hasta que vuelva a escribir."}`
+        : "Sale dentro de las 24 horas del último mensaje del cliente: va tal cual lo escribiste y no cuesta."}</div>` : ""}
+      <div class="sub">Escribe el mensaje abajo y pulsa programar. Sale una sola vez, aunque nadie tenga abierto ${esc(NOMBRE)}.</div>
+      <div class="acc"><button class="btn pri" data-a="prog-ok" ${sel && !pasada && !fuera && !S.ocupado ? "" : "disabled"}>${sel && !pasada && !fuera ? "Programar para el " + esc(DIA.format(sel) + " " + HORA.format(sel)) : "Elige cuándo"}</button></div></div>`;
   }
   function vReparto() {
-    const on = S.mqReparto !== false, modo = S.mqModo || "turnos";
-    return `<section class="tarj mq-reparto"><div class="cabtarj"><h2>Reparto de chats nuevos ${etMaq}</h2>
-        <label class="interruptor"><input type="checkbox" data-mqrep="1" ${on ? "checked" : ""}><span></span>${on ? "Automático" : "Manual"}</label></div>
-      ${on ? `<div class="mq-modos">${[["turnos", "Por turnos", "Uno a cada quien, en orden."], ["menos", "Al que tiene menos", "Al que tiene menos chats abiertos ahora."]].map(([k, t, d]) => `<button class="mq-modo" data-mqmodo="${k}" aria-pressed="${modo === k}"><b>${t}</b><small>${d}</small></button>`).join("")}</div>
-        <ul class="mq-reglas"><li>Sólo entre quien marcó «Hoy trabajo» y está en su horario.</li><li>Si el cliente ya habló con alguien, vuelve con esa misma persona.</li><li>Fuera de horario contesta ${esc(ASIS)} y el chat se reparte al abrir.</li></ul>
-        <div class="mq-gente">${[["Ana (ejemplo)", 4, true], ["Jorge (ejemplo)", 2, true], ["Luis (ejemplo)", 0, false]].map(([n, c, hoy]) => `<div class="mq-p"><span class="avg chico">${esc(iniciales(n))}</span><div><b>${esc(n)}</b><small>${hoy ? c + " chats abiertos" : "No trabaja hoy"}</small></div>${hoy ? '<span class="pill ok">Recibe</span>' : '<span class="pill">Fuera</span>'}</div>`).join("")}</div>`
-      : `<div class="sub">Los chats nuevos esperan a que alguien los tome. Así funciona hoy.</div>`}</section>`;
+    if (!esDueno()) return "";
+    if (S.falta95) return `<section class="tarj mq-reparto"><h2>Reparto de chats nuevos</h2><div class="sub">Falta correr el SQL 95 en Lab → Base de datos para repartir los chats solos.</div></section>`;
+    const r = S.reparto; if (!r) return "";
+    return `<section class="tarj mq-reparto"><div class="cabtarj"><h2>Reparto de chats nuevos</h2>
+        <label class="interruptor"><input type="checkbox" data-repauto="1" ${r.auto ? "checked" : ""}><span></span>${r.auto ? "Automático" : "Manual"}</label></div>
+      ${r.auto ? `<div class="mq-modos">${[["turnos", "Por turnos", "Uno a cada quien, en orden."], ["menos", "Al que tiene menos", "Al que tiene menos chats abiertos ahora."]].map(([k, t, d]) => `<button class="mq-modo" data-repmodo="${k}" aria-pressed="${r.modo === k}"><b>${t}</b><small>${d}</small></button>`).join("")}</div>
+        <ul class="mq-reglas"><li>Sólo entre quien trabaja hoy y tiene «Recibe» encendido.</li><li>Si el cliente ya habló con alguien, vuelve con esa misma persona, también si escribe por otra red con el mismo teléfono.</li><li>Fuera de horario contesta ${esc(ASIS)} y el chat se reparte al abrir.${r.esperan ? ` Ahora esperan ${r.esperan}.` : ""}</li></ul>`
+      : `<div class="sub">Los chats nuevos esperan a que alguien los tome o se los asignes.</div>`}
+      <div class="mq-gente">${(r.personas || []).map((p) => `<div class="mq-p"><span class="avg chico">${esc(iniciales(p.nombre || "?"))}</span><div><b>${esc(p.nombre || "Sin nombre")}</b><small>${p.hoy ? p.abiertas + (p.abiertas === 1 ? " chat abierto" : " chats abiertos") : "No trabaja hoy"}</small></div>
+          <button class="pill${p.recibe ? " ok" : ""}" data-reprecibe="${esc(p.usuario)}" data-v2="${p.recibe ? "0" : "1"}" aria-pressed="${p.recibe}" title="${p.recibe ? "Recibe chats nuevos. Pulsa para quitarlo." : "No recibe chats nuevos. Pulsa para que reciba."}">${p.recibe ? "Recibe" : "No recibe"}</button></div>`).join("")}</div></section>`;
   }
 
   function vEmbudo() {
@@ -1476,7 +1536,7 @@
     return cab("Cada cliente en su etapa, con lo que vale. Pasa sola a Cotizado cuando le mandas una cotización.")
       + `<div class="kpis">${kpi("Por cerrar", dinero(r.abierto || 0), `en ${nombreEtapa("cotizado", et)} y ${nombreEtapa("negociacion", et)}`)}${kpi("Ganado este mes", dinero(r.ganado_mes || 0), `${r.ganados_mes || 0} ${r.ganados_mes === 1 ? "cliente" : "clientes"}`)}
         ${kpi("Cotizaciones del mes", String(r.cotizaciones_mes || 0), dinero(r.cotizado_mes || 0) + " cotizado")}${kpi("Clientes nuevos del mes", String(r.nuevos_mes || 0), `${r.perdidos_mes || 0} ${r.perdidos_mes === 1 ? "perdido" : "perdidos"} este mes`)}</div>`
-      + (MAQUETA ? vAnuncios() : "")
+      + vAnuncios()
       + renombra
       + `<div class="embudo">${(e.columnas || []).map(col).join("")}</div>
       <div class="sub embudo-pie">El monto es el valor que escribes en la ficha o, si no hay, la última cotización. Arrastra una tarjeta o usa «Mover» para cambiarla de etapa.${esDueno() && !S.renombrando ? ' <button class="enlace" data-a="renombra">Cambiar nombres de las etapas</button>' : ""}</div>`;
@@ -1768,15 +1828,37 @@
     if (e.target.classList && e.target.classList.contains("capa")) { S.ficha = null; S.citaSel = null; S.citaNueva = null; S.catalogo = null; S.editando = null; return pinta(); }
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.a === "mas") { S.masAbierto = !S.masAbierto; return pinta(); }
-    if (b.dataset.mqred) { S.mqRed = b.dataset.mqred; return pinta(); }
-    if (b.dataset.mqorden) { S.mqOrden = b.dataset.mqorden; return pinta(); }
-    if (b.dataset.a === "mq-prog") { S.mqProg = !S.mqProg; S.mqCuando = null; return pinta(); }
-    if (b.dataset.a === "mq-prog-cierra") { S.mqProg = false; return pinta(); }
-    if (b.dataset.mqcuando) { S.mqCuando = b.dataset.mqcuando; return pinta(); }
-    if (b.dataset.a === "mq-prog-ok") { const t = (S.borrador || "").trim(); if (!t) return aviso("Escribe primero el mensaje que quieres programar.", true);
-      S.mqProgramado = { pl: S.abierta, cuando: b.dataset.cuando, texto: t }; S.borrador = ""; S.mqProg = false; S.msg = ""; return pinta(); }
-    if (b.dataset.a === "mq-prog-quita") { S.mqProgramado = null; return pinta(); }
-    if (b.dataset.mqmodo) { S.mqModo = b.dataset.mqmodo; return pinta(); }
+    if (b.dataset.anunred) { S.anunRed = b.dataset.anunred; await cargaAnuncios(); return pinta(); }
+    if (b.dataset.anunorden) { S.anunOrden = b.dataset.anunorden; return pinta(); }
+    if (b.dataset.a === "prog") { S.progAbierto = !S.progAbierto; S.progCuando = null; return pinta(); }
+    if (b.dataset.a === "prog-cierra") { S.progAbierto = false; return pinta(); }
+    if (b.dataset.progcuando) { S.progCuando = b.dataset.progcuando; return pinta(); }
+    if (b.dataset.a === "prog-ok") {
+      const t = (S.borrador || "").trim(), cuando = opcionHora(S.progCuando);
+      if (!t) return aviso("Escribe primero el mensaje que quieres programar.", true);
+      if (!cuando) return aviso("Elige cuándo sale.", true);
+      S.ocupado = true; pinta();
+      try { await rpc("nexus_ia_programa", { p_platica: S.abierta, p_texto: t, p_cuando: cuando.toISOString() });
+        S.borrador = ""; S.progAbierto = false; S.progCuando = null; await cargaProgramados();
+        aviso("Listo, sale el " + DIA.format(cuando) + " a las " + HORA.format(cuando) + "."); }
+      catch (er) { aviso(leeError(er), true); }
+      S.ocupado = false; return pinta();
+    }
+    if (b.dataset.progcancela) {
+      try { await rpc("nexus_ia_programado_cancela", { p_id: b.dataset.progcancela }); await cargaProgramados(); aviso("Listo, ese mensaje ya no sale."); }
+      catch (er) { await cargaProgramados(); aviso(leeError(er), true); }
+      return pinta();
+    }
+    if (b.dataset.repmodo) {
+      try { await rpc("nexus_ia_guarda_reparto", { p_negocio: S.negocio.id, p_auto: true, p_modo: b.dataset.repmodo }); await cargaReparto(); aviso("Listo, guardé cómo se reparten."); }
+      catch (er) { aviso(leeError(er), true); }
+      return pinta();
+    }
+    if (b.dataset.reprecibe) {
+      try { await rpc("nexus_ia_recibe_chats", { p_negocio: S.negocio.id, p_usuario: b.dataset.reprecibe, p_recibe: b.dataset.v2 === "1" }); await cargaReparto(); aviso("Listo."); }
+      catch (er) { aviso(leeError(er), true); }
+      return pinta();
+    }
     if (b.dataset.envchip) { const n = S.envNuevo, l = n[b.dataset.envchip], k = b.dataset.k; const i = l.indexOf(k); if (i >= 0) l.splice(i, 1); else l.push(k); await cuentaAudiencia(); return pinta(); }
     if (b.dataset.envpaso) { S.envNuevo.paso = Number(b.dataset.envpaso); return pinta(); }
     if (b.dataset.a === "env-sig") { S.envNuevo.paso = Math.min(3, S.envNuevo.paso + 1); return pinta(); }
@@ -1913,7 +1995,7 @@
     if (b.dataset.red) { S.red = b.dataset.red; return pinta(); }
     if (b.dataset.fil) { S.filtro = b.dataset.fil; await cargaBandeja(); return pinta(); }
     if (b.dataset.pl && b.dataset.desdeFicha) { S.ficha = null; S.vista = "bandeja"; S.sub = "platicas"; }
-    if (b.dataset.pl) { S.abierta = b.dataset.pl; S.mockup = null; S.cotizando = false; S.cot = {}; S.notasCot = ""; S.borrador = ""; S.msg = ""; await cargaBandeja(); return pinta(); }
+    if (b.dataset.pl) { S.abierta = b.dataset.pl; S.progAbierto = false; S.progCuando = null; S.mockup = null; S.cotizando = false; S.cot = {}; S.notasCot = ""; S.borrador = ""; S.msg = ""; await cargaBandeja(); return pinta(); }
     if (b.dataset.iasola) { try { await rpc("nexus_ia_ajusta", { p_negocio: S.negocio.id, p_ia_sola: b.dataset.iasola === "true" }); await cargaCanales(); aviso("Listo."); } catch (er) { aviso(leeError(er), true); } return; }
     if (b.dataset.t) { S.tipo = b.dataset.t; return pinta(); }
     if (b.dataset.u) { S.usoDemo = Number(b.dataset.u); S.uso = await rpc("nexus_uso_de", { p_negocio: S.negocio.id }); return pinta(); }
@@ -1999,7 +2081,14 @@
   });
 
   raiz.addEventListener("change", async (e) => {
-    if (e.target.dataset && e.target.dataset.mqrep) { S.mqReparto = e.target.checked; return pinta(); }
+    if (e.target.dataset && e.target.dataset.repauto) {
+      try { await rpc("nexus_ia_guarda_reparto", { p_negocio: S.negocio.id, p_auto: e.target.checked, p_modo: (S.reparto && S.reparto.modo) || "turnos" }); await cargaReparto();
+        aviso(e.target.checked ? "Listo, los chats nuevos se reparten solos." : "Listo, los chats nuevos esperan a que alguien los tome."); }
+      catch (er) { await cargaReparto(); aviso(leeError(er), true); }
+      return pinta();
+    }
+    if (e.target.dataset && e.target.dataset.progfecha) { S.progCuando = e.target.value || null; return pinta(); }
+    if (e.target.dataset && e.target.dataset.anunmes) { S.anunMes = e.target.value; await cargaAnuncios(); return pinta(); }
     if (e.target.dataset && e.target.dataset.envdias) { S.envNuevo.dias = Number(e.target.value) || 0; await cuentaAudiencia(); return pinta(); }
     if (e.target.dataset && e.target.dataset.asigna) {
       try { await rpc("nexus_ia_asigna", { p_platica: S.abierta, p_usuario: e.target.value || null }); await cargaPersonas(); aviso(e.target.value ? "Listo, quedó asignada." : "Listo, quedó sin asignar."); } catch (er) { aviso(leeError(er), true); }

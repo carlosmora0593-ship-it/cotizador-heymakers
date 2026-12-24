@@ -30,7 +30,8 @@
      NVIDIA_API_KEY                                        (la IA; sin ella contesta sólo lo repetido)
      IA_MODELO, IA_URL, IA_REVISOR                         (opcionales: modelo, dirección compatible con OpenAI, revisor con IA 1/0)
      WHATSAPP_TOKEN                                        (opcional: el número de prueba de Meta, sólo para el equipo de Nuvoor)
-     NUVOOR_IA_CRON                                        (opcional: clave del cron que contesta las esperas vencidas)
+     NUVOOR_IA_CRON                                        (opcional: clave del cron que contesta las esperas vencidas y manda
+                                                            los mensajes programados; la misma va en GitHub para el cron de cada 5 min)
    SUPABASE_URL, SUPABASE_ANON_KEY y SUPABASE_SERVICE_ROLE_KEY las pone Supabase sola.
    Publicar con «Verify JWT» apagado: Meta no manda sesión; la función revisa las dos cosas.
 
@@ -90,6 +91,22 @@ function claseWhatsApp(m) {
 }
 const ESTADO_WA = { sent: "enviado", delivered: "entregado", read: "leido", failed: "fallo" };
 
+// De qué anuncio llegó el cliente (SQL 95). WhatsApp manda «referral» con source_type «ad»;
+// Messenger e Instagram mandan «referral» con source «ADS» y el id del anuncio.
+export function anuncioDe(tipo, ref) {
+  if (!ref || typeof ref !== "object") return null;
+  if (tipo === "whatsapp") {
+    if (String(ref.source_type || "").toLowerCase() !== "ad") return null;
+    const id = String(ref.source_id || "");
+    if (!/^[0-9A-Za-z_.:-]{1,80}$/.test(id)) return null;
+    return { id, titulo: txt(ref.headline || ref.body, 120), red: /instagram\.com/i.test(String(ref.source_url || "")) ? "instagram" : "facebook" };
+  }
+  if (String(ref.source || "").toUpperCase() !== "ADS") return null;
+  const id = String(ref.ad_id || "");
+  if (!/^[0-9A-Za-z_.:-]{1,80}$/.test(id)) return null;
+  return { id, titulo: txt(ref.ads_context_data?.ad_title, 120), red: tipo === "instagram" ? "instagram" : "facebook" };
+}
+
 function leeWhatsApp(body, out) {
   for (const e of body.entry || []) for (const ch of e.changes || []) {
     // Número que también se usa en la app WhatsApp Business (coexistencia, registro v5):
@@ -143,7 +160,8 @@ function leeWhatsApp(body, out) {
       if (!soloNumeros(contacto) || !m.id) continue;
       const k = claseWhatsApp(m);
       out.push({ kind: "mensaje", tipo: "whatsapp", canal, contacto, nombre: nombres[contacto] || "", telefono: "+" + contacto,
-        id_meta: txt(m.id, 200), clase: k.clase, texto: k.texto, media: k.media, instante: Number(m.timestamp) || 0, eco: false });
+        id_meta: txt(m.id, 200), clase: k.clase, texto: k.texto, media: k.media, instante: Number(m.timestamp) || 0, eco: false,
+        anuncio: anuncioDe("whatsapp", m.referral) });
     }
     for (const s of v.statuses || []) {
       const estado = ESTADO_WA[String(s.status)];
@@ -166,7 +184,13 @@ function claseAdjunto(a) {
 
 function leeMessaging(tipo, cuenta, ev, out) {
   const msg = ev?.message, postback = ev?.postback;
-  if (!msg && !postback) return;                        // leídos y entregas: no son mensajes
+  const anuncio = anuncioDe(tipo, ev?.referral || msg?.referral || postback?.referral);
+  if (!msg && !postback) {                               // leídos y entregas: no son mensajes
+    // Alguien que ya había escrito volvió a entrar por un anuncio (messaging_referrals).
+    const c = String(ev?.sender?.id || ""), k = String(cuenta || ev?.recipient?.id || "");
+    if (anuncio && soloNumeros(c) && soloNumeros(k)) out.push({ kind: "anuncio", tipo, canal: k, contacto: c, anuncio });
+    return;
+  }
   if (msg?.is_deleted || msg?.is_unsupported) return;
   const eco = !!msg?.is_echo;
   const contacto = String(eco ? ev.recipient?.id : ev.sender?.id || "");
@@ -180,7 +204,7 @@ function leeMessaging(tipo, cuenta, ev, out) {
   else if (msg?.quick_reply && !texto) texto = txt(msg.quick_reply.payload, 1024);
   const ms = Number(ev.timestamp) || 0;
   out.push({ kind: "mensaje", tipo, canal, contacto, nombre: "", telefono: "", id_meta: id, clase, texto, media,
-    instante: ms > 1e12 ? Math.floor(ms / 1000) : ms, eco, app_id: txt(msg?.app_id, 40) });
+    instante: ms > 1e12 ? Math.floor(ms / 1000) : ms, eco, app_id: txt(msg?.app_id, 40), anuncio: eco ? null : anuncio });
 }
 
 function leePagina(tipo, body, out) {
@@ -831,6 +855,31 @@ async function motivo(g, m) {
   if (m && g && g.mensaje_id) await rpc("nexus_ia_motivo", { p_mensaje: g.mensaje_id, p_motivo: m }).catch(() => {});
 }
 
+// ---------- SQL 95: anuncios, mensajes programados y reparto ----------
+async function guardaAnuncio(ev) {
+  await rpc("nexus_ia_guarda_anuncio", { p_tipo: ev.tipo, p_canal: ev.canal, p_contacto: ev.contacto, p_anuncio: ev.anuncio }).catch(() => {});
+}
+// Los mensajes programados que ya tocan. La base los entrega una sola vez (pendiente → enviando con candado)
+// y no entrega los que pasaron las 24 horas del último mensaje del cliente. Sin el SQL 95 no hace nada.
+export async function programados(negocio, enviar = manda) {
+  const lote = await rpc("nexus_ia_programados_toma", { p_negocio: negocio || null }).catch(() => []);
+  let n = 0;
+  for (const x of Array.isArray(lote) ? lote : []) {
+    let res;
+    try { res = await enviar({ canal_id: x.canal_id, red: x.red, cuenta: x.cuenta, contacto: x.contacto, prueba: x.prueba, platica_id: x.platica_id }, { texto: x.texto }); }
+    catch (e) { res = { error: e instanceof Falla ? e.message : "No se pudo hablar con Meta" }; }
+    await rpc("nexus_ia_resultado_envio", { p_mensaje: x.mensaje_id, p_id_meta: res.id || null, p_error: res.error || "" }).catch(() => {});
+    await rpc("nexus_ia_programado_listo", { p_id: x.programado, p_error: res.error || "" }).catch(() => {});
+    if (!res.error) n++;
+  }
+  return n;
+}
+async function tareas(negocio) {
+  const enviados = await programados(negocio);
+  const repartidas = await rpc("nexus_ia_reparte_pendientes", { p_negocio: negocio || null }).catch(() => 0);
+  return { enviados, repartidas: Number(repartidas) || 0 };
+}
+
 // Las pláticas en las que la IA esperaba y nadie contestó (SQL 79). Sin el SQL 79 regresa [].
 async function vencidas(negocio) {
   const v = await rpc("nexus_ia_vencidas", { p_negocio: negocio || null }).catch(() => []);
@@ -902,12 +951,14 @@ export async function webhook(req) {
     try {
       if (ev.kind === "estado") { await rpc("nexus_ia_estado_envio", { p_id_meta: ev.id_meta, p_estado: ev.estado, p_error: ev.error }); continue; }
       if (ev.kind === "preferencia") { await rpc("nexus_ia_preferencia", { p_canal: ev.canal, p_contacto: ev.contacto, p_valor: ev.valor }); continue; }
+      if (ev.kind === "anuncio") { await guardaAnuncio(ev); continue; }
       // El historial sólo se guarda: nunca hace contestar a la IA (SQL 86).
       if (ev.kind === "historial") { const { kind: _h, ...p } = ev; historial.push(p); continue; }
       // Un eco de lo que mandó esta misma función no se guarda dos veces; el resto lo escribió una persona.
       if (ev.eco && ev.app_id && ev.app_id === env("META_APP_ID")) continue;
-      const { kind: _k, app_id: _a, ...p } = ev;
+      const { kind: _k, app_id: _a, anuncio: _n, ...p } = ev;
       const r = await rpc("nexus_ia_recibe", { p });
+      if (ev.anuncio) await guardaAnuncio(ev);
       if (r && (r.contestar || r.propone)) pendientes.push(r);
       if (!ev.eco && (ev.tipo === "messenger" || ev.tipo === "instagram")) perfiles.push(ev);
     } catch (e) { console.error("nuvoor-ia", e?.message); fallo = true; }
@@ -917,8 +968,8 @@ export async function webhook(req) {
   }
   for (const r of pendientes) { const w = enFondo(procesa(r)); if (w) await w; }
   for (const ev of perfiles) { const w = enFondo(perfilCliente(ev)); if (w) await w; }
-  // De paso, contesta las esperas que ya vencieron.
-  const w = enFondo(vencidas(null).then(async (v) => { for (const r of v) await procesa(r); })); if (w) await w;
+  // De paso, contesta las esperas que ya vencieron, manda los mensajes programados y reparte las que esperaban.
+  const w = enFondo(vencidas(null).then(async (v) => { for (const r of v) await procesa(r); }).then(() => tareas(null))); if (w) await w;
   return new Response(fallo ? "reintenta" : "EVENT_RECEIVED", { status: fallo ? 500 : 200 });
 }
 
@@ -1150,7 +1201,8 @@ async function vencidasApp(sesion, d) {
   await rpc("nexus_ia_horario", { p_negocio: d.negocio }, sesion);   // revisa que sea del negocio
   const v = await vencidas(d.negocio);
   for (const r of v) await procesa(r);
-  return json(200, { ok: true, contestadas: v.length });
+  const t = await tareas(d.negocio);
+  return json(200, { ok: true, contestadas: v.length, programados: t.enviados, repartidas: t.repartidas });
 }
 
 const igualSeguro = (a, b) => { a = String(a || ""); b = String(b || ""); if (!a || a.length !== b.length) return false;
@@ -1373,7 +1425,8 @@ export async function atiende(req) {
       if (!igualSeguro(req.headers.get("x-nuvoor-cron"), env("NUVOOR_IA_CRON"))) return new Response("no", { status: 403 });
       const v = await vencidas(null);
       for (const r of v) await procesa(r);
-      return json(200, { ok: true, contestadas: v.length });
+      const t = await tareas(null);
+      return json(200, { ok: true, contestadas: v.length, programados: t.enviados, repartidas: t.repartidas });
     }
     const sesion = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
     if (!sesion || sesion === ANON()) throw new Falla("Inicia sesión", 401);
