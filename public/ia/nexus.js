@@ -853,7 +853,7 @@
       ${p.espera_hasta ? `<div class="msg espera">Si nadie contesta, ${esc(ASIS)} contesta a las ${esc(HORA.format(new Date(p.espera_hasta)))} con lo que está en tu base.</div>` : ""}
       ${viejo ? '<div class="sub" style="color:#7a4300">Pasaron más de 24 horas desde el último mensaje del cliente: Meta no deja contestar hasta que vuelva a escribir.</div>' : ""}
       <div class="msgs">${(S.hilo.mensajes || []).map((m) => vMensaje(m, animar)).join("") || '<div class="sub">Sin mensajes.</div>'}</div>
-      ${S.cotizando ? vCotiza() : ""}${S.mockup ? vMockup() : ""}${S.pago ? vPago() : ""}${MAQUETA && S.mqProg ? vProgramar() : ""}${MAQUETA && S.mqProgramado ? `<div class="msg espera">Programado para el ${esc(S.mqProgramado)}. <button class="enlace" data-a="mq-prog-quita">Quitar</button></div>` : ""}
+      ${S.cotizando ? vCotiza() : ""}${S.mockup ? vMockup() : ""}${S.pago ? vPago() : ""}${MAQUETA && S.mqProg ? vProgramar() : ""}${MAQUETA && S.mqProgramado && S.mqProgramado.pl === S.abierta ? `<div class="msg espera"><b>Programado para el ${esc(S.mqProgramado.cuando)}</b> · ${esc(S.mqProgramado.texto)} <button class="enlace" data-a="mq-prog-quita">Quitar</button></div>` : ""}
       <div class="compone"><textarea data-k="borrador" rows="${Math.min(7, Math.max(2, (S.borrador.match(/\n/g) || []).length + 2))}" maxlength="4096" placeholder="Escribe tu respuesta…" aria-label="Respuesta">${esc(S.borrador)}</textarea>
         <div class="acc">${MAQUETA ? `<button class="btn" data-a="mq-prog" aria-pressed="${!!S.mqProg}">Programar</button>` : ""}<button class="btn" data-a="cotizar" aria-pressed="${S.cotizando}">Cotizar</button><button class="btn pri" data-a="enviar" ${S.enviando ? "disabled" : ""}>${S.enviando ? "Mandando…" : "Enviar"}</button></div></div>
       <div class="sub">${S.bandeja && S.bandeja.horario && S.bandeja.horario.activo
@@ -1439,7 +1439,8 @@
     return `<div class="mq-prog"><div class="cabtarj"><b>¿Cuándo sale? ${etMaq}</b><button class="btn mini" data-a="mq-prog-cierra">Cerrar</button></div>
       <div class="chips">${op.map(([k, t]) => `<button class="chip" data-mqcuando="${k}" aria-pressed="${S.mqCuando === k}">${t}</button>`).join("")}<input type="datetime-local" aria-label="Otra fecha y hora" class="mq-fecha"></div>
       ${sel ? `<div class="msg${fuera ? " aviso" : ""}">${fuera ? `Para esa hora ya habrán pasado 24 horas del último mensaje del cliente. WhatsApp sólo deja mandar un mensaje aprobado por Meta, que cuesta unos ${dinero(PRECIO_PROMO())} si es de promoción. Messenger e Instagram no dejan mandarlo.` : "Sale dentro de las 24 horas del último mensaje del cliente: va tal cual lo escribiste y no cuesta."}</div>` : ""}
-      <div class="acc"><button class="btn pri" data-a="mq-prog-ok" ${sel ? "" : "disabled"}>${sel ? "Programar para el " + esc(DIA.format(sel) + " " + HORA.format(sel)) : "Elige cuándo"}</button></div></div>`;
+      <div class="sub">Escribe el mensaje abajo y pulsa programar.</div>
+      <div class="acc"><button class="btn pri" data-a="mq-prog-ok" data-cuando="${sel ? esc(DIA.format(sel) + " " + HORA.format(sel)) : ""}" ${sel ? "" : "disabled"}>${sel ? "Programar para el " + esc(DIA.format(sel) + " " + HORA.format(sel)) : "Elige cuándo"}</button></div></div>`;
   }
   function vReparto() {
     const on = S.mqReparto !== false, modo = S.mqModo || "turnos";
@@ -1772,7 +1773,8 @@
     if (b.dataset.a === "mq-prog") { S.mqProg = !S.mqProg; S.mqCuando = null; return pinta(); }
     if (b.dataset.a === "mq-prog-cierra") { S.mqProg = false; return pinta(); }
     if (b.dataset.mqcuando) { S.mqCuando = b.dataset.mqcuando; return pinta(); }
-    if (b.dataset.a === "mq-prog-ok") { S.mqProgramado = b.textContent.replace("Programar para el ", ""); S.mqProg = false; return pinta(); }
+    if (b.dataset.a === "mq-prog-ok") { const t = (S.borrador || "").trim(); if (!t) return aviso("Escribe primero el mensaje que quieres programar.", true);
+      S.mqProgramado = { pl: S.abierta, cuando: b.dataset.cuando, texto: t }; S.borrador = ""; S.mqProg = false; S.msg = ""; return pinta(); }
     if (b.dataset.a === "mq-prog-quita") { S.mqProgramado = null; return pinta(); }
     if (b.dataset.mqmodo) { S.mqModo = b.dataset.mqmodo; return pinta(); }
     if (b.dataset.envchip) { const n = S.envNuevo, l = n[b.dataset.envchip], k = b.dataset.k; const i = l.indexOf(k); if (i >= 0) l.splice(i, 1); else l.push(k); await cuentaAudiencia(); return pinta(); }
