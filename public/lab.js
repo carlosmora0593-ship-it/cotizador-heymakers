@@ -594,6 +594,13 @@ window.__labFacturar={
  async archivo(id,formato){const r=await SB.rpc("lab_facturas_archivo",{p_id:Number(id),p_formato:formato});if(r.error)throw r.error;const a=await SB.storage.from("facturas-suscripcion").createSignedUrl(r.data,120);if(a.error)throw a.error;return a.data.signedUrl;}
 };
 
+/* Complemento Multisucursal (SQL 94): la base revisa que sea del equipo de Nuvoor y el tope de 4. */
+window.__labSucursales={
+ async estado(cuenta){const r=await SB.rpc("lab_sucursales",{p_cuenta:cuenta});if(r.error)throw r.error;return r.data;},
+ async extra(cuenta,n){const r=await SB.rpc("lab_sucursales_extra",{p_cuenta:cuenta,p_cantidad:n});if(r.error)throw r.error;return r.data;},
+ async liga(sucursal,principal){const r=await SB.rpc("lab_liga_sucursal",{p_sucursal:sucursal,p_principal:principal});if(r.error)throw r.error;return r.data;}
+};
+
 /* Expediente legal del negocio (SQL 56): la base revisa que sea del equipo de Nuvoor. */
 window.__labExpediente={
  async lista(cuenta){const r=await SB.rpc("lab_expediente_lista",{p_cuenta:cuenta});if(r.error)throw r.error;return r.data;},

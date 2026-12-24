@@ -137,7 +137,7 @@ async function ficha(user:any,cuenta:string,token:string|null){
  out.real={disponible:realActivada()&&out.disponible,ambiente:out.ambiente,desde:out.live_desde||ctx?.live_desde||null,listo:!!(out.live_listo??ctx?.live_listo)};
  if(out.csd_vigencia_hasta){const dias=Math.floor((new Date(out.csd_vigencia_hasta).getTime()-Date.now())/86400000);out.dias_para_vencer=dias;}
  if(token){
-  // Aviso legal (SQL 56) y cupo de timbres del plan (SQL 54). Si falta alguno, la pantalla lo omite.
+  // Aviso legal (SQL 56) y cupo de timbres del plan (SQL 94). Si falta alguno, la pantalla lo omite.
   // fiscal_emisor_ficha trae la aceptación vigente (fecha, versión y, para el admin, correo y ruta del PDF);
   // aquí se le suma el texto actual del aviso para la pantalla.
   const ac=out.aviso&&typeof out.aviso==='object'?out.aviso:null;

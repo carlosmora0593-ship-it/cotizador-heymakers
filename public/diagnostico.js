@@ -2,7 +2,7 @@
 /* ============================================================
    El diagnóstico
    ============================================================
-   Seis preguntas, una recomendación, y un renglón guardado para que
+   Seis preguntas, una recomendación entre los dos planes, y un renglón guardado para que
    Nuvoor sepa qué pide la gente que llega.
 
    La recomendación NO usa inteligencia artificial, y es a propósito.
@@ -43,25 +43,27 @@ function diagRecomienda(){
   const tiene = k => nec.indexOf(k) >= 0;
   const razones = [];
 
-  if(tiene("caja") || tiene("utilidad")){
-    razones.push(tiene("caja") && tiene("utilidad")
-      ? "quieres llevar la caja y saber cuánto ganas"
-      : tiene("caja") ? "quieres llevar el corte de caja" : "quieres saber cuánto ganaste en el mes");
-  }
-  if(diagResp.gente === "4mas") razones.push("son cuatro o más en el taller");
-  if(diagResp.cotiza === "muchas") razones.push("haces más de 50 cotizaciones al mes");
+  /* Desde diciembre de 2026 hay dos planes. Maker ya trae todos los módulos
+     para una sucursal, así que Pro se recomienda sólo con mucho volumen de
+     facturas o un equipo grande que además cotiza mucho. Varias sucursales
+     no cambian el plan: se suman con el complemento Multisucursal. */
+  const multi = tiene("sucursales");
+  if(tiene("factura") && diagResp.cotiza === "muchas")
+    razones.push("facturas y haces más de 50 cotizaciones al mes, y los 30 timbres de Maker se te pueden quedar cortos");
+  else if(diagResp.gente === "4mas" && diagResp.cotiza === "muchas")
+    razones.push("son cuatro o más y haces más de 50 cotizaciones al mes");
 
-  if(razones.length) return {plan:"pro", razones:razones};
+  if(razones.length) return {plan:"pro", razones:razones.concat(multi?["quieres manejar varias sucursales, que sumas con Multisucursal"]:[]), multi:multi};
 
   if(tiene("compras")) razones.push("pides material a proveedores");
   if(tiene("inventario")) razones.push("llevas inventario");
   if(tiene("factura")) razones.push("facturas a tus clientes");
-  if(diagResp.gente === "2a3") razones.push("son dos o tres y cada quien hace lo suyo");
-  if(diagResp.cotiza === "medias") razones.push("haces entre 10 y 50 cotizaciones al mes");
+  if(tiene("caja")) razones.push("quieres llevar el corte de caja");
+  if(tiene("utilidad")) razones.push("quieres saber cuánto ganas");
+  if(multi) razones.push("quieres manejar varias sucursales, que sumas con Multisucursal");
+  if(razones.length) return {plan:"maker", razones:razones, multi:multi};
 
-  if(razones.length) return {plan:"maker", razones:razones};
-
-  return {plan:"basico", razones:["estás empezando y lo que necesitas es cotizar bien"]};
+  return {plan:"maker", razones:["con una sucursal Maker ya te da todos los módulos"]};
 }
 
 function diagFrase(razones){
@@ -75,13 +77,17 @@ let diagPlanSugerido = null;
 function diagTermina(){
   const r = diagRecomienda();
   diagPlanSugerido = r.plan;
-  const nombre = (CONFIG.PLANES[r.plan] || {}).nombre || r.plan;
-  const precio = (CONFIG.PLANES[r.plan] || {}).mensual;
+  /* Los precios salen de cuenta.js (window.__planesNuvoor), el mismo lugar
+     que pinta Mi plan, para que no haya dos listas que se desincronizan. */
+  const planes = window.__planesNuvoor || {};
+  const nombre = (planes[r.plan] || {}).corto || r.plan;
+  const precio = (planes[r.plan] || {}).mensual;
 
   diagQ("#diagSello").textContent = "Te recomendamos";
-  diagQ("#diagTitulo").textContent = "Plan " + nombre + (precio ? " · $" + precio + "/mes" : "");
+  const suc = (window.__sucursalNuvoor || {})[r.plan];
+  diagQ("#diagTitulo").textContent = "Plan " + nombre + (r.multi && suc ? " + Multisucursal" : "") + (precio ? " · $" + precio + " + IVA al mes ($" + (Math.round(precio * 116) / 100).toLocaleString("es-MX", { minimumFractionDigits: 2 }) + " en total)" : "");
   diagQ("#diagPorque").textContent = "Porque " + diagFrase(r.razones) +
-    " Si crees que te queda mejor otro, los tres están a un clic.";
+    " Si crees que te queda mejor el otro, está a un clic.";
 
   diagPaso = "fin";
   diagPinta();

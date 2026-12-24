@@ -174,7 +174,11 @@ Deno.serve(async (req) => {
     const s = await r.json();
 
     const ref = String(s.external_reference || "").split("|");
-    const cuentaId = ref[0], plan = ref[1] || "basico", ciclo = ref[2] || "mensual";
+    const cuentaId = ref[0], ciclo = ref[2] || "mensual";
+    /* Planes 2026: Básico → Maker; Multiempresa (maker fuera de Imprenta) → Pro. */
+    const planMp = ref[1] || "basico", prodMp = (ref[3] || "").split(",").filter(Boolean);
+    const plan = planMp === "basico" ? "maker" : planMp === "multiempresa" ? "pro"
+      : planMp === "maker" && prodMp.length > 0 && !prodMp.includes("taller") ? "pro" : planMp;
     if (!cuentaId) return ok("sin referencia de cuenta");
 
     let cambios: Record<string, unknown>;

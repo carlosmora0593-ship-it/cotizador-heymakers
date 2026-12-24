@@ -10,7 +10,7 @@ const CICLOS = [["mensual", "Mensual"], ["anual", "Anual"]];
 const FORMAS = [["tarjeta", "Tarjeta"], ["oxxo", "OXXO"]];
 const TIPOS = [["porcentaje", "Porcentaje"], ["monto", "Monto fijo"], ["precio_final", "Precio final"]];
 const DURACION = [["una_vez", "Sólo el primer cobro"], ["meses", "Varios meses"], ["siempre", "Siempre"]];
-const EJEMPLO = 199; // precio de muestra para la vista previa (Básico mensual)
+const EJEMPLO = 230.84; // precio de muestra para la vista previa (Maker mensual: $199 + IVA)
 
 const nuevo = () => ({codigo:"", tipo:"porcentaje", valor:"", duracion:"una_vez", meses:"3",
   productos:[], niveles:[], ciclos:["mensual", "anual"], formas:["tarjeta", "oxxo"],

@@ -101,6 +101,16 @@ async function stripe(ruta: string, cuerpo?: any, metodo = "POST") {
 
    Van en centavos porque así los pide Stripe. */
 const PLANES: Record<string, { nombre: string; mensual: number; anual: number }> = {
+  // Planes 2026: Maker y Pro, más el complemento Multisucursal.
+  // Planes 2026: precios más IVA; aquí va el total cobrado ($199/$499 + 16 %). Pro ya no lleva sucursales.
+  imprenta_maker_v2: { nombre: "Nuvoor Imprenta · Maker", mensual: 23084, anual: 230840 },
+  imprenta_pro_v2: { nombre: "Nuvoor Imprenta · Pro", mensual: 57884, anual: 578840 },
+  restaurant_maker_v2: { nombre: "Nuvoor Restaurant · Maker", mensual: 23084, anual: 230840 },
+  restaurant_pro_v2: { nombre: "Nuvoor Restaurant · Pro", mensual: 57884, anual: 578840 },
+  store_maker_v2: { nombre: "Nuvoor Store · Maker", mensual: 23084, anual: 230840 },
+  store_pro_v2: { nombre: "Nuvoor Store · Pro", mensual: 57884, anual: 578840 },
+  // Precios de antes: un ticket de OXXO que se generó antes del cambio se
+  // sigue reconociendo con el importe que tenía.
   imprenta_basico: { nombre: "Nuvoor Imprenta · Básico", mensual: 19900, anual: 199000 },
   imprenta_maker: { nombre: "Nuvoor Imprenta · Maker", mensual: 44900, anual: 449000 },
   imprenta_pro: { nombre: "Nuvoor Imprenta · Pro (hasta 4 sucursales)", mensual: 89900, anual: 899000 },
@@ -157,12 +167,19 @@ async function firmaBuena(cuerpo: string, cabecera: string, secreto: string): Pr
   });
 }
 
+/* Clave de Stripe → plan de la cuenta. Las suscripciones viejas siguen
+   cobrando su importe de antes (Stripe no se toca), pero la cuenta queda
+   en el plan nuevo que le corresponde: Estándar/Básico → Maker,
+   Multiempresa → Pro. */
 const PLAN_INTERNO: Record<string, string> = {
-  imprenta_basico: "basico", imprenta_maker: "maker", imprenta_pro: "pro",
-  restaurant_estandar: "basico", restaurant_multi: "maker",
-  store_estandar: "basico", store_multi: "maker",
-  taller_basico: "basico", taller_maker: "maker", taller_pro: "pro",
-  rest_normal: "basico", rest_multi: "maker", tienda_normal: "basico", tienda_multi: "maker",
+  imprenta_maker_v2: "maker", imprenta_pro_v2: "pro",
+  restaurant_maker_v2: "maker", restaurant_pro_v2: "pro",
+  store_maker_v2: "maker", store_pro_v2: "pro",
+  imprenta_basico: "maker", imprenta_maker: "maker", imprenta_pro: "pro",
+  restaurant_estandar: "maker", restaurant_multi: "pro",
+  store_estandar: "maker", store_multi: "pro",
+  taller_basico: "maker", taller_maker: "maker", taller_pro: "pro",
+  rest_normal: "maker", rest_multi: "pro", tienda_normal: "maker", tienda_multi: "pro",
 };
 
 function metadatosFactura(o: any) {
@@ -195,6 +212,24 @@ function corresponde(plan: string, producto: string) {
   const prefijo = producto === "taller" ? /^(imprenta_|taller_)/ :
     producto === "restaurant" ? /^(restaurant_|rest_)/ : /^(store_|tienda_)/;
   return !!PLAN_INTERNO[plan] && prefijo.test(plan);
+}
+
+/* Complemento Multisucursal (24 dic 2026): total con IVA por sucursal, igual que crear-pago. */
+const SUCURSAL_EXTRA: Record<string, { mensual: number; anual: number }> = {
+  maker: { mensual: 17284, anual: 172840 },
+  pro: { mensual: 34568, anual: 345680 },
+};
+function nivelSucursal(clave: string): "maker" | "pro" | null {
+  if (/_pro_v2$/.test(clave || "")) return "pro";
+  if (/_maker_v2$/.test(clave || "")) return "maker";
+  return null;
+}
+function sucursalesDe(meta: any, clave: string): number {
+  const v = meta?.sucursales;
+  if (v === undefined || v === null || v === "" || v === "0") return 0;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 0 || n > 4 || !nivelSucursal(clave)) throw new Error("Sucursales del pago fuera de rango");
+  return n;
 }
 
 Deno.serve(async (req) => {
@@ -242,20 +277,36 @@ Deno.serve(async (req) => {
       if (actual.payment_status !== "paid" || actual.mode !== "payment") return ok("pago no confirmado");
       if (idDe(actual.customer) !== c.stripe_cliente || actual.metadata?.cuenta_id !== cuentaId)
         throw new Error("La sesión no corresponde al cliente de la cuenta");
+      if (actual.metadata?.tipo === "timbres") {
+        // Paquete de timbres: abona el saldo una sola vez por sesión. No toca el plan.
+        const cantidad = Number(actual.metadata.cantidad), centavos = Number(actual.metadata.centavos);
+        if (!(cantidad > 0) || !(centavos > 0) || actual.currency !== "mxn" || actual.amount_total !== centavos)
+          throw new Error("Importe del paquete de timbres inesperado");
+        await rpc("timbres_acredita", { p_cuenta: cuentaId, p_cantidad: cantidad, p_paquete: actual.metadata.paquete || "",
+          p_centavos: actual.amount_total, p_referencia: "checkout:" + actual.id, p_prueba: actual.livemode !== true, p_origen: "stripe" });
+        await rpc("registra_pago_suscripcion", { p_cuenta: cuentaId, p_referencia: "checkout:" + actual.id, p_centavos: actual.amount_total,
+          p_moneda: actual.currency, p_fecha: new Date(Number(actual.created || ev.created) * 1000).toISOString(),
+          p_plan: actual.metadata.paquete || "timbres", p_ciclo: "unico", p_prueba: actual.livemode !== true });
+        return ok("timbres abonados");
+      }
       const p = actual.metadata?.plan;
       if (!corresponde(p, c.producto) || !["mensual", "anual"].includes(actual.metadata?.ciclo))
         throw new Error("Plan o periodo del pago desconocido");
       const alias: Record<string,string> = { taller_basico:"imprenta_basico",taller_maker:"imprenta_maker",taller_pro:"imprenta_pro",rest_normal:"restaurant_estandar",rest_multi:"restaurant_multi",tienda_normal:"store_estandar",tienda_multi:"store_multi" };
+      if (!PLANES[p] && !PLANES[alias[p]]) throw new Error("Plan del pago sin precio conocido");
       const precio = PLANES[p] || PLANES[alias[p]];
       const monto = actual.metadata.ciclo === "anual" ? precio.anual : precio.mensual;
       /* Con código de descuento (SQL 62) el total lo fijó crear-pago: el subtotal es el
          precio del plan y el total es exactamente el que se calculó en la base. */
+      // Complemento Multisucursal: las sucursales extra se suman al importe del plan.
+      const nSuc = sucursalesDe(actual.metadata, p);
+      const extra = nSuc * (SUCURSAL_EXTRA[nivelSucursal(p) || "maker"]?.[actual.metadata.ciclo === "anual" ? "anual" : "mensual"] || 0);
       const codigoPago = actual.metadata?.codigo;
       const importeBueno = codigoPago
-        ? actual.amount_subtotal === monto && actual.amount_total === Number(actual.metadata?.total_codigo)
-        : actual.amount_total === monto;
+        ? actual.amount_subtotal === monto + extra && actual.amount_total === Number(actual.metadata?.total_codigo) + extra
+        : actual.amount_total === monto + extra;
       if (actual.currency !== "mxn" || !importeBueno) throw new Error("Importe de OXXO inesperado");
-      cambios = { plan: PLAN_INTERNO[p], ciclo: actual.metadata.ciclo, estado: "activa", forma_pago: "oxxo", pago_previo: true, cobro_fallido: null };
+      cambios = { plan: PLAN_INTERNO[p], ciclo: actual.metadata.ciclo, estado: "activa", forma_pago: "oxxo", pago_previo: true, cobro_fallido: null, sucursales_extra: nSuc };
       sumar = actual.metadata.ciclo; sesion = actual.id;
       pagoFiscal = {p_cuenta:cuentaId,p_referencia:"checkout:"+actual.id,p_centavos:actual.amount_total,p_moneda:actual.currency,
         p_fecha:new Date(Number(actual.created || ev.created)*1000).toISOString(),p_plan:p,p_ciclo:actual.metadata.ciclo,p_prueba:actual.livemode!==true};
@@ -291,7 +342,7 @@ Deno.serve(async (req) => {
       cambios = {
         stripe_suscripcion: sub.id, plan: PLAN_INTERNO[sub.metadata.plan], ciclo: sub.metadata.ciclo,
         estado: vivo ? "activa" : sub.status === "canceled" ? "cancelada" : "vencida",
-        forma_pago: "tarjeta", pago_previo: true,
+        forma_pago: "tarjeta", pago_previo: true, sucursales_extra: sucursalesDe(sub.metadata, sub.metadata?.plan),
         cobro_fallido: ["past_due", "unpaid"].includes(sub.status) ? new Date().toISOString() : null,
       };
       if (vivo) cambios.vence = new Date((fin + 86400) * 1000).toISOString();

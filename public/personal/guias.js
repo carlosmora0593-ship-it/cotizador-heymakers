@@ -64,7 +64,7 @@
    return '<li class="'+(h?'hecho':'')+'"><span class="pgBola">'+(h?ico(IC.ok):n)+'</span><div><b>'+tt+'</b><small>'+d+'</small></div><button type="button" class="pgIr" data-pg-ir="'+ir+'">'+(h?'Revisar':'Hacer')+'</button></li>'}).join('')+'</ol>';
   if(c.flujo)extra='<div class="pgFlujo" aria-label="Flujo del día"><span class="pgPaso"><i>1</i>Entrada</span><span class="pgFl">'+ico(IC.flecha)+'</span><span class="pgPaso pgFut" title="Todavía no se registra"><i>·</i>Comida y regreso<small>próximamente</small></span><span class="pgFl">'+ico(IC.flecha)+'</span><span class="pgPaso"><i>2</i>Salida</span></div>';
   if(c.colores)extra='<div class="pgLeyenda">'+Object.entries(P).map(([k,v])=>'<span class="pgChip" data-puesto="'+k+'">'+esc(v)+'</span>').join('')+'</div>';
-  if(c.plan)extra='<div class="pgPlanes"><div><b>Maker</b><span>1 sucursal</span></div><div><b>Pro Multisucursal</b><span>hasta 4 sucursales, mismo RFC</span></div></div>';
+  if(c.plan)extra='<div class="pgPlanes"><div><b>Maker</b><span>1 sucursal</span></div><div><b>Multisucursal</b><span>hasta 4 sucursales más, mismo RFC</span></div></div>';
   return '<div class="pgCuerpo"><span class="pgIco">'+ico(IC[t])+'</span><div class="pgTxt"><h3>'+esc(c.titulo)+'</h3><p>'+esc(c.texto)+'</p>'+extra+
    (c.puntos?'<ul>'+c.puntos.map(p=>'<li>'+esc(p)+'</li>').join('')+'</ul>':'')+
    (c.accion?'<button type="button" class="pgAccion" data-pg-ir="'+c.accion.ir+'">'+esc(c.accion.txt)+ico(IC.flecha)+'</button>':'')+'</div></div>';
