@@ -52,3 +52,8 @@ verify_jwt = false
 # y la página app.nuvoor.mx/nexus/ manda su sesión; la función revisa las dos cosas.
 [functions.nuvoor-ia]
 verify_jwt = false
+
+# Contador de visitas de nuvoor.mx (SQL 93). La llama la página pública, sin
+# sesión. Sólo suma visitas; no enseña ningún dato.
+[functions.visita]
+verify_jwt = false

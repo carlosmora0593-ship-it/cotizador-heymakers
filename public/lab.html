@@ -469,45 +469,6 @@ tr.urge td{background:color-mix(in srgb, var(--mal,#D6127F) 7%, transparent)}
 .chip.prod-restaurant{background:#D6127F;color:#fff}
 .chip.prod-tiendita{background:#BC8417;color:#fff}
 
-/* ---- Uso y visitas ---- */
-.usoSeccion{display:flex;flex-direction:column;gap:20px}
-.usoSeccion .rejilla2{gap:20px}
-.usoGrupo{display:flex;flex-direction:column;gap:3px;padding:2px 2px 0}
-.usoGrupo h2{margin:0;font-size:21px;letter-spacing:-.01em}
-.usoGrupo p{margin:0;font-size:13px;color:var(--ink-2)}
-.usoEt{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3)}
-#tiempoWeb .tiles,#usoSistemas .tiles{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
-#visitasWeb .tiles{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-#regVisitas td.der{white-space:nowrap}
-#visitasWeb .tile .v,#tiempoWeb .tile .v,#usoSistemas .tile .v{font-size:25px}
-/* ---- registro de visitas de nuvoor.mx ---- */
-.rvControles{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-bottom:16px}
-.rvFechas{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-size:12.5px;color:var(--ink-2)}
-.rvFechas label{display:inline-flex;align-items:center;gap:6px}
-.rvFechas input{padding:5px 8px;font-size:12.5px;width:auto;min-width:0}
-.rvOps{margin:18px 0 12px}
-#regVisitas .tiles{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
-#regVisitas .tile .v{font-size:27px}
-.rvMarco{max-height:540px;overflow:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:10px}
-.rvMarco table{min-width:540px}
-.rvCelda{display:grid;grid-template-columns:30px minmax(60px,1fr);gap:9px;align-items:center}
-.rvBarra{display:block;height:8px;border-radius:4px;background:var(--surface-3)}
-.rvBarra>i{display:block;height:100%;border-radius:4px;background:var(--acento)}
-tr.rvCero td{color:var(--ink-3)}
-tr.rvAbierto td{background:var(--acento-suave)}
-tr.rvDetalle>td{background:var(--surface-2);padding:12px 14px 14px}
-.rvDetalle table{min-width:560px;font-size:12.5px;background:var(--surface)}
-.rvDetalle th{position:static;background:var(--surface)}
-.rvId{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:12px;color:var(--ink-2)}
-.rvHoras{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px;align-items:end;height:150px;
-  border-bottom:1px solid var(--line-2);padding-top:6px}
-.rvHoras span{display:block;background:var(--acento);border-radius:4px 4px 0 0;min-height:2px}
-.rvHoras span.cero{background:var(--surface-3)}
-.rvHorasEt{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px;font-size:10.5px;color:var(--ink-3);
-  margin-top:5px;font-variant-numeric:tabular-nums}
-.rvHorasEt span{white-space:nowrap;overflow:visible}
-@media (max-width:620px){ .rvControles .seg{width:100%} .rvFechas{width:100%} }
-
 /* ---- la puerta de Nuvoor Lab ---- */
 body.sin-sesion .app,
 body.sin-sesion .ficha,
@@ -536,6 +497,7 @@ body.sin-sesion .telon{display:none!important}
 <link rel="stylesheet" href="lab-altas.css?v=20261221-1900">
 <link rel="stylesheet" href="lab-nexus.css?v=20261223-1230">
 <script src="lab-operacion.js?v=20261107-0738"></script>
+<link rel="stylesheet" href="lab-uso.css?v=20261224-1500">
 <link rel="stylesheet" href="lab-catalogo.css?v=20261207-2330">
 <script src="lab-catalogo.js?v=20261207-2330"></script>
 <link rel="stylesheet" href="lab-facturar.css?v=20261211-2000">
@@ -2049,7 +2011,8 @@ const REVISA_RPC_MIG = {
   "89-nuvoor-ia-citas-sin-ligas.sql": "nuvoor_ia_citas_sin_ligas_disponible",
   "90-nuvoor-ia-en-lab.sql": "nuvoor_ia_en_lab_disponible",
   "91-nuvoor-ia-fotos-perfil.sql": "nuvoor_ia_fotos_perfil_disponible",
-  "92-nuvoor-ia-envios.sql": "nuvoor_ia_envios_disponible"
+  "92-nuvoor-ia-envios.sql": "nuvoor_ia_envios_disponible",
+  "93-visitas-origen.sql": "nuvoor_visitas_origen_disponible"
 };
 let estadoMig = {};          /* archivo -> true | false | undefined */
 
@@ -3385,7 +3348,7 @@ function pinta() {
        dibujando otra cosa". */
     : vista === "codigos" ? vCodigos()
     : vista === "diagnosticos" ? vDiagnosticos()
-    : vista === "uso" ? vUso()
+    : vista === "uso" ? (window.NuvoorUso ? NuvoorUso.vista() : "")
     : vista === "base" ? vBase() : vNumeros();
   ponGlobos();
   if(vista==="anuncios"||vista==="facturas") NuvoorLabOperacion.montar(vista);
@@ -3887,7 +3850,7 @@ function fVenceCodigo(v) {
 
 /* ---------- nuvoor.mx: cuentas nuevas y visitas (sql/36-altas-y-visitas.sql) ---------- */
 let altasLab = {cargado: false, cargando: false, abiertas: false, falta: false};
-let visitasWeb = {cargado: false, cargando: false, dias: [], origen: [], falta: false, cuando: 0};
+let visitasWeb = {cargado: false, cargando: false, hoy: "·"};
 const sbLab = () => (typeof SB !== "undefined" && SB) ? SB : null;
 const diaLocal = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 async function cargaAltasLab() {
@@ -3899,29 +3862,19 @@ async function cargaAltasLab() {
   } catch (e) { altasLab = {cargado: true, cargando: false, abiertas: false, falta: true}; }
   if (vista === "codigos") pinta();
 }
+/* El globito del menú: visitantes de hoy en nuvoor.mx, sin robots. */
 async function cargaVisitasWeb() {
   const sb = sbLab(); if (!sb || visitasWeb.cargando) return;
   visitasWeb.cargando = true;
+  let hoy = "·";
   try {
-    let tiempo = true;
-    let d = await sb.from("v_visitas_dia").select("dia,personas,vistas,segundos").order("dia", {ascending: false}).limit(30);
-    if (d.error && /segundos/i.test(d.error.message || "")) {
-      tiempo = false;
-      d = await sb.from("v_visitas_dia").select("dia,personas,vistas").order("dia", {ascending: false}).limit(30);
-    }
-    const o = await sb.from("v_visitas_origen").select("origen,personas").order("personas", {ascending: false}).limit(6);
-    visitasWeb = {cargado: true, cargando: false, dias: d.error ? [] : (d.data || []), origen: o.error ? [] : (o.data || []),
-                  falta: !!d.error, tiempo, cuando: Date.now()};
-  } catch (e) { visitasWeb = {cargado: true, cargando: false, dias: [], origen: [], falta: true, tiempo: false, cuando: Date.now()}; }
-  pintaTarjeta("visitasWeb", vVisitasWeb);
+    const r = await sb.from("v_visitas_dia").select("dia,personas").order("dia", {ascending: false}).limit(1);
+    if (!r.error) { const d = (r.data || [])[0]; hoy = d && String(d.dia).slice(0, 10) === rvHoy() ? d.personas : 0; }
+  } catch (e) {}
+  visitasWeb = {cargado: true, cargando: false, hoy};
   ponGloboUso();
 }
-function hoyPersonasWeb() {
-  if (!visitasWeb.cargado || visitasWeb.falta) return "·";
-  const h = visitasWeb.dias.find(d => String(d.dia).slice(0, 10) === rvHoy());
-  return h ? h.personas : 0;
-}
-function ponGloboUso() { const n = document.getElementById("n_uso"); if (n) n.textContent = hoyPersonasWeb(); }
+function ponGloboUso() { const n = document.getElementById("n_uso"); if (n) n.textContent = visitasWeb.hoy; }
 function vAltasLab() {
   if (!altasLab.cargado) { cargaAltasLab(); return '<div class="tarjeta"><header><h2>Cuentas nuevas en Nuvoor</h2></header><div class="cuerpo"><div class="vacio">Revisando…</div></div></div>'; }
   const a = altasLab.abiertas;
@@ -3941,342 +3894,19 @@ function vAltasLab() {
           'Cerradas: sólo con un código de abajo. En Supabase, «Allow new users to sign up» se queda prendido.</p>') +
     '</div></div>';
 }
-function vVisitasWeb() {
-  if (!visitasWeb.cargado || Date.now() - visitasWeb.cuando > 120000) cargaVisitasWeb();
-  const cab = '<div class="tarjeta" id="visitasWeb"><header><h2>Visitas a nuvoor.mx</h2>' +
-    '<span class="pista">personas distintas por día</span>' +
-    '<button class="btn sm" type="button" data-rv-ir>Registro completo ↓</button></header><div class="cuerpo">';
-  if (!visitasWeb.cargado) return cab + '<div class="vacio">Cargando…</div></div></div>';
-  if (visitasWeb.falta) return cab + '<div class="vacio" style="text-align:left">El contador empieza a contar cuando corras ' +
-    '<b>36-altas-y-visitas.sql</b> (Base de datos → Copiar SQL) y se publique la página nuvoor.mx con el contador. ' +
-    'Las visitas de antes no se pueden recuperar: nadie las estaba contando.</div></div></div>';
-  const porDia = {}; visitasWeb.dias.forEach(d => { porDia[String(d.dia).slice(0, 10)] = d; });
-  const hoyK = rvHoy(), lista = [];
-  for (let i = 0; i < 14; i++) { const k = rvSuma(hoyK, -i);
-    lista.push({k, p: porDia[k] ? porDia[k].personas : 0, v: porDia[k] ? porDia[k].vistas : 0, s: porDia[k] ? (+porDia[k].segundos || 0) : 0}); }
-  const max = Math.max(1, ...lista.map(x => x.p));
-  const semana = lista.slice(0, 7), sp = semana.reduce((t, x) => t + x.p, 0), ss = semana.reduce((t, x) => t + x.s, 0);
-  return cab +
-    '<div class="tiles">' +
-      tile("Hoy", lista[0].p, lista[0].v + " páginas vistas", true) +
-      tile("Ayer", lista[1].p, lista[1].v + " páginas vistas") +
-      tile("Últimos 7 días", sp, "suma de cada día") +
-      tile("Tiempo promedio", visitasWeb.tiempo ? (sp ? fSeg(ss / sp) : "—") : "—", visitasWeb.tiempo ? "por visita · 7 días" : "falta el SQL 37") +
-    '</div>' +
-    '<div style="display:flex;flex-direction:column;gap:6px;margin-top:16px">' +
-      lista.map(x => '<div style="display:grid;grid-template-columns:96px minmax(0,1fr) 34px;gap:10px;align-items:center;font-size:12.5px">' +
-        '<span style="color:var(--ink-2)">' + esc(rvFecha(x.k)) + '</span>' +
-        '<span style="height:10px;border-radius:5px;background:var(--surface-3)"><span style="display:block;height:100%;border-radius:5px;background:var(--acento);width:' + Math.round(x.p / max * 100) + '%"></span></span>' +
-        '<b style="text-align:right;font-variant-numeric:tabular-nums">' + x.p + '</b></div>').join("") +
-    '</div>' +
-    (visitasWeb.origen.length ? '<p class="nota" style="margin:14px 0 0">De dónde llegan (30 días): ' +
-      visitasWeb.origen.map(o => esc(rvOrigen(o.origen === "directo" ? "" : o.origen)) + ' ' + o.personas).join(" · ") + '</p>' : '') +
-    '<p class="nota" style="margin:10px 0 0">Una persona = un navegador en un día. No se guarda nombre, correo ni IP.</p>' +
-    '</div></div>';
-}
-
-/* ---------- Registro de visitas de nuvoor.mx (lee visitas_web · sql/36) ----------
-   Una tarjeta con fechas y «opciones». Cada opción es una pestaña.
-   PARA AGREGAR OTRA OPCIÓN (celular o computadora, clics en «Crea tu
-   cuenta», etc.): suma un objeto a RV_OPCIONES. Recibe los datos del rango
-   ya agrupados (rvAgrupa) y regresa el HTML. No hay que tocar nada más. */
+/* ---------- Lab › Uso y visitas ----------
+   La pantalla vive en lab-uso.js y lab-uso.css (24 dic 2026). Aquí quedan las
+   fechas y la lectura por partes, que también usan otras secciones. */
 const RV_ZONA = "America/Mexico_City";
-const RV_INICIO = "2026-11-10";            // el día que nuvoor.mx empezó a contar
-const RV_MAX_FILAS = 20000;
-let regVis = {rango: "30", desde: "", hasta: "", op: "dias", abierto: null,
-  cargado: false, cargando: false, error: "", filas: [], llave: "", cuando: 0, recortado: false, pide: 0, agr: null, agrLlave: ""};
 const RV_FMT_DIA = new Intl.DateTimeFormat("en-CA", {timeZone: RV_ZONA, year: "numeric", month: "2-digit", day: "2-digit"});
 const rvHoy = () => RV_FMT_DIA.format(new Date());
 const rvSuma = (k, n) => { const d = new Date(k + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const rvFecha = (k, largo) => new Date(k + "T12:00:00Z").toLocaleDateString("es-MX", largo
   ? {weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC"}
   : {weekday: "short", day: "numeric", month: "short", timeZone: "UTC"});
-const RV_FMT_HORA = new Intl.DateTimeFormat("es-MX", {timeZone: RV_ZONA, hour: "numeric", minute: "2-digit"});
-const RV_FMT_H24 = new Intl.DateTimeFormat("en-US", {timeZone: RV_ZONA, hour: "numeric", hourCycle: "h23"});
-const rvHora = t => { const d = new Date(t); return isNaN(d) ? "—" : RV_FMT_HORA.format(d); };
-const rvHoraNum = t => { const d = new Date(t); if (isNaN(d)) return null;
-  const h = parseInt(RV_FMT_H24.format(d), 10); return isNaN(h) ? null : h % 24; };
-const rvHoraEt = h => (h % 12 || 12) + (h < 12 ? " a.m." : " p.m.");
-const rvId = v => "#" + String(v || "").slice(0, 6);
-const rvPagina = p => (!p || p === "/" || p === "/index.html") ? "Inicio" : p;
-const rvPct = (n, t) => t ? Math.round(n / t * 100) + "%" : "—";
-function rvOrigen(o) {
-  const h = String(o || "").toLowerCase();
-  if (!h) return "Directo";
-  const tabla = [[/(^|\.)google\./, "Google"], [/facebook\.com$|(^|\.)fb\.(com|me)$/, "Facebook"], [/instagram\.com$/, "Instagram"],
-    [/(^|\.)t\.co$|(^|\.)x\.com$|twitter\.com$/, "X (Twitter)"], [/linkedin\.com$|lnkd\.in$/, "LinkedIn"],
-    [/youtube\.com$|youtu\.be$/, "YouTube"], [/tiktok\.com$/, "TikTok"], [/bing\.com$/, "Bing"], [/duckduckgo\.com$/, "DuckDuckGo"],
-    [/chatgpt\.com$|openai\.com$/, "ChatGPT"], [/whatsapp\.com$|(^|\.)wa\.me$/, "WhatsApp"], [/nuvoor\.mx$/, "La app de Nuvoor"]];
-  for (const [re, n] of tabla) if (re.test(h)) return n;
-  return h;
-}
-function rvRango() {
-  const hoy = rvHoy(); let d = hoy, h = hoy;
-  switch (regVis.rango) {
-    case "hoy": break;
-    case "ayer": d = h = rvSuma(hoy, -1); break;
-    case "7": d = rvSuma(hoy, -6); break;
-    case "30": d = rvSuma(hoy, -29); break;
-    case "mes": d = hoy.slice(0, 8) + "01"; break;
-    case "mesPasado": h = rvSuma(hoy.slice(0, 8) + "01", -1); d = h.slice(0, 8) + "01"; break;
-    case "todo": d = RV_INICIO; break;
-    default: d = regVis.desde || hoy; h = regVis.hasta || hoy;
-  }
-  if (d > h) { const x = d; d = h; h = x; }
-  return {desde: d, hasta: h};
-}
-async function cargaRegVis(forzar) {
-  const sb = sbLab(); if (!sb) return;
-  const {desde, hasta} = rvRango(); const llave = desde + "|" + hasta;
-  if (regVis.cargando && regVis.llave === llave) return;
-  if (!forzar && regVis.cargado && regVis.llave === llave && Date.now() - regVis.cuando < 120000) return;
-  const pide = ++regVis.pide;
-  regVis.cargando = true; regVis.llave = llave; regVis.error = "";
-  let filas = [], error = "", recortado = false;
-  try {
-    for (let i = 0; ; i += 1000) {
-      const r = await sb.from("visitas_web").select(regVis.sinTiempo ? "dia,visitante,pagina,origen,vistas,primera,ultima" : "dia,visitante,pagina,origen,vistas,primera,ultima,segundos")
-        .gte("dia", desde).lte("dia", hasta)
-        .order("dia", {ascending: false}).order("visitante").order("pagina").range(i, i + 999);
-      if (r.error && !regVis.sinTiempo && /segundos/i.test(r.error.message || "")) { regVis.sinTiempo = true; filas = []; i = -1000; continue; }
-      if (r.error) { error = r.error.message || "no se pudo leer"; break; }
-      filas = filas.concat(r.data || []);
-      if (!r.data || r.data.length < 1000) break;
-      if (filas.length >= RV_MAX_FILAS) { recortado = true; break; }
-    }
-  } catch (e) { error = (e && e.message) || "sin conexión"; }
-  if (pide !== regVis.pide) return;             // mientras, pidieron otras fechas
-  Object.assign(regVis, {cargado: true, cargando: false, filas, error, recortado, cuando: Date.now()});
-  pintaRegVis();
-}
-function pintaRegVis() {
-  const el = document.getElementById("regVisitas");
-  if (!el || vista !== "uso") return;
-  const m = el.querySelector(".rvMarco"); const arriba = m ? m.scrollTop : 0;
-  el.outerHTML = vRegistroVisitas();
-  const m2 = document.querySelector("#regVisitas .rvMarco"); if (m2 && arriba) m2.scrollTop = arriba;
-}
-
-/* Agrupa las filas (una por visitante, día y página) en todo lo que piden las opciones. */
-function rvAgrupa(filas, desde, hasta) {
-  const hoy = rvHoy();
-  const dias = {}, personas = new Map(), origenes = {}, paginas = {}, horas = Array(24).fill(0);
-  let vistas = 0, seg = 0;
-  filas.forEach(f => {
-    const k = String(f.dia).slice(0, 10), n = +f.vistas || 1;
-    const d = dias[k] || (dias[k] = {k, gente: new Map(), vistas: 0, seg: 0, origenes: {}});
-    let g = d.gente.get(f.visitante);
-    if (!g) { g = {v: f.visitante, primera: f.primera, ultima: f.ultima, origen: f.origen || "", paginas: [], vistas: 0, seg: 0}; d.gente.set(f.visitante, g); }
-    if (f.primera < g.primera) { g.primera = f.primera; if (f.origen) g.origen = f.origen; }
-    if (f.ultima > g.ultima) g.ultima = f.ultima;
-    if (!g.origen && f.origen) g.origen = f.origen;
-    const sg = +f.segundos || 0;
-    g.paginas.push({p: f.pagina, n}); g.vistas += n; d.vistas += n; vistas += n; g.seg += sg; d.seg += sg; seg += sg;
-    const p = personas.get(f.visitante) || {v: f.visitante, dias: new Set(), vistas: 0, primera: f.primera, ultima: f.ultima};
-    p.dias.add(k); p.vistas += n;
-    if (f.primera < p.primera) p.primera = f.primera;
-    if (f.ultima > p.ultima) p.ultima = f.ultima;
-    personas.set(f.visitante, p);
-    const pg = paginas[f.pagina] || (paginas[f.pagina] = {p: f.pagina, gente: new Set(), vistas: 0, seg: 0, visitas: 0});
-    pg.gente.add(f.visitante); pg.vistas += n; pg.seg += sg; pg.visitas++;
-  });
-  Object.values(dias).forEach(d => d.gente.forEach(g => {
-    const o = rvOrigen(g.origen);
-    d.origenes[o] = (d.origenes[o] || 0) + 1;
-    (origenes[o] || (origenes[o] = {o, gente: new Set(), visitas: 0})).gente.add(g.v);
-    origenes[o].visitas++;
-    const h = rvHoraNum(g.primera); if (h != null) horas[h]++;
-  }));
-  const lista = [];
-  const conDatos = Object.keys(dias).sort(), piso = conDatos.length && conDatos[0] < RV_INICIO ? conDatos[0] : RV_INICIO;
-  const ini = desde < piso ? piso : desde, fin = hasta > hoy ? hoy : hasta;
-  for (let k = fin; k >= ini && lista.length < 4000; k = rvSuma(k, -1)) lista.push(dias[k] || {k, gente: new Map(), vistas: 0, seg: 0, origenes: {}});
-  const visitas = lista.reduce((t, d) => t + d.gente.size, 0);
-  const mejor = lista.reduce((m, d) => (!m || d.gente.size > m.gente.size) ? d : m, null);
-  return {desde, hasta, ini, fin, lista, personas, origenes, paginas, horas, vistas, visitas, mejor, seg};
-}
-
-/* ---- las opciones (pestañas) ---- */
-const RV_OPCIONES = [
-  {id: "dias", nombre: "Por día", pinta: d => {
-    const max = Math.max(1, ...d.lista.map(x => x.gente.size));
-    const filas = d.lista.map(x => {
-      const n = x.gente.size, abierto = regVis.abierto === x.k;
-      const top = Object.entries(x.origenes).sort((a, b) => b[1] - a[1]).slice(0, 3).map(o => esc(o[0]) + " " + o[1]).join(" · ");
-      let h = '<tr class="' + (n ? "clic" : "rvCero") + (abierto ? " rvAbierto" : "") + '"' + (n ? ' data-rv-dia="' + x.k + '" title="Ver quién entró ese día"' : '') + '>' +
-        '<td style="white-space:nowrap">' + (n ? (abierto ? "▾ " : "▸ ") : '<span style="visibility:hidden">▸ </span>') + esc(rvFecha(x.k)) +
-          (x.k === rvHoy() ? ' <span class="chip info">hoy</span>' : '') + '</td>' +
-        '<td><span class="rvCelda"><b class="num" style="text-align:right">' + n + '</b>' +
-          '<span class="rvBarra"><i style="width:' + Math.round(n / max * 100) + '%"></i></span></span></td>' +
-        '<td class="der">' + (x.vistas || "—") + '</td>' +
-        '<td class="der">' + (regVis.sinTiempo || !n ? "—" : fSeg(x.seg / n)) + '</td>' +
-        '<td style="color:var(--ink-2);white-space:nowrap">' + (top || "—") + '</td></tr>';
-      if (abierto) {
-        const gente = [...x.gente.values()].sort((a, b) => String(a.primera).localeCompare(String(b.primera)));
-        h += '<tr class="rvDetalle"><td colspan="5"><p class="nota" style="margin:0 0 8px"><b>' + esc(rvFecha(x.k, true)) + '</b> · ' +
-          n + (n === 1 ? ' persona' : ' personas') + ' · ' + x.vistas + ' páginas vistas</p>' +
-          '<div class="marco"><table><thead><tr><th>Llegó</th><th>Visitante</th><th>De dónde</th><th>Qué vio</th><th class="der">Vistas</th><th class="der">Se quedó</th></tr></thead><tbody>' +
-          gente.map(g => {
-            const p = d.personas.get(g.v), volvio = p && p.dias.size > 1;
-            return '<tr><td style="white-space:nowrap">' + esc(rvHora(g.primera)) + '</td>' +
-              '<td style="white-space:nowrap"><span class="rvId">' + esc(rvId(g.v)) + '</span>' +
-                (volvio ? ' <span class="chip info" title="Entró ' + p.dias.size + ' días distintos en estas fechas">volvió</span>' : '') + '</td>' +
-              '<td>' + esc(rvOrigen(g.origen)) + '</td>' +
-              '<td>' + g.paginas.map(q => esc(rvPagina(q.p)) + (q.n > 1 ? ' ×' + q.n : '')).join(" · ") + '</td>' +
-              '<td class="der">' + g.vistas + '</td><td class="der">' + (regVis.sinTiempo ? "—" : fSeg(g.seg)) + '</td></tr>';
-          }).join("") + '</tbody></table></div></td></tr>';
-      }
-      return h;
-    }).join("");
-    return '<div class="rvMarco"><table><thead><tr><th>Día</th><th>Personas</th><th class="der">Páginas vistas</th><th class="der">Tiempo prom.</th><th>De dónde llegaron</th></tr></thead>' +
-      '<tbody>' + filas + '</tbody></table></div>' +
-      '<p class="nota" style="margin:10px 0 0">Toca un día para ver quién entró: a qué hora, de dónde llegó y qué vio.</p>';
-  }},
-  {id: "origen", nombre: "De dónde llegan", pinta: d => {
-    const lista = Object.values(d.origenes).sort((a, b) => b.gente.size - a.gente.size);
-    if (!lista.length) return '<div class="vacio">Nadie entró en estas fechas.</div>';
-    const max = lista[0].gente.size, tot = d.personas.size;
-    return '<div class="marco"><table style="min-width:480px"><thead><tr><th>Llegaron de</th><th>Personas</th><th class="der">Del total</th><th class="der">Visitas</th></tr></thead><tbody>' +
-      lista.map(o => '<tr><td><b>' + esc(o.o) + '</b></td>' +
-        '<td><span class="rvCelda"><b class="num" style="text-align:right">' + o.gente.size + '</b><span class="rvBarra"><i style="width:' + Math.round(o.gente.size / max * 100) + '%"></i></span></span></td>' +
-        '<td class="der">' + rvPct(o.gente.size, tot) + '</td><td class="der">' + o.visitas + '</td></tr>').join("") +
-      '</tbody></table></div>' +
-      '<p class="nota" style="margin:10px 0 0"><b>Directo</b> = escribieron la dirección, la tenían guardada o la abrieron desde WhatsApp ' +
-      '(WhatsApp no dice de dónde viene la gente). Una misma persona puede llegar por dos caminos en días distintos.</p>';
-  }},
-  {id: "paginas", nombre: "Páginas y tiempo", pinta: d => {
-    const lista = Object.values(d.paginas).sort((a, b) => b.gente.size - a.gente.size || b.vistas - a.vistas);
-    if (!lista.length) return '<div class="vacio">Nadie entró en estas fechas.</div>';
-    const max = lista[0].gente.size;
-    return '<div class="marco"><table style="min-width:600px"><thead><tr><th>Página</th><th>Personas</th><th class="der">Veces vista</th><th class="der">Tiempo prom.</th><th class="der">Tiempo total</th></tr></thead><tbody>' +
-      lista.map(p => '<tr><td><b>' + esc(rvPagina(p.p)) + '</b>' + (rvPagina(p.p) !== p.p ? ' <span class="rvId">' + esc(p.p) + '</span>' : '') + '</td>' +
-        '<td><span class="rvCelda"><b class="num" style="text-align:right">' + p.gente.size + '</b><span class="rvBarra"><i style="width:' + Math.round(p.gente.size / max * 100) + '%"></i></span></span></td>' +
-        '<td class="der">' + p.vistas + '</td><td class="der">' + (regVis.sinTiempo ? "—" : fSeg(p.seg / Math.max(1, p.visitas))) + '</td>' +
-        '<td class="der">' + (regVis.sinTiempo ? "—" : fSeg(p.seg)) + '</td></tr>').join("") +
-      '</tbody></table></div>';
-  }},
-  {id: "horas", nombre: "A qué hora llegan", pinta: d => {
-    const tot = d.horas.reduce((t, n) => t + n, 0);
-    if (!tot) return '<div class="vacio">Nadie entró en estas fechas.</div>';
-    const max = Math.max(...d.horas), pico = d.horas.indexOf(max);
-    return '<p class="nota" style="margin:0 0 6px">Llegan más entre las <b>' + rvHoraEt(pico) + '</b> y las <b>' + rvHoraEt((pico + 1) % 24) +
-        '</b> (' + max + (max === 1 ? ' visita' : ' visitas') + '). Hora del centro de México.</p>' +
-      '<div class="rvHoras" role="img" aria-label="Visitas por hora del día">' + d.horas.map((n, h) =>
-        '<span class="' + (n ? "" : "cero") + '" style="height:' + (n ? Math.max(4, Math.round(n / max * 100)) : 2) + '%" title="' +
-        rvHoraEt(h) + ' a ' + rvHoraEt((h + 1) % 24) + ' · ' + n + (n === 1 ? ' visita' : ' visitas') + '"></span>').join("") + '</div>' +
-      '<div class="rvHorasEt">' + d.horas.map((n, h) => '<span>' + (h % 3 === 0 ? h + "h" : "") + '</span>').join("") + '</div>' +
-      '<p class="nota" style="margin:10px 0 0">Cuenta la hora en que cada persona abrió la página por primera vez ese día.</p>';
-  }},
-  {id: "regresan", nombre: "Quién regresa", cuenta: d => [...d.personas.values()].filter(p => p.dias.size > 1).length, pinta: d => {
-    const lista = [...d.personas.values()].filter(p => p.dias.size > 1).sort((a, b) => b.dias.size - a.dias.size || String(b.ultima).localeCompare(String(a.ultima)));
-    const tot = d.personas.size;
-    const intro = '<p class="nota" style="margin:0 0 10px"><b>' + lista.length + ' de ' + tot + '</b> ' + (tot === 1 ? 'persona' : 'personas') +
-      ' entraron más de un día en estas fechas (' + rvPct(lista.length, tot) + ').</p>';
-    if (!lista.length) return intro + '<div class="vacio">Todavía nadie ha regresado en estas fechas.</div>';
-    return intro + '<div class="marco"><table style="min-width:520px"><thead><tr><th>Visitante</th><th class="der">Días que entró</th><th>Primera vez</th><th>Última vez</th><th class="der">Páginas vistas</th></tr></thead><tbody>' +
-      lista.map(p => {
-        const ds = [...p.dias].sort();
-        return '<tr><td><span class="rvId">' + esc(rvId(p.v)) + '</span></td><td class="der">' + p.dias.size + '</td>' +
-          '<td>' + esc(rvFecha(ds[0])) + '</td><td>' + esc(rvFecha(ds[ds.length - 1])) + ' · ' + esc(rvHora(p.ultima)) + '</td>' +
-          '<td class="der">' + p.vistas + '</td></tr>';
-      }).join("") + '</tbody></table></div>';
-  }}
-];
-
-function vRegistroVisitas() {
-  cargaRegVis();
-  const {desde, hasta} = rvRango(), hoy = rvHoy();
-  const rangos = [["hoy", "Hoy"], ["ayer", "Ayer"], ["7", "7 días"], ["30", "30 días"], ["mes", "Este mes"], ["mesPasado", "Mes pasado"], ["todo", "Todo"]];
-  const cab = '<div class="tarjeta" id="regVisitas"><header><h2>Registro de visitas</h2>' +
-    '<span class="pista">nuvoor.mx · día por día</span>' +
-    '<button class="btn sm" type="button" id="rvActualiza">Actualizar</button>' +
-    '<button class="btn sm" type="button" id="rvCsv"' + (regVis.filas.length && !regVis.cargando ? '' : ' disabled') + '>Descargar</button></header><div class="cuerpo">' +
-    '<div class="rvControles"><div class="seg" role="group" aria-label="Fechas">' +
-      rangos.map(r => '<button type="button" data-rv-rango="' + r[0] + '" aria-pressed="' + (regVis.rango === r[0]) + '">' + r[1] + '</button>').join("") +
-    '</div><div class="rvFechas"><label>Del <input type="date" id="rvDesde" value="' + desde + '" max="' + hoy + '"></label>' +
-      '<label>al <input type="date" id="rvHasta" value="' + hasta + '" max="' + hoy + '"></label></div></div>';
-  const pie = '</div></div>';
-  if (!regVis.cargado || regVis.cargando) return cab + '<div class="vacio">Cargando las visitas…</div>' + pie;
-  if (regVis.error) return cab + '<div class="vacio" style="text-align:left">No se pudo leer el registro (' + esc(regVis.error) + '). ' +
-    'Si dice que no existe <b>visitas_web</b>, falta correr <b>36-altas-y-visitas.sql</b> en Base de datos.</div>' + pie;
-  if (hasta < RV_INICIO) return cab + '<div class="vacio">El contador empezó el ' + esc(rvFecha(RV_INICIO, true)) +
-    '. Antes de esa fecha no hay registro: nadie estaba contando.</div>' + pie;
-  if (regVis.agrLlave !== regVis.llave + "|" + regVis.cuando) { regVis.agr = rvAgrupa(regVis.filas, desde, hasta); regVis.agrLlave = regVis.llave + "|" + regVis.cuando; }
-  const d = regVis.agr;
-  const dias = Math.max(1, d.lista.length);
-  const prom = Math.round(d.visitas / dias * 10) / 10;
-  const op = RV_OPCIONES.find(o => o.id === regVis.op) || RV_OPCIONES[0];
-  return cab +
-    '<div class="tiles">' +
-      tile("Personas distintas", d.personas.size, d.lista.length === 1 ? "ese día" : "en " + d.lista.length + " días", true) +
-      tile("Visitas", d.visitas, "una por persona cada día") +
-      tile("Páginas vistas", d.vistas, d.visitas ? (Math.round(d.vistas / d.visitas * 10) / 10) + " por visita" : "—") +
-      tile("Tiempo promedio", regVis.sinTiempo ? "—" : (d.visitas ? fSeg(d.seg / d.visitas) : "—"), regVis.sinTiempo ? "falta el SQL 37" : "por visita") +
-      tile("Promedio al día", prom, d.mejor && d.mejor.gente.size ? "mejor día: " + rvFecha(d.mejor.k) + " · " + d.mejor.gente.size : "sin visitas todavía") +
-    '</div>' +
-    '<div class="seg rvOps" role="tablist" aria-label="Qué ver">' + RV_OPCIONES.map(o => {
-      const c = o.cuenta ? o.cuenta(d) : 0;
-      return '<button type="button" role="tab" data-rv-op="' + o.id + '" aria-pressed="' + (o.id === op.id) + '">' + esc(o.nombre) +
-        (c ? ' <span class="cuenta">' + c + '</span>' : '') + '</button>';
-    }).join("") + '</div>' +
-    op.pinta(d) +
-    (desde < RV_INICIO ? '<p class="nota" style="margin:10px 0 0">El contador empezó el ' + esc(rvFecha(RV_INICIO, true)) + '; antes no hay datos.</p>' : '') +
-    (regVis.recortado ? '<p class="nota" style="margin:10px 0 0;color:var(--aviso)">Son muchas visitas: se muestran las primeras ' +
-      RV_MAX_FILAS.toLocaleString("es-MX") + ' filas. Elige menos días para verlas todas.</p>' : '') +
-    (regVis.sinTiempo ? '<p class="nota" style="margin:10px 0 0">El tiempo en cada página aparece cuando se corra <b>37-tiempo-y-uso.sql</b>.</p>' : '') +
-    '<p class="nota" style="margin:10px 0 0">Una persona = un navegador. No se guarda nombre, correo ni IP; el visitante es un número al azar ' +
-      '(por eso aparece como ' + esc(rvId("3f9a2c")) + '). La misma persona en celular y computadora cuenta como dos.</p>' +
-    pie;
-}
-
-function rvDescarga() {
-  const {desde, hasta} = rvRango();
-  const cab = ["Fecha", "Llegó (hora)", "Visitante", "Página", "De dónde llegó", "Veces que la vio", "Última vez (hora)", "Segundos en la página"];
-  const origen = o => { const n = rvOrigen(o); return (!o || n === o) ? n : n + " (" + o + ")"; };
-  const filas = regVis.filas.slice()
-    .sort((a, b) => (String(a.dia) + String(a.primera)).localeCompare(String(b.dia) + String(b.primera)))
-    .map(f => [String(f.dia).slice(0, 10), rvHora(f.primera), rvId(f.visitante), rvPagina(f.pagina), origen(f.origen), f.vistas, rvHora(f.ultima), regVis.sinTiempo ? "" : (+f.segundos || 0)]);
-  const csv = "﻿" + [cab].concat(filas).map(f => f.map(v => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"').join(",")).join("\r\n");
-  try {
-    const url = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
-    const a = document.createElement("a"); a.href = url; a.download = "visitas-nuvoor-" + desde + "-a-" + hasta + ".csv";
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
-    aviso("Archivo listo: " + filas.length + (filas.length === 1 ? " fila" : " filas"));
-  } catch (e) { aviso("No se pudo descargar el archivo."); }
-}
-
-document.addEventListener("click", e => {
-  const ir = e.target.closest("[data-rv-ir]");
-  if (ir) { const c = document.getElementById("regVisitas"); if (c) c.scrollIntoView({behavior: "smooth", block: "start"}); return; }
-  const r = e.target.closest("[data-rv-rango]");
-  if (r) { regVis.rango = r.dataset.rvRango; regVis.abierto = null; cargaRegVis(); pintaRegVis(); return; }
-  const o = e.target.closest("[data-rv-op]");
-  if (o) { regVis.op = o.dataset.rvOp; pintaRegVis(); return; }
-  const d = e.target.closest("[data-rv-dia]");
-  if (d) { regVis.abierto = regVis.abierto === d.dataset.rvDia ? null : d.dataset.rvDia; pintaRegVis(); return; }
-  if (e.target.closest("#rvCsv")) { rvDescarga(); return; }
-  if (e.target.closest("#rvActualiza")) { cargaRegVis(true); pintaRegVis(); return; }
-});
-document.addEventListener("change", e => {
-  if (e.target.id !== "rvDesde" && e.target.id !== "rvHasta") return;
-  const ahora = rvRango(), de = document.getElementById("rvDesde"), a = document.getElementById("rvHasta");
-  regVis.desde = (de && de.value) || ahora.desde; regVis.hasta = (a && a.value) || ahora.hasta;
-  regVis.rango = "otro"; regVis.abierto = null; cargaRegVis(); pintaRegVis();
-});
-
-/* ---------- Lab › Uso y visitas (sql/36 + sql/37) ----------
-   Una sección con tarjetas: lo de nuvoor.mx arriba y el tiempo de uso de
-   los tres sistemas abajo. Cada tarjeta se vuelve a pintar sola cuando
-   llegan sus datos, sin redibujar las demás. */
 const fSeg = s => { s = Math.round(+s || 0); if (s < 60) return s + " s";
   if (s < 3600) { const m = Math.floor(s / 60), r = s % 60; return m + " min" + (r && m < 10 ? " " + r + " s" : ""); }
   const tm = Math.round(s / 60), h = Math.floor(tm / 60), m = tm % 60; return h + " h" + (m ? " " + m + " min" : ""); };
-const fSegCorto = s => { s = Math.round(+s || 0); return s < 60 ? s + "s" : s < 3600 ? Math.round(s / 60) + "m" : (Math.round(s / 360) / 10) + "h"; };
-function pintaTarjeta(id, fn) {
-  const el = document.getElementById(id);
-  if (el && vista === "uso") el.outerHTML = fn();
-}
 /* Lee una tabla o vista de 1000 en 1000 (el tope de Supabase por consulta). */
 async function leeTodo(arma, tope) {
   let filas = [];
@@ -4289,166 +3919,6 @@ async function leeTodo(arma, tope) {
   }
 }
 const faltaSql = msg => /does not exist|could not find|schema cache|column/i.test(String(msg || ""));
-
-/* ---- Tiempo en nuvoor.mx ---- */
-let tiempoWeb = { cargado: false, cargando: false, filas: [], error: "", falta: false, cuando: 0, rango: "7" };
-async function cargaTiempoWeb() {
-  const sb = sbLab(); if (!sb || tiempoWeb.cargando) return;
-  tiempoWeb.cargando = true;
-  const desde = rvSuma(rvHoy(), -29);
-  const r = await leeTodo(() => sb.from("visitas_web").select("dia,visitante,pagina,segundos").gte("dia", desde)
-    .order("dia", { ascending: false }).order("visitante").order("pagina"));
-  Object.assign(tiempoWeb, { cargado: true, cargando: false, filas: r.filas, error: r.error, falta: !!r.error && faltaSql(r.error), cuando: Date.now() });
-  pintaTarjeta("tiempoWeb", vTiempoWeb);
-}
-function vTiempoWeb() {
-  if (!tiempoWeb.cargado || Date.now() - tiempoWeb.cuando > 120000) cargaTiempoWeb();
-  const rangos = [["hoy", "Hoy"], ["7", "7 días"], ["30", "30 días"]];
-  const cab = '<div class="tarjeta" id="tiempoWeb"><header><h2>Cuánto se quedan en nuvoor.mx</h2>' +
-    '<div class="seg">' + rangos.map(r => '<button type="button" data-tw-rango="' + r[0] + '" aria-pressed="' + (tiempoWeb.rango === r[0]) + '">' + r[1] + '</button>').join("") +
-    '</div></header><div class="cuerpo">';
-  if (!tiempoWeb.cargado) return cab + '<div class="vacio">Cargando…</div></div></div>';
-  if (tiempoWeb.falta) return cab + '<div class="vacio" style="text-align:left">Para medir el tiempo falta correr <b>37-tiempo-y-uso.sql</b> ' +
-    '(Base de datos → Copiar SQL → pégalo en Supabase → Run). Desde ese momento nuvoor.mx empieza a mandar cuánto tiempo se queda cada persona.</div></div></div>';
-  if (tiempoWeb.error) return cab + '<div class="vacio">No se pudo leer (' + esc(tiempoWeb.error) + ').</div></div></div>';
-  const hoy = rvHoy(), desde = tiempoWeb.rango === "hoy" ? hoy : rvSuma(hoy, tiempoWeb.rango === "7" ? -6 : -29);
-  const filas = tiempoWeb.filas.filter(f => String(f.dia).slice(0, 10) >= desde);
-  const visitas = new Map(), paginas = {};
-  filas.forEach(f => {
-    const k = String(f.dia).slice(0, 10) + "|" + f.visitante, s = +f.segundos || 0;
-    visitas.set(k, (visitas.get(k) || 0) + s);
-    const p = paginas[f.pagina] || (paginas[f.pagina] = { p: f.pagina, visitas: 0, seg: 0 });
-    p.visitas++; p.seg += s;
-  });
-  const lista = [...visitas.values()], n = lista.length, total = lista.reduce((t, s) => t + s, 0);
-  const rapidos = lista.filter(s => s < 10).length, largos = lista.filter(s => s >= 60).length;
-  const pct = x => n ? Math.round(x / n * 100) + "%" : "—";
-  const pags = Object.values(paginas).sort((a, b) => b.seg / Math.max(1, b.visitas) - a.seg / Math.max(1, a.visitas));
-  const max = Math.max(1, ...pags.map(p => p.seg / Math.max(1, p.visitas)));
-  return cab +
-    '<div class="tiles">' +
-      tile("Tiempo promedio", n ? fSeg(total / n) : "—", "por visita", true) +
-      tile("Se van rápido", pct(rapidos), "menos de 10 segundos") +
-      tile("Se quedan a leer", pct(largos), "más de 1 minuto") +
-    '</div>' +
-    (pags.length
-      ? '<div class="marco" style="margin-top:16px"><table style="min-width:520px"><thead><tr><th>Página</th><th>Tiempo promedio</th><th class="der">Visitas</th><th class="der">Tiempo total</th></tr></thead><tbody>' +
-        pags.map(p => { const prom = p.seg / Math.max(1, p.visitas);
-          return '<tr><td><b>' + esc(rvPagina(p.p)) + '</b>' + (rvPagina(p.p) !== p.p && p.p !== "/" ? ' <span class="rvId">' + esc(p.p) + '</span>' : '') + '</td>' +
-            '<td><span class="rvCelda" style="grid-template-columns:78px minmax(60px,1fr)"><b class="num" style="text-align:right;white-space:nowrap">' + fSeg(prom) + '</b>' +
-            '<span class="rvBarra"><i style="width:' + Math.round(prom / max * 100) + '%"></i></span></span></td>' +
-            '<td class="der">' + p.visitas + '</td><td class="der">' + fSeg(p.seg) + '</td></tr>'; }).join("") +
-        '</tbody></table></div>'
-      : '<div class="vacio">Todavía no hay visitas en estas fechas.</div>') +
-    '<p class="nota" style="margin:12px 0 0">Sólo cuenta el tiempo con la pestaña al frente. Una visita = una persona en un día; si entró dos veces ese día, se suma. ' +
-      'El tiempo se empezó a medir al correr el SQL 37: las visitas de antes salen en 0 s.</p>' +
-    '</div></div>';
-}
-
-/* ---- Tiempo de uso de Imprenta, Restaurant y Store ---- */
-const USO_PRODUCTOS = [["imprenta", "Nuvoor Imprenta"], ["restaurant", "Nuvoor Restaurant"], ["store", "Nuvoor Store"]];
-let usoApps = { cargado: false, cargando: false, filas: [], error: "", falta: false, cuando: 0, rango: "7", producto: "" };
-async function cargaUsoApps() {
-  const sb = sbLab(); if (!sb || usoApps.cargando) return;
-  usoApps.cargando = true;
-  const desde = rvSuma(rvHoy(), -29);
-  const r = await leeTodo(() => sb.from("v_uso_apps").select("dia,cuenta_id,negocio,usuario_id,producto,segundos,ultima").gte("dia", desde)
-    .order("dia", { ascending: false }).order("cuenta_id").order("usuario_id").order("producto"));
-  Object.assign(usoApps, { cargado: true, cargando: false, filas: r.filas, error: r.error, falta: !!r.error && faltaSql(r.error), cuando: Date.now() });
-  pintaTarjeta("usoSistemas", vUsoSistemas); pintaTarjeta("usoNegocios", vUsoNegocios);
-}
-function usoFiltrado() {
-  const hoy = rvHoy(), desde = usoApps.rango === "hoy" ? hoy : rvSuma(hoy, usoApps.rango === "7" ? -6 : -29);
-  return { hoy, desde, filas: usoApps.filas.filter(f => String(f.dia).slice(0, 10) >= desde) };
-}
-function usoEspera(id, titulo) {
-  if (!usoApps.cargado || Date.now() - usoApps.cuando > 120000) cargaUsoApps();
-  const cab = '<div class="tarjeta" id="' + id + '"><header><h2>' + titulo + '</h2>' +
-    '<div class="seg">' + [["hoy", "Hoy"], ["7", "7 días"], ["30", "30 días"]].map(r => '<button type="button" data-uso-rango="' + r[0] + '" aria-pressed="' + (usoApps.rango === r[0]) + '">' + r[1] + '</button>').join("") +
-    '</div></header><div class="cuerpo">';
-  if (!usoApps.cargado) return { cab, html: cab + '<div class="vacio">Cargando…</div></div></div>' };
-  if (usoApps.falta) return { cab, html: cab + '<div class="vacio" style="text-align:left">Para medir cuánto usan los sistemas falta correr <b>37-tiempo-y-uso.sql</b> ' +
-    '(Base de datos → Copiar SQL → pégalo en Supabase → Run). Desde ese momento Imprenta, Restaurant y Store mandan su tiempo de uso cada par de minutos.</div></div></div>' };
-  if (usoApps.error) return { cab, html: cab + '<div class="vacio">No se pudo leer (' + esc(usoApps.error) + ').</div></div></div>' };
-  return { cab, html: "" };
-}
-function vUsoSistemas() {
-  const e = usoEspera("usoSistemas", "Cuánto usan los sistemas"); if (e.html) return e.html;
-  const { hoy, desde, filas } = usoFiltrado();
-  const dias = Math.max(1, Math.round((new Date(hoy + "T12:00:00Z") - new Date(desde + "T12:00:00Z")) / 864e5) + 1);
-  const por = {}; USO_PRODUCTOS.forEach(([k]) => por[k] = { seg: 0, negocios: new Set(), usuarios: new Set(), negDia: new Set() });
-  filas.forEach(f => { const p = por[f.producto]; if (!p) return; p.seg += +f.segundos || 0; p.negocios.add(f.cuenta_id); p.usuarios.add(f.usuario_id); p.negDia.add(f.cuenta_id + "|" + f.dia); });
-  const tiles = USO_PRODUCTOS.map(([k, nom], i) => { const p = por[k];
-    return '<div class="tile' + (i === 0 ? " destacada" : "") + '"><span class="et">' + esc(nom) + '</span><span class="v">' + (p.seg ? fSeg(p.seg) : "—") + '</span>' +
-      '<span class="sub">' + p.negocios.size + (p.negocios.size === 1 ? " negocio" : " negocios") + ' · ' + p.usuarios.size + (p.usuarios.size === 1 ? " persona" : " personas") +
-      (p.negDia.size ? ' · ' + fSeg(p.seg / p.negDia.size) + ' por negocio al día' : '') + '</span></div>'; }).join("");
-  // Por día: últimos 14 días (o el rango, si es más corto)
-  const n = Math.min(14, dias), lista = [];
-  for (let i = 0; i < n; i++) { const k = rvSuma(hoy, -i); const fila = { k }; USO_PRODUCTOS.forEach(([p]) => fila[p] = 0); lista.push(fila); }
-  const idx = {}; lista.forEach(x => idx[x.k] = x);
-  filas.forEach(f => { const x = idx[String(f.dia).slice(0, 10)]; if (x && f.producto in x) x[f.producto] += +f.segundos || 0; });
-  const max = Math.max(1, ...lista.flatMap(x => USO_PRODUCTOS.map(([p]) => x[p])));
-  const celda = s => '<td><span class="rvCelda" style="grid-template-columns:82px minmax(50px,1fr)"><b class="num" style="text-align:right;white-space:nowrap;' + (s ? '' : 'color:var(--ink-3);font-weight:500') + '">' + (s ? fSeg(s) : "—") + '</b>' +
-    '<span class="rvBarra"><i style="width:' + Math.round(s / max * 100) + '%"></i></span></span></td>';
-  return e.cab + '<div class="tiles">' + tiles + '</div>' +
-    '<div class="rvMarco" style="margin-top:16px;max-height:420px"><table style="min-width:620px"><thead><tr><th>Día</th>' +
-      USO_PRODUCTOS.map(([, nom]) => '<th>' + esc(nom.replace("Nuvoor ", "")) + '</th>').join("") + '</tr></thead><tbody>' +
-      lista.map(x => '<tr><td style="white-space:nowrap">' + esc(rvFecha(x.k)) + (x.k === hoy ? ' <span class="chip info">hoy</span>' : '') + '</td>' +
-        USO_PRODUCTOS.map(([p]) => celda(x[p])).join("") + '</tr>').join("") +
-    '</tbody></table></div>' +
-    '<p class="nota" style="margin:12px 0 0">Cuenta el tiempo con el sistema al frente y alguien moviéndose (clic, tecla o toque) en los últimos 3 minutos. ' +
-      'Una pantalla que se queda prendida sin que nadie la toque no suma. Empezó a contar al publicar esta versión; antes no hay datos.</p>' +
-    '</div></div>';
-}
-function vUsoNegocios() {
-  const e = usoEspera("usoNegocios", "Qué negocios lo usan más"); if (e.html) return e.html;
-  const { filas } = usoFiltrado();
-  const por = new Map();
-  filas.forEach(f => {
-    if (usoApps.producto && f.producto !== usoApps.producto) return;
-    const k = f.cuenta_id + "|" + f.producto;
-    const x = por.get(k) || { negocio: f.negocio, producto: f.producto, seg: 0, dias: new Set(), usuarios: new Set(), ultima: "" };
-    x.seg += +f.segundos || 0; x.dias.add(String(f.dia).slice(0, 10)); x.usuarios.add(f.usuario_id);
-    if (String(f.ultima) > x.ultima) x.ultima = String(f.ultima);
-    por.set(k, x);
-  });
-  const lista = [...por.values()].sort((a, b) => b.seg - a.seg);
-  const nombre = k => (USO_PRODUCTOS.find(p => p[0] === k) || [k, k])[1].replace("Nuvoor ", "");
-  const max = Math.max(1, ...lista.map(x => x.seg));
-  const filtros = '<div class="seg" style="margin-bottom:14px">' + [["", "Todos"]].concat(USO_PRODUCTOS.map(([k, n]) => [k, n.replace("Nuvoor ", "")]))
-    .map(([k, n]) => '<button type="button" data-uso-prod="' + k + '" aria-pressed="' + (usoApps.producto === k) + '">' + esc(n) + '</button>').join("") + '</div>';
-  const ultimo = t => { const d = new Date(t); if (isNaN(d)) return "—"; const k = RV_FMT_DIA.format(d);
-    return (k === rvHoy() ? "hoy" : rvFecha(k)) + " · " + rvHora(t); };
-  return e.cab + filtros +
-    (lista.length
-      ? '<div class="rvMarco" style="max-height:460px"><table style="min-width:680px"><thead><tr><th>Negocio</th><th>Sistema</th><th>Tiempo</th><th class="der">Días que entró</th><th class="der">Personas</th><th>Último uso</th></tr></thead><tbody>' +
-        lista.slice(0, 50).map(x => '<tr><td><b>' + esc(x.negocio) + '</b></td><td>' + esc(nombre(x.producto)) + '</td>' +
-          '<td><span class="rvCelda" style="grid-template-columns:86px minmax(60px,1fr)"><b class="num" style="text-align:right;white-space:nowrap">' + fSeg(x.seg) + '</b>' +
-          '<span class="rvBarra"><i style="width:' + Math.round(x.seg / max * 100) + '%"></i></span></span></td>' +
-          '<td class="der">' + x.dias.size + '</td><td class="der">' + x.usuarios.size + '</td><td style="white-space:nowrap">' + esc(ultimo(x.ultima)) + '</td></tr>').join("") +
-        '</tbody></table></div>'
-      : '<div class="vacio">Nadie ha usado ' + (usoApps.producto ? esc(nombre(usoApps.producto)) : "los sistemas") + ' en estas fechas todavía.</div>') +
-    '<p class="nota" style="margin:12px 0 0">Sólo se guarda el tiempo: nada de lo que capturan, venden o cotizan sale de su cuenta.</p>' +
-    '</div></div>';
-}
-
-function vUso() {
-  return '<div class="usoSeccion">' +
-    '<div class="usoGrupo"><span class="usoEt">La página</span><h2>nuvoor.mx</h2><p>Cuánta gente entra, de dónde llega y cuánto se queda.</p></div>' +
-    '<div class="rejilla2">' + vVisitasWeb() + vTiempoWeb() + '</div>' +
-    vRegistroVisitas() +
-    '<div class="usoGrupo" style="margin-top:14px"><span class="usoEt">Los sistemas</span><h2>Imprenta, Restaurant y Store</h2><p>Cuánto tiempo trabajan los negocios en cada sistema.</p></div>' +
-    vUsoSistemas() + vUsoNegocios() +
-  '</div>';
-}
-document.addEventListener("click", e => {
-  const tw = e.target.closest("[data-tw-rango]");
-  if (tw) { tiempoWeb.rango = tw.dataset.twRango; pintaTarjeta("tiempoWeb", vTiempoWeb); return; }
-  const ur = e.target.closest("[data-uso-rango]");
-  if (ur) { usoApps.rango = ur.dataset.usoRango; pintaTarjeta("usoSistemas", vUsoSistemas); pintaTarjeta("usoNegocios", vUsoNegocios); return; }
-  const up = e.target.closest("[data-uso-prod]");
-  if (up) { usoApps.producto = up.dataset.usoProd; pintaTarjeta("usoNegocios", vUsoNegocios); return; }
-});
 
 function vCodigos() {
   const cs = ficheros.codigos || [];
@@ -4688,10 +4158,10 @@ function vDiagnosticos() {
 
 </script>
 
-<script>window.BUILD="20261223-1230";</script>
+<script>window.BUILD="20261224-1500";</script>
 <script>
 (function(){
-  var mio = "20261223-1230";
+  var mio = "20261224-1500";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
@@ -4727,6 +4197,7 @@ function vDiagnosticos() {
 <script src="lab.js?v=20261211-2230"></script>
 <script src="lab-seguridad.js?v=20261212-1400"></script>
 <script src="lab-descuentos.js?v=20261214-1900"></script>
+<script src="lab-uso.js?v=20261224-1500"></script>
 <script src="lab-altas.js?v=20261221-1900"></script>
 <script src="ia/ajustes.js?v=20261223-1230"></script>
 <script src="lab-nexus.js?v=20261223-1230"></script>
@@ -4793,5 +4264,6 @@ function vDiagnosticos() {
 <script data-sql90>window.__MIGRACIONES.push({"archivo": "90-nuvoor-ia-en-lab.sql", "titulo": "90 · Nuvoor IA en Lab: negocios, plan y tope", "requisito": "Requiere el SQL 89. Muestra en Lab → Nuvoor IA los negocios, sus redes y pláticas del mes, y deja al dueño de Nuvoor cambiar el plan y el tope de pláticas.", "sql": "-- ============================================================\n--  90 · NUVOOR IA EN LAB: SUS NEGOCIOS, PLAN Y TOPE DE PLÁTICAS\n--  23 dic 2026. Correr después del 89. Es seguro repetirlo.\n--  No agregues aquí correos, nombres de clientes ni llaves.\n-- ============================================================\n--  Carlos (23 dic 2026): «ayúdame a que nuvoor ia sea parte de mis\n--  productos de lab». Con esto el Lab ve los negocios de Nuvoor IA:\n--   1. nexus_lab_negocios(): la lista para el equipo de Nuvoor, con dueño,\n--      usuarios, redes conectadas y pláticas del mes.\n--   2. nexus_lab_negocio_plan(): el dueño de Nuvoor cambia el plan y el\n--      tope de pláticas de un negocio.\n--  Sólo lee y cambia nexus_negocios; no toca pláticas ni mensajes.\n-- ============================================================\n\nbegin;\n\ncreate or replace function public.nuvoor_ia_en_lab_disponible()\nreturns boolean language sql immutable as $$ select true $$;\n\ncreate or replace function public.nexus_lab_negocios()\nreturns jsonb language plpgsql stable security definer set search_path = public as $$\ndeclare v_mes date := date_trunc('month', now() at time zone 'America/Mexico_City')::date;\nbegin\n  if not coalesce(public.es_staff(), false) then\n    raise exception 'Sólo el equipo de Nuvoor.' using errcode = '42501';\n  end if;\n  return jsonb_build_object(\n    'puede_cambiar', coalesce(public.es_super(), false),\n    'mes', v_mes,\n    'negocios', coalesce((\n      select jsonb_agg(jsonb_build_object(\n        'id', n.id, 'nombre', n.nombre, 'giro', n.giro, 'plan', n.plan, 'estado', n.estado,\n        'tope', n.tope_platicas, 'creado', n.creado, 'con_nuvoor', n.cuenta_nuvoor is not null,\n        'dueno', (select u.email from public.nexus_miembros m join auth.users u on u.id = m.usuario_id\n                   where m.negocio_id = n.id and m.rol = 'dueno' order by m.creado limit 1),\n        'usuarios', (select count(*) from public.nexus_miembros m where m.negocio_id = n.id),\n        'redes', coalesce((select jsonb_agg(distinct c.red) from public.nexus_canales c\n                            where c.negocio_id = n.id and c.estado = 'activo'), '[]'::jsonb),\n        'platicas', coalesce((select u.platicas from public.nexus_uso u where u.negocio_id = n.id and u.mes = v_mes), 0))\n        order by n.creado desc)\n      from public.nexus_negocios n), '[]'::jsonb));\nend $$;\n\ncreate or replace function public.nexus_lab_negocio_plan(p_negocio uuid, p_plan text, p_tope int default null)\nreturns jsonb language plpgsql security definer set search_path = public as $$\nbegin\n  if not coalesce(public.es_super(), false) then\n    raise exception 'Sólo el dueño de Nuvoor cambia el plan.' using errcode = '42501';\n  end if;\n  if p_plan not in ('pro','empresa','nuvoor') then\n    raise exception 'Plan no válido.' using errcode = '22023';\n  end if;\n  if p_tope is not null and (p_tope < 1 or p_tope > 1000000) then\n    raise exception 'El tope va de 1 a 1,000,000 pláticas.' using errcode = '22023';\n  end if;\n  update public.nexus_negocios set plan = p_plan, tope_platicas = p_tope where id = p_negocio;\n  if not found then raise exception 'No encontré ese negocio.' using errcode = 'P0002'; end if;\n  return jsonb_build_object('ok', true);\nend $$;\n\nrevoke all on function public.nexus_lab_negocios()                     from public;\nrevoke all on function public.nexus_lab_negocio_plan(uuid, text, int) from public;\ngrant execute on function public.nexus_lab_negocios()                     to authenticated;\ngrant execute on function public.nexus_lab_negocio_plan(uuid, text, int) to authenticated;\ngrant execute on function public.nuvoor_ia_en_lab_disponible() to anon, authenticated;\n\ncommit;\n\nselect '90 · Nuvoor IA en Lab' as migracion, public.nuvoor_ia_en_lab_disponible() as listo;\n"});</script>
 <script data-sql91>window.__MIGRACIONES.push({"archivo": "91-nuvoor-ia-fotos-perfil.sql", "titulo": "91 · Nuvoor IA: foto y nombre del cliente", "requisito": "Requiere el SQL 90. Guarda el nombre y la foto de perfil de quien escribe por Messenger o Instagram. Después se publica sola la función nuvoor-ia.", "sql": "-- ============================================================\n--  91 · NUVOOR IA: FOTO Y NOMBRE DEL CLIENTE EN MESSENGER E INSTAGRAM\n--  23 dic 2026. Correr después del 90. Es seguro repetirlo.\n--  No agregues aquí correos, nombres de clientes ni llaves.\n-- ============================================================\n--  Carlos (23 dic 2026): «estaría padre que mostrara las fotos de perfiles\n--  de las redes sociales».\n--   - Messenger e Instagram dan el nombre y la foto de quien escribió\n--     (API de perfil de usuario de Meta). La función nuvoor-ia los pide\n--     cuando llega un mensaje y los guarda en la plática.\n--   - La liga de la foto vence en unos días: se vuelve a pedir si la\n--     última vez fue hace más de 2 días y el cliente vuelve a escribir.\n--   - WhatsApp sólo manda el nombre del perfil, no la foto: ahí se queda\n--     la inicial con el ícono de la red.\n-- ============================================================\n\nbegin;\n\ncreate or replace function public.nuvoor_ia_fotos_perfil_disponible()\nreturns boolean language sql immutable as $$ select true $$;\n\nalter table public.nexus_platicas add column if not exists foto    text not null default '';\nalter table public.nexus_platicas add column if not exists foto_al timestamptz;\ndo $$ begin\n  if not exists (select 1 from pg_constraint where conname = 'nexus_platicas_foto_valida') then\n    alter table public.nexus_platicas add constraint nexus_platicas_foto_valida\n      check (foto = '' or (foto ~ '^https://' and length(foto) <= 2000));\n  end if;\nend $$;\n\n-- ¿Hay que pedir nombre y foto de este cliente? Sólo la función (service_role).\ncreate or replace function public.nexus_ia_perfil_falta(p_red text, p_canal text, p_contacto text)\nreturns jsonb language plpgsql stable security definer set search_path = public as $$\ndeclare r record;\nbegin\n  if p_red not in ('messenger','instagram') then return null; end if;\n  select pl.id, c.id as canal_id, c.prueba into r\n    from public.nexus_platicas pl join public.nexus_canales c on c.id = pl.canal_id\n   where c.red = p_red and c.cuenta = p_canal and pl.contacto = p_contacto and c.estado = 'activo'\n     and (pl.foto_al is null or pl.foto_al < now() - interval '2 days');\n  if not found then return null; end if;\n  return jsonb_build_object('platica_id', r.id, 'canal_id', r.canal_id, 'prueba', r.prueba);\nend $$;\n\ncreate or replace function public.nexus_ia_guarda_perfil(p_platica uuid, p_nombre text, p_foto text)\nreturns void language plpgsql security definer set search_path = public as $$\ndeclare v_foto text := btrim(coalesce(p_foto, '')); v_nombre text := left(btrim(coalesce(p_nombre, '')), 80);\nbegin\n  if v_foto !~ '^https://' or length(v_foto) > 2000 then v_foto := ''; end if;\n  update public.nexus_platicas\n     set foto = v_foto, foto_al = now(),\n         nombre = case when nombre = '' and v_nombre <> '' then v_nombre else nombre end\n   where id = p_platica;\nend $$;\n\n-- Las fotos de las pláticas de un negocio, para la bandeja y la ficha.\ncreate or replace function public.nexus_ia_fotos(p_negocio uuid)\nreturns jsonb language plpgsql stable security definer set search_path = public as $$\nbegin\n  if public.nexus_rol(p_negocio) is null then\n    raise exception 'No tienes acceso a este negocio.' using errcode = '42501';\n  end if;\n  return coalesce((select jsonb_object_agg(pl.id, pl.foto) from public.nexus_platicas pl\n                    where pl.negocio_id = p_negocio and pl.foto <> ''), '{}'::jsonb);\nend $$;\n\nrevoke all on function public.nexus_ia_perfil_falta(text, text, text)   from public;\nrevoke all on function public.nexus_ia_guarda_perfil(uuid, text, text)  from public;\nrevoke all on function public.nexus_ia_fotos(uuid)                      from public;\ngrant execute on function public.nexus_ia_perfil_falta(text, text, text)  to service_role;\ngrant execute on function public.nexus_ia_guarda_perfil(uuid, text, text) to service_role;\ngrant execute on function public.nexus_ia_fotos(uuid)                     to authenticated;\ngrant execute on function public.nuvoor_ia_fotos_perfil_disponible() to anon, authenticated;\n\ncommit;\n\nselect '91 · Nuvoor IA: fotos de perfil' as migracion, public.nuvoor_ia_fotos_perfil_disponible() as listo;\n"});</script>
 <script data-sql92>window.__MIGRACIONES.push({"archivo": "92-nuvoor-ia-envios.sql", "titulo": "92 · Nuvoor IA: envíos masivos por WhatsApp", "requisito": "Requiere el SQL 91. Mensajes aprobados por Meta, envíos por etapa y etiqueta, bajas de promociones y tope por día. La función nuvoor-ia se publica sola.", "sql": "-- ============================================================\n--  92 · NUVOOR IA: ENVÍOS MASIVOS POR WHATSAPP\n--  23 dic 2026. Correr después del 91. Es seguro repetirlo.\n--  No agregues aquí correos, nombres de clientes ni llaves.\n-- ============================================================\n--  Carlos (23 dic 2026): «Los envíos masivos sería de estructurarlo al 100\n--  y que sea muy fácil de entender».\n--   1. Mensajes (plantillas): el dueño escribe el mensaje y Nuvoor IA lo\n--      manda a revisión de Meta. Fuera de las 24 horas WhatsApp sólo deja\n--      mandar mensajes que Meta ya aprobó.\n--   2. Envíos: a quién (etapa del embudo y etiqueta), qué mensaje aprobado,\n--      cuántos y cuánto cobra Meta aprox. Se guarda la lista al crearlo.\n--   3. Bajas: quien contesta «Ya no quiero promociones» (o «baja», «stop»)\n--      o lo pide en WhatsApp, ya no entra a ningún envío.\n--   4. Tope por día: Meta deja escribir a 250 personas nuevas al día al\n--      empezar; el dueño puede subirlo cuando Meta suba el suyo.\n--  Las pláticas, mensajes y canales no cambian; sólo se agregan columnas.\n-- ============================================================\n\nbegin;\n\ncreate or replace function public.nuvoor_ia_envios_disponible()\nreturns boolean language sql immutable as $$ select true $$;\n\nalter table public.nexus_platicas add column if not exists no_promos    boolean not null default false;\nalter table public.nexus_platicas add column if not exists no_promos_al timestamptz;\nalter table public.nexus_negocios add column if not exists envios_dia   int not null default 250;\ndo $$ begin\n  if not exists (select 1 from pg_constraint where conname = 'nexus_negocios_envios_dia_chk') then\n    alter table public.nexus_negocios add constraint nexus_negocios_envios_dia_chk check (envios_dia between 1 and 1000000);\n  end if;\nend $$;\n\ncreate table if not exists public.nexus_plantillas (\n  id         uuid        primary key default gen_random_uuid(),\n  negocio_id uuid        not null references public.nexus_negocios(id) on delete cascade,\n  canal_id   uuid        not null references public.nexus_canales(id) on delete cascade,\n  nombre     text        not null check (nombre ~ '^[a-z0-9_]{1,60}$'),      -- el nombre que ve Meta\n  titulo     text        not null check (length(btrim(titulo)) between 1 and 60),\n  texto      text        not null check (length(btrim(texto)) between 1 and 1000),\n  idioma     text        not null default 'es_MX' check (idioma ~ '^[a-z]{2}(_[A-Z]{2})?$'),\n  estado     text        not null default 'borrador' check (estado in ('borrador','revision','aprobada','rechazada','pausada')),\n  motivo     text        not null default '' check (length(motivo) <= 300),\n  meta_id    text        check (meta_id is null or meta_id ~ '^[0-9]{1,40}$'),\n  creado     timestamptz not null default now(),\n  actualizado timestamptz not null default now(),\n  unique (canal_id, nombre)\n);\ncreate index if not exists nexus_plantillas_negocio_idx on public.nexus_plantillas(negocio_id, creado desc);\n\ncreate table if not exists public.nexus_envios (\n  id          uuid        primary key default gen_random_uuid(),\n  negocio_id  uuid        not null references public.nexus_negocios(id) on delete cascade,\n  plantilla_id uuid       not null references public.nexus_plantillas(id) on delete restrict,\n  nombre      text        not null check (length(btrim(nombre)) between 1 and 80),\n  filtros     jsonb       not null default '{}'::jsonb,\n  estado      text        not null default 'listo' check (estado in ('listo','enviando','pausado','terminado','cancelado')),\n  total       int         not null default 0,\n  creado_por  uuid,\n  creado      timestamptz not null default now(),\n  iniciado    timestamptz,\n  terminado   timestamptz\n);\ncreate index if not exists nexus_envios_negocio_idx on public.nexus_envios(negocio_id, creado desc);\n\ncreate table if not exists public.nexus_envio_destinos (\n  envio_id   uuid        not null references public.nexus_envios(id) on delete cascade,\n  platica_id uuid        not null references public.nexus_platicas(id) on delete cascade,\n  estado     text        not null default 'pendiente' check (estado in ('pendiente','enviando','enviado','fallido','omitido')),\n  mensaje_id uuid        references public.nexus_mensajes(id) on delete set null,\n  error      text        not null default '' check (length(error) <= 300),\n  enviado_al timestamptz,\n  primary key (envio_id, platica_id)\n);\ncreate index if not exists nexus_envio_destinos_estado_idx on public.nexus_envio_destinos(envio_id, estado);\n\nalter table public.nexus_plantillas     enable row level security;\nalter table public.nexus_envios         enable row level security;\nalter table public.nexus_envio_destinos enable row level security;\nrevoke all on public.nexus_plantillas, public.nexus_envios, public.nexus_envio_destinos from anon, authenticated;\n\n-- ---------- Bajas ----------\n-- Lo que escribe el cliente para ya no recibir promociones.\ncreate or replace function public.nexus_ia_es_baja(p_texto text)\nreturns boolean language sql immutable as $$\n  select lower(regexp_replace(translate(btrim(coalesce(p_texto,'')), 'ÁÉÍÓÚáéíóú', 'AEIOUaeiou'), '[.!¡¿?]+', '', 'g'))\n         in ('baja','stop','no mas promociones','ya no quiero promociones','no quiero promociones',\n             'no me manden promociones','no mas mensajes','cancelar promociones','darme de baja','dar de baja')\n$$;\n\ncreate or replace function public.nexus_ia_marca_baja()\nreturns trigger language plpgsql security definer set search_path = public as $$\nbegin\n  if new.de = 'cliente' and public.nexus_ia_es_baja(new.texto) then\n    update public.nexus_platicas set no_promos = true, no_promos_al = now() where id = new.platica_id and not no_promos;\n  end if;\n  return new;\nend $$;\ndrop trigger if exists nexus_mensajes_baja on public.nexus_mensajes;\ncreate trigger nexus_mensajes_baja after insert on public.nexus_mensajes\n  for each row execute function public.nexus_ia_marca_baja();\n\n-- WhatsApp también avisa cuando el cliente detiene o vuelve a aceptar promociones (sólo la función).\ncreate or replace function public.nexus_ia_preferencia(p_canal text, p_contacto text, p_valor text)\nreturns void language plpgsql security definer set search_path = public as $$\nbegin\n  if p_valor not in ('stop','resume') then return; end if;\n  update public.nexus_platicas pl set no_promos = (p_valor = 'stop'), no_promos_al = now()\n    from public.nexus_canales c\n   where c.id = pl.canal_id and c.red = 'whatsapp' and c.cuenta = p_canal and pl.contacto = p_contacto;\nend $$;\n\n-- ---------- A quién ----------\ncreate or replace function public.nexus_ia_audiencia_q(p_negocio uuid, p_filtros jsonb)\nreturns table(platica_id uuid, nombre text, no_promos boolean) language sql stable security definer set search_path = public as $$\n  select pl.id, coalesce(nullif(pl.nombre,''), pl.telefono), pl.no_promos\n    from public.nexus_platicas pl join public.nexus_canales c on c.id = pl.canal_id\n   where pl.negocio_id = p_negocio and c.red = 'whatsapp' and c.estado = 'activo'\n     and (coalesce(jsonb_array_length(p_filtros->'etapas'), 0) = 0 or pl.etapa in (select jsonb_array_elements_text(p_filtros->'etapas')))\n     and (coalesce(jsonb_array_length(p_filtros->'etiquetas'), 0) = 0 or pl.etiqueta in (select jsonb_array_elements_text(p_filtros->'etiquetas')))\n     and (coalesce((p_filtros->>'dias')::int, 0) = 0 or pl.ultimo_mensaje > now() - make_interval(days => (p_filtros->>'dias')::int))\n$$;\n\ncreate or replace function public.nexus_ia_audiencia(p_negocio uuid, p_filtros jsonb)\nreturns jsonb language plpgsql stable security definer set search_path = public as $$\nbegin\n  if public.nexus_rol(p_negocio) is distinct from 'dueno' then\n    raise exception 'Sólo el dueño hace envíos.' using errcode = '42501';\n  end if;\n  return (select jsonb_build_object('total', count(*) filter (where not a.no_promos),\n            'bajas', count(*) filter (where a.no_promos),\n            'muestra', coalesce((select jsonb_agg(x.nombre) from (select b.nombre from public.nexus_ia_audiencia_q(p_negocio, p_filtros) b\n                                  where not b.no_promos and b.nombre <> '' limit 5) x), '[]'::jsonb))\n            from public.nexus_ia_audiencia_q(p_negocio, p_filtros) a);\nend $$;\n\n-- ---------- Mensajes para Meta (plantillas) ----------\ncreate or replace function public.nexus_ia_guarda_plantilla(p_negocio uuid, p_titulo text, p_texto text)\nreturns jsonb language plpgsql security definer set search_path = public as $$\ndeclare v_canal uuid; v_t text := btrim(coalesce(p_titulo,'')); v_x text := btrim(coalesce(p_texto,'')); v_nom text; v_id uuid;\nbegin\n  if public.nexus_rol(p_negocio) is distinct from 'dueno' then\n    raise exception 'Sólo el dueño escribe los mensajes de envío.' using errcode = '42501';\n  end if;\n  if v_t = '' or length(v_t) > 60 then raise exception 'Ponle un nombre corto al mensaje (hasta 60 letras).' using errcode = '22023'; end if;\n  if v_x = '' or length(v_x) > 1000 then raise exception 'El mensaje va de 1 a 1,000 letras.' using errcode = '22023'; end if;\n  if v_x ~ '\\{\\{(?!nombre\\}\\})' then raise exception 'Sólo puedes usar {{nombre}} para poner el nombre del cliente.' using errcode = '22023'; end if;\n  select c.id into v_canal from public.nexus_canales c\n   where c.negocio_id = p_negocio and c.red = 'whatsapp' and c.estado = 'activo' order by c.prueba, c.creado limit 1;\n  if v_canal is null then raise exception 'Primero conecta WhatsApp en Ajustes → Conectar redes sociales.' using errcode = '22023'; end if;\n  v_nom := left(regexp_replace(lower(translate(v_t, 'ÁÉÍÓÚÜÑáéíóúüñ', 'AEIOUUNaeiouun')), '[^a-z0-9]+', '_', 'g'), 40);\n  v_nom := trim(both '_' from v_nom);\n  if v_nom = '' then v_nom := 'mensaje'; end if;\n  v_nom := v_nom || '_' || to_char(now() at time zone 'America/Mexico_City', 'YYMMDDHH24MISS');\n  insert into public.nexus_plantillas(negocio_id, canal_id, nombre, titulo, texto)\n  values (p_negocio, v_canal, v_nom, v_t, v_x) returning id into v_id;\n  return jsonb_build_object('id', v_id, 'nombre', v_nom);\nend $$;\n\n-- Lo que la función necesita para mandarla a Meta (la llama con la sesión del dueño).\ncreate or replace function public.nexus_ia_plantilla_prepara(p_plantilla uuid)\nreturns jsonb language plpgsql stable security definer set search_path = public as $$\ndeclare r record;\nbegin\n  select t.*, c.cuenta, c.prueba, c.extra into r\n    from public.nexus_plantillas t join public.nexus_canales c on c.id = t.canal_id where t.id = p_plantilla;\n  if not found or public.nexus_rol(r.negocio_id) is distinct from 'dueno' then\n    raise exception 'No encontré ese mensaje.' using errcode = '42501';\n  end if;\n  return jsonb_build_object('id', r.id, 'canal_id', r.canal_id, 'cuenta', r.cuenta, 'prueba', r.prueba, 'waba', coalesce(r.extra->>'waba', ''),\n    'nombre', r.nombre, 'idioma', r.idioma, 'texto', r.texto, 'estado', r.estado, 'meta_id', r.meta_id);\nend $$;\n\ncreate or replace function public.nexus_ia_plantilla_estado(p_plantilla uuid, p_estado text, p_motivo text, p_meta_id text)\nreturns void language plpgsql security definer set search_path = public as $$\nbegin\n  if p_estado not in ('borrador','revision','aprobada','rechazada','pausada') then raise exception 'Estado no válido.' using errcode = '22023'; end if;\n  update public.nexus_plantillas\n     set estado = p_estado, motivo = left(coalesce(p_motivo,''), 300),\n         meta_id = coalesce(nullif(p_meta_id,''), meta_id), actualizado = now()\n   where id = p_plantilla;\nend $$;\n\n-- ---------- Envíos ----------\ncreate or replace function public.nexus_ia_crea_envio(p_negocio uuid, p_nombre text, p_plantilla uuid, p_filtros jsonb)\nreturns jsonb language plpgsql security definer set search_path = public as $$\ndeclare v_id uuid; v_n int; v_nom text := btrim(coalesce(p_nombre,''));\nbegin\n  if public.nexus_rol(p_negocio) is distinct from 'dueno' then\n    raise exception 'Sólo el dueño hace envíos.' using errcode = '42501';\n  end if;\n  if not exists (select 1 from public.nexus_plantillas where id = p_plantilla and negocio_id = p_negocio and estado = 'aprobada') then\n    raise exception 'Elige un mensaje que Meta ya aprobó.' using errcode = '22023';\n  end if;\n  if v_nom = '' then v_nom := 'Envío del ' || to_char(now() at time zone 'America/Mexico_City', 'DD/MM HH24:MI'); end if;\n  insert into public.nexus_envios(negocio_id, plantilla_id, nombre, filtros, creado_por)\n  values (p_negocio, p_plantilla, left(v_nom, 80), coalesce(p_filtros, '{}'::jsonb), auth.uid()) returning id into v_id;\n  insert into public.nexus_envio_destinos(envio_id, platica_id)\n  select v_id, a.platica_id from public.nexus_ia_audiencia_q(p_negocio, p_filtros) a where not a.no_promos;\n  get diagnostics v_n = row_count;\n  if v_n = 0 then raise exception 'Nadie cumple con esos filtros.' using errcode = '22023'; end if;\n  update public.nexus_envios set total = v_n where id = v_id;\n  return jsonb_build_object('id', v_id, 'total', v_n);\nend $$;\n\n-- Cuántos más se pueden mandar hoy: el tope del negocio menos lo que ya salió en 24 horas.\ncreate or replace function public.nexus_ia_cupo_envios(p_negocio uuid)\nreturns int language sql stable security definer set search_path = public as $$\n  select greatest(0, n.envios_dia - (select count(*) from public.nexus_envio_destinos d join public.nexus_envios e on e.id = d.envio_id\n                                      where e.negocio_id = n.id and d.estado in ('enviado','enviando') and d.enviado_al > now() - interval '24 hours'))::int\n    from public.nexus_negocios n where n.id = p_negocio\n$$;\n\n-- Toma el siguiente grupo para mandar (con la sesión del dueño). Los que se dieron de baja se saltan.\ncreate or replace function public.nexus_ia_envio_toma(p_envio uuid, p_max int default 40)\nreturns jsonb language plpgsql security definer set search_path = public as $$\ndeclare e record; v_cupo int; v_lote jsonb;\nbegin\n  select * into e from public.nexus_envios where id = p_envio;\n  if not found or public.nexus_rol(e.negocio_id) is distinct from 'dueno' then\n    raise exception 'No encontré ese envío.' using errcode = '42501';\n  end if;\n  if e.estado in ('terminado','cancelado') then return jsonb_build_object('lote', '[]'::jsonb, 'cupo', 0, 'estado', e.estado); end if;\n  update public.nexus_envio_destinos d set estado = 'omitido', error = 'Se dio de baja'\n    from public.nexus_platicas pl where pl.id = d.platica_id and d.envio_id = p_envio and d.estado = 'pendiente' and pl.no_promos;\n  -- Si una toma anterior se quedó a medias (se cerró la página), esos vuelven a la fila.\n  update public.nexus_envio_destinos set estado = 'pendiente'\n   where envio_id = p_envio and estado = 'enviando' and enviado_al < now() - interval '10 minutes';\n  v_cupo := public.nexus_ia_cupo_envios(e.negocio_id);\n  with t as (\n    select d.platica_id from public.nexus_envio_destinos d where d.envio_id = p_envio and d.estado = 'pendiente'\n     order by d.platica_id limit least(greatest(coalesce(p_max, 40), 1), 100, v_cupo) for update skip locked),\n  u as (update public.nexus_envio_destinos d set estado = 'enviando', enviado_al = now()\n         from t where d.envio_id = p_envio and d.platica_id = t.platica_id returning d.platica_id)\n  select coalesce(jsonb_agg(jsonb_build_object('platica_id', pl.id, 'contacto', pl.contacto, 'nombre', pl.nombre,\n           'canal_id', c.id, 'cuenta', c.cuenta, 'prueba', c.prueba, 'red', c.red)), '[]'::jsonb) into v_lote\n    from u join public.nexus_platicas pl on pl.id = u.platica_id join public.nexus_canales c on c.id = pl.canal_id;\n  update public.nexus_envios set estado = case when jsonb_array_length(v_lote) > 0 then 'enviando' else estado end,\n         iniciado = coalesce(iniciado, now()) where id = p_envio;\n  return jsonb_build_object('lote', v_lote, 'cupo', v_cupo,\n    'plantilla', (select jsonb_build_object('nombre', t.nombre, 'idioma', t.idioma, 'texto', t.texto, 'usa_nombre', t.texto like '%{{nombre}}%')\n                    from public.nexus_plantillas t where t.id = e.plantilla_id),\n    'quedan', (select count(*) from public.nexus_envio_destinos where envio_id = p_envio and estado in ('pendiente','enviando')));\nend $$;\n\n-- El resultado de cada mensaje (sólo la función). Lo enviado queda en la plática como mensaje.\ncreate or replace function public.nexus_ia_envio_resultado(p_envio uuid, p_platica uuid, p_id_meta text, p_error text, p_texto text)\nreturns void language plpgsql security definer set search_path = public as $$\ndeclare v_m uuid; e record;\nbegin\n  select * into e from public.nexus_envios where id = p_envio;\n  if not found then return; end if;\n  if coalesce(p_id_meta,'') <> '' then\n    insert into public.nexus_mensajes(platica_id, negocio_id, de, texto, estado, id_meta, autor_nombre)\n    values (p_platica, e.negocio_id, 'persona', left(coalesce(p_texto,''), 4096), 'enviado', left(p_id_meta, 200), left('Envío: ' || e.nombre, 60))\n    on conflict do nothing returning id into v_m;\n    update public.nexus_envio_destinos set estado = 'enviado', mensaje_id = v_m, error = '', enviado_al = now()\n     where envio_id = p_envio and platica_id = p_platica;\n  else\n    update public.nexus_envio_destinos set estado = 'fallido', error = left(coalesce(p_error,'No se pudo mandar'), 300)\n     where envio_id = p_envio and platica_id = p_platica;\n  end if;\n  if not exists (select 1 from public.nexus_envio_destinos where envio_id = p_envio and estado in ('pendiente','enviando')) then\n    update public.nexus_envios set estado = 'terminado', terminado = now() where id = p_envio and estado <> 'cancelado';\n  end if;\nend $$;\n\ncreate or replace function public.nexus_ia_envio_pausa(p_envio uuid, p_estado text)\nreturns void language plpgsql security definer set search_path = public as $$\ndeclare e record;\nbegin\n  select * into e from public.nexus_envios where id = p_envio;\n  if not found or public.nexus_rol(e.negocio_id) is distinct from 'dueno' then raise exception 'No encontré ese envío.' using errcode = '42501'; end if;\n  if p_estado not in ('pausado','cancelado','listo') then raise exception 'Estado no válido.' using errcode = '22023'; end if;\n  if e.estado = 'terminado' then return; end if;\n  update public.nexus_envios set estado = p_estado, terminado = case when p_estado = 'cancelado' then now() else null end where id = p_envio;\n  if p_estado = 'cancelado' then\n    update public.nexus_envio_destinos set estado = 'omitido', error = 'Cancelado' where envio_id = p_envio and estado = 'pendiente';\n  end if;\nend $$;\n\ncreate or replace function public.nexus_ia_guarda_envios_dia(p_negocio uuid, p_dia int)\nreturns void language plpgsql security definer set search_path = public as $$\nbegin\n  if public.nexus_rol(p_negocio) is distinct from 'dueno' then raise exception 'Sólo el dueño cambia el tope.' using errcode = '42501'; end if;\n  if p_dia is null or p_dia < 1 or p_dia > 1000000 then raise exception 'El tope va de 1 a 1,000,000 personas al día.' using errcode = '22023'; end if;\n  update public.nexus_negocios set envios_dia = p_dia where id = p_negocio;\nend $$;\n\n-- Todo lo de la pantalla de Envíos.\ncreate or replace function public.nexus_ia_envios(p_negocio uuid)\nreturns jsonb language plpgsql stable security definer set search_path = public as $$\nbegin\n  if public.nexus_rol(p_negocio) is distinct from 'dueno' then\n    raise exception 'Sólo el dueño hace envíos.' using errcode = '42501';\n  end if;\n  return jsonb_build_object(\n    'whatsapp', exists (select 1 from public.nexus_canales c where c.negocio_id = p_negocio and c.red = 'whatsapp' and c.estado = 'activo'),\n    'envios_dia', (select envios_dia from public.nexus_negocios where id = p_negocio),\n    'cupo', public.nexus_ia_cupo_envios(p_negocio),\n    'bajas', (select count(*) from public.nexus_platicas where negocio_id = p_negocio and no_promos),\n    'plantillas', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'titulo', t.titulo, 'texto', t.texto, 'estado', t.estado,\n                     'motivo', t.motivo, 'creado', t.creado) order by t.creado desc) from public.nexus_plantillas t where t.negocio_id = p_negocio), '[]'::jsonb),\n    'envios', coalesce((select jsonb_agg(x order by x->>'creado' desc) from (\n        select jsonb_build_object('id', e.id, 'nombre', e.nombre, 'estado', e.estado, 'total', e.total, 'creado', e.creado, 'terminado', e.terminado,\n          'mensaje', t.titulo,\n          'enviados',   (select count(*) from public.nexus_envio_destinos d where d.envio_id = e.id and d.estado = 'enviado'),\n          'pendientes', (select count(*) from public.nexus_envio_destinos d where d.envio_id = e.id and d.estado in ('pendiente','enviando')),\n          'fallidos',   (select count(*) from public.nexus_envio_destinos d where d.envio_id = e.id and d.estado = 'fallido'),\n          'omitidos',   (select count(*) from public.nexus_envio_destinos d where d.envio_id = e.id and d.estado = 'omitido'),\n          'entregados', (select count(*) from public.nexus_envio_destinos d join public.nexus_mensajes m on m.id = d.mensaje_id\n                          where d.envio_id = e.id and m.estado in ('entregado','leido')),\n          'leidos',     (select count(*) from public.nexus_envio_destinos d join public.nexus_mensajes m on m.id = d.mensaje_id\n                          where d.envio_id = e.id and m.estado = 'leido'),\n          'respondieron', (select count(*) from public.nexus_envio_destinos d where d.envio_id = e.id and d.estado = 'enviado'\n                          and exists (select 1 from public.nexus_mensajes m where m.platica_id = d.platica_id and m.de = 'cliente' and m.creado > d.enviado_al)),\n          'error', (select d.error from public.nexus_envio_destinos d where d.envio_id = e.id and d.estado = 'fallido' limit 1)) x\n          from public.nexus_envios e join public.nexus_plantillas t on t.id = e.plantilla_id where e.negocio_id = p_negocio\n          order by e.creado desc limit 30) s), '[]'::jsonb));\nend $$;\n\nrevoke all on function public.nexus_ia_audiencia_q(uuid, jsonb)                        from public;\nrevoke all on function public.nexus_ia_audiencia(uuid, jsonb)                          from public;\nrevoke all on function public.nexus_ia_guarda_plantilla(uuid, text, text)              from public;\nrevoke all on function public.nexus_ia_plantilla_prepara(uuid)                          from public;\nrevoke all on function public.nexus_ia_plantilla_estado(uuid, text, text, text)         from public;\nrevoke all on function public.nexus_ia_crea_envio(uuid, text, uuid, jsonb)              from public;\nrevoke all on function public.nexus_ia_cupo_envios(uuid)                                from public;\nrevoke all on function public.nexus_ia_envio_toma(uuid, int)                            from public;\nrevoke all on function public.nexus_ia_envio_resultado(uuid, uuid, text, text, text)    from public;\nrevoke all on function public.nexus_ia_envio_pausa(uuid, text)                          from public;\nrevoke all on function public.nexus_ia_guarda_envios_dia(uuid, int)                     from public;\nrevoke all on function public.nexus_ia_envios(uuid)                                     from public;\nrevoke all on function public.nexus_ia_preferencia(text, text, text)                    from public;\ngrant execute on function public.nexus_ia_audiencia(uuid, jsonb)                       to authenticated;\ngrant execute on function public.nexus_ia_guarda_plantilla(uuid, text, text)           to authenticated;\ngrant execute on function public.nexus_ia_plantilla_prepara(uuid)                       to authenticated;\ngrant execute on function public.nexus_ia_crea_envio(uuid, text, uuid, jsonb)           to authenticated;\ngrant execute on function public.nexus_ia_envio_toma(uuid, int)                         to authenticated;\ngrant execute on function public.nexus_ia_envio_pausa(uuid, text)                       to authenticated;\ngrant execute on function public.nexus_ia_guarda_envios_dia(uuid, int)                  to authenticated;\ngrant execute on function public.nexus_ia_envios(uuid)                                  to authenticated;\ngrant execute on function public.nexus_ia_plantilla_estado(uuid, text, text, text)      to service_role;\ngrant execute on function public.nexus_ia_envio_resultado(uuid, uuid, text, text, text) to service_role;\ngrant execute on function public.nexus_ia_preferencia(text, text, text)                 to service_role;\ngrant execute on function public.nuvoor_ia_envios_disponible() to anon, authenticated;\n\ncommit;\n\nselect '92 · Nuvoor IA: envíos masivos' as migracion, public.nuvoor_ia_envios_disponible() as listo;\n"});</script>
+<script data-sql93>window.__MIGRACIONES.push({"archivo": "93-visitas-origen.sql", "titulo": "93 · Uso y visitas: de dónde llegan y si es persona, robot o IA", "requisito": "Requiere el SQL 36 y el SQL 37. Es seguro repetirlo y no borra visitas.", "sql": "-- ============================================================\n--  93 · DE DÓNDE LLEGAN Y SI ES PERSONA, ROBOT O IA (nuvoor.mx)\n--  Correr después de 36-altas-y-visitas.sql y 37-tiempo-y-uso.sql.\n--  Es seguro repetirlo. No borra visitas ni toca cuentas, planes,\n--  cotizaciones ni datos de ningún negocio.\n-- ============================================================\n--  Qué agrega a cada visita:\n--   · pais, region, ciudad: lugar aproximado. Lo saca la función\n--     «visita» de una base propia; la dirección IP NO se guarda.\n--   · tipo: navegador, dudoso, robot o robot_ia.\n--   · agente: el nombre del robot, si dijo ser uno (GPTBot, Google…).\n--   · senal: por qué se clasificó así.\n--   · movio: si tocó, deslizó o escribió en la página.\n--\n--  Las visitas de antes se quedan con «tipo» vacío: nadie anotó esos\n--  datos y no se pueden recuperar.\n--  Sólo el equipo de Nuvoor las puede leer (Lab › Uso y visitas).\n-- ============================================================\n\nbegin;\n\nalter table public.visitas_web add column if not exists pais   text;\nalter table public.visitas_web add column if not exists region text;\nalter table public.visitas_web add column if not exists ciudad text;\nalter table public.visitas_web add column if not exists tipo   text;\nalter table public.visitas_web add column if not exists agente text;\nalter table public.visitas_web add column if not exists senal  text;\nalter table public.visitas_web add column if not exists movio  boolean not null default false;\n\n-- La llama sólo la función «visita», con la llave del servidor. Así nadie\n-- puede mandar desde fuera un país o un tipo inventado.\ncreate or replace function public.registra_visita(p jsonb)\nreturns void\nlanguage plpgsql security definer set search_path = public\nas $$\ndeclare v text; pg text; tp text; hoy date;\nbegin\n  v := left(regexp_replace(coalesce(p->>'visitante', ''), '[^A-Za-z0-9_-]', '', 'g'), 40);\n  if length(v) < 8 then return; end if;\n  pg := left(coalesce(nullif(btrim(p->>'pagina'), ''), '/'), 80);\n  tp := case when p->>'tipo' in ('navegador', 'dudoso', 'robot', 'robot_ia') then p->>'tipo' end;\n  hoy := (now() at time zone 'America/Mexico_City')::date;\n  insert into public.visitas_web (dia, visitante, pagina, origen, pais, region, ciudad, tipo, agente, senal)\n  values (hoy, v, pg, left(nullif(btrim(p->>'origen'), ''), 80),\n          case when p->>'pais' ~ '^[A-Z]{2}$' then p->>'pais' end,\n          left(nullif(btrim(p->>'region'), ''), 60), left(nullif(btrim(p->>'ciudad'), ''), 60),\n          tp, left(nullif(btrim(p->>'agente'), ''), 40), left(nullif(btrim(p->>'senal'), ''), 20))\n  on conflict (dia, visitante, pagina) do update\n    set vistas = least(public.visitas_web.vistas + 1, 500), ultima = now(),\n        pais   = coalesce(public.visitas_web.pais, excluded.pais),\n        region = coalesce(public.visitas_web.region, case when public.visitas_web.pais is null then excluded.region end),\n        ciudad = coalesce(public.visitas_web.ciudad, case when public.visitas_web.pais is null then excluded.ciudad end),\n        tipo   = coalesce(public.visitas_web.tipo, excluded.tipo),\n        agente = coalesce(public.visitas_web.agente, excluded.agente),\n        senal  = coalesce(public.visitas_web.senal, excluded.senal);\nend $$;\nrevoke all on function public.registra_visita(jsonb) from public, anon, authenticated;\ngrant execute on function public.registra_visita(jsonb) to service_role;\n\n-- La página avisa que alguien tocó, deslizó o escribió. No dice qué.\ncreate or replace function public.visita_movio(p_visitante text, p_pagina text default '/')\nreturns void\nlanguage plpgsql security definer set search_path = public\nas $$\ndeclare v text;\nbegin\n  v := left(regexp_replace(coalesce(p_visitante, ''), '[^A-Za-z0-9_-]', '', 'g'), 40);\n  if length(v) < 8 then return; end if;\n  update public.visitas_web set movio = true, ultima = now()\n   where dia = (now() at time zone 'America/Mexico_City')::date and visitante = v\n     and pagina = left(coalesce(nullif(btrim(p_pagina), ''), '/'), 80) and not movio;\nend $$;\nrevoke all on function public.visita_movio(text, text) from public;\ngrant execute on function public.visita_movio(text, text) to anon, authenticated;\n\n-- «Personas» por día ya no cuenta robots; van en su propia columna al final.\ncreate or replace view public.v_visitas_dia as\nselect dia,\n       (count(distinct visitante) filter (where tipo is null or tipo not in ('robot', 'robot_ia')))::int as personas,\n       coalesce(sum(vistas)   filter (where tipo is null or tipo not in ('robot', 'robot_ia')), 0)::int  as vistas,\n       coalesce(sum(segundos) filter (where tipo is null or tipo not in ('robot', 'robot_ia')), 0)::int  as segundos,\n       coalesce(sum(vistas)   filter (where tipo = 'robot'), 0)::int                                     as robots,\n       coalesce(sum(vistas)   filter (where tipo = 'robot_ia'), 0)::int                                  as robots_ia\n  from public.visitas_web\n where public.es_staff()\n group by dia;\ngrant select on public.v_visitas_dia to authenticated;\n\ncreate or replace view public.v_visitas_origen as\nselect coalesce(origen, 'directo') as origen,\n       count(distinct visitante)::int as personas\n  from public.visitas_web\n where public.es_staff()\n   and (tipo is null or tipo not in ('robot', 'robot_ia'))\n   and dia >= (now() at time zone 'America/Mexico_City')::date - 29\n group by 1;\ngrant select on public.v_visitas_origen to authenticated;\n\n-- Para que Lab › Base de datos sepa que ya está puesto.\ncreate or replace function public.nuvoor_visitas_origen_disponible()\nreturns boolean language sql immutable as $$ select true $$;\nrevoke all on function public.nuvoor_visitas_origen_disponible() from public;\ngrant execute on function public.nuvoor_visitas_origen_disponible() to authenticated;\n\nnotify pgrst, 'reload schema';\ncommit;\n\nselect '93 · De dónde llegan y si es persona o IA' as migracion,\n       (select count(*) from public.visitas_web) as visitas_guardadas;\n"});</script>
 </body>
 </html>
