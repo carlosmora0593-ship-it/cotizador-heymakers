@@ -170,9 +170,9 @@
   const DEMO_MEDIDOR = { mes: "2026-12-01", gratis: 1000, usd: 0.0085, numeros: [{ canal: "k1", nombre: "Expos Lumen (ejemplo) · +52 443 000 0000", prueba: false, enviadas: 846, por_ia: 512, por_equipo: 334 }] };
   const demoModo = () => !DEMO_HORARIO.activo ? "siempre" : DEMO_EQUIPO.miembros.some((m) => DEMO_HORARIO.hoy[m.usuario] !== false) ? "en_horario" : "nadie_hoy";
   const DEMO_CANALES = [
-    { id: "k1", red: "whatsapp", cuenta: "100200300400", nombre: "Expos Lumen (ejemplo) · +52 443 000 0000", prueba: false, estado: "activo", error: "", con_llave: true },
-    { id: "k2", red: "messenger", cuenta: "5550001", nombre: "Expos Lumen (ejemplo)", prueba: false, estado: "activo", error: "", con_llave: true },
-    { id: "k3", red: "instagram", cuenta: "1784000", nombre: "@expos.lumen.ejemplo", prueba: false, estado: "pausado", error: "", con_llave: true }];
+    { id: "k1", red: "whatsapp", cuenta: "100200300400", nombre: "Expos Lumen (ejemplo) · +52 443 000 0000", prueba: false, estado: "activo", error: "", con_llave: true, ultimo_evento: new Date(Date.now() - 4 * 6e4).toISOString() },
+    { id: "k2", red: "messenger", cuenta: "5550001", nombre: "Expos Lumen (ejemplo)", prueba: false, estado: "activo", error: "", con_llave: true, ultimo_evento: new Date(Date.now() - 50 * 6e4).toISOString() },
+    { id: "k3", red: "instagram", cuenta: "1784000", nombre: "@expos.lumen.ejemplo", prueba: false, estado: "pausado", error: "", con_llave: true, ultimo_evento: new Date(Date.now() - 2 * 864e5).toISOString() }];
   let demoIaSola = true;
   // Foto de ejemplo dibujada aquí mismo (no es de nadie).
   function demoFoto(a, b) {
@@ -852,8 +852,8 @@
     return `<div class="hcab"><button class="btn atras" data-a="cierra" aria-label="Volver a las pláticas">‹</button>${avatar(p.id, p.red, p.nombre || p.telefono, "chico")}<div><b>${esc(p.nombre || p.telefono || "Cliente de " + red[0])}</b><small>${esc(red[0])}${p.telefono ? " · " + esc(p.telefono) : ""}</small></div>
         ${etiqueta}<button class="btn" data-ficha="${esc(p.id)}">Ficha</button><button class="btn" data-a="toma">${p.ia_activa ? "La tomo yo" : "Que siga " + esc(ASIS)}</button></div>
       ${p.necesita_persona ? `<div class="msg aviso">Necesita a una persona: ${esc(p.motivo || "la IA no estaba segura")}.</div>` : ""}
-      ${!p.necesita_persona && teEspera(p) ? `<div class="msg aviso pausa-ia"><b>El cliente te escribió ${esc(cuando(p.ultimo_cliente))} y nadie le ha contestado.</b> ${esc(ASIS)} está en pausa en esta plática porque alguien del equipo contestó. Contéstale tú o pulsa «Que siga ${esc(ASIS)}». <button class="enlace" data-a="toma">Que siga ${esc(ASIS)}</button></div>` : ""}
-      ${p.espera_hasta ? `<div class="msg espera">Si nadie contesta, ${esc(ASIS)} contesta a las ${esc(HORA.format(new Date(p.espera_hasta)))} con lo que está en tu base.</div>` : ""}
+      ${!p.necesita_persona && teEspera(p) ? `<div class="msg aviso pausa-ia"><b>El cliente te escribió ${esc(cuando(p.ultimo_cliente))} y nadie le ha contestado.</b> ${esc(ASIS)} está en pausa en esta plática (alguien del equipo la tomó o le contestó). Contéstale tú o pulsa «Que siga ${esc(ASIS)}». <button class="enlace" data-a="toma">Que siga ${esc(ASIS)}</button></div>` : ""}
+      ${p.espera_hasta && p.ia_activa ? `<div class="msg espera">Si nadie contesta, ${esc(ASIS)} contesta a las ${esc(HORA.format(new Date(p.espera_hasta)))} con lo que está en tu base.</div>` : ""}
       ${viejo ? '<div class="sub" style="color:#7a4300">Pasaron más de 24 horas desde el último mensaje del cliente: Meta no deja contestar hasta que vuelva a escribir.</div>' : ""}
       <div class="msgs">${(S.hilo.mensajes || []).map((m) => vMensaje(m, animar)).join("") || '<div class="sub">Sin mensajes.</div>'}</div>
       ${S.cotizando ? vCotiza() : ""}${S.mockup ? vMockup() : ""}${S.pago ? vPago() : ""}${MAQUETA && S.mqProg ? vProgramar() : ""}${MAQUETA && S.mqProgramado && S.mqProgramado.pl === S.abierta ? `<div class="msg espera"><b>Programado para el ${esc(S.mqProgramado.cuando)}</b> · ${esc(S.mqProgramado.texto)} <button class="enlace" data-a="mq-prog-quita">Quitar</button></div>` : ""}
