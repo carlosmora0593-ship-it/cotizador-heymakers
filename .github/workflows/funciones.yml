@@ -93,5 +93,12 @@ jobs:
         run: |
           for f in $LISTA; do
             echo "== $f"
-            supabase functions deploy "$f" --project-ref "$PROJECT_ID" --yes
+            # El «Verify JWT» se pasa también en la orden, para no depender de que la consola lea bien el config.toml:
+            # si quedara prendido, Meta (que llama sin sesión) recibiría 401 y los mensajes no entrarían.
+            extra=""
+            if awk -v f="[functions.$f]" '$0==f{e=1;next} /^\[/{e=0} e && /^verify_jwt *= *false/{ok=1} END{exit !ok}' supabase/config.toml; then
+              extra="--no-verify-jwt"
+            fi
+            echo "verify_jwt: ${extra:-prendido}"
+            supabase functions deploy "$f" --project-ref "$PROJECT_ID" --yes $extra
           done
