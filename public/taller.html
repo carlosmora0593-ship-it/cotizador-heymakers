@@ -5773,6 +5773,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
   <div class="docbar">
     <b id="docTitle">Documento</b>
     <span class="hintbar">Si no se abre el diálogo de impresión, usa Ctrl+P (⌘+P en Mac).</span>
+    <button class="btn" id="docPdf" type="button" hidden>Descargar PDF</button>
     <button class="btn primary" id="docPrint">Imprimir / Guardar PDF</button>
     <button class="btn" id="docClose">Cerrar</button>
   </div>
@@ -12632,6 +12633,7 @@ $("#ab_ok").addEventListener("click", async ()=>{
   }
   $("#modalAbono").hidden = true; abonando = null;
   renderCobranza(); renderVentas();
+  if(window.NuvoorEnviar && v.nota && v.nota.folio) setTimeout(()=> NuvoorEnviar.ofreceNota(v.folio), 700);   // la nota con el abono, lista para bajar
   toast(saldoDe(v) <= 0 ? "Saldada: "+(v.cliente||"el cliente")+" ya no debe nada"
                         : "Abono de "+mx(monto)+" · quedan "+mx(saldoDe(v)));
 });
@@ -29249,10 +29251,10 @@ async function accionAyuda(e) {
 }
 </script>
 
-<script>window.BUILD="20261220-2130";</script>
+<script>window.BUILD="20261225-1800";</script>
 <script>
 (function(){
-  var mio = "20261220-2130";
+  var mio = "20261225-1800";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
@@ -29281,8 +29283,8 @@ async function accionAyuda(e) {
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
 <script src="suspension.js?v=20261104-1712"></script>
-<script src="nota-venta.js?v=20261220-2130"></script>
-<script src="enviar-pdf.js?v=20261220-2130"></script>
+<script src="nota-venta.js?v=20261225-1800"></script>
+<script src="enviar-pdf.js?v=20261225-1800"></script>
 <script src="personal/semana.js?v=20261212-1400"></script>
 <script src="personal/semana-ui.js?v=20261217-1019"></script>
 <script src="personal/actividades.js?v=20261217-1019"></script>

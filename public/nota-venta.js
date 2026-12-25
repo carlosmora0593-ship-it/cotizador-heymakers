@@ -380,7 +380,8 @@ function detComprasExp(folio){
 function botonNota(v){
   if(!v || v.mostrador) return '';
   return v.nota && v.nota.folio
-    ? '<button class="btn sm nvBoton" type="button" data-nvnota="' + esc(v.folio) + '" title="Ver la nota de venta">' + esc(v.nota.folio) + '</button>'
+    ? '<button class="btn sm nvBoton" type="button" data-nvnota="' + esc(v.folio) + '" title="Ver la nota de venta">' + esc(v.nota.folio) + '</button>' +
+      (window.NuvoorEnviar ? '<button class="btn sm ghost nvPdfBtn" type="button" data-nvpdf="' + esc(v.folio) + '" title="Bajar la nota de venta en PDF">PDF</button>' : '')
     : '<button class="btn sm ghost" type="button" data-nvnota="' + esc(v.folio) + '" title="Sacar la nota de venta de esta venta">Nota de venta</button>';
 }
 function chipEstado(folio){

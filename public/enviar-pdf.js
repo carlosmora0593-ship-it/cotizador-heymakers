@@ -1,4 +1,5 @@
 /* Mandar la cotización, la nota de venta o la factura por WhatsApp como PDF · Nuvoor Imprenta (20 dic 2026)
+   25 dic 2026: además, la nota de venta baja en PDF de un toque (al abrirla, al cobrar y en la lista de Ventas).
    Carlos: «Me gustaría que los usuarios de nuvoor puedan mandar la cotización, nota de venta o factura
    por WhatsApp como documento pdf desde el menú de cotizaciones».
 
@@ -231,6 +232,49 @@ async function archivosFactura(g, info){
   return out;
 }
 
+/* ---------- la nota de venta en PDF, de un toque (25 dic 2026) ----------
+   Carlos: «Sí, en una rama» a bajar la nota en PDF sin pasar por Imprimir. Mismo generador que Enviar.
+   Se puede bajar al abrir la nota, al terminar de cobrar (aviso abajo) y en la lista de Ventas.
+   Producción no ve dinero: no ve la nota ni su PDF. */
+const cache = new Map();
+function firmaNota(v){ return [v.folio, v.nota && v.nota.folio, num(v.total), num(v.recibido), (v.abonos||[]).length, (v.factura||{}).estado || ''].join('|'); }
+function pdfNota(folio){
+  const v = ventaDe(folio);
+  if(!v || !v.nota || !v.nota.folio) return Promise.reject(Error('Esta venta todavía no tiene nota de venta'));
+  const k = 'nota|' + firmaNota(v);
+  if(!cache.has(k)){
+    const g = cotDeFolio(folio) || {folio, cliente: v.cliente};
+    const p = archivosNota(Object.assign({}, g, {cliente: g.cliente || v.cliente}));
+    p.catch(()=> cache.delete(k));
+    cache.set(k, p);
+  }
+  return cache.get(k);
+}
+async function bajaNota(folio, boton){
+  if(esProduccion()){ toast('La nota de venta la ven ventas y administración'); return; }
+  if(window.__exigeVigenciaNuvoor && !window.__exigeVigenciaNuvoor()) return;
+  const txt = boton ? boton.textContent : '';
+  if(boton){ boton.disabled = true; boton.textContent = 'Armando…'; }
+  try{ await bajaTodos(await pdfNota(folio)); }
+  catch(e){ console.warn('PDF de la nota', e); toast((e && e.message) || 'No se pudo armar el PDF de la nota'); }
+  finally{ if(boton){ boton.disabled = false; boton.textContent = txt; } }
+}
+/* El aviso de abajo al terminar de cobrar: la nota ya está lista para bajar o mandar. */
+function ofreceNota(folio){
+  if(esProduccion()) return;
+  const v = ventaDe(folio); if(!v || !v.nota || !v.nota.folio) return;
+  let bar = document.getElementById('nvNotaLista');
+  if(!bar){ bar = document.createElement('div'); bar.id = 'nvNotaLista'; bar.setAttribute('role', 'status'); document.body.append(bar); }
+  bar.innerHTML = '<div><b>Nota de venta ' + esc(v.nota.folio) + ' lista</b><small>' + esc(v.cliente || 'Sin cliente') + ' · ' + mx(v.total) +
+    (typeof saldoDe === 'function' && saldoDe(v) > 0.004 ? ' · faltan ' + mx(saldoDe(v)) : ' · pagada') + '</small></div>' +
+    '<button type="button" class="btn primary sm" data-nvpdf="' + esc(folio) + '">Descargar PDF</button>' +
+    '<button type="button" class="btn sm" data-nvmanda="' + esc(folio) + '">WhatsApp</button>' +
+    '<button type="button" class="btn sm ghost" data-nvcierra aria-label="Cerrar">✕</button>';
+  bar.hidden = false;
+  clearTimeout(bar._t); bar._t = setTimeout(()=>{ bar.hidden = true; }, 20000);
+  pdfNota(folio).catch(()=>{});      // se arma de una vez: al tocar baja en el momento
+}
+
 /* ---------- cómo se comparte en este aparato ---------- */
 function plataformaApp(){
   const a = window.NuvoorApp; if(!a) return '';
@@ -402,8 +446,42 @@ async function descargar(){
 
 document.addEventListener('click', e=>{
   const b = e.target.closest('[data-envdoc]');
-  if(b && !b.disabled){ e.preventDefault(); elige(b.dataset.envdoc); }
+  if(b && !b.disabled){ e.preventDefault(); elige(b.dataset.envdoc); return; }
+  const p = e.target.closest('[data-nvpdf]');
+  if(p){ e.preventDefault(); e.stopPropagation(); bajaNota(p.dataset.nvpdf, p); return; }
+  const m = e.target.closest('[data-nvmanda]');
+  if(m){ e.preventDefault(); const f = m.dataset.nvmanda; const bar = document.getElementById('nvNotaLista'); if(bar) bar.hidden = true;
+         abreEnviar(f); elige('nota'); return; }
+  if(e.target.closest('[data-nvcierra]')){ const bar = document.getElementById('nvNotaLista'); if(bar) bar.hidden = true; return; }
+  const d = e.target.closest('#docPdf');
+  if(d && d.dataset.folio){ e.preventDefault(); bajaNota(d.dataset.folio, d); }
 });
+
+/* Al abrir un documento: si es una nota de venta, se enseña «Descargar PDF» junto a Imprimir. */
+if(typeof window.muestraDoc === 'function'){
+  const original = window.muestraDoc;
+  window.muestraDoc = function(titulo, html){
+    const r = original.apply(this, arguments);
+    const btn = document.getElementById('docPdf');
+    if(btn){
+      const m = String(titulo || '').match(/^Nota de venta · (.+)$/);
+      const v = m && (typeof ventas !== 'undefined' ? ventas : []).find(x=> x && x.nota && x.nota.folio === m[1]);
+      btn.hidden = !v || esProduccion();
+      btn.dataset.folio = v ? v.folio : '';
+      if(v) pdfNota(v.folio).catch(()=>{});
+    }
+    return r;
+  };
+}
+/* La nota sale al registrar el anticipo, el pago o el crédito: al terminar se ofrece bajarla. */
+if(typeof window.nvEmiteNota === 'function'){
+  const emite = window.nvEmiteNota;
+  window.nvEmiteNota = async function(v, q){
+    const r = await emite.apply(this, arguments);
+    try{ if(v && v.nota && v.nota.folio) setTimeout(()=> ofreceNota(v.folio), 700); }catch(e){}
+    return r;
+  };
+}
 
 /* estilos de la ventana */
 const css = document.createElement('style');
@@ -416,8 +494,14 @@ css.textContent =
   '.envDoc:disabled{opacity:.55;cursor:default}' +
   '#envAyuda.envError{color:var(--warn,#a15c00)}' +
   '.envAcc #envWA{flex:1 1 100%;font-size:15px;padding-top:13px;padding-bottom:13px}' +
+  '#nvNotaLista{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:9000;' +
+    'display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:min(560px,calc(100% - 24px));box-sizing:border-box;padding:12px 14px;border-radius:16px;' +
+    'background:var(--surface,#fff);color:var(--ink,#111);border:1px solid var(--line,#d5dde4);box-shadow:0 18px 50px -18px rgba(0,0,0,.45)}' +
+  '#nvNotaLista[hidden]{display:none}#nvNotaLista>div{flex:1 1 180px;min-width:0;display:flex;flex-direction:column}' +
+  '#nvNotaLista small{color:var(--ink-3,#6b7680);font-size:12px}' +
+  '.nvPdfBtn{margin-left:4px}' +
   '@media (max-width:560px){.envDocs{grid-template-columns:1fr 1fr 1fr;gap:6px}.envDoc{padding:8px 9px}.envDoc b{font-size:12.5px}.envDoc small{white-space:normal;overflow-wrap:anywhere;font-size:11px;line-height:1.3}}';
 document.head.append(css);
 
-window.NuvoorEnviar = {abre, whatsapp, descargar, htmlAPdf, modo};
+window.NuvoorEnviar = {abre, elige, whatsapp, descargar, htmlAPdf, modo, bajaNota, ofreceNota, pdfNota};
 })();
