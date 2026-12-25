@@ -11,8 +11,17 @@ android {
         applicationId = "mx.nuvoor.app"
         minSdk = 23
         targetSdk = 37
-        versionCode = 13
-        versionName = "0.1.12"
+        versionCode = 14
+        versionName = "0.2.0"
+    }
+
+    // El APK de prueba se firma con la llave de depuración de la computadora de Carlos cuando
+    // GitHub la tiene como secreto (NUVOOR_DEBUG_KEYSTORE). Así se instala encima del 0.1.12
+    // sin desinstalar. Sin el secreto, usa la llave de depuración de la máquina que compila.
+    signingConfigs {
+        getByName("debug") {
+            System.getenv("NUVOOR_DEBUG_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }?.let { storeFile = file(it) }
+        }
     }
 
     compileOptions {

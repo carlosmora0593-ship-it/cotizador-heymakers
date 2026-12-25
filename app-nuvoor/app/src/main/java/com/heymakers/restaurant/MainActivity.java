@@ -3,6 +3,18 @@ package com.heymakers.restaurant;
 import android.app.Activity;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.graphics.Color;
+import android.print.PrintAttributes;
+import android.print.PrintDocumentAdapter;
+import android.print.PrintManager;
+import android.view.Gravity;
+import android.view.View;
+import android.webkit.WebResourceError;
+import android.widget.Button;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Build;
@@ -29,6 +41,8 @@ import java.util.ArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import mx.nuvoor.app.R;
+
 public final class MainActivity extends Activity {
     static final String APP_START_URL = "https://app.nuvoor.mx/acceso.html?app=android";
     static final String APP_URL = "https://app.nuvoor.mx/restaurante/";
@@ -39,7 +53,17 @@ public final class MainActivity extends Activity {
     private static final int CAMERA_PERMISSION_REQUEST = 4204;
 
     private static final String APP_PAGE_SETUP = "(function(){"
-            + "document.documentElement.dataset.app='android';"
+            // data-nuvoor-app y no data-app: Imprenta usa [data-app] en sus renglones y con la marca
+            // en <html> sus campos (cliente, cantidad, medidas) dejaban de guardar dentro de la app.
+            + "document.documentElement.setAttribute('data-nuvoor-app','android');"
+            + "if(!document.querySelector('style[data-nuvoor-app]')){var st=document.createElement('style');"
+            + "st.setAttribute('data-nuvoor-app','android');"
+            + "st.textContent='#licensePanel,#stripeManage,.soloWeb{display:none!important}';"
+            + "(document.head||document.documentElement).appendChild(st);}"
+            + "if(window.NuvoorApp&&!window.__nuvoorPrint){window.__nuvoorPrint=true;"
+            + "window.print=function(){window.NuvoorApp.printPage(document.title||'Nuvoor');};"
+            + "if(!navigator.share)navigator.share=function(d){d=d||{};"
+            + "window.NuvoorApp.share(d.text||d.title||'',d.url||'');return Promise.resolve();};}"
             + "['.androidApkLink','#pwaInstall','#androidUpdateButton'].forEach(function(s){"
             + "document.querySelectorAll(s).forEach(function(e){e.hidden=true;});});"
             + "if(window.__nuvoorBlobDownloadInstalled)return;"
@@ -69,20 +93,52 @@ public final class MainActivity extends Activity {
     private String pendingFileMime;
     private final ArrayList<PermissionRequest> pendingCameraRequests = new ArrayList<>();
     private boolean cameraPermissionRequestInFlight;
+    private OlaArranqueView arranque;
+    private View sinConexion;
+    private boolean paginaLista;
+    private boolean tiempoMinimo;
+    private boolean arranqueFijo;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         Window window = getWindow();
-        window.setStatusBarColor(0xFF173D33);
-        window.setNavigationBarColor(0xFF173D33);
+        window.setStatusBarColor(0xFF0C1220);
+        window.setNavigationBarColor(0xFF0C1220);
 
         FrameLayout root = new FrameLayout(this);
         webView = new WebView(this);
         root.addView(webView, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
+        sinConexion = crearVistaSinConexion();
+        sinConexion.setVisibility(View.GONE);
+        root.addView(sinConexion, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        arranque = new OlaArranqueView(this);
+        root.addView(arranque, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(root);
+        // Android 15 en adelante dibuja la app debajo de la barra de arriba y la de abajo.
+        // La página y la pantalla sin conexión se recorren para no quedar tapadas; el arranque sí ocupa todo.
+        root.setBackgroundColor(0xFF0C1220);
+        window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            int izq = insets.getSystemWindowInsetLeft(), arriba = insets.getSystemWindowInsetTop();
+            int der = insets.getSystemWindowInsetRight(), abajo = insets.getSystemWindowInsetBottom();
+            for (View hijo : new View[]{webView, sinConexion}) {
+                if (hijo == null) continue;
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) hijo.getLayoutParams();
+                lp.setMargins(izq, arriba, der, abajo);
+                hijo.setLayoutParams(lp);
+            }
+            return insets;
+        });
+        arranqueFijo = esPrueba() && getIntent().getBooleanExtra("arranque_fijo", false);
+        root.postDelayed(() -> { tiempoMinimo = true; quitarArranqueSiToca(); }, 1800);
+        root.postDelayed(() -> { tiempoMinimo = true; paginaLista = true; quitarArranqueSiToca(); }, 9000);
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -94,11 +150,13 @@ public final class MainActivity extends Activity {
         settings.setSupportMultipleWindows(false);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setUserAgentString(settings.getUserAgentString() + " NuvoorApp/android-" + versionDeLaApp());
         CookieManager.getInstance().setAcceptCookie(true);
 
         printerBridge = new BluetoothPrinterBridge(this, webView);
         webView.addJavascriptInterface(printerBridge, "MakersPrinter");
         webView.addJavascriptInterface(new NuvoorDownloadBridge(), "NuvoorDownload");
+        webView.addJavascriptInterface(new NuvoorAppBridge(), "NuvoorApp");
         redLocal = new RedLocalBridge(this, webView);
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
@@ -139,7 +197,21 @@ public final class MainActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
-                if (isNuvoorPage(Uri.parse(url))) view.evaluateJavascript(APP_PAGE_SETUP, null);
+                if (isNuvoorPage(Uri.parse(url))) {
+                    view.evaluateJavascript(APP_PAGE_SETUP, null);
+                    paginaLista = true;
+                    quitarArranqueSiToca();
+                }
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if (request == null || !request.isForMainFrame() || error == null) return;
+                int code = error.getErrorCode();
+                if (code == ERROR_HOST_LOOKUP || code == ERROR_CONNECT || code == ERROR_TIMEOUT
+                        || code == ERROR_IO) {
+                    mostrarSinConexion();
+                }
             }
 
             @Override
@@ -153,7 +225,143 @@ public final class MainActivity extends Activity {
                 return routeNavigation(Uri.parse(url));
             }
         });
-        webView.loadUrl(APP_START_URL);
+        if (esPrueba() && getIntent().getBooleanExtra("sin_conexion", false)) {
+            mostrarSinConexion();
+        } else {
+            webView.loadUrl(urlDeInicio());
+        }
+    }
+
+    /** Sólo en el APK de prueba (debug): permite abrir otra página de app.nuvoor.mx para las capturas. */
+    private boolean esPrueba() {
+        return (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+    }
+
+    private String urlDeInicio() {
+        String otra = esPrueba() ? getIntent().getStringExtra("start_url") : null;
+        if (otra != null && isNuvoorPage(Uri.parse(otra))) return otra;
+        return APP_START_URL;
+    }
+
+    private String versionDeLaApp() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "0";
+        }
+    }
+
+    private void quitarArranqueSiToca() {
+        if (arranque == null || arranqueFijo || !tiempoMinimo) return;
+        if (!paginaLista && (sinConexion == null || sinConexion.getVisibility() != View.VISIBLE)) return;
+        final View vista = arranque;
+        arranque = null;
+        vista.animate().alpha(0f).setDuration(450).withEndAction(() -> {
+            if (vista.getParent() instanceof FrameLayout) ((FrameLayout) vista.getParent()).removeView(vista);
+        }).start();
+    }
+
+    private void mostrarSinConexion() {
+        runOnUiThread(() -> {
+            if (sinConexion != null) sinConexion.setVisibility(View.VISIBLE);
+            quitarArranqueSiToca();
+        });
+    }
+
+    /** Pantalla para cuando no se puede abrir app.nuvoor.mx. */
+    private View crearVistaSinConexion() {
+        float d = getResources().getDisplayMetrics().density;
+        LinearLayout caja = new LinearLayout(this);
+        caja.setOrientation(LinearLayout.VERTICAL);
+        caja.setGravity(Gravity.CENTER);
+        caja.setBackgroundColor(Color.WHITE);
+        caja.setPadding((int) (24 * d), (int) (24 * d), (int) (24 * d), (int) (24 * d));
+        caja.setClickable(true);
+
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.marca_n);
+        caja.addView(logo, new LinearLayout.LayoutParams((int) (72 * d), (int) (72 * d)));
+
+        TextView titulo = new TextView(this);
+        titulo.setText("Sin conexión");
+        titulo.setTextSize(24);
+        titulo.setTextColor(0xFF0C1220);
+        titulo.setTypeface(titulo.getTypeface(), android.graphics.Typeface.BOLD);
+        titulo.setGravity(Gravity.CENTER);
+        titulo.setPadding(0, (int) (18 * d), 0, (int) (8 * d));
+        caja.addView(titulo);
+
+        TextView texto = new TextView(this);
+        texto.setText("No pudimos abrir Nuvoor. Revisa que tengas internet y vuelve a intentar.");
+        texto.setTextSize(16);
+        texto.setTextColor(0xFF5B6475);
+        texto.setGravity(Gravity.CENTER);
+        texto.setMaxWidth((int) (320 * d));
+        caja.addView(texto);
+
+        Button reintentar = new Button(this);
+        reintentar.setText("Reintentar");
+        reintentar.setAllCaps(false);
+        reintentar.setTextColor(Color.WHITE);
+        reintentar.setTextSize(16);
+        android.graphics.drawable.GradientDrawable forma = new android.graphics.drawable.GradientDrawable();
+        forma.setColor(0xFF4458A4);
+        forma.setCornerRadius(999 * d);
+        reintentar.setBackground(forma);
+        reintentar.setPadding((int) (28 * d), 0, (int) (28 * d), 0);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, (int) (48 * d));
+        lp.topMargin = (int) (20 * d);
+        reintentar.setOnClickListener(v -> {
+            sinConexion.setVisibility(View.GONE);
+            if (webView != null) webView.loadUrl(urlDeInicio());
+        });
+        caja.addView(reintentar, lp);
+        return caja;
+    }
+
+    /** Lo que la web de Nuvoor le pide a la app: imprimir y compartir. */
+    private final class NuvoorAppBridge {
+        @JavascriptInterface
+        public String plataforma() {
+            return "android";
+        }
+
+        @JavascriptInterface
+        public void printPage(String title) {
+            runOnUiThread(() -> imprimirPagina(title));
+        }
+
+        @JavascriptInterface
+        public void share(String text, String url) {
+            runOnUiThread(() -> compartir(text, url));
+        }
+    }
+
+    private void imprimirPagina(String title) {
+        if (webView == null || !isNuvoorPage(Uri.parse(String.valueOf(webView.getUrl())))) return;
+        String nombre = (title == null || title.trim().isEmpty()) ? "Nuvoor" : title.trim();
+        try {
+            PrintManager manager = (PrintManager) getSystemService(PRINT_SERVICE);
+            PrintDocumentAdapter adapter = webView.createPrintDocumentAdapter(nombre);
+            manager.print(nombre, adapter, new PrintAttributes.Builder().build());
+        } catch (Exception e) {
+            showToast("No se pudo abrir la impresión.");
+        }
+    }
+
+    private void compartir(String text, String url) {
+        if (webView == null || !isNuvoorPage(Uri.parse(String.valueOf(webView.getUrl())))) return;
+        String cuerpo = ((text == null ? "" : text.trim()) + " " + (url == null ? "" : url.trim())).trim();
+        if (cuerpo.isEmpty()) return;
+        Intent intent = new Intent(Intent.ACTION_SEND);
+        intent.setType("text/plain");
+        intent.putExtra(Intent.EXTRA_TEXT, cuerpo);
+        try {
+            startActivity(Intent.createChooser(intent, "Compartir"));
+        } catch (Exception e) {
+            showToast("No hay una aplicación para compartir.");
+        }
     }
 
     private boolean isAllowedCameraRequest(PermissionRequest request) {
@@ -400,6 +608,7 @@ public final class MainActivity extends Activity {
         if (webView != null) {
             webView.removeJavascriptInterface("MakersPrinter");
             webView.removeJavascriptInterface("NuvoorDownload");
+            webView.removeJavascriptInterface("NuvoorApp");
             webView.destroy();
             webView = null;
         }
