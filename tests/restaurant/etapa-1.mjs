@@ -9,7 +9,7 @@ const puesta=p=>p.waitForSelector('.npk:not([hidden]) .bol',{timeout:20000}),qui
 const pin=async(p,k)=>{await puesta(p);for(const c of k)await p.locator('.npk [data-a=k][data-x="'+c+'"]').click();await p.locator('.npk [data-a=listo]').click();};
 const ir=async(p,k)=>{await p.evaluate(k=>document.querySelector('#tabs [data-tab="'+k+'"]').click(),k);await p.waitForTimeout(250);};
 const candado=p=>p.evaluate(()=>document.getElementById('btnBloquea').click()),toast=p=>p.locator('#toast').innerText();
-const terminal=`localStorage.setItem('nuvoor_restaurant_c_${R}_terminal39','${TR}')`;
+const terminal=`localStorage.setItem('makersrest_v1_c_${R}_terminal39','${TR}')`;
 if(grupo!=='orillas')M.sqlDespues(['100-pin-unico.sql']);const a=await M.local();
 const checadas=()=>q("select persona,cuerpo->>'momento' m,tipo,(foto is not null and foto<>'') f from rest_personal_checadas order by instante");
 if(grupo==='turno'){
