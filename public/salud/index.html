@@ -7,7 +7,7 @@
 <meta name="description" content="Nuvoor Health & Fitness: agenda, pacientes y expediente para consultorios y estudios.">
 <meta name="robots" content="noindex">
 <title>Nuvoor Health &amp; Fitness</title>
-<!-- Nuvoor Health & Fitness · etapa 1 · sello 20261226-0005 · necesita los SQL 73 y 96 -->
+<!-- Nuvoor Health & Fitness · etapas 1 y 2 · sello 20261226-0730 · necesita los SQL 73, 96 y 97 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -41,6 +41,7 @@
 <div class="velo" id="velo" hidden><div class="hoja" id="hoja" role="dialog" aria-modal="true"></div></div>
 <div class="bienvenida" id="bienv" hidden></div>
 <div id="bloqueo" hidden role="dialog" aria-modal="true" aria-label="Pantalla bloqueada"></div>
+<div class="flujo" id="flujo" hidden></div>
 <div id="toast" role="status" hidden></div>
 <script src="../config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -51,6 +52,7 @@
 function pon(){const c=document.documentElement.dataset.tema==="claro";document.querySelectorAll("[data-tema-btn]").forEach(function(b){b.innerHTML=c?LUNA:SOL;b.setAttribute("aria-label",c?"Cambiar a modo noche":"Cambiar a modo día");});document.querySelectorAll("[data-tema-txt]").forEach(function(e){e.textContent=c?"Modo noche":"Modo día";});document.querySelector('meta[name="theme-color"]').content=c?"#f5f7fa":"#0c1120";}
 document.addEventListener("click",function(e){const b=e.target.closest("[data-tema-btn]");if(!b)return;e.preventDefault();e.stopPropagation();const c=document.documentElement.dataset.tema!=="claro";document.documentElement.dataset.tema=c?"claro":"oscuro";try{localStorage.setItem("nuvoor-hf-tema",c?"claro":"oscuro");}catch(x){}pon();},true);pon();})();
 </script>
+<script src="js/expediente.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

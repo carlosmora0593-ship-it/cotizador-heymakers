@@ -29,3 +29,45 @@ label.chip{cursor:pointer;gap:8px}
 code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--panel2);border:1px solid var(--linea);border-radius:var(--r-e);padding:6px 8px;display:inline-block}
 label.casilla{flex-direction:row;align-items:center;gap:10px;font-size:15px;font-weight:600;color:var(--tinta);min-height:44px}
 label.chip{flex-direction:row;align-items:center}
+/* revisión etapa 1 */
+.tarjeta > .filas:first-child{margin-top:-14px}.tarjeta > .filas:first-child > .fp:first-child{border-top:0}
+span.chip,label.chip,button.chip{display:inline-flex;align-items:center;justify-content:center;gap:6px;line-height:1.2}
+.aviso .acciones{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.col-cab{display:grid;grid-template-columns:10px minmax(0,1fr);column-gap:8px;row-gap:2px;align-items:center;min-height:44px}
+.col-cab b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.col-cab .mini{grid-column:2;white-space:nowrap}
+
+/* ---------- etapa 2 · expediente por área ---------- */
+.tabs-area{margin:4px 0 14px}
+.area-cab{align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.area-cab b{font-size:17px}
+.kxs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:4px 0 14px}
+.kx{border:1px solid var(--linea);border-radius:14px;padding:12px 14px;background:var(--panel);min-width:0}
+.kx small{display:block;color:var(--tinta3);font-size:12px;font-weight:600}
+.kx b{display:block;font-size:22px;line-height:1.2;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kx span{display:block;color:var(--tinta2);font-size:12.5px;margin-top:2px}
+@media (max-width:640px){.kxs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.graf-c{border-top:1px solid var(--linea);padding-top:12px;margin-top:12px}
+.graf-c>b{display:block;font-size:14px;margin-bottom:8px}
+.grafica .eje{stroke:var(--linea);stroke-width:1}
+.grafica .linea{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.nota-x{padding:12px 0;border-bottom:1px solid var(--linea)}
+.nota-x:last-child{border-bottom:0}
+.nota-cab{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.nota-cab small{color:var(--tinta3);font-size:12.5px}
+.nota-x p{margin:6px 0 0;font-size:14.5px;line-height:1.5;overflow-wrap:anywhere}
+.nota-x .corr{border-left:3px solid #7a72c4;padding-left:10px;color:var(--tinta2);font-size:13.5px}
+.nota-acc{gap:8px;margin-top:8px}
+.nota-acc:empty{display:none}
+.al-ico{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:color-mix(in srgb,#c9403a 14%,transparent);color:#c9403a}
+.meds-x{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.med-x{display:flex;flex-direction:column;gap:6px;border:1px solid var(--linea);border-radius:14px;padding:12px;background:var(--panel)}
+.med-x small{color:var(--tinta3)}
+.med-x .paso-num input{font-size:24px}
+@media (max-width:520px){.meds-x{grid-template-columns:1fr}}
+.flujo .fp input{margin-top:6px;width:100%}
+.flujo .odonto{margin-top:6px}
+body.con-flujo{overflow:hidden}
+.flujo-cuerpo .tarjeta{margin-top:12px}
+.odonto.edita .odonto-fila,.odonto.edita .odonto-linea{min-width:0}
+.odonto.edita .odonto-in{min-width:600px}

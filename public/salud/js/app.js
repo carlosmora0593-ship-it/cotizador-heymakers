@@ -1,5 +1,5 @@
-/* Nuvoor Health & Fitness · pantalla (etapa 1: acceso, PIN, equipo y áreas, pacientes, agenda y Hoy).
-   La base decide los permisos (SQL 73 y 96). Aquí sólo se esconde lo que a cada quien no le toca.
+/* Nuvoor Health & Fitness · pantalla (etapa 1: acceso, PIN, equipo y áreas, pacientes, agenda y Hoy; etapa 2: expediente por área en expediente.js).
+   La base decide los permisos (SQL 73, 96 y 97). Aquí sólo se esconde lo que a cada quien no le toca.
    Nada clínico se guarda en el navegador: sólo el tema y la hora del último desbloqueo. */
 (function () {
   "use strict";
@@ -60,6 +60,7 @@
   function toast(t) { const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 3800); }
   function errorBonito(e) {
     const m = String((e && (e.message || e.error_description || e.details)) || e || "");
+    if (/salud_expediente_area|salud_areas_que_veo|salud_alergias|salud_archivos|salud_registra|salud_medicamentos|cedula|privada/.test(m)) return "Falta correr el SQL 97 en Lab › Base de datos.";
     if (/salud_yo|salud_negocio|salud_paciente_areas|salud_pin|function .* does not exist|PGRST20/.test(m)) return "Falta correr el SQL 96 en Lab › Base de datos.";
     if (/salud_|relation .* does not exist/.test(m)) return "Falta correr el SQL 73 en Lab › Base de datos.";
     if (/row-level security|42501|permission/i.test(m)) return "No tienes permiso para hacer esto.";
@@ -212,19 +213,19 @@
     const p = paciente(ST.pac); if (!p.id) { ST.vista = "pacientes"; return vPacientes(); }
     const ar = areasDe(p.id), libres = areasNeg().filter((a) => !ar.includes(a));
     const edad = p.nacimiento ? Math.floor((Date.now() - new Date(p.nacimiento + "T12:00:00Z")) / 31557600000) : null;
-    const cs = S.citasPac.slice().sort((a, b) => (a.inicia < b.inicia ? 1 : -1)), fut = cs.filter((c) => c.inicia >= new Date().toISOString() && vivas(c)).reverse(), pas = cs.filter((c) => c.inicia < new Date().toISOString()).slice(0, 8);
+    const cs = S.citasPac.slice().sort((a, b) => (a.inicia < b.inicia ? 1 : -1)), fut = cs.filter((c) => diaDe(c.inicia) >= hoy() && vivas(c)).reverse(), pas = cs.filter((c) => diaDe(c.inicia) < hoy() || (diaDe(c.inicia) === hoy() && !vivas(c))).slice(0, 8);
     let h = '<div class="fila"><button class="btn chico" data-ir="pacientes">‹ Pacientes</button></div>';
     h += '<section class="heroe heroe-c"><div class="fila" style="gap:16px;align-items:center"><span class="av g">' + esc(ini(p.nombre)) + '</span><div class="crece"><h1 class="titulo" style="font-size:30px">' + esc(p.nombre) + '</h1><p class="sub" style="margin:2px 0 0">' + [edad != null ? edad + " años" : "", p.telefono, p.correo].filter(Boolean).map(esc).join(" · ") + '</p></div></div><div class="fila" style="margin-top:14px"><button class="btn pri" data-a="nueva-cita" data-pac="' + esc(p.id) + '">Agendar</button><button class="btn" data-a="edita-pac" data-id="' + esc(p.id) + '">Editar datos</button></div></section>';
     h += '<div class="chips">' + ar.map((a) => '<span class="chip" aria-pressed="true"><i class="pt" style="background:' + AREAS[a][1] + '"></i>' + esc(AREAS[a][0]) + "</span>").join("") + (libres.length ? '<button class="chip" data-a="otra-area" data-id="' + esc(p.id) + '">+ Otra área</button>' : "") + "</div>";
     h += p.consentimiento_en ? '<div class="aviso ok">Consentimiento registrado el ' + esc(fechaC(diaDe(p.consentimiento_en))) + (p.consentimiento_medio ? " (" + esc({ papel: "en papel", firma_electronica: "firma electrónica", whatsapp: "por WhatsApp" }[p.consentimiento_medio] || p.consentimiento_medio) + ")" : "") + ".</div>"
-      : '<div class="aviso cuidado">Falta el consentimiento firmado. Pídelo antes de la consulta. <button class="btn chico" data-a="consentimiento" data-id="' + esc(p.id) + '">Registrar consentimiento</button></div>';
-    h += '<section class="tarjeta"><div class="sig-c"><h2>Próximas citas</h2></div>' + (fut.length ? '<div class="filas">' + fut.map(filaCitaPac).join("") + "</div>" : '<p class="vacio">Sin citas próximas.</p>') + "</section>";
-    h += '<section class="tarjeta"><div class="sig-c"><h2>Expediente</h2></div>' + (S.info.ve_expediente ? '<p class="sub">El expediente de cada área (consulta paso a paso, notas, gráficas y bitácora de quién lo abrió) se agrega en la siguiente etapa. Por ahora aquí ves los datos de contacto, las áreas y las citas.</p>' : '<p class="sub">El expediente sólo lo ven el dueño y los profesionales de cada área.</p>') + "</section>";
+      : '<div class="aviso cuidado">Falta el consentimiento firmado. Pídelo antes de la consulta.<div class="acciones"><button class="btn chico" data-a="consentimiento" data-id="' + esc(p.id) + '">Registrar consentimiento</button></div></div>';
+    h += '<section class="tarjeta"><div class="sig-c"><h2>Hoy y próximas citas</h2></div>' + (fut.length ? '<div class="filas">' + fut.map(filaCitaPac).join("") + "</div>" : '<p class="vacio">Sin citas próximas.</p>') + "</section>";
+    h += EXP.seccion(p);
     if (pas.length) h += '<section class="tarjeta"><div class="sig-c"><h2>Citas anteriores</h2></div><div class="filas">' + pas.map(filaCitaPac).join("") + "</div></section>";
     if (esDueno()) h += '<div class="fila"><button class="btn chico" data-a="archiva-pac" data-id="' + esc(p.id) + '">Archivar paciente</button></div>';
     return h;
   }
-  const filaCitaPac = (c) => { const e = ESTADO[c.estado], d = diaDe(c.inicia); return '<button class="fp" data-a="ver-cita" data-id="' + esc(c.id) + '"><span class="ag-hr">' + esc(DC[dow(d)] + " " + fechaC(d)) + '</span><span class="fp-t"><b>' + esc(servicio(c.servicio_id).nombre) + "</b><small>" + hm(minDe(c.inicia)) + " · " + esc(persona(c.profesional_id).nombre) + '</small></span><span class="est ' + e[1] + '">' + esc(e[0]) + "</span></button>"; };
+  const filaCitaPac = (c) => { const e = ESTADO[c.estado], d = diaDe(c.inicia); return '<button class="fp" data-a="ver-cita" data-id="' + esc(c.id) + '"><span class="ag-hr">' + esc(d === hoy() ? "Hoy" : DC[dow(d)] + " " + fechaC(d)) + '</span><span class="fp-t"><b>' + esc(servicio(c.servicio_id).nombre) + "</b><small>" + hm(minDe(c.inicia)) + " · " + esc(persona(c.profesional_id).nombre) + '</small></span><span class="est ' + e[1] + '">' + esc(e[0]) + "</span></button>"; };
 
   /* ---------- Ajustes ---------- */
   function vAjustes() {
@@ -265,7 +266,7 @@
     const p = paciente(c.paciente_id), s = servicio(c.servicio_id), pr = persona(c.profesional_id), e = ESTADO[c.estado], d = diaDe(c.inicia);
     const pasos = { agendada: [["confirmada", "Confirmar"], ["llego", "Ya llegó"]], confirmada: [["llego", "Ya llegó"], ["atendida", "Atendida"]], llego: [["atendida", "Atendida"]], atendida: [], cancelada: [["agendada", "Reactivar"]], falto: [["agendada", "Reactivar"]] }[c.estado] || [];
     abreHoja('<h2>' + esc(p.nombre) + '</h2><p class="sub" style="margin:0">' + esc(s.nombre) + " · " + esc(DIAS[dow(d)] + " " + fechaC(d)) + " · " + hm(minDe(c.inicia)) + " a " + hm(minDe(c.termina)) + '</p><dl class="datos"><div><dt>Con</dt><dd>' + esc(pr.nombre) + "</dd></div><div><dt>Área</dt><dd>" + esc((AREAS[pr.area] || ["General"])[0]) + "</dd></div><div><dt>Estado</dt><dd>" + esc(e[0]) + "</dd></div><div><dt>Origen</dt><dd>" + (c.origen === "nexus" ? "Agendó la IA" : c.origen === "reserva" ? "Reservó en línea" : "En recepción") + "</dd></div></dl>" + (c.nota ? '<p class="mini">Nota de agenda: ' + esc(c.nota) + "</p>" : "") +
-      '<div class="fila" style="flex-wrap:wrap;gap:8px">' + pasos.map(([k, t]) => '<button type="button" class="btn' + (k === pasos[0][0] ? " pri" : "") + '" data-a="estado" data-id="' + esc(c.id) + '" data-v="' + k + '">' + t + "</button>").join("") + (vivas(c) && c.estado !== "atendida" ? '<button type="button" class="btn" data-a="mover" data-id="' + esc(c.id) + '">Mover</button><button type="button" class="btn" data-a="estado" data-id="' + esc(c.id) + '" data-v="falto">No vino</button><button type="button" class="btn" data-a="estado" data-id="' + esc(c.id) + '" data-v="cancelada">Cancelar cita</button>' : "") + '<button type="button" class="btn" data-a="abre-pac" data-id="' + esc(p.id) + '">Ver paciente</button></div>' + pie(""));
+      '<div class="fila" style="flex-wrap:wrap;gap:8px">' + pasos.map(([k, t]) => '<button type="button" class="btn' + (k === pasos[0][0] ? " pri" : "") + '" data-a="estado" data-id="' + esc(c.id) + '" data-v="' + k + '">' + t + "</button>").join("") + (vivas(c) && c.estado !== "atendida" ? '<button type="button" class="btn" data-a="mover" data-id="' + esc(c.id) + '">Mover</button><button type="button" class="btn" data-a="estado" data-id="' + esc(c.id) + '" data-v="falto">No vino</button><button type="button" class="btn" data-a="estado" data-id="' + esc(c.id) + '" data-v="cancelada">Cancelar cita</button>' : "") + (misFilas().some((x) => x.id === c.profesional_id && x.cargo === "profesional") && p.consentimiento_en && vivas(c) && c.estado !== "atendida" ? '<button type="button" class="btn pri" data-a="abre-pac" data-id="' + esc(p.id) + '" data-consulta="' + esc(pr.area) + '" data-cita="' + esc(c.id) + '">Iniciar ' + (pr.area === "psicologia" ? "sesión" : "consulta") + "</button>" : "") + '<button type="button" class="btn" data-a="abre-pac" data-id="' + esc(p.id) + '">' + (S.info.ve_expediente ? "Abrir expediente" : "Ver paciente") + '</button></div>' + pie(""));
   }
   function hojaNuevaCita(o) {
     o = o || {};
@@ -342,6 +343,7 @@
     const mm = (S.miembros || []).filter((m) => !ligados.includes(m.usuario_id));
     abreHoja('<h2>' + (id ? "Editar a " + esc(corto(p.nombre)) : "Persona nueva") + '</h2><label>Nombre como lo ven los pacientes<input name="nombre" required minlength="2" maxlength="80" value="' + esc(p.nombre) + '" placeholder="Por ejemplo: Lic. Ana Ruiz"></label><div class="rejilla"><label>Papel<select name="cargo">' + Object.entries(CARGO).map(([k, t]) => '<option value="' + k + '"' + (p.cargo === k ? " selected" : "") + ">" + t + "</option>").join("") + '</select></label><label>Área<select name="area"><option value="">Sin área</option>' + areasNeg().map((a) => '<option value="' + a + '"' + (p.area === a ? " selected" : "") + ">" + esc(AREAS[a][0]) + "</option>").join("") + "</select></label></div>" +
       '<div class="rejilla"><label>Especialidad (opcional)<input name="especialidad" maxlength="80" value="' + esc(p.especialidad || "") + '"></label><label>Color en la agenda<input type="color" name="color" value="' + esc(p.color || "#4458A4") + '"></label></div>' +
+      '<label>Cédula profesional (va en la receta)<input name="cedula" maxlength="20" inputmode="numeric" value="' + esc(p.cedula || "") + '" placeholder="Opcional"></label>' +
       '<label class="casilla"><input type="checkbox" name="da_consultas"' + (p.da_consultas ? " checked" : "") + "> Da consultas</label><label class=\"casilla\"><input type=\"checkbox\" name=\"da_clases\"" + (p.da_clases ? " checked" : "") + "> Da clases</label>" +
       '<label>Su acceso<select name="usuario"><option value="">Sin acceso todavía</option>' + mm.map((m) => '<option value="' + esc(m.usuario_id) + '"' + (m.usuario_id === p.usuario_id ? " selected" : "") + ">" + esc(m.nombre) + (m.rol === "admin" ? " (dueño)" : "") + "</option>").join("") + '</select></label><p class="mini">Si todavía no tiene usuario, invítala por correo desde «Invitar por correo» y luego elígela aquí.</p>' +
       (id ? '<label class="casilla"><input type="checkbox" name="activo"' + (p.activo ? " checked" : "") + "> Activa en el equipo</label>" : "") +
@@ -350,7 +352,7 @@
       const f = $("#hform").elements, cargo = val("cargo"), area = cargo === "recepcion" ? "" : val("area");
       if (val("nombre").length < 2) return toast("Escribe el nombre.");
       if (cargo === "profesional" && !area) return toast("Un profesional necesita su área.");
-      await API.guarda("salud_profesionales", { id: id || undefined, nombre: val("nombre"), especialidad: val("especialidad"), cargo, area, color: (val("color") || "#4458A4").toUpperCase(), da_consultas: cargo !== "recepcion" && f.da_consultas.checked, da_clases: f.da_clases.checked, usuario_id: val("usuario") || null, activo: id ? f.activo.checked : true });
+      await API.guarda("salud_profesionales", { id: id || undefined, nombre: val("nombre"), especialidad: val("especialidad"), cedula: val("cedula"), cargo, area, color: (val("color") || "#4458A4").toUpperCase(), da_consultas: cargo !== "recepcion" && f.da_consultas.checked, da_clases: f.da_clases.checked, usuario_id: val("usuario") || null, activo: id ? f.activo.checked : true });
       cierraHoja(); await cargaCatalogo(); S.info = await API.info(); pinta(); toast(id ? "Cambios guardados." : "Persona dada de alta.");
     });
   }
@@ -423,6 +425,7 @@
   setInterval(() => { const r = $("#bloqueo .reloj"); if (r && !$("#bloqueo").hidden) r.textContent = new Intl.DateTimeFormat("es-MX", { timeZone: TZ, hour: "numeric", minute: "2-digit" }).format(new Date()); }, 20000);
 
   async function cargaCitasPac() { const d = hoy(); const L = await API.citas(suma(d, -365), suma(d, 366)); S.citasPac = L.filter((c) => c.paciente_id === ST.pac); }
+  const EXP = window.HFExpediente({ $, $$, esc, API, S, AREAS, toast, errorBonito, abreHoja, cierraHoja, pie, val, diaDe, fechaC, hm, minDe, hoy, pinta, paciente, areasDe, cargaHoy, cargaCitasPac });
 
   /* ---------- clics ---------- */
   document.addEventListener("click", async (ev) => {
@@ -432,7 +435,8 @@
     if (a === "dia-otro" || a === "busca") return;
     if (b.tagName === "INPUT" && b.type !== "checkbox") return;
     try {
-      if (b.dataset.ir) { ST.vista = b.dataset.ir; if (ST.vista === "agenda") await cargaDia(); pinta(); window.scrollTo(0, 0); return; }
+      if (a && a.startsWith("x-") && (await EXP.clic(a, b, id))) return;
+      if (b.dataset.ir) { EXP.olvida(); ST.vista = b.dataset.ir; if (ST.vista === "agenda") await cargaDia(); pinta(); window.scrollTo(0, 0); return; }
       if (a === "cierra") return cierraHoja();
       if (a === "pu-modo") { PU.modo = b.dataset.v; return pintaPrimerUso(); }
       if (a === "pu-area") { const v = b.dataset.v; PU.areas = PU.areas.includes(v) ? PU.areas.filter((x) => x !== v) : PU.areas.concat(v); return pintaPrimerUso(); }
@@ -447,7 +451,7 @@
       if (a === "dia") { ST.dia = b.dataset.d; await cargaDia(); pinta(); return; }
       if (a === "filtro") { ST.filtro = b.dataset.f; pinta(); return; }
       if (a === "area-f") { ST.areaF = b.dataset.v; pinta(); return; }
-      if (a === "abre-pac") { cierraHoja(); ST.pac = id; ST.vista = "paciente"; S.citasPac = []; pinta(); await cargaCitasPac(); pinta(); window.scrollTo(0, 0); return; }
+      if (a === "abre-pac") { cierraHoja(); ST.pac = id; ST.vista = "paciente"; S.citasPac = []; pinta(); await Promise.all([cargaCitasPac(), EXP.abre(id)]); pinta(); window.scrollTo(0, 0); if (b.dataset.consulta) EXP.inicia(id, b.dataset.consulta, b.dataset.cita); return; }
       if (a === "consentimiento") return hojaConsentimiento(id);
       if (a === "otra-area") return hojaOtraArea(id);
       if (a === "pon-area") { await API.agregaArea(id, b.dataset.v); cierraHoja(); await cargaPacientes(); pinta(); toast("Área agregada."); return; }

@@ -74,6 +74,32 @@
     async pinCambia(actual, nuevo) { return ok(await SB.rpc("salud_pin_cambia", { p_cuenta: CUENTA.id, p_actual: actual || null, p_nuevo: nuevo })); },
     async pinVerifica(pin) { return ok(await SB.rpc("salud_pin_verifica", { p_cuenta: CUENTA.id, p_pin: pin })); },
     async pinQuita(usuario) { return ok(await SB.rpc("salud_pin_quita", { p_cuenta: CUENTA.id, p_usuario: usuario })); },
+    /* ---------- expediente (etapa 2, SQL 97) ---------- */
+    async areasQueVeo(pid) { return ok(await SB.rpc("salud_areas_que_veo", { p_paciente: pid })) || []; },
+    async expediente(pid, area) { return ok(await SB.rpc("salud_expediente_area", { p_paciente: pid, p_area: area })); },
+    async alergias(pid) { return ok(await SB.from("salud_alergias").select("id,tipo,clave,nombre,nota,creado").eq("cuenta_id", CUENTA.id).eq("paciente_id", pid).is("retirada_en", null).order("creado")); },
+    async medicamentos() { return ok(await SB.from("salud_medicamentos_base").select("clave,nombre,grupos").order("nombre")); },
+    async escribeNota(n) {
+      const f = { cuenta_id: CUENTA.id, paciente_id: n.paciente_id, area: n.area, tipo: n.tipo, cuerpo: n.cuerpo, privada: !!n.privada };
+      if (n.cita_id) f.cita_id = n.cita_id; if (n.corrige_a) f.corrige_a = n.corrige_a;
+      return ok(await SB.from("salud_notas").insert(f).select("id").single()).id;
+    },
+    async agregaAlergia(pid, a) { ok(await SB.from("salud_alergias").insert({ cuenta_id: CUENTA.id, paciente_id: pid, tipo: a.tipo, clave: a.clave, nombre: a.nombre, nota: a.nota || "" })); },
+    async retiraAlergia(id, motivo) { ok(await SB.from("salud_alergias").update({ retirada_en: new Date().toISOString(), motivo_retiro: motivo }).eq("id", id).eq("cuenta_id", CUENTA.id)); },
+    async registra(pid, area, accion) { return ok(await SB.rpc("salud_registra", { p_paciente: pid, p_area: area, p_accion: accion })); },
+    async subeArchivo(pid, area, archivo) {
+      // Primero el registro (la base revisa que seas de esa área), luego el archivo al espacio privado.
+      const id = crypto.randomUUID(), ruta = CUENTA.id + "/" + pid + "/" + area + "/" + id;
+      ok(await SB.from("salud_archivos").insert({ id, cuenta_id: CUENTA.id, paciente_id: pid, area, ruta, nombre: archivo.name.slice(0, 120), tipo: archivo.type, bytes: archivo.size }));
+      const r = await SB.storage.from("salud-expedientes").upload(ruta, archivo, { contentType: archivo.type, upsert: false });
+      if (r.error) throw new Error("Se registró el archivo pero no se pudo subir. Intenta de nuevo con otro nombre.");
+      return id;
+    },
+    async abreArchivo(pid, area, ruta) {
+      await this.registra(pid, area, "archivo");
+      const r = await SB.storage.from("salud-expedientes").createSignedUrl(ruta, 300); // el enlace vence en 5 minutos
+      if (r.error) throw r.error; return r.data.signedUrl;
+    },
     async salir() { await SB.auth.signOut(); location.replace("../acceso.html?producto=salud"); }
   };
 })();

@@ -107,6 +107,7 @@ select public.t_igual((select (public.salud_pin_verifica('b0000000-0000-0000-000
 select public.t_igual((select (public.salud_pin_cambia('b0000000-0000-0000-0000-000000000001',null,'5920')->>'ok')::boolean::int),1,'pone uno nuevo sin el anterior');
 
 -- Expediente: un paciente con notas no se borra
+update public.salud_pacientes set consentimiento_en=now(), consentimiento_medio='papel' where id='e0000000-0000-0000-0000-000000000001';
 insert into public.salud_notas(cuenta_id,paciente_id,tipo,cuerpo) values
  ('b0000000-0000-0000-0000-000000000001','e0000000-0000-0000-0000-000000000001','nota','{"texto":"Primera consulta"}');
 select set_config('test.uid','a0000000-0000-0000-0000-00000000000a',false);

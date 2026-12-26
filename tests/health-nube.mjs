@@ -23,7 +23,10 @@ globalThis.supabase = { createClient: () => ({
   auth: { getSession: async () => ({ data: { session: { user: { id: "u1", email: "a@b" } } } }), signOut: async () => {} },
   from: consulta,
   rpc: async (f, a) => { llamadas.push({ rpc: f, a }); return { data: f === "salud_yo" ? {} : [], error: null }; },
-  functions: { invoke: async (f, o) => { llamadas.push({ fn: f, o }); return { data: { ok: true }, error: null }; } }
+  functions: { invoke: async (f, o) => { llamadas.push({ fn: f, o }); return { data: { ok: true }, error: null }; } },
+  storage: { from: (b) => ({
+    upload: async (ruta, archivo, o) => { llamadas.push({ sube: b, ruta, o }); return { data: {}, error: null }; },
+    createSignedUrl: async (ruta, seg) => { llamadas.push({ firma: b, ruta, seg }); return { data: { signedUrl: "https://x/firmado" }, error: null }; } }) }
 }) };
 new Function(codigo)();
 const N = window.HFNube;
@@ -44,6 +47,28 @@ for (const q of tablas) {
   const conCuenta = inserta && [].concat(inserta[1]).every((f) => f.cuenta_id === "c1");
   ok(filtro || conCuenta, q.tabla + " · " + q.pasos.map((p) => p[0]).join(">") + " va con su consultorio");
 }
+// Expediente (etapa 2)
+llamadas.length = 0;
+await N.escribeNota({ paciente_id: "p", area: "medicina", tipo: "receta", cuerpo: { medicamentos: [] } });
+await N.agregaAlergia("p", { tipo: "medicamento", clave: "penicilina", nombre: "Penicilina" }); await N.retiraAlergia("a", "error");
+await N.alergias("p");
+const ex = llamadas.filter((q) => q.tabla);
+for (const q of ex) {
+  const filtro = q.pasos.some((p) => p[0] === "eq" && p[1] === "cuenta_id" && p[2] === "c1");
+  const inserta = q.pasos.find((p) => p[0] === "insert");
+  ok(filtro || (inserta && inserta[1].cuenta_id === "c1"), q.tabla + " · " + q.pasos.map((p) => p[0]).join(">") + " va con su consultorio");
+}
+ok(!ex.some((q) => q.pasos.some((p) => p[0] === "delete")), "el expediente nunca borra");
+llamadas.length = 0;
+await N.subeArchivo("p", "medicina", { name: "estudio.pdf", type: "application/pdf", size: 1000 });
+const iReg = llamadas.findIndex((q) => q.tabla === "salud_archivos"), iSube = llamadas.findIndex((q) => q.sube);
+ok(iReg >= 0 && iSube > iReg, "primero registra el archivo (la base revisa el área) y luego lo sube");
+const sube = llamadas[iSube], reg = llamadas[iReg].pasos.find((p) => p[0] === "insert")[1];
+ok(sube.sube === "salud-expedientes" && sube.ruta === reg.ruta && reg.ruta.startsWith("c1/p/medicina/"), "lo sube al espacio privado con la ruta de su consultorio, paciente y área");
+const url = await N.abreArchivo("p", "medicina", "c1/p/medicina/x");
+const firma = llamadas.find((q) => q.firma);
+ok(url === "https://x/firmado" && firma.seg === 300, "el enlace del archivo vence a los 5 minutos");
+ok(llamadas.some((q) => q.rpc === "salud_registra" && q.a.p_accion === "archivo"), "abrir un archivo queda en la bitácora");
 let rechazo = false; try { await N.guarda("salud_notas", { cuerpo: {} }); } catch (e) { rechazo = true; }
 ok(rechazo, "no deja guardar en tablas que no son del catálogo");
 await N.pinVerifica("4831");

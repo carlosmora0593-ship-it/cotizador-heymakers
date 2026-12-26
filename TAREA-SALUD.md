@@ -6,9 +6,10 @@ con la demo como referencia (artefacto privado de Claude). Rama `health-fitness`
 de Carlos.**
 
 ## Etapas
-1. **Base** (esta entrega): acceso con las cuentas y negocios de Nuvoor, bloqueo con PIN,
+1. **Base** (lista): acceso con las cuentas y negocios de Nuvoor, bloqueo con PIN,
    equipo y áreas, pacientes, agenda y Hoy.
-2. Consulta y expediente por área: nutrición, dental, psicología y medicina; las áreas base después.
+2. **Consulta y expediente por área** (lista): nutrición, dental, psicología y medicina; fisioterapia,
+   optometría y podología con una consulta sencilla (valoración y plan) por ahora.
 3. Menús, alimentos con su fuente, alergias y PDF.
 4. Cobros, recibos, clases y membresías, y Nuvoor CRM con la agenda. La factura va por el
    camino que ya existe, en pruebas.
@@ -34,6 +35,25 @@ de Carlos.**
   - Nada clínico se guarda en el navegador: sólo el tema y la hora del último desbloqueo.
 - `acceso.js` y `acceso.html` ya dicen «Nuvoor Health & Fitness».
 
+## Qué hay en la etapa 2
+- `sql/97-health-fitness-expediente.sql` (también en Lab, señal `nuvoor_health_expediente_disponible`). Requiere el 96.
+  - Cada nota es de un área. La ve el profesional de esa área y el dueño, **menos psicología**:
+    psicología sólo la ven los psicólogos, y una nota privada sólo quien la escribió.
+    Recepción y coaches no ven el expediente.
+  - Sólo el profesional del área escribe, con el consentimiento registrado y el paciente en esa área.
+  - Una nota no se edita ni se borra: se corrige con otra nota ligada. Tampoco se borran la bitácora,
+    las alergias ni los archivos, ni borrando al paciente o al negocio.
+  - Alergias (`salud_alergias`): a medicamentos, alimentos u otras. Se retiran con motivo; queda quién y cuándo.
+  - La receta no se guarda si lleva un medicamento al que el paciente es alérgico (penicilinas, sulfas,
+    antiinflamatorios), también escrito a mano. Lo revisa la base al guardar.
+  - Archivos (`salud_archivos` + espacio privado `salud-expedientes` en Supabase Storage): PDF o fotos de
+    hasta 10 MB; se abren con un enlace que vence a los 5 minutos y queda en la bitácora.
+  - La bitácora dice quién abrió, escribió, imprimió o abrió un archivo, y de qué área.
+  - `salud_profesionales.cedula`: la cédula que va impresa en la receta.
+- `public/salud/js/expediente.js`: alergias, pestañas por área, resumen (peso con gráfica; odontograma
+  y plan; escalas PHQ-9 y GAD-7; signos y diagnósticos), notas con correcciones, archivos, quién lo abrió,
+  y la consulta paso a paso de cada área (la receta avisa y bloquea alergias; imprimir receta).
+
 ## Cómo se entra
 Cada persona entra con su propio correo (la invita el dueño desde Ajustes › Equipo, con la
 función `invitar-usuario` que ya existe) y desbloquea con su PIN. Los permisos los decide la
@@ -41,10 +61,12 @@ base con el usuario que entró; el PIN sólo protege la pantalla abierta.
 
 ## Pruebas
 - SQL, en un Postgres local (no en Supabase): `PGHOST=… PGPORT=… PGUSER=postgres tests/health-sql.sh`
-  (73 revisiones: áreas, citas por área, recepción, coach, PIN, archivar, aislamiento entre negocios).
+  (115 revisiones: etapa 1 más expediente por área, psicología privada, alergias, receta, archivos,
+  nada se borra y aislamiento entre negocios).
 - Capa de datos: `node tests/health-nube.mjs`.
 - Pantalla: `(cd public && python3 -m http.server 8790) & node tests/health-ui.mjs http://127.0.0.1:8790/salud/`
-  (necesita puppeteer-core y Chromium; 26 revisiones en celular y laptop).
+  (necesita puppeteer-core y Chromium; 26 revisiones en celular y laptop) y
+  `node tests/health-expediente-ui.mjs http://127.0.0.1:8790/salud/` (50 revisiones del expediente).
 
 ## Lo que decide Carlos
 - Precio y plan de Health & Fitness, y cuántas personas caben por plan (la función de invitar usa

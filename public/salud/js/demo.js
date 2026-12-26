@@ -8,7 +8,7 @@
   let n = 0; const id = (p) => p + "-" + (++n);
   const quien = new URLSearchParams(location.search).get("como") || "dueno";
   const D = {
-    yo: { id: "u-" + quien, nombre: { dueno: "Lic. Ana Ruiz", recepcion: "Regina Vela", nutri: "Lic. Diego Paz", dental: "Dra. Lucía Méndez", psico: "Psic. Andrés Villa" }[quien] || "Lic. Ana Ruiz" },
+    yo: { id: "u-" + quien, nombre: { dueno: "Lic. Ana Ruiz", recepcion: "Regina Vela", nutri: "Lic. Diego Paz", dental: "Dra. Lucía Méndez", psico: "Psic. Andrés Villa", medico: "Dr. Raúl Soto" }[quien] || "Lic. Ana Ruiz" },
     negocio: new URLSearchParams(location.search).get("nuevo") ? null : { modo: "ambos", areas: ["nutricion", "odontologia", "psicologia", "medicina"], bloqueo_minutos: 5 },
     pin: new URLSearchParams(location.search).get("sinpin") ? null : "4831", intentos: 0,
     equipo: [
@@ -16,7 +16,7 @@
       { id: "p-diego", nombre: "Lic. Diego Paz", especialidad: "Nutrición deportiva", area: "nutricion", cargo: "profesional", color: "#79CCE0", usuario_id: "u-nutri", activo: true, da_consultas: true, da_clases: false },
       { id: "p-lucia", nombre: "Dra. Lucía Méndez", especialidad: "Cirujana dentista", area: "odontologia", cargo: "profesional", color: "#5BE3A4", usuario_id: "u-dental", activo: true, da_consultas: true, da_clases: false },
       { id: "p-andres", nombre: "Psic. Andrés Villa", especialidad: "Psicólogo clínico", area: "psicologia", cargo: "profesional", color: "#E9D65B", usuario_id: "u-psico", activo: true, da_consultas: true, da_clases: false },
-      { id: "p-raul", nombre: "Dr. Raúl Soto", especialidad: "Médico general", area: "medicina", cargo: "profesional", color: "#FF7A70", usuario_id: null, activo: true, da_consultas: true, da_clases: false },
+      { id: "p-raul", nombre: "Dr. Raúl Soto", especialidad: "Médico general", area: "medicina", cargo: "profesional", color: "#FF7A70", usuario_id: "u-medico", activo: true, da_consultas: true, da_clases: false },
       { id: "p-dani", nombre: "Dani Soto", especialidad: "Coach de pilates", area: "", cargo: "coach", color: "#A5A0DC", usuario_id: null, activo: true, da_consultas: false, da_clases: true },
       { id: "p-regina", nombre: "Regina Vela", especialidad: "Recepción", area: "", cargo: "recepcion", color: "#4458A4", usuario_id: "u-recepcion", activo: true, da_consultas: false, da_clases: false }],
     servicios: [
@@ -34,7 +34,7 @@
     areas: [], citas: [], miembros: [
       { usuario_id: "u-dueno", nombre: "Lic. Ana Ruiz", rol: "admin", con_pin: true }, { usuario_id: "u-nutri", nombre: "Lic. Diego Paz", rol: "ventas", con_pin: true },
       { usuario_id: "u-dental", nombre: "Dra. Lucía Méndez", rol: "ventas", con_pin: false }, { usuario_id: "u-psico", nombre: "Psic. Andrés Villa", rol: "ventas", con_pin: true },
-      { usuario_id: "u-recepcion", nombre: "Regina Vela", rol: "ventas", con_pin: true }]
+      { usuario_id: "u-medico", nombre: "Dr. Raúl Soto", rol: "ventas", con_pin: true }, { usuario_id: "u-recepcion", nombre: "Regina Vela", rol: "ventas", con_pin: true }]
   };
   const AREA_PAC = { 0: "nutricion", 1: "nutricion", 2: "medicina", 3: "nutricion", 4: "odontologia", 5: "nutricion", 6: "psicologia", 7: "nutricion", 8: "nutricion", 9: "medicina", 10: "nutricion", 11: "odontologia", 12: "psicologia" };
   Object.entries(AREA_PAC).forEach(([i, a]) => D.areas.push({ paciente_id: "x-" + i, area: a }));
@@ -46,6 +46,39 @@
    [8, "p-ana", "s-1", 960, "agendada", "nexus"], [9, "p-raul", "s-6", 990, "agendada", "nuvoor"], [10, "p-diego", "s-2", 1020, "agendada", "nuvoor"], [11, "p-lucia", "s-3", 1060, "confirmada", "nuvoor"], [12, "p-andres", "s-5", 1080, "agendada", "nuvoor"]]
     .forEach(([pi, pr, sv, ini, estado, origen]) => { const s = D.servicios.find((x) => x.id === sv); D.citas.push({ id: id("c"), paciente_id: "x-" + pi, profesional_id: pr, servicio_id: sv, inicia: iso(H, ini), termina: iso(H, ini + s.minutos), estado, origen, precio: s.precio, nota: "" }); });
   [[1, 3, "p-ana", "s-2", 600], [4, 7, "p-lucia", "s-4", 660], [2, 9, "p-raul", "s-6", 720]].forEach(([d, pi, pr, sv, ini]) => { const s = D.servicios.find((x) => x.id === sv); D.citas.push({ id: id("c"), paciente_id: "x-" + pi, profesional_id: pr, servicio_id: sv, inicia: iso(suma(H, d), ini), termina: iso(suma(H, d), ini + s.minutos), estado: "agendada", origen: "nuvoor", precio: s.precio, nota: "" }); });
+
+  /* ---------- expediente de ejemplo (etapa 2) ---------- */
+  const hace = (dias, hora) => new Date(Date.now() - dias * 864e5 - (hora || 0) * 36e5).toISOString();
+  D.notas = []; D.accesos = []; D.alergias = []; D.archivos = [];
+  const nota = (pac, area, tipo, cuerpo, dias, autor, extra) => D.notas.push({ id: id("n"), paciente_id: pac, area, tipo, cuerpo, creado: hace(dias, 2), autor, autor_nombre: D.equipo.find((p) => p.usuario_id === autor).nombre, privada: false, corrige_a: null, cita_id: null, ...(extra || {}) });
+  [[150, 74.2, 92, 33.1], [120, 72.8, 90, 32.0], [90, 71.5, 88, 31.2], [60, 70.1, 86, 30.1], [30, 69.0, 84.5, 29.4]].forEach(([d, peso, cintura, grasa], i) =>
+    nota("x-0", "nutricion", "consulta", { peso, talla: 164, cintura, grasa, nota: ["Inicia plan. Come fuera 4 días a la semana.", "Bien con desayunos; cenas tarde.", "Subió agua a 2 L. Camina 30 min.", "Ajuste de colaciones.", "Constante. Pide ideas para fin de semana."][i], plan: "Seguir menú de 1,600 kcal" }, d, "u-dueno"));
+  nota("x-10", "nutricion", "consulta", { peso: 58.4, talla: 160, cintura: 70, grasa: 24.5, nota: "Primera consulta. Objetivo: ganar masa muscular.", plan: "Menú de 2,000 kcal" }, 21, "u-nutri");
+  nota("x-4", "odontologia", "consulta", { motivo: "Dolor al masticar del lado derecho", dientes: { 16: "caries", 26: "obturado", 36: "endodoncia", 46: "caries", 18: "ausente", 48: "extraer" },
+    tratamiento: [{ diente: "16", proc: "Resina", hecho: false }, { diente: "46", proc: "Resina", hecho: false }, { diente: "48", proc: "Extracción", hecho: false }, { diente: "", proc: "Limpieza", hecho: true }], nota: "Explicado el plan. Inicia hoy con resina en 16." }, 14, "u-dental");
+  nota("x-11", "odontologia", "consulta", { motivo: "Revisión semestral", dientes: { 11: "corona", 21: "obturado" }, tratamiento: [{ diente: "", proc: "Limpieza", hecho: true }], nota: "Sin hallazgos nuevos." }, 40, "u-dental");
+  [[56, 16, 13], [42, 13, 11], [28, 11, 9], [14, 8, 7]].forEach(([d, phq9, gad7], i) => nota("x-6", "psicologia", "consulta", { escalas: { phq9, gad7 }, nota: ["Primera sesión. Motivo: estrés laboral y sueño.", "Registro de pensamientos.", "Mejora en el sueño, aplica respiración.", "Trabaja límites en el trabajo."][i] }, d, "u-psico"));
+  nota("x-6", "psicologia", "nota", { nota: "Hipótesis de trabajo para la siguiente sesión." }, 14, "u-psico", { privada: true });
+  nota("x-2", "medicina", "consulta", { signos: { ta: "128/82", fc: 78, temp: 36.6, peso: 66, spo2: 97 }, motivo: "Ardor al orinar, 2 días", dx: [{ clave: "N39.0", nombre: "Infección de vías urinarias" }], nota: "Sin fiebre. Se pide examen general de orina." }, 9, "u-medico");
+  nota("x-2", "medicina", "receta", { medicamentos: [{ clave: "nitro", nombre: "Nitrofurantoína 100 mg cápsula", indicacion: "1 cada 12 horas por 5 días" }, { clave: "para", nombre: "Paracetamol 500 mg tableta", indicacion: "1 cada 8 horas si hay dolor" }], indicaciones: "Tomar 2 L de agua al día." }, 9, "u-medico");
+  nota("x-9", "medicina", "consulta", { signos: { ta: "142/90", fc: 84, temp: 36.4, peso: 88, spo2: 98 }, motivo: "Control de presión", dx: [{ clave: "I10", nombre: "Hipertensión esencial" }], nota: "Toma losartán. Bajar sal." }, 30, "u-medico");
+  D.alergias.push({ id: id("al"), paciente_id: "x-2", tipo: "medicamento", clave: "penicilina", nombre: "Penicilina", nota: "Ronchas en 2019", creado: hace(90) },
+    { id: id("al"), paciente_id: "x-9", tipo: "medicamento", clave: "aines", nombre: "Antiinflamatorios (AINE)", nota: "", creado: hace(200) },
+    { id: id("al"), paciente_id: "x-0", tipo: "alimento", clave: "nuez", nombre: "Nuez", nota: "Leve", creado: hace(150) });
+  D.archivos.push({ id: id("f"), paciente_id: "x-2", area: "medicina", nombre: "Examen general de orina.pdf", tipo: "application/pdf", bytes: 182000, ruta: "demo", creado: hace(7) },
+    { id: id("f"), paciente_id: "x-4", area: "odontologia", nombre: "Radiografía panorámica.jpg", tipo: "image/jpeg", bytes: 940000, ruta: "demo", creado: hace(14) });
+  [["x-0", "nutricion", "u-dueno", 30], ["x-0", "nutricion", "u-nutri", 12], ["x-6", "psicologia", "u-psico", 14], ["x-2", "medicina", "u-medico", 9]].forEach(([pac, area, u, d]) => D.accesos.push({ paciente_id: pac, area, usuario_id: u, accion: "abrir", creado: hace(d, 3) }));
+  const MEDS = [["para", "Paracetamol 500 mg tableta", []], ["ibu", "Ibuprofeno 400 mg tableta", ["aines"]], ["napro", "Naproxeno 250 mg tableta", ["aines"]], ["amox", "Amoxicilina 500 mg cápsula", ["penicilina"]],
+    ["amoxc", "Amoxicilina con ácido clavulánico 875/125 mg tableta", ["penicilina"]], ["azit", "Azitromicina 500 mg tableta", []], ["tmp", "Trimetoprima con sulfametoxazol 160/800 mg tableta", ["sulfas"]],
+    ["nitro", "Nitrofurantoína 100 mg cápsula", []], ["lora", "Loratadina 10 mg tableta", []], ["ome", "Omeprazol 20 mg cápsula", []], ["butil", "Butilhioscina 10 mg tableta", []],
+    ["metf", "Metformina 850 mg tableta", []], ["losa", "Losartán 50 mg tableta", []], ["salb", "Salbutamol 100 mcg inhalador", []]].map(([clave, nombre, grupos]) => ({ clave, nombre, grupos }));
+  const gruposDe = (m) => { const n = String(m.nombre || "").toLowerCase(), g = new Set(((MEDS.find((x) => x.clave === m.clave) || {}).grupos) || []);
+    if (/penicil|amoxicil|ampicil|dicloxacil|bencilpenic/.test(n)) g.add("penicilina"); if (/sulfa|sulfametox/.test(n)) g.add("sulfas"); if (/ibuprof|naprox|diclofen|ketorol|aspirin|acetilsalic|meloxic|indomet|ketoprof|piroxic/.test(n)) g.add("aines"); return [...g]; };
+  const deArea = (area) => yoProf().some((p) => p.cargo === "profesional" && p.area === area);
+  const veArea = (area) => deArea(area) || (rol() === "admin" && area !== "psicologia");
+  const veExp = () => rol() === "admin" || yoProf().some((p) => p.cargo === "profesional");
+  const nombreDe = (u) => (D.miembros.find((m) => m.usuario_id === u) || {}).nombre || "Usuario";
+  const sinAcceso = () => { throw new Error("Este expediente sólo lo ven los profesionales de esa área."); };
 
   const espera = (v) => new Promise((r) => setTimeout(() => r(JSON.parse(JSON.stringify(v === undefined ? null : v))), 40));
   const yoProf = () => D.equipo.filter((p) => p.usuario_id === D.yo.id && p.activo);
@@ -96,6 +129,42 @@
     async pinCambia(actual, nuevo) { if (!/^[0-9]{4,8}$/.test(nuevo)) return espera({ ok: false, error: "El PIN lleva de 4 a 8 números." }); if (D.pin && actual !== D.pin) return espera({ ok: false, error: "El PIN actual no es correcto." }); D.pin = nuevo; return espera({ ok: true }); },
     async pinVerifica(pin) { if (!D.pin) return espera({ ok: false, sin_pin: true, error: "Todavía no tienes PIN." }); if (pin === D.pin) { D.intentos = 0; return espera({ ok: true }); } D.intentos++; return espera({ ok: false, error: "PIN incorrecto." }); },
     async pinQuita(u) { const m = D.miembros.find((x) => x.usuario_id === u); if (m) m.con_pin = false; return espera(true); },
+    async areasQueVeo(pid) { return espera(D.areas.filter((a) => a.paciente_id === pid && veArea(a.area)).map((a) => a.area)); },
+    async expediente(pid, area) {
+      if (!veArea(area)) sinAcceso();
+      D.accesos.push({ paciente_id: pid, area, usuario_id: D.yo.id, accion: "abrir", creado: new Date().toISOString() });
+      return espera({ notas: D.notas.filter((n) => n.paciente_id === pid && n.area === area && (!n.privada || n.autor === D.yo.id)).sort((a, b) => a.creado < b.creado ? -1 : 1),
+        archivos: D.archivos.filter((f) => f.paciente_id === pid && f.area === area), accesos: D.accesos.filter((x) => x.paciente_id === pid && x.area === area).slice(-20).reverse().map((x) => ({ accion: x.accion, creado: x.creado, quien: nombreDe(x.usuario_id) })),
+        alergias: D.alergias.filter((a) => a.paciente_id === pid && !a.retirada_en) });
+    },
+    async alergias(pid) { if (!veExp()) return espera([]); return espera(D.alergias.filter((a) => a.paciente_id === pid && !a.retirada_en)); },
+    async medicamentos() { return espera(MEDS); },
+    async escribeNota(n) {
+      const pac = D.pacientes.find((p) => p.id === n.paciente_id);
+      if (!deArea(n.area)) throw new Error("Sólo el profesional de esa área escribe en ella.");
+      if (n.tipo !== "correccion" && !pac.consentimiento_en) throw new Error("Falta registrar el consentimiento del paciente antes de escribir en su expediente.");
+      if (!D.areas.some((a) => a.paciente_id === n.paciente_id && a.area === n.area)) throw new Error("El paciente todavía no está en esa área. Agrégalo primero.");
+      if (n.privada && n.area !== "psicologia") throw new Error("Sólo psicología tiene notas privadas.");
+      if (n.tipo === "receta") {
+        const meds = (n.cuerpo && n.cuerpo.medicamentos) || []; if (!meds.length) throw new Error("La receta no lleva medicamentos.");
+        const al = D.alergias.filter((a) => a.paciente_id === n.paciente_id && a.tipo === "medicamento" && !a.retirada_en);
+        const choca = [...new Set(meds.flatMap((m) => gruposDe(m)).map((g) => (al.find((a) => a.clave === g) || {}).nombre).filter(Boolean))];
+        if (choca.length) throw new Error("No se guardó: el paciente es alérgico a " + choca.join(", ") + ".");
+      }
+      const nid = id("n"); D.notas.push({ id: nid, paciente_id: n.paciente_id, area: n.area, tipo: n.tipo, cuerpo: n.cuerpo, privada: !!n.privada, corrige_a: n.corrige_a || null, cita_id: n.cita_id || null, creado: new Date().toISOString(), autor: D.yo.id, autor_nombre: D.yo.nombre });
+      D.accesos.push({ paciente_id: n.paciente_id, area: n.area, usuario_id: D.yo.id, accion: "escribir", creado: new Date().toISOString() });
+      return espera(nid);
+    },
+    async agregaAlergia(pid, a) { if (!veExp()) sinAcceso(); if (D.alergias.some((x) => x.paciente_id === pid && x.tipo === a.tipo && x.clave === a.clave && !x.retirada_en)) throw new Error("Esa alergia ya está registrada."); D.alergias.push({ id: id("al"), paciente_id: pid, ...a, creado: new Date().toISOString() }); return espera(); },
+    async retiraAlergia(aid, motivo) { if (!motivo || motivo.trim().length < 3) throw new Error("Para quitar una alergia escribe el motivo."); Object.assign(D.alergias.find((x) => x.id === aid), { retirada_en: new Date().toISOString(), motivo_retiro: motivo, retirada_por: D.yo.id }); return espera(); },
+    async registra(pid, area, accion) { if (!veArea(area)) sinAcceso(); D.accesos.push({ paciente_id: pid, area, usuario_id: D.yo.id, accion, creado: new Date().toISOString() }); return espera(true); },
+    async subeArchivo(pid, area, archivo) {
+      if (!deArea(area)) throw new Error("Sólo el profesional de esa área sube archivos.");
+      if (!/^(application\/pdf|image\/(jpeg|png|webp))$/.test(archivo.type)) throw new Error("Sube un PDF o una foto (JPG, PNG o WebP).");
+      if (archivo.size > 10485760) throw new Error("El archivo pesa más de 10 MB.");
+      const fid = id("f"); D.archivos.unshift({ id: fid, paciente_id: pid, area, nombre: archivo.name.slice(0, 120), tipo: archivo.type, bytes: archivo.size, ruta: URL.createObjectURL(archivo), creado: new Date().toISOString() }); return espera(fid);
+    },
+    async abreArchivo(pid, area, ruta) { await this.registra(pid, area, "archivo"); return ruta === "demo" ? null : ruta; },
     async salir() { location.reload(); }
   };
 })();
