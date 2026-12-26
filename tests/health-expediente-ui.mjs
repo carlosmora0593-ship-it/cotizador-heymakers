@@ -41,7 +41,7 @@ const desborda = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
   ok(/69 kg/.test(await txt(p, "#expediente .kxs")), "ve su último peso");
   ok((await cuenta(p, "#expediente svg.grafica")) === 1, "ve la gráfica del peso");
   ok((await cuenta(p, ".nota-x")) === 5, "ve las 5 consultas");
-  ok(/Nuez/.test(await txt(p, "#alergias")), "ve sus alergias");
+  ok(/Nueces/.test(await txt(p, "#alergias")), "ve sus alergias");
   ok(!(await desborda(p)), "la ficha no se sale de la pantalla en el celular");
   // consulta de nutrición
   await clic(p, '[data-a="x-inicia"]'); await espera(200);
@@ -154,7 +154,7 @@ const desborda = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
   await q.select('#hform [name="grupo"]', ""); await espera(80);
   ok(!(await q.$eval('[data-solo="otro-med"]', (e) => e.hidden)), "al elegir «Otro medicamento» explica que sólo se detecta por su nombre");
   await q.select('#hform [name="grupo"]', "penicilina");
-  await q.select('#hform [name="tipo"]', "alimento"); await escribe(q, "nombre", "Cacahuate"); await clic(q, "#hform .hoja-pie .pri"); await espera(400);
+  await q.select('#hform [name="tipo"]', "alimento"); await espera(60); await q.select('#hform [name="grupoal"]', "cacahuate"); await clic(q, "#hform .hoja-pie .pri"); await espera(400);
   ok(/Cacahuate/.test(await txt(q, "#alergias")), "la nutrióloga registra una alergia");
   await clic(q, '#alergias [data-a="x-retira"]'); await espera(200);
   await clic(q, "#hform .hoja-pie .pri"); await espera(200);

@@ -104,6 +104,28 @@
       const r = await SB.storage.from("salud-expedientes").createSignedUrl(ruta, 300); // el enlace vence en 5 minutos
       if (r.error) throw r.error; return r.data.signedUrl;
     },
+    /* ---------- menús, alimentos y platillos (SQL 99) ---------- */
+    async menus(pid) {
+      let q = SB.from("salud_menus").select("id,paciente_id,nombre,kcal_meta,indicaciones,dias,alergias_vistas,version,creado,actualizado,archivado_en").eq("cuenta_id", CUENTA.id).is("archivado_en", null).order("actualizado", { ascending: false }).limit(200);
+      q = pid ? q.eq("paciente_id", pid) : q.is("paciente_id", null);
+      return ok(await q) || [];
+    },
+    async guardaMenu(m) {
+      const fila = { nombre: m.nombre, kcal_meta: m.kcal_meta || null, indicaciones: m.indicaciones || "", dias: m.dias };
+      if (m.id) return ok(await SB.from("salud_menus").update(fila).eq("id", m.id).eq("cuenta_id", CUENTA.id).select("id,version").single());
+      return ok(await SB.from("salud_menus").insert({ ...fila, cuenta_id: CUENTA.id, paciente_id: m.paciente_id || null }).select("id,version").single());
+    },
+    async archivaMenu(id) { ok(await SB.from("salud_menus").update({ archivado_en: new Date().toISOString() }).eq("id", id).eq("cuenta_id", CUENTA.id)); },
+    async pruebaMenu(pid, dias) { return ok(await SB.rpc("salud_menu_prueba", { p_cuenta: CUENTA.id, p_paciente: pid || null, p_dias: dias })) || []; },
+    async revisaMenu(id) { return ok(await SB.rpc("salud_menu_revisa", { p_menu: id })); },
+    async alimentosPropios() { return ok(await SB.from("salud_alimentos").select("*").eq("cuenta_id", CUENTA.id).is("retirado_en", null).order("nombre").limit(2000)) || []; },
+    async altaAlimento(a) { return ok(await SB.from("salud_alimentos").insert({ ...a, cuenta_id: CUENTA.id }).select("*").single()); },
+    async platillos() { return ok(await SB.from("salud_platillos").select("*").eq("cuenta_id", CUENTA.id).is("retirado_en", null).order("nombre").limit(1000)) || []; },
+    async guardaPlatillo(q) {
+      const fila = { nombre: q.nombre, porciones: q.porciones || 1, preparacion: q.preparacion || "", ingredientes: q.ingredientes };
+      if (q.id) return ok(await SB.from("salud_platillos").update(fila).eq("id", q.id).eq("cuenta_id", CUENTA.id).select("*").single());
+      return ok(await SB.from("salud_platillos").insert({ ...fila, cuenta_id: CUENTA.id }).select("*").single());
+    },
     async salir() { await SB.auth.signOut(); location.replace("../acceso.html?producto=salud"); }
   };
 })();

@@ -64,7 +64,9 @@
   nota("x-9", "medicina", "consulta", { signos: { ta: "142/90", fc: 84, temp: 36.4, peso: 88, spo2: 98 }, motivo: "Control de presión", dx: [{ clave: "I10", nombre: "Hipertensión esencial" }], nota: "Toma losartán. Bajar sal." }, 30, "u-medico");
   D.alergias.push({ id: id("al"), paciente_id: "x-2", tipo: "medicamento", clave: "penicilina", nombre: "Penicilina", nota: "Ronchas en 2019", creado: hace(90) },
     { id: id("al"), paciente_id: "x-9", tipo: "medicamento", clave: "aines", nombre: "Antiinflamatorios (AINE)", nota: "", creado: hace(200) },
-    { id: id("al"), paciente_id: "x-0", tipo: "alimento", clave: "nuez", nombre: "Nuez", nota: "Leve", creado: hace(150) });
+    { id: id("al"), paciente_id: "x-0", tipo: "alimento", clave: "nueces", nombre: "Nueces y almendras", nota: "Leve", creado: hace(150) },
+    { id: id("al"), paciente_id: "x-10", tipo: "alimento", clave: "lacteos", nombre: "Leche y lácteos", nota: "Intolerancia fuerte", creado: hace(21) },
+    { id: id("al"), paciente_id: "x-10", tipo: "alimento", clave: "ajonjoli", nombre: "Ajonjolí", nota: "", creado: hace(21) });
   D.archivos.push({ id: id("f"), paciente_id: "x-2", area: "medicina", nombre: "Examen general de orina.pdf", tipo: "application/pdf", bytes: 182000, ruta: "demo", creado: hace(7) },
     { id: id("f"), paciente_id: "x-4", area: "odontologia", nombre: "Radiografía panorámica.jpg", tipo: "image/jpeg", bytes: 940000, ruta: "demo", creado: hace(14) });
   [["x-0", "nutricion", "u-dueno", 30], ["x-0", "nutricion", "u-nutri", 12], ["x-6", "psicologia", "u-psico", 14], ["x-2", "medicina", "u-medico", 9]].forEach(([pac, area, u, d]) => D.accesos.push({ paciente_id: pac, area, usuario_id: u, accion: "abrir", creado: hace(d, 3) }));
@@ -91,6 +93,39 @@
     let min = 0, ab = null; delDia.forEach((c) => { if (c.tipo === "entrada") ab = ab || c.instante; else if (ab) { min += (new Date(c.instante) - new Date(ab)) / 6e4; ab = null; } }); if (ab) min += (Date.now() - new Date(ab)) / 6e4;
     return { requiere: !delDia.length && !abierta, opciones, dentro: opciones.includes("salida"), entrada_hoy: (delDia.find((c) => c.tipo === "entrada") || {}).instante || null, minutos_hoy: Math.round(min), ultima: ult ? { tipo: ult.tipo, momento: ult.momento, instante: ult.instante } : null };
   };
+
+  /* ---------- menús (SQL 99): mismas reglas que la base ---------- */
+  D.propios = [{ id: "a-1", nombre: "Barra de amaranto con chocolate", grupo: "Cereales", porcion: "1 barra", gramos: 30, kcal: 128, prot: 3, carb: 22, grasa: 3.5, alergenos: [], fuente: "etiqueta", fuente_detalle: "Etiqueta del empaque", creado: hace(30) },
+    { id: "a-2", nombre: "Tortilla de nopal", grupo: "Cereales", porcion: "1 pieza", gramos: 30, kcal: 45, prot: 1.5, carb: 9, grasa: 0.4, alergenos: [], fuente: "tabla", fuente_detalle: "SMAE 4a. edición", creado: hace(30) }];
+  D.platillos = [{ id: "q-1", nombre: "Enfrijoladas de pollo", porciones: 1, preparacion: "Calienta las tortillas, báñalas en frijol licuado, rellena con pollo deshebrado y cubre con jitomate y lechuga.",
+      ingredientes: [{ ref: "c:tortilla", nombre: "Tortilla de maíz", g: 52 }, { ref: "c:frijol", nombre: "Frijol negro cocido", g: 86 }, { ref: "c:pollo", nombre: "Pechuga de pollo", g: 60 }, { ref: "c:ensalada", nombre: "Lechuga y pepino", g: 60 }], creado: hace(12) },
+    { id: "q-2", nombre: "Avena con fruta", porciones: 1, preparacion: "Cuece la avena en leche, agrega la fresa picada y la almendra.",
+      ingredientes: [{ ref: "c:avena", nombre: "Avena en hojuela", g: 40 }, { ref: "c:leche", nombre: "Leche descremada", g: 240 }, { ref: "c:fresa", nombre: "Fresa", g: 75 }, { ref: "c:almendra", nombre: "Almendras", g: 7 }], creado: hace(12) }];
+  const it = (ref, nombre, g, cant) => ({ t: ref.startsWith("q:") ? "p" : "a", ref, nombre, g, cant: cant || "" });
+  const DIA1 = [[it("q:q-2", "Avena con fruta", 362)], [it("c:manzana", "Manzana", 120, "1 pieza")], [it("q:q-1", "Enfrijoladas de pollo", 258), it("c:aguacate", "Aguacate", 30, "1/3 pieza")], [it("c:yogur", "Yogur natural", 125, "1/2 taza")], [it("c:huevo", "Huevo", 100, "2 piezas"), it("c:tortilla", "Tortilla de maíz", 52, "2 piezas"), it("c:espinaca", "Espinaca cocida", 90, "1/2 taza")]];
+  const DIA2 = [[it("c:huevo", "Huevo", 100, "2 piezas"), it("c:tortilla", "Tortilla de maíz", 52, "2 piezas"), it("c:papaya", "Papaya", 140, "1 taza")], [it("c:almendra", "Almendras", 14, "10 piezas")], [it("c:salmon", "Salmón", 90), it("c:arroz", "Arroz cocido", 90, "1/2 taza"), it("c:brocoli", "Brócoli cocido", 92, "1 taza")], [it("c:platano", "Plátano", 60, "1/2 pieza")], [it("p:a-2", "Tortilla de nopal", 60, "2 piezas"), it("c:frijol", "Frijol negro cocido", 86, "1/2 taza")]];
+  D.menus = [
+    { id: "m-1", paciente_id: null, nombre: "Plantilla 1,600 kcal", kcal_meta: 1600, indicaciones: "", dias: [DIA1], alergias_vistas: [], version: 1, creado: hace(40), actualizado: hace(40) },
+    { id: "m-2", paciente_id: null, nombre: "Plantilla 1,800 kcal · semana variada", kcal_meta: 1800, indicaciones: "", dias: [DIA1, DIA2, DIA1, DIA2, DIA1, DIA2, DIA1], alergias_vistas: [], version: 3, creado: hace(60), actualizado: hace(10) },
+    { id: "m-3", paciente_id: "x-0", nombre: "Menú de Mariana · 1,500 kcal", kcal_meta: 1500, indicaciones: "Toma 2 litros de agua al día. Cena antes de las 9.", dias: [JSON.parse(JSON.stringify(DIA1)).map((t, i) => i === 0 ? [it("c:huevo", "Huevo", 100, "2 piezas"), it("c:tortilla", "Tortilla de maíz", 52, "2 piezas")] : t)], alergias_vistas: [{ clave: "nueces", nombre: "Nueces y almendras" }], version: 2, creado: hace(30), actualizado: hace(30) }];
+  const alergenosDe = (ref, nombre) => {
+    const A = window.HFAlergenos, C = window.HFCatalogo; let g = A.porNombre(nombre);
+    if (ref.startsWith("p:")) { const a = D.propios.find((x) => "p:" + x.id === ref); if (!a) throw new Error("Ese alimento no es de este consultorio."); return { al: g.concat(a.alergenos, A.porNombre(a.nombre)), nombres: [a.nombre] }; }
+    const c = C && C.de(ref); return { al: g.concat(c ? c.alergenos : []), nombres: [] };
+  };
+  const choquesDe = (pid, dias) => {
+    if (!pid) return []; const al = D.alergias.filter((a) => a.paciente_id === pid && a.tipo === "alimento" && !a.retirada_en), out = [];
+    dias.forEach((d) => d.forEach((tm) => tm.forEach((x) => {
+      let r;
+      if (x.t === "p") { const q = D.platillos.find((y) => "q:" + y.id === x.ref); if (!q) throw new Error("Ese platillo no es de este consultorio.");
+        r = { al: window.HFAlergenos.porNombre(q.nombre), nombres: [q.nombre] }; q.ingredientes.forEach((i) => { const z = alergenosDe(i.ref, i.nombre); r.al = r.al.concat(z.al); r.nombres.push(i.nombre, ...z.nombres); });
+      } else r = alergenosDe(x.ref, x.nombre);
+      window.HFAlergenos.choca({ nombre: x.nombre, alergenos: r.al, nombres: r.nombres }, al).forEach((a) => { if (!out.some((o) => o.item === x.nombre && o.alergia === a.nombre)) out.push({ item: x.nombre, alergia: a.nombre }); });
+    })));
+    return out;
+  };
+  const veNut = () => veArea("nutricion"), deNut = () => deArea("nutricion");
+  const sinNut = () => { throw new Error("Los menús los ve el nutriólogo del consultorio."); };
 
   const espera = (v) => new Promise((r) => setTimeout(() => r(JSON.parse(JSON.stringify(v === undefined ? null : v))), 40));
   const yoProf = () => D.equipo.filter((p) => p.usuario_id === D.yo.id && p.activo);
@@ -189,6 +224,34 @@
       const fid = id("f"); D.archivos.unshift({ id: fid, paciente_id: pid, area, nombre: archivo.name.slice(0, 120), tipo: archivo.type, bytes: archivo.size, ruta: URL.createObjectURL(archivo), creado: new Date().toISOString() }); return espera(fid);
     },
     async abreArchivo(pid, area, ruta) { await this.registra(pid, area, "archivo"); return ruta === "demo" ? null : ruta; },
+    async menus(pid) { if (!veNut()) return espera([]); return espera(D.menus.filter((m) => !m.archivado_en && (pid ? m.paciente_id === pid : !m.paciente_id)).sort((a, b) => a.actualizado < b.actualizado ? 1 : -1)); },
+    async guardaMenu(m) {
+      if (!deNut()) throw new Error("Sólo el nutriólogo escribe menús.");
+      const pid = m.id ? D.menus.find((x) => x.id === m.id).paciente_id : m.paciente_id || null;
+      if (pid) { const p = D.pacientes.find((x) => x.id === pid); if (!p.consentimiento_en) throw new Error("Falta registrar el consentimiento del paciente antes de escribir en su expediente.");
+        const c = choquesDe(pid, m.dias); if (c.length) { const e = new Error("No se guardó: el paciente es alérgico a algo del menú: " + c.map((x) => x.item + " (" + x.alergia + ")").join(", ") + "."); e.hint = "ALERGIA"; throw e; }
+        D.accesos.push({ paciente_id: pid, area: "nutricion", usuario_id: D.yo.id, accion: "escribir", creado: new Date().toISOString() }); }
+      const vistas = pid ? D.alergias.filter((a) => a.paciente_id === pid && a.tipo === "alimento" && !a.retirada_en).map((a) => ({ clave: a.clave, nombre: a.nombre })) : [];
+      if (m.id) { const x = D.menus.find((y) => y.id === m.id); Object.assign(x, { nombre: m.nombre, kcal_meta: m.kcal_meta, indicaciones: m.indicaciones || "", dias: m.dias, alergias_vistas: vistas, version: x.version + 1, actualizado: new Date().toISOString() }); return espera({ id: x.id, version: x.version }); }
+      const nid = id("m"); D.menus.push({ id: nid, paciente_id: pid, nombre: m.nombre, kcal_meta: m.kcal_meta, indicaciones: m.indicaciones || "", dias: m.dias, alergias_vistas: vistas, version: 1, creado: new Date().toISOString(), actualizado: new Date().toISOString() });
+      return espera({ id: nid, version: 1 });
+    },
+    async archivaMenu(mid) { if (!deNut()) sinNut(); D.menus.find((m) => m.id === mid).archivado_en = new Date().toISOString(); return espera(); },
+    async pruebaMenu(pid, dias) { if (!veNut()) sinNut(); return espera(choquesDe(pid, dias)); },
+    async revisaMenu(mid) {
+      const m = D.menus.find((x) => x.id === mid); if (!m || !veNut()) sinNut();
+      const c = choquesDe(m.paciente_id, m.dias), al = m.paciente_id ? D.alergias.filter((a) => a.paciente_id === m.paciente_id && a.tipo === "alimento" && !a.retirada_en).map((a) => ({ clave: a.clave, nombre: a.nombre })) : [];
+      if (c.length) return espera({ ok: false, choques: c, alergias: al });
+      if (m.paciente_id) D.accesos.push({ paciente_id: m.paciente_id, area: "nutricion", usuario_id: D.yo.id, accion: "imprimir", creado: new Date().toISOString() });
+      const qs = new Set(m.dias.flat(2).filter((x) => x.t === "p").map((x) => x.ref.slice(2)));
+      return espera({ ok: true, choques: [], alergias: al, revisado: new Date().toISOString(), menu: m, platillos: D.platillos.filter((q) => qs.has(q.id)) });
+    },
+    async alimentosPropios() { if (!veNut()) return espera([]); return espera(D.propios.filter((a) => !a.retirado_en)); },
+    async altaAlimento(a) { if (!deNut()) sinNut(); const x = { ...a, id: id("a"), alergenos: [...new Set((a.alergenos || []).concat(window.HFAlergenos.porNombre(a.nombre)))], creado: new Date().toISOString() }; D.propios.push(x); return espera(x); },
+    async platillos() { if (!veNut()) return espera([]); return espera(D.platillos.filter((q) => !q.retirado_en)); },
+    async guardaPlatillo(q) { if (!deNut()) sinNut(); if (!q.ingredientes || !q.ingredientes.length) throw new Error("Un platillo lleva de 1 a 40 ingredientes.");
+      if (q.id) { Object.assign(D.platillos.find((x) => x.id === q.id), q); return espera(D.platillos.find((x) => x.id === q.id)); }
+      const x = { ...q, id: id("q"), creado: new Date().toISOString() }; D.platillos.push(x); return espera(x); },
     async salir() { location.reload(); }
   };
 })();

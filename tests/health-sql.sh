@@ -9,4 +9,5 @@ $P -d salud_pruebas -f tests/salud-sql-stub.sql -f sql/73-nuvoor-salud.sql -f sq
 for f in sql/96-*.sql sql/97-*.sql; do $P -d salud_pruebas -f "$f" -f "$f" >/dev/null; done
 sh tests/health-turno-stub.sh | $P -d salud_pruebas >/dev/null
 $P -d salud_pruebas -f sql/98-health-fitness-turno.sql -f sql/98-health-fitness-turno.sql >/dev/null
-$P -d salud_pruebas -f tests/health-base-sql.sql -f tests/health-expediente-sql.sql -f tests/health-turno-sql.sql
+$P -d salud_pruebas -f sql/99-health-fitness-menus.sql -f sql/99-health-fitness-menus.sql >/dev/null
+$P -d salud_pruebas -f tests/health-base-sql.sql -f tests/health-expediente-sql.sql -f tests/health-turno-sql.sql -f tests/health-menus-sql.sql

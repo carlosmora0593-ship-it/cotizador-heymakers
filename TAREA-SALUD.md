@@ -10,7 +10,7 @@ de Carlos.**
    equipo y áreas, pacientes, agenda y Hoy.
 2. **Consulta y expediente por área** (lista): nutrición, dental, psicología y medicina; fisioterapia,
    optometría y podología con una consulta sencilla (valoración y plan) por ahora.
-3. Menús, alimentos con su fuente, alergias y PDF.
+3. **Menús, alimentos con su fuente, alergias y PDF** (lista en la rama).
 4. Cobros, recibos, clases y membresías, y Nuvoor CRM con la agenda. La factura va por el
    camino que ya existe, en pruebas.
 
@@ -61,6 +61,36 @@ de Carlos.**
   y plan; escalas PHQ-9 y GAD-7; signos y diagnósticos), notas con correcciones, archivos, quién lo abrió,
   y la consulta paso a paso de cada área (la receta avisa y bloquea alergias; imprimir receta).
 
+## Qué hay en la etapa 3
+- `sql/99-health-fitness-menus.sql` (también en Lab, señal `nuvoor_health_menus_disponible`). Requiere el 97; no
+  necesita el 98.
+  - Alimentos propios del consultorio con su fuente (etiqueta, tabla de composición o medición propia, y el detalle).
+    No se borran, y un alérgeno marcado no se quita.
+  - `salud_alimentos_base`: los alérgenos de las dos bases que trae la app (618 alimentos de la Base Nuvoor y de USDA
+    SR28 con algún alérgeno). Se genera con `node tools/salud-alergenos-seed.mjs`. Así la base no depende de lo que
+    mande la pantalla.
+  - Platillos (ingredientes en gramos, preparación) y menús (plantillas o del paciente; de 1 a 7 días, 5 tiempos).
+    Los menús son de nutrición: los ve el nutriólogo y el dueño, los escribe el nutriólogo. No se borran; se archivan.
+  - **Un menú de un paciente no se guarda si algo choca con sus alergias a alimentos**, y `salud_menu_revisa` lo
+    revisa otra vez antes de cada PDF contra las alergias de ese momento (si después le registran una alergia, el PDF
+    no sale y dice qué choca). Cada guardado y cada PDF quedan en la bitácora.
+  - Qué reconoce: 8 grupos (gluten, lácteos, huevo, pescado, mariscos, cacahuate, nueces, soya) por la base de
+    alimentos, por lo que marcó quien dio de alta el alimento y por el nombre (por ejemplo «pan», «queso», «camarón»,
+    sin contar «harina de maíz», «nuez moscada» ni «leche de almendra» como lácteo). Una alergia fuera de esos grupos
+    (ajonjolí, fresa…) sólo se reconoce si el nombre del alimento o de un ingrediente la contiene. La pantalla y el
+    PDF lo dicen. No reemplaza revisar etiquetas.
+- Pantalla: tarjeta «Menús» en la nutrición del paciente; editor con sus alergias arriba, días o mismo menú toda la
+  semana, kcal y macros contra la meta, gramos con su medida casera, buscador de la Base Nuvoor, USDA (nombre
+  traducido) y alimentos del consultorio, cada uno con su fuente y sus alérgenos; lo que choca sale tachado y no se
+  puede elegir. De una plantilla se quita lo que choca y se avisa qué. Alta de alimentos y platillos.
+- PDF (jsPDF, licencia MIT en `public/salud/lib/`): portada, recuadro de alergias, menú por tiempos en medidas y
+  gramos, recetas de los platillos, lista del súper de la semana en gramos y de dónde salen los datos. Se descarga;
+  mandarlo por WhatsApp o correo queda para la etapa 4 (sin datos clínicos fuera del consultorio).
+- La alergia a un alimento ahora se registra por grupo (o «otro alimento» por su nombre).
+- Pruebas: `tests/health-menus-sql.sql` (dentro de `tests/health-sql.sh`), `tests/health-menus-alergias.mjs`
+  (44,208 casos: para cada alimento de las dos bases y 11 alergias, la pantalla y la base deciden igual; platillos;
+  y la base bloquea al guardar) y `tests/health-menus-ui.mjs` (39 revisiones, con capturas y el PDF).
+
 ## Checar turno desde la pantalla de bloqueo (pedido de Carlos, 26 dic)
 - `sql/98-health-fitness-turno.sql` (también en Lab, señal `nuvoor_health_turno_disponible`). Requiere el 97 y los de
   Personal (39, 61, 64). **No es otro checador**: las checadas van a `rest_personal_checadas`, con la bitácora sellada
@@ -94,12 +124,13 @@ base con el usuario que entró; el PIN sólo protege la pantalla abierta.
 
 ## Pruebas
 - SQL, en un Postgres local (no en Supabase): `PGHOST=… PGPORT=… PGUSER=postgres tests/health-sql.sh`
-  (120 revisiones: etapa 1 más expediente por área, psicología privada, alergias, receta, archivos,
-  nada se borra y aislamiento entre negocios).
+  (202 revisiones: etapa 1, expediente por área, psicología privada, alergias, receta, archivos, turno, menús,
+  nada se borra y aislamiento entre negocios). Después, `node tests/health-menus-alergias.mjs` (44,208 casos).
 - Capa de datos: `node tests/health-nube.mjs`.
 - Pantalla: `(cd public && python3 -m http.server 8790) & node tests/health-ui.mjs http://127.0.0.1:8790/salud/`
   (necesita puppeteer-core y Chromium; 26 revisiones en celular y laptop) y
-  `node tests/health-expediente-ui.mjs http://127.0.0.1:8790/salud/` (53 revisiones del expediente).
+  `node tests/health-expediente-ui.mjs http://127.0.0.1:8790/salud/` (53 revisiones del expediente),
+  `tests/health-turno-ui.mjs` (20) y `tests/health-menus-ui.mjs` (39 de menús y PDF).
 
 ## Lo que decide Carlos
 - Precio y plan de Health & Fitness, y cuántas personas caben por plan (la función de invitar usa
@@ -118,3 +149,5 @@ No es asesoría legal y no afirma que el sistema cumpla con ninguna norma.
 5. Contrato entre Nuvoor y cada consultorio: quién es responsable de los datos, dónde se
    guardan (Supabase) y qué pasa al cancelar la cuenta.
 6. Mensajes por WhatsApp o correo al paciente (recordatorios, menús): qué consentimiento hace falta.
+7. Menús y alergias: el aviso de que la revisión reconoce 8 grupos y no reemplaza las etiquetas, y la
+   responsabilidad del nutriólogo sobre lo que entrega. Datos de USDA SR28: dominio público, nombres traducidos.

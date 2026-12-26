@@ -330,7 +330,7 @@
       const areas = $$('#hform input[name="area"]:checked').map((x) => x.value);
       const nid = await API.crearPaciente(datos, areas); await cargaPacientes();
       if (desdeCita) { hojaNuevaCita({ pac: nid, area: areas[0] }); toast("Paciente guardado. Ahora agenda su cita."); return; }
-      cierraHoja(); ST.pac = nid; ST.vista = "paciente"; S.citasPac = []; pinta(); toast("Paciente guardado.");
+      cierraHoja(); ST.pac = nid; ST.vista = "paciente"; S.citasPac = []; await Promise.all([EXP.abre(nid), MEN.abre(nid)]); pinta(); toast("Paciente guardado.");
     });
   }
   function hojaConsentimiento(pid) {
@@ -514,6 +514,10 @@
 
   async function cargaCitasPac() { const d = hoy(); const L = await API.citas(suma(d, -365), suma(d, 366)); S.citasPac = L.filter((c) => c.paciente_id === ST.pac); }
   const EXP = window.HFExpediente({ $, $$, esc, API, S, AREAS, toast, errorBonito, abreHoja, cierraHoja, pie, val, diaDe, fechaC, hm, minDe, hoy, pinta, paciente, areasDe, cargaHoy, cargaCitasPac });
+  const CTX_M = { $, esc, API, S, toast, errorBonito, abreHoja, cierraHoja, pie, val, fechaC, diaDe, pinta, paciente, estado: () => EXP.estado };
+  const MEN = window.HFMenus(CTX_M);
+  EXP.conMenus(MEN);
+  if (/[?&]demo=1/.test(location.search)) window.__hfMenus = MEN; // sólo para las pruebas con datos de ejemplo
 
   /* ---------- clics ---------- */
   document.addEventListener("click", async (ev) => {
@@ -524,7 +528,8 @@
     if (b.tagName === "INPUT" && b.type !== "checkbox") return;
     try {
       if (a && a.startsWith("x-") && (await EXP.clic(a, b, id))) return;
-      if (b.dataset.ir) { EXP.olvida(); ST.vista = b.dataset.ir; if (ST.vista === "agenda") await cargaDia(); pinta(); window.scrollTo(0, 0); return; }
+      if (a && (a.startsWith("m-") || a.startsWith("p-")) && (await MEN.clic(a, b, id))) return;
+      if (b.dataset.ir) { EXP.olvida(); MEN.olvida(); ST.vista = b.dataset.ir; if (ST.vista === "agenda") await cargaDia(); pinta(); window.scrollTo(0, 0); return; }
       if (a === "cierra") return cierraHoja();
       if (a === "pu-modo") { PU.modo = b.dataset.v; return pintaPrimerUso(); }
       if (a === "pu-area") { const v = b.dataset.v; PU.areas = PU.areas.includes(v) ? PU.areas.filter((x) => x !== v) : PU.areas.concat(v); return pintaPrimerUso(); }
@@ -539,7 +544,7 @@
       if (a === "dia") { ST.dia = b.dataset.d; await cargaDia(); pinta(); return; }
       if (a === "filtro") { ST.filtro = b.dataset.f; pinta(); return; }
       if (a === "area-f") { ST.areaF = b.dataset.v; pinta(); return; }
-      if (a === "abre-pac") { cierraHoja(); ST.pac = id; ST.vista = "paciente"; S.citasPac = []; pinta(); await Promise.all([cargaCitasPac(), EXP.abre(id)]); pinta(); window.scrollTo(0, 0); if (b.dataset.consulta) EXP.inicia(id, b.dataset.consulta, b.dataset.cita); return; }
+      if (a === "abre-pac") { cierraHoja(); ST.pac = id; ST.vista = "paciente"; S.citasPac = []; pinta(); await Promise.all([cargaCitasPac(), EXP.abre(id), MEN.abre(id)]); pinta(); window.scrollTo(0, 0); if (b.dataset.consulta) EXP.inicia(id, b.dataset.consulta, b.dataset.cita); return; }
       if (a === "consentimiento") return hojaConsentimiento(id);
       if (a === "otra-area") return hojaOtraArea(id);
       if (a === "pon-area") { await API.agregaArea(id, b.dataset.v); cierraHoja(); await cargaPacientes(); pinta(); toast("Área agregada."); return; }

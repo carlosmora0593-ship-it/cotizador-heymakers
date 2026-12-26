@@ -6,6 +6,7 @@
   "use strict";
   window.HFExpediente = function (X) {
     const { $, $$, esc, API, S, AREAS, toast, errorBonito, abreHoja, cierraHoja, pie, val, diaDe, fechaC, hm, minDe, hoy } = X;
+    let MENUS = null;
     const E = { pac: null, areas: [], area: null, datos: null, alergias: [], meds: null, flujo: null, error: "" };
 
     /* ---------- catálogos ---------- */
@@ -147,6 +148,7 @@
         if (yo && !conF) h += '<p class="mini">Para iniciar, registra primero el consentimiento.</p>';
         h += E.datos ? resumen(a) : '<p class="vacio">Abriendo…</p>';
         h += "</section>";
+        if (a === "nutricion" && E.datos && MENUS) h += MENUS.seccion(p, yo);
         if (E.datos) {
           h += '<section class="tarjeta"><div class="sig-c"><h2>Notas de ' + esc(AREAS[a][0].toLowerCase()) + "</h2></div>" + historial(a) + "</section>";
           const F = E.datos.archivos || [];
@@ -290,15 +292,18 @@
     function hojaAlergia(pid) {
       abreHoja('<h2>Registrar alergia</h2><label>Tipo<select name="tipo"><option value="medicamento">Medicamento</option><option value="alimento">Alimento</option><option value="otro">Otra</option></select></label>' +
         '<label data-solo="medicamento">Grupo<select name="grupo">' + Object.entries(GRUPOS).map(([k, t]) => '<option value="' + k + '">' + esc(t) + "</option>").join("") + '<option value="">Otro medicamento</option></select></label><p class="mini" data-solo="otro-med" hidden>Fuera de estas familias, la receta sólo la detecta si el medicamento lleva este mismo nombre. Escribe el nombre genérico.</p>' +
-        '<label>Nombre<input name="nombre" maxlength="80" placeholder="Por ejemplo: cacahuate"></label><label>Nota (opcional)<input name="nota" maxlength="200" placeholder="Qué le pasa, desde cuándo"></label><p class="mini">Una alergia no se borra: si fue un error, se quita con el motivo y queda registrado quién lo hizo.</p>' + pie("Registrar"),
+        '<label data-solo="alimento" hidden>Grupo<select name="grupoal">' + window.HFAlergenos.CLAVES.map((k) => '<option value="' + k + '">' + esc(window.HFAlergenos.nombre(k)) + "</option>").join("") + '<option value="">Otro alimento</option></select></label><p class="mini" data-solo="otro-al" hidden>Fuera de estos 8 grupos, el menú sólo lo detecta si el alimento o un ingrediente lleva este nombre. Escríbelo como se llama el alimento.</p>' +
+        '<label>Nombre<input name="nombre" maxlength="80" placeholder="Por ejemplo: ajonjolí"></label><label>Nota (opcional)<input name="nota" maxlength="200" placeholder="Qué le pasa, desde cuándo"></label><p class="mini">Una alergia no se borra: si fue un error, se quita con el motivo y queda registrado quién lo hizo.</p>' + pie("Registrar"),
         async () => {
-          const tipo = val("tipo"), grupo = tipo === "medicamento" ? val("grupo") : "", nombre = grupo ? GRUPOS[grupo] : val("nombre"), clave = grupo || slug(nombre);
+          const tipo = val("tipo"), gal = tipo === "alimento" ? val("grupoal") : "", grupo = tipo === "medicamento" ? val("grupo") : "", nombre = grupo ? GRUPOS[grupo] : gal ? window.HFAlergenos.nombre(gal) : val("nombre"), clave = grupo || gal || slug(nombre);
           if (!nombre || nombre.length < 2 || clave.length < 2) return toast("Escribe a qué es alérgico.");
           await API.agregaAlergia(pid, { tipo, clave, nombre, nota: val("nota") }); cierraHoja(); E.alergias = await API.alergias(pid); X.pinta(); toast("Alergia registrada.");
         });
       sincronizaAlergia();
     }
-    function sincronizaAlergia() { const f = $("#hform"); if (!f || !f.elements.grupo) return; const med = f.elements.tipo.value === "medicamento", g = f.elements.grupo.value; f.querySelector('[data-solo="medicamento"]').hidden = !med; f.elements.nombre.closest("label").hidden = med && !!g; f.querySelector('[data-solo="otro-med"]').hidden = !(med && !g); }
+    function sincronizaAlergia() { const f = $("#hform"); if (!f || !f.elements.grupo) return; const tipo = f.elements.tipo.value, med = tipo === "medicamento", ali = tipo === "alimento", g = f.elements.grupo.value, ga = f.elements.grupoal.value;
+      f.querySelector('[data-solo="medicamento"]').hidden = !med; f.querySelector('[data-solo="alimento"]').hidden = !ali; f.elements.nombre.closest("label").hidden = (med && !!g) || (ali && !!ga);
+      f.querySelector('[data-solo="otro-med"]').hidden = !(med && !g); f.querySelector('[data-solo="otro-al"]').hidden = !(ali && !ga); }
     function hojaRetira(aid) {
       const a = E.alergias.find((x) => x.id === aid); if (!a) return;
       abreHoja("<h2>Quitar alergia a " + esc(a.nombre) + '</h2><p class="sub">Queda en el historial quién la quitó, cuándo y por qué.</p><label>Motivo<input name="motivo" required minlength="3" maxlength="200" placeholder="Por ejemplo: se registró en el paciente equivocado"></label>' + pie("Quitar"),
@@ -367,12 +372,12 @@
       const t = ev.target;
       if (t.dataset && t.dataset.a === "x-sube") { sube(t).catch((e) => toast(errorBonito(e))); return; }
       if (t.name === "aplica" && E.flujo) { lee(); pintaFlujo(); return; }
-      if (t.closest && t.closest("#hform") && (t.name === "tipo" || t.name === "grupo")) sincronizaAlergia();
+      if (t.closest && t.closest("#hform") && (t.name === "tipo" || t.name === "grupo" || t.name === "grupoal")) sincronizaAlergia();
     });
     document.addEventListener("input", (ev) => {
       const t = ev.target; if (!E.flujo || t.dataset.a !== "x-busca") return;
       E.flujo.d.busca = t.value; const pos = t.selectionStart; lee(); pintaFlujo(); const n = $('#flujo [data-a="x-busca"]'); n.focus(); n.setSelectionRange(pos, pos);
     });
-    return { abre, olvida, seccion, clic, inicia, citaDeHoy, soyDe, estado: E, abierto: () => !!E.flujo };
+    return { abre, olvida, seccion, clic, inicia, citaDeHoy, soyDe, estado: E, abierto: () => !!E.flujo, conMenus: (m) => { MENUS = m; } };
   };
 })();
