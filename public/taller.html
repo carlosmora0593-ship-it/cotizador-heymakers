@@ -20783,12 +20783,13 @@ let arcCerradas = {};
 function ordenesArchivables(){
   return guardadas.filter(g=>g.estado==="confirmada" && g.op);
 }
-function mesDe(g){ return String(g.op.fecha || g.fecha || hoyISO()).slice(0,7); }
+/* 26 dic 2026 · Se llamaba mesDe y la de Análisis, mesDe(k, d), la pisaba: Archivo tronaba con k.split. */
+function mesDeOrden(g){ return String(g.op.fecha || g.fecha || hoyISO()).slice(0,7); }
 
 function arbolArchivo(anio, filtro){
   const porCliente = {};
   ordenesArchivables().forEach(g=>{
-    const mes = mesDe(g);
+    const mes = mesDeOrden(g);
     if(anio && mes.slice(0,4) !== String(anio)) return;
     const cli = (g.cliente || "Público general").trim();
     if(filtro && cli.toLowerCase().indexOf(filtro) < 0) return;
@@ -20898,7 +20899,7 @@ function htmlReq(r){
 }
 
 function renderArchivo(){
-  const anios = [...new Set(ordenesArchivables().map(g=>mesDe(g).slice(0,4)))].sort().reverse();
+  const anios = [...new Set(ordenesArchivables().map(g=>mesDeOrden(g).slice(0,4)))].sort().reverse();
   if(!anios.length) anios.push(String(new Date().getFullYear()));
   const sel = $("#arcAnio");
   if(sel.options.length !== anios.length + 1){
@@ -21008,10 +21009,10 @@ async function bajaCarpeta(cliente, mes, boton){
   try{
     const zip = new JSZip();
     const todas = ordenesArchivables().filter(g=> (g.cliente||"Público general").trim() === cliente &&
-      (!mes || mesDe(g) === mes));
+      (!mes || mesDeOrden(g) === mes));
     let cuantos = 0, fallaron = 0;
     for(const g of todas){
-      const m = mesDe(g), [y,mm] = m.split("-");
+      const m = mesDeOrden(g), [y,mm] = m.split("-");
       const ruta = limpiaNombre(cliente)+"/"+y+"-"+mm+" "+MESES_L[+mm-1]+"/"+limpiaNombre(g.op.folio)+"/";
       zip.file(ruta+"orden-"+limpiaNombre(g.op.folio)+".html", htmlOrden(g));
       for(const d of (g.op.docs||[])){
@@ -21553,12 +21554,12 @@ function reporte(tipo){
     const ops = ordenesArchivables();
     const filas = encabezado("Archivo de pedidos", "Generado el "+hoy).concat(
       [["Cliente","Mes","Orden","Cotización","Nota de venta","Compras al proveedor","Trabajo","Confirmada","Entrega","Estatus","OC del cliente","Factura","Otros","Diseños"]],
-      ops.sort((a,b)=> (a.cliente||"")+mesDe(a) < (b.cliente||"")+mesDe(b) ? -1 : 1).map(g=>{
+      ops.sort((a,b)=> (a.cliente||"")+mesDeOrden(a) < (b.cliente||"")+mesDeOrden(b) ? -1 : 1).map(g=>{
         const d = g.op.docs||[];
         const v = ventas.find(v=>v.folio===g.folio);
         const pide = v && v.factura && v.factura.requiere;
         const nvL = window.nvLigasDe ? window.nvLigasDe(g.folio) : null;
-        return [g.cliente||"Público general", mesDe(g), g.op.folio, g.folio, (nvL && nvL.nota) || "",
+        return [g.cliente||"Público general", mesDeOrden(g), g.op.folio, g.folio, (nvL && nvL.nota) || "",
           nvL ? nvL.ocs.filter(o=>!o.anulada).map(o=>o.folio||o.req).join(", ") : "", g.ref||g.desc||"",
           g.op.fecha, g.entrega||"", g.op.estatus||"Pendiente",
           d.filter(x=>x.clase==="oc").map(x=>x.nombre).join(", ") || "FALTA",
@@ -29266,10 +29267,10 @@ async function accionAyuda(e) {
 }
 </script>
 
-<script>window.BUILD="20261225-1830";</script>
+<script>window.BUILD="20261225-1915";</script>
 <script>
 (function(){
-  var mio = "20261225-1830";
+  var mio = "20261225-1915";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
