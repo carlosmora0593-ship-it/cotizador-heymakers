@@ -141,7 +141,7 @@ caso('un producto con su propia tabla de personas (Health) se conecta sólo con 
   falla(()=>rpc(doc2,'nuvoor_qr_emitir',{p_cuenta:H}),/administración/);const cfg=rpc(doc1,'nuvoor_qr_config_guardar',{p_cuenta:H,p_datos:{activo:true,lat:19.7,lng:-101.19,radio:100,selfie:false}});assert.ok(cfg);
   const cod=rpc(doc1,'nuvoor_qr_emitir',{p_cuenta:H}),can=(u,tk,geo)=>rpc(u,'nuvoor_qr_canjear',{p_cuenta:H,p_aparato:'cel-'+u.slice(0,4),p_token:tk,p_accion:'entrada',p_geo:geo});
   assert.equal(rpc(doc1,'nuvoor_qr_estado',{p_cuenta:H,p_aparato:'c'}).persona,doc1);assert.equal(can(doc1,cod.token,{lat:'20.7',lng:'-101.19',precision:'10'}).codigo,'lejos','desde su casa no');const bien=can(doc1,cod.token,{lat:'19.7',lng:'-101.19',precision:'10'});assert.equal(bien.ok,true,JSON.stringify(bien));assert.equal(bien.nombre,'Dra. Vega');
-  assert.equal(rpc(doc1,'nuvoor_qr_token_estado',{p_cuenta:H,p_nonce:cod.nonce}).nombre,'Dra. Vega');falla(()=>can(ajeno,cod.token,null),/acceso|PIN/);
+  assert.equal(rpc(doc1,'nuvoor_qr_token_estado',{p_cuenta:H,p_nonce:cod.nonce}).nombre,'Dra. Vega');assert.deepEqual(q(`select nuvoor_seguro_nombre('${H}','${doc1}') a,nuvoor_seguro_nombre('${H}','nadie') b`)[0],{a:'Dra. Vega',b:'Sin nombre'},'la revisión de checadas dice su nombre');falla(()=>can(ajeno,cod.token,null),/acceso|PIN/);
 });
 caso('ninguna función de checar deja pasar un aparato sin registrar',()=>{
   /* todo lo que escribe checadas, en todos los SQL: o pide checador registrado, o el código, o es de gerencia */
