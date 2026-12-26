@@ -1,0 +1,21 @@
+/* Restaurant sobre la pantalla de bloqueo común (../personal/pin-unico.css) y los PIN en Personal → Equipo */
+body.con-candado #acceso{display:none!important}
+#pinReglas{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:14px 16px;margin:0 0 16px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
+#pinReglas[hidden]{display:none}#pinReglas p{margin:0;flex:1 1 260px;font-size:13px;line-height:1.5;color:var(--ink-2)}#pinReglas .pinOjo{color:var(--mal);flex-basis:100%}
+.pinLargo{display:flex;align-items:center;gap:12px;font-size:13.5px;font-weight:600}
+.pinLargo>div{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--surface)}
+.pinLargo button{min-width:48px;min-height:40px;border:0;background:none;color:var(--ink-2);font:inherit;cursor:pointer}.pinLargo button+button{border-left:1px solid var(--line)}
+.pinLargo button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+.pinEdo{display:grid;gap:6px;margin-top:8px;justify-items:start}.pinEdo label{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink-2);white-space:nowrap}.pinEdo input{width:16px;height:16px;margin:0}
+.pinLibre{border:0;background:none;padding:8px 0;color:var(--accent);font:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+#pinReglas~#pfTerminal{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 16px;padding:14px 16px;margin:0 0 16px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+#pinReglas~#pfTerminal[hidden]{display:none}
+#pinReglas~#pfTerminal label{display:flex;align-items:center;gap:9px;margin:0;font-size:13.5px;font-weight:600;color:var(--ink)}#pinReglas~#pfTerminal input{width:18px;height:18px;margin:0;flex:none}
+#pinReglas~#pfTerminal .hint{margin:0;font-size:13px;line-height:1.5;color:var(--ink-2)}
+@media (max-width:860px){#pinReglas~#pfTerminal{grid-template-columns:1fr;gap:10px}#pinReglas~#pfTerminal .btn{justify-self:start;white-space:normal;text-align:left}}
+.npk-an .anunBloq{margin:0;min-width:0;width:100%}.npk-an .anunBloq[hidden]{display:none}
+.npk-an .anunBloqSello{display:block;margin:0 0 8px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:none;color:var(--ti2)}
+.npk-an .anunBloqPieza{margin:0;overflow:hidden;border:1px solid var(--li);border-radius:10px;background:var(--pa);line-height:1.4;height:auto;max-height:none}
+.npk-an .anunBloqPieza a{display:block;color:inherit;text-decoration:none}.npk-an .anunBloqPieza img{display:block;width:100%;height:auto;max-height:240px;object-fit:cover}
+.npk-an .nvLockAdText{display:grid;gap:6px;padding:12px 14px 14px;font-size:14px;color:var(--ti)}.npk-an .nvLockAdText b{font-weight:600}.npk-an .nvLockAdText span{font-size:13px;color:var(--ma)}
+@media (max-width:1099px){.npk-an .anunBloqPieza a{display:grid;grid-template-columns:minmax(120px,38%) minmax(0,1fr);align-items:center}.npk-an .anunBloqPieza img{height:100%;max-height:130px}}

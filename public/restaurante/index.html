@@ -19,7 +19,7 @@ body:not(.nvListo)::after{content:"";position:fixed;left:50%;top:50%;width:34px;
 <link rel="apple-touch-icon" href="./icons/icon-180.png">
 <link rel="icon" type="image/png" href="../marca/n-64.png">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="stylesheet" href="./personal-panel.css?v=20261116-1726"><link rel="stylesheet" href="../personal/guias.css?v=20261212-1400">
+<link rel="stylesheet" href="./personal-panel.css?v=20261116-1726"><link rel="stylesheet" href="../personal/guias.css?v=20261212-1400"><link rel="stylesheet" href="../personal/pin-unico.css?v=20261226-1700" id="npkCss"><link rel="stylesheet" href="./candado.css?v=20261226-1700">
 <style>#pwaInstall{background:#f8f6ec;color:#204a3b;border-color:#d8dece}#pwaInstall:hover{background:#fffdf7;border-color:#fffdf7}.pwaInstall+.turnoChip{margin-left:0}@media(max-width:540px){.pwaInstall{padding:6px 8px;font-size:10px}.turnoChip{font-size:10px}}</style>
 <style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Nuvoor Restaurant</title>
@@ -2696,7 +2696,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 <script src="./catalogo-alimentos.js?v=1"></script>
 <script src="./personal-api.js?v=20261125-1552"></script>
 <script src="./personal-admin.js?v=1"></script>
-<script src="../personal/disputas.js?v=20261212-1400"></script><script src="../personal/checkin.js?v=20261216-2312"></script><script src="../personal/pin-dueno.js?v=20261212-1400"></script><script src="./personal-panel.js?v=20261212-1400"></script><script src="../personal/guias.js?v=20261212-1400"></script>
+<script src="../personal/disputas.js?v=20261212-1400"></script><script src="../personal/checkin.js?v=20261216-2312"></script><script src="../personal/pin-dueno.js?v=20261212-1400"></script><script src="../personal/pin-unico.js?v=20261226-1700"></script><script src="./personal-panel.js?v=20261212-1400"></script><script src="../personal/guias.js?v=20261212-1400"></script>
 <script src="../bloqueo.js?v=20261104-1712"></script>
 <script src="../personal/semana.js?v=20261212-1400"></script>
 <script src="./red-local.js?v=20261128-0930"></script>
@@ -11004,6 +11004,7 @@ if(window.NuvoorPinDueno){
       guardaYa();
       try{ renderPersonal(); }catch(_){}
       toast("PIN guardado. Es el mismo para todos tus aparatos.");
+      setTimeout(()=>candado?.refresca().catch(()=>{}),1500);
     }
   });
 
@@ -11358,6 +11359,7 @@ async function iniciaRestaurant(){
   await cargaMediosPendientesRestaurant();
   try{await iniciaNubeRestaurant();}catch(e){REST_NUBE.localOnly=true;REST_NUBE.error="No se pudo revisar SQL 20";actualizaEstadoNube();}
   await recargaCajaCompartida();
+  await Promise.race([candadoMonta(),new Promise(ok=>setTimeout(ok,5000))]);
   start();cargaAnuncios();sincronizaCortesCaja();procesaMediosRestaurant();
 }
 /* <<PERSONAL-FASE1>> Integra sobre la base publicada; sin datos de muestra. */
@@ -11478,6 +11480,126 @@ $('#chOk').addEventListener('click',registraCheca);
 $('#userChip').addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();$('#modalUser').hidden=true;pideAcceso();},true);
 const pfCierraChecaAnterior=cierraCheca;
 cierraCheca=function(){pfConfirmacion=null;pfCierraChecaAnterior();};
+/* <<PIN-UNICO>> La pantalla de bloqueo común (../personal/pin-unico.js, SQL 100): el PIN se pone una vez y dice quién es, a qué hora
+   le toca y qué sigue: checar o entrar. Si el SQL 100 no está, montar() regresa null y se queda la pantalla de antes, completa. */
+let candado=null,candadoMontando=null,pinEquipo=null;
+const pideAccesoAnterior=pideAcceso,cierraAccesoAnterior=cierraAcceso,abreChecaSinCandado=abreCheca;
+const candadoAnuncio=$('#anunBloq');
+function candadoHorario(p){
+  const u=EQUIPO.find(x=>x.id===p.persona);if(!u||!u.horario)return null;
+  const h=horarioDe(u);if(!DIAS_SEM.some(d=>h[d.k].e))return null;   /* nadie le ha puesto horario: no se inventa un descanso */
+  const d=h[diaDe(hoyISO())];return d.libre?{libre:true}:{entrada:d.e,salida:d.s};
+}
+async function candadoEntra(p){
+  if(RESTAURANT_ACCOUNT.personal){cierraAcceso();aplicaRol();return;}
+  let u=EQUIPO.find(x=>x.id===p.persona&&x.activo!==false);
+  if(!u){await recargaCambiosNube();u=EQUIPO.find(x=>x.id===p.persona&&x.activo!==false);}
+  if(!u){toast('Tu perfil todavía no llega a este aparato. Inténtalo en un momento.');pideAcceso({bloqueo:true});return;}
+  entraPerfil(u.id);recargaCambiosNube();   /* si acaba de cambiar su PIN, que este aparato ya lo sepa */
+  pfPanel?.load();
+}
+function candadoMonta(){
+  if(candado)return Promise.resolve(candado);if(candadoMontando)return candadoMontando;
+  if(!window.NuvoorPin||RESTAURANT_ACCOUNT.localOnly||LP_MAQUETA)return Promise.resolve(null);
+  candadoMontando=NuvoorPin.montar({
+    client:()=>RESTAURANT_SB?.personal?.raw||RESTAURANT_SB,cuenta:RESTAURANT_ACCOUNT.accountId,
+    aparato:()=>RESTAURANT_SB?.personal?.device||REST_NUBE.deviceId,terminal:()=>RESTAURANT_ACCOUNT.personal?null:pfToken(),
+    negocio:()=>({nombre:RESTAURANT_ACCOUNT.accountName||P.negocio.nombre||'Mi restaurante',lema:'Tu restaurante, en orden'}),
+    puesto:p=>(ROLES[EQUIPO.find(u=>u.id===p.persona)?.rol]||{}).nombre||'',
+    oscuro:()=>document.documentElement.dataset.theme==='dark',
+    fondo:()=>[...document.body.children].filter(n=>!n.matches('.npk,script,style,link,.pdFondo')),
+    anuncio:el=>{el.append(candadoAnuncio);pintaAnuncioBloqueo();},
+    horario:candadoHorario,equipo:()=>EQUIPO.map(u=>({id:u.id,nombre:u.nombre||'Sin nombre',rol:u.rol,rolPos:u.rol,activo:u.activo!==false})),
+    revisaLocal:async pin=>{if(RESTAURANT_ACCOUNT.personal)return null;const m=[];for(const u of EQUIPO.filter(u=>u.activo!==false&&tieneClave(u)))if(await validaClavePerfil(u,pin))m.push(u);return m.length===1?m[0]:null;},
+    sinPin:()=>{const a=EQUIPO.filter(u=>u.activo!==false),adm=a.find(u=>u.rol==='gerente')||a[0];if(adm)entraPerfil(adm.id);},
+    olvide:()=>NuvoorPinDueno.recuperar(),
+    escanear:accion=>NuvoorCheckin.escanear({client:RESTAURANT_SB.personal.raw,cuenta:RESTAURANT_ACCOUNT.accountId,aparato:RESTAURANT_SB.personal.device},accion),
+    alEntrar:candadoEntra,mensaje:toast,
+    alChecar:()=>{Promise.resolve(pfPanel?.load()).then(()=>{if(!$('#tab-personal').hidden)renderPersonal();}).catch(()=>{});}
+  }).then(c=>{candado=c;if(c&&!$('#acceso').hidden)pideAcceso({bloqueo:bloqueado});return c;}).catch(e=>{console.warn('Pantalla de bloqueo:',e?.message);return null;}).finally(()=>{candadoMontando=null;});
+  return candadoMontando;
+}
+pideAcceso=function(opc){
+  if(!candado){pideAccesoAnterior(opc);return;}
+  bloqueado=!!opc?.bloqueo||bloqueado;if(candado.abierta())return;   /* ya está puesta: no se borra lo que alguien va escribiendo */
+  bloqueado=!!opc?.bloqueo;if(editorClavePersonal)cierraClavePersonal();perfilPendiente=null;
+  $('#acceso').hidden=false;document.body.classList.add('sin-acceso','con-candado');panelPersonal?.aplicaRol();
+  candado.bloquea({accion:opc?.accion||''});
+};
+cierraAcceso=function(){document.body.classList.remove('con-candado');if(candado?.abierta())candado.cierra();cierraAccesoAnterior();};
+/* checar desde Personal: quien usa el aparato no repite su PIN; para otra persona se abre la pantalla y pone el suyo */
+abreCheca=function(id){
+  if(!candado){abreChecaSinCandado(id);return;}
+  if(RESTAURANT_ACCOUNT.personal||!pfDatos?.terminal){toast('Checa en un aparato autorizado del negocio.');return;}
+  const mia=id===usuarioActual().id;pideAcceso({bloqueo:true});if(mia)candado.checar();
+};
+/* sin anuncio vendido sale el de la casa, el mismo de Inicio */
+const anunciosDeAnterior=anunciosDe;
+anunciosDe=function(){const a=anunciosDeAnterior();return a.length||!window.NuvoorPin?a:LP_ANUN_CASA;};
+const pfAplicaEstadoAnterior=pfAplicaEstado;
+pfAplicaEstado=function(s){pfAplicaEstadoAnterior(s);if(candado&&!RESTAURANT_ACCOUNT.personal&&candado.estado().terminal!==!!s.terminal)candado.refresca().catch(()=>{});};
+window.addEventListener('online',()=>{if(!candado)setTimeout(candadoMonta,2500);});
+
+/* Personal → Equipo: quién tiene PIN, quién lo repite, de cuántos números y quién no lleva asistencia. Nunca se ve el PIN de nadie. */
+const PIN_EDO={sin:['tarde','Sin PIN'],repetido:['tarde','PIN repetido'],largo:['just','Va a elegir uno nuevo'],viejo:['good','Con PIN'],listo:['good','Con PIN']};
+async function pinEquipoCarga(){if(!candado||!esGerente()||bloqueado||!navigator.onLine)return;try{pinEquipo=await candado.equipo();pinEquipoPinta();}catch(e){pinEquipo=null;}}
+function pinEquipoPinta(){
+  const nota=$('#cardEquipoPersonal .body>.note');if(!candado||!nota)return;
+  nota.textContent='Cada quien tiene su propio PIN y nadie lo repite. Con él entra y checa su turno.';
+  let r=$('#pinReglas');if(!r){r=document.createElement('div');r.id='pinReglas';nota.after(r);if($('#pfTerminal'))r.after($('#pfTerminal'));}   /* el permiso para checar aquí va junto a los PIN */
+  if(!pinEquipo){r.hidden=true;return;}r.hidden=false;
+  const L=pinEquipo.largo,n=pinEquipo.personas.length,mal=pinEquipo.personas.filter(p=>p.estado==='sin'||p.estado==='repetido').length;
+  r.innerHTML='<div class="pinLargo"><span>Números del PIN</span><div role="group" aria-label="Números del PIN">'+[4,6].concat([4,6].includes(L)?[]:[L]).sort().map(k=>'<button type="button" data-pinlargo="'+k+'" aria-pressed="'+(k===L)+'">'+k+'</button>').join('')+'</div></div>'+
+    '<p>'+(mal?'<b>'+(mal===1?'A 1 persona le falta un PIN propio.':'A '+mal+' personas les falta un PIN propio.')+'</b> ':'')+(L<6&&n>10?'Con más de 10 personas conviene de 6: es más difícil atinarle al de otro.':'Si lo cambias, cada quien elige el nuevo la próxima vez que entre.')+'</p>'+
+    (pinEquipo.intentos?'<p class="pinOjo">Alguien ha probado PIN equivocados en las últimas 24 horas.</p>':'');
+  const de=new Map(pinEquipo.personas.map(p=>[p.persona,p]));
+  $$('#t_equipo [data-usr]').forEach(tr=>{const p=de.get(tr.dataset.usr),c=tr.querySelector('[data-cambiar-pin]')?.parentElement;if(!c)return;c.querySelector('.pinEdo')?.remove();if(!p)return;
+    const [k,t]=PIN_EDO[p.estado]||PIN_EDO.listo,s=document.createElement('div');s.className='pinEdo';
+    s.innerHTML='<span class="pill '+k+'">'+esc(t+(p.con?.length?' con '+p.con.join(' y '):''))+'</span><label><input type="checkbox" data-pincheca'+(p.noCheca?'':' checked')+'> Checa su turno</label>';c.append(s);});
+}
+const renderEquipoAnterior=renderEquipo;
+renderEquipo=function(){renderEquipoAnterior();if(candado&&esGerente())pinEquipoPinta();};
+const vaAAnterior=vaA;
+vaA=function(k){vaAAnterior(k);if(k==='personal')pinEquipoCarga();};
+$('#cardEquipoPersonal').addEventListener('change',async e=>{
+  const c=e.target.closest('[data-pincheca]');if(!c)return;e.stopImmediatePropagation();c.disabled=true;
+  try{pinEquipo=await candado.ajustes({noCheca:{persona:c.closest('[data-usr]').dataset.usr,valor:!c.checked}});}catch(x){toast(x.message||'No se pudo guardar.');}pinEquipoPinta();
+},true);
+$('#cardEquipoPersonal').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-pinlargo]');if(!b||b.getAttribute('aria-pressed')==='true')return;b.disabled=true;
+  try{pinEquipo=await candado.ajustes({largo:+b.dataset.pinlargo});toast('Ahora el PIN lleva '+pinEquipo.largo+' números.');}catch(x){toast(x.message||'No se pudo guardar.');}pinEquipoPinta();
+});
+const abreClavePersonalAnterior=abreClavePersonal;
+abreClavePersonal=function(persona,boton){
+  abreClavePersonalAnterior(persona,boton);if(!candado||!editorClavePersonal)return;
+  const i=$('#clavePersonalPin'),L=candado.estado().largo,n=$('#clavePersonalPin+.note');i.type=tipoEntradaPinPOS;
+  if(navigator.onLine){i.maxLength=L;i.pattern='[0-9]{'+L+'}';i.title='Lleva '+L+' números';}else{i.maxLength=12;i.pattern='[0-9]{4,12}';}
+  n.innerHTML='Lleva '+L+' números y nadie más puede tenerlo. <button type="button" class="pinLibre" id="pinLibre">Poner uno libre</button>';
+  $('#pinLibre').hidden=!navigator.onLine;
+  $('#pinLibre').onclick=async()=>{try{const r=await candado.libre();if(!r.ok)throw Error(r.error);i.type='text';i.style.webkitTextSecurity='none';i.value=r.pin;$('#clavePersonalError').hidden=true;}catch(e){const m=$('#clavePersonalError');m.textContent=e.message||'No se pudo buscar uno.';m.hidden=false;}};
+  i.style.webkitTextSecurity='';
+};
+$('#formClavePersonal').addEventListener('submit',async e=>{
+  if(!candado||!navigator.onLine)return;   /* sin internet se guarda como siempre y el servidor lo acomoda al volver */
+  e.preventDefault();e.stopImmediatePropagation();
+  const editor=editorClavePersonal,guardar=$('#clavePersonalGuardar'),error=$('#clavePersonalError'),pin=$('#clavePersonalPin').value;
+  if(!editor||!esGerente()||guardar.disabled)return;
+  const nombre=$('#clavePersonalNombre').value.trim(),rol=$('#clavePersonalRol').value,dice=t=>{if(editorClavePersonal!==editor)return;error.textContent=t;error.hidden=false;$('#clavePersonalPin').focus();};
+  if(!editor.id&&(!nombre||!Object.keys(ROLES).includes(rol)))return dice('Escribe el nombre y elige un rol.');
+  guardar.disabled=true;error.hidden=true;let nueva=false;
+  try{
+    if(!editor.id){   /* primero existe la persona, luego su PIN: así el servidor revisa que nadie lo tenga */
+      const u={id:uid(),nombre,rol,activo:true};EQUIPO.push(u);editor.id=u.id;nueva=true;REST_NUBE.localDirty=REST_NUBE.enabled;
+      await sincronizaNubeEnSerie(true);await vaciaColaNube();$('#clavePersonalAlta').hidden=true;$('#clavePersonalNombre').required=false;$('#clavePersonalTitulo').textContent='Configurar PIN · '+nombre;guardar.textContent='Guardar PIN';renderPersonal();
+    }
+    let r;for(let k=0;k<4;k++){r=await candado.guarda(editor.id,pin);if(r.codigo!=='persona'||k===3)break;await new Promise(ok=>setTimeout(ok,700));await vaciaColaNube();}
+    if(!r.ok)return dice((nueva?nombre+' ya está en el equipo, falta su PIN. ':'')+r.error);
+    const u=EQUIPO.find(x=>x.id===editor.id);if(u){u.pin_hash=await nubeSha256(nubePinSalt()+pin);delete u.pin;delete u.pinHash;REST_NUBE.localDirty=REST_NUBE.enabled;guardaYa();}
+    if(editorClavePersonal===editor)cierraClavePersonal();renderPersonal();toast(nueva?'Persona agregada con su PIN':'PIN actualizado');candado.refresca().catch(()=>{});pinEquipoCarga();
+  }catch(x){dice(x.message||'No se pudo guardar el PIN. Inténtalo de nuevo.');}
+  finally{guardar.disabled=false;}
+},true);
+/* <</PIN-UNICO>> */
 const pfRenderPersonalAnterior=renderPersonal;
 renderPersonal=function(){pfRenderPersonalAnterior();if($('#pfTerminal'))$('#pfTerminal').hidden=!esGerente();if(pfPanel&&esGerente())pfPanel.render();};
 const pfExpAnterior=abreExpediente;
