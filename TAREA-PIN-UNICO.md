@@ -13,7 +13,7 @@ La usan Restaurant, Imprenta, Store y Health. Ningún producto hace la suya: si 
   ni claves a mano: la llave se crea sola en el cajón cifrado (Vault).
 - `public/personal/pin-unico.js` y `pin-unico.css`: la pantalla de bloqueo.
 - `public/personal/checkin.js`: sólo se agregó `NuvoorCheckin.escanear(op, accion)`.
-- Pruebas: `tests/pin-unico-sql.mjs` (34), `tests/pin-unico-ui.mjs` (16), `tests/pin-unico-lab.mjs`. Las dos primeras arman un
+- Pruebas: `tests/pin-unico-sql.mjs` (35), `tests/pin-unico-ui.mjs` (17), `tests/pin-unico-lab.mjs`. Las dos primeras arman un
   Postgres con **todos** los SQL del proyecto (01 al 93, menos el 74 que pide `pg_net`) y negocios con los PIN de hoy, y
   después corren el 100.
 
@@ -38,9 +38,18 @@ if (candado) candado.bloquea(); // si es null falta el SQL 100: se queda la pant
 `nuvoor_pin_activos_extra(cuenta)` (roles: dueño = `gerente`, recepción = `cajero`, los demás = `mesero`; sólo `gerente` pone y quita PIN),
 `nuvoor_pin_horario_extra(cuenta, persona)` (el del día: `{entrada, salida}` o `{libre: true}`; se usa sólo si Personal no lo tiene), `nuvoor_pin_modo_extra(cuenta)` (`propio` cuando cada quien entra con su correo) y
 `nuvoor_pin_gerencia_extra(cuenta, aparato)`. Su persona es el id del usuario. Así sobran `salud_pines` y el SQL 98.
-Falta de su lado: una tableta de recepción (modo `negocio`) necesita registrar sus checadores.
+La tableta de recepción se registra con `candado.registra(true, 'Recepción')` desde la sesión de gerencia (`nuvoor_pin_terminal`): ahí checa todo el
+equipo con PIN y foto, pero no se abre la cuenta de otra persona. El código del celular ya funciona también para Health:
+gerencia lo muestra y cada quien lo escanea con su sesión. `nuvoor_pin_gerencia_extra(cuenta, aparato)` se llama con aparato
+vacío para preguntar si la sesión es de gerencia.
 
 ## Decisiones
+
+0. **Desde el celular, siempre con el código** (Carlos, 26 dic: «para checar con el teléfono debemos escanear código qr»).
+   Sólo un aparato registrado como checador del trabajo checa con PIN. Lo exige la base en todos los modos, también desde
+   adentro (`candado.checar`). Entrar sin checar sí se puede. En las pantallas publicadas hoy ya era así, por eso nadie pierde
+   nada al publicar. Queda una puerta vieja sin pantalla que la use, `nuvoor_checador_foto_registra` sin terminal, sólo con la
+   sesión del dueño: se propone cerrarla en el SQL 110.
 
 1. **Nadie se queda fuera.** Los PIN de hoy se copian y siguen sirviendo; cada uno pasa al formato nuevo la primera vez que
    su dueño lo escribe bien. Los de 5 a 12 números y los de Imprenta con letras también entran. Si dos comparten PIN, la

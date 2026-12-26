@@ -85,14 +85,15 @@
     let B = null, timers = [], apagados = [], volver = 0, paso = 0, cam = null, camQue = null, ocupado = false, accionPedida = '', adentro = false, espera = guardado('espera', 0), qrVivo = null, primera = true;
     const vacio = (bien) => ({ modo: 'pin', pin: '', mal: '', bien: bien || '' });
     const enLinea = () => navigator.onLine !== false;
-    const kio = () => !!(op.soloChecar && op.soloChecar()) && est.modo === 'negocio', propio = () => est.modo === 'personal', checaAqui = () => est.modo === 'propio' || (est.modo === 'negocio' && est.terminal);
+    const kio = () => !!(op.soloChecar && op.soloChecar()) && checaAqui(), checaAqui = () => !!est.terminal && (est.modo === 'negocio' || est.modo === 'propio'),
+      propio = () => est.modo !== 'negocio' && !checaAqui(), conCodigo = () => propio() && est.qr && !!op.escanear;   /* sólo un aparato registrado como checador checa con PIN; el celular, con el código */
     const segs = () => Math.ceil((espera - Date.now()) / 1000);
     const ponEspera = (s) => { espera = Date.now() + s * 1000; guarda('espera', espera); };
 
     function esqueleto() {
-      const n = val(op.negocio) || {}; ov.classList.toggle('osc', !!(op.oscuro && op.oscuro())); ov.classList.toggle('cel', !est.terminal || est.modo !== 'negocio'); ov.classList.toggle('sin-an', !op.anuncio);
+      const n = val(op.negocio) || {}; ov.classList.toggle('osc', !!(op.oscuro && op.oscuro())); ov.classList.toggle('cel', !checaAqui()); ov.classList.toggle('sin-an', !op.anuncio);
       ov.innerHTML = `<div class="npk-in"><header><img src="${URLDE('../marca/n-192.png')}" alt=""><div><i class="pal" role="img" aria-label="Nuvoor"></i><small>${esc(n.lema || 'Tu negocio, en orden')}</small></div><span class="corta">${esc(n.nombre || '')}</span></header>
-<div class="npk-g"><section class="npk-l"><div class="npk-h"><strong class="corta">${esc(n.nombre || '')}</strong><b></b><span></span></div>${est.modo === 'negocio' && est.terminal && est.qr ? '<div class="npk-qr" hidden><div class="q"></div><div><b>¿Con tu celular?</b><small>Escanea el código y confirma. Cambia cada 20 segundos.</small></div></div>' : ''}</section><section class="npk-t" tabindex="-1"></section>${op.anuncio ? '<aside class="npk-an" aria-label="Publicidad"></aside>' : ''}</div><p class="npk-red" role="status"></p></div>`;
+<div class="npk-g"><section class="npk-l"><div class="npk-h"><strong class="corta">${esc(n.nombre || '')}</strong><b></b><span></span></div>${checaAqui() && est.qr ? '<div class="npk-qr" hidden><div class="q"></div><div><b>¿Con tu celular?</b><small>Escanea el código y confirma. Cambia cada 20 segundos.</small></div></div>' : ''}</section><section class="npk-t" tabindex="-1"></section>${op.anuncio ? '<aside class="npk-an" aria-label="Publicidad"></aside>' : ''}</div><p class="npk-red" role="status"></p></div>`;
       if (op.anuncio) try { op.anuncio($('.npk-an')); } catch (e) { $('.npk-an').remove(); ov.classList.add('sin-an'); }
       reloj(); red();
     }
@@ -121,18 +122,18 @@
           `<p role="alert" class="m ${B.mal || s > 0 ? 'mal' : B.bien ? 'bien' : ''}">${s > 0 ? 'Espera ' + (s > 90 ? Math.ceil(s / 60) + ' minutos' : s + ' segundos') + ' para volver a intentar' : esc(B.mal || B.bien) || '&nbsp;'}</p>` +
           (B.letras ? '' : `<div class="tec">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 'b', 0, '<'].map((k) => `<button type="button" data-a="k" data-x="${k}"${k === 'b' || k === '<' ? ' class="p"' : ''}${k === '<' ? ' aria-label="Borrar un número"' : ''}>${k === 'b' ? 'Borrar' : k === '<' ? 'Atrás' : k}</button>`).join('')}</div>`) +
           (est.solo && !B.letras && !aval ? '' : boton('listo', est.sinPin && !B.pin && !aval ? 'Entrar' : 'Listo', { c: 'pri todo' })) +
-          (propio() && est.qr && op.escanear ? boton('qr', 'Escanear código para checar', { c: 'todo', i: 'escanea' }) : '') +
+          (conCodigo() ? boton('qr', 'Escanear código para checar', { c: 'todo', i: 'escanea' }) : '') +
           (aval ? `<div class="x">${boton('otra', 'Volver')}</div>` : est.letras ? `<div class="x">${boton('letras', B.letras ? 'Mi PIN es de números' : 'Mi clave tiene letras')}</div>` : B.pideAval ? `<div class="x">${boton('aval', 'Que me abra gerencia')}</div>` : op.olvide && !propio() && (B.mal || s > 0) && enLinea() ? `<div class="x">${boton('olvide', 'Soy el dueño y olvidé mi PIN')}</div>` : '');
       } else if (B.modo === 'quien') h = `<div class="tt"><h2>¿Quién eres?</h2><small>Dos personas tienen este mismo PIN. Avísale a gerencia para que te ponga uno nuevo.</small></div><div class="li">${B.quienes.map((q) => `<button type="button" data-a="soy" data-x="${esc(q.persona)}"><i class="av">${esc(ini(q.nombre))}</i><b>${esc(q.nombre)}</b></button>`).join('')}</div><div class="x">${boton('otra', 'Volver')}</div>`;
       else if (B.modo === 'lista') h = `<div class="tt"><h2>¿A quién le abres?</h2><small>Queda anotado que le abriste tú.</small></div><div class="li">${B.gente.map((q) => `<button type="button" data-a="abrele" data-x="${esc(q.id)}"><i class="av">${esc(ini(q.nombre))}</i><b>${esc(q.nombre)}</b></button>`).join('')}</div><div class="x">${boton('otra', 'Volver')}</div>`;
       else if (B.modo === 'foto') h = `<div class="ft"><div class="cam"><i></i></div><h2>Mira a la cámara, ${esc(nom1(p.nombre))}</h2><small>Tu foto se toma sola.</small></div>`;
       else if (B.modo === 'espera') h = `<div class="ft"><h2>Un momento…</h2></div>`;
       else if (B.modo === 'op') {
-        const k = t.estado, ops = t.opciones || ['entrada'], aqui = checaAqui() || (propio() && est.qr && op.escanear), abre = (c) => grande('entrar', 'Entrar a Nuvoor', 've', { c }), G = (o, c) => grande('haz', o === 'entrada' && k === 'salio' ? 'Checar entrada otra vez' : HAZ[o], ICO[o], { x: o, c });
-        const L = !aqui ? [abre('pri')] : k === 'dentro' ? [...(kio() ? [] : [abre('pri')]), ...ops.map((o) => G(o, o === 'salida' ? 'sal' : ''))] : k === 'comida' ? ops.map((o) => G(o, 'pri')) : k === 'salio' ? [...(kio() ? [] : [abre('pri')]), ...ops.map((o) => G(o))] : ops.map((o) => G(o, 'pri'));
-        h = cara(p) + datos(t) + (B.cambiar ? `<button type="button" class="av-n" data-a="nuevo"><span>${typeof letrero[B.cambiar] === 'function' ? letrero[B.cambiar]() : letrero[B.cambiar]}</span><b>Cambiar</b></button>` : '') + (B.mal ? `<p role="alert" class="m mal">${esc(B.mal)}</p>` : '') + `<div class="g2${L.length === 2 && kio() ? ' par' : ''}">${L.join('')}</div>` +
-          (propio() && aqui ? '<small class="c">Para checar, escaneas el código de la pantalla del negocio.</small>' : est.modo === 'negocio' && !est.terminal ? '<small class="c">Este aparato no es checador. Gerencia lo activa en Personal.</small>' : '') +
-          `<div class="x">${aqui && !kio() && (k === 'fuera' || k === 'comida') ? boton('entrar', 'Entrar sin checar') : ''}${kio() && p.rol === 'gerente' ? boton('usar', 'Usar Nuvoor en este aparato') : ''}${boton('otra', 'No soy yo')}</div>`;
+        const k = t.estado, ops = t.opciones || ['entrada'], aqui = checaAqui() || conCodigo(), solo = kio() || B.soloCheca, abre = (c) => grande('entrar', 'Entrar a Nuvoor', 've', { c }), G = (o, c) => grande('haz', o === 'entrada' && k === 'salio' ? 'Checar entrada otra vez' : HAZ[o], ICO[o], { x: o, c });
+        const L = !aqui ? [abre('pri')] : k === 'dentro' ? [...(solo ? [] : [abre('pri')]), ...ops.map((o) => G(o, o === 'salida' ? 'sal' : ''))] : k === 'comida' ? ops.map((o) => G(o, 'pri')) : k === 'salio' ? [...(solo ? [] : [abre('pri')]), ...ops.map((o) => G(o))] : ops.map((o) => G(o, 'pri'));
+        h = cara(p) + datos(t) + (B.cambiar ? `<button type="button" class="av-n" data-a="nuevo"><span>${typeof letrero[B.cambiar] === 'function' ? letrero[B.cambiar]() : letrero[B.cambiar]}</span><b>Cambiar</b></button>` : '') + (B.mal ? `<p role="alert" class="m mal">${esc(B.mal)}</p>` : '') + `<div class="g2${L.length === 2 && solo ? ' par' : ''}">${L.join('')}</div>` +
+          (propio() && aqui ? '<small class="c">Para checar, escaneas el código de la pantalla del negocio.</small>' : !aqui ? `<small class="c">${propio() ? 'Desde tu celular se checa con el código del negocio. Gerencia lo activa en Personal.' : 'Este aparato no es checador. Gerencia lo activa en Personal.'}</small>` : '') +
+          `<div class="x">${aqui && !solo && (k === 'fuera' || k === 'comida') ? boton('entrar', 'Entrar sin checar') : ''}${kio() && p.rol === 'gerente' ? boton('usar', 'Usar Nuvoor en este aparato') : ''}${boton('otra', 'No soy yo')}</div>`;
       } else if (B.modo === 'nuevo') { const L = B.largo || est.largo;
         h = `<div class="tt"><h2>${B.uno ? 'Repítelo' : 'Tu PIN nuevo'}</h2><small>${B.uno ? 'Escríbelo otra vez para confirmar.' : 'De ' + L + ' números. Sólo tú lo debes saber.'}</small></div><div class="bol${B.mal ? ' mal' : ''}" role="img" aria-label="${B.pin.length} de ${L} números">${Array.from({ length: L }, (_, i) => `<i class="${i < B.pin.length ? 'si' : ''}"></i>`).join('')}</div><p role="alert" class="m ${B.mal ? 'mal' : ''}">${esc(B.mal) || '&nbsp;'}</p><div class="tec">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 'b', 0, '<'].map((k) => `<button type="button" data-a="k" data-x="${k}"${k === 'b' || k === '<' ? ' class="p"' : ''}>${k === 'b' ? 'Borrar' : k === '<' ? 'Atrás' : k}</button>`).join('')}</div><div class="x">${boton('despues', 'Después')}</div>`; }
       else if (B.modo === 'listo') h = `<div class="fin">${B.foto ? `<span class="fo"><img alt="" src="${B.foto}">${PALOMA}</span>` : PALOMA}<h2>${esc(B.t)}</h2><b>${esc(B.s)}</b><small class="${B.av ? 'ojo' : ''}">${esc(B.av || B.d) || '&nbsp;'}</small></div><i class="ba" style="--d:${B.ms}ms"></i>${B.abre ? boton('entrar', 'Entrar a Nuvoor', { c: 'pri todo' }) : ''}<div class="x">${B.deshace ? boton('deshacer', B.m === 'entrada' ? 'No soy yo' : 'Deshacer') : ''}${kio() && p && p.rol === 'gerente' ? boton('usar', 'Usar Nuvoor en este aparato') : ''}${B.abre ? '' : boton('otra', propio() ? 'Listo' : 'Siguiente persona')}</div>`;
@@ -169,10 +170,10 @@
     function recibe(r) {
       guarda('fallos', null); const p = { persona: r.persona, nombre: r.nombre, rol: r.rol, rolPos: r.rolPos };
       if ('terminal' in r && !r.local && est.terminal !== r.terminal) { est.terminal = r.terminal; guarda('estado', est); }
-      B = { modo: 'op', p, pase: r.pase, turno: r.turno, cambiar: r.pase ? r.cambiar : null, largo: r.largo, local: !!r.local, aval: r.aval || null };
+      B = { modo: 'op', p, pase: r.pase, turno: r.turno, cambiar: r.pase ? r.cambiar : null, soloCheca: !!r.soloCheca, largo: r.largo, local: !!r.local, aval: r.aval || null };
       if (r.turno && !r.turno.horario && op.horario) try { r.turno.horario = op.horario(p) || null; } catch (e) { /* sin horario */ }
       /* si aquí no va a checar (no es checador, o no lleva asistencia), con el PIN entra directo, como siempre */
-      const puede = checaAqui() || (propio() && est.qr && op.escanear);
+      const puede = checaAqui() || conCodigo();
       if (!kio() && !accionPedida && !B.cambiar && !adentro && (r.noCheca || !puede)) { B.modo = 'espera'; pinta(); setTimeout(() => { if (B && B.p === p) entra(); }, 0); return; }
       adentro = false;
       if (accionPedida) { const a = accionPedida; accionPedida = ''; if ((r.turno.opciones || []).includes(a)) { B.modo = 'espera'; pinta(); setTimeout(() => { if (B && B.p === p) haz(a); }, 0); return; } }
@@ -212,10 +213,10 @@
     function retrata() { const v = $('.cam video'); if (!v || !v.videoWidth) return ''; try { const c = document.createElement('canvas'), w = Math.min(480, v.videoWidth), h = Math.round(w * v.videoHeight / v.videoWidth); c.width = w; c.height = h; c.getContext('2d').drawImage(v, 0, 0, w, h); return c.toDataURL('image/jpeg', .6); } catch (e) { return ''; } }
     const pausa = (ms) => new Promise((ok) => { paso = setTimeout(ok, ms); });
     async function haz(a) {
-      if (!B || !B.p) return; if (propio()) { op.escanear && op.escanear(a); return; }
+      if (!B || !B.p) return; if (propio()) { if (conCodigo()) op.escanear(a); else { B.modo = 'op'; B.mal = 'Desde tu celular se checa con el código de la pantalla del negocio.'; pinta(); } return; }
       await yaVa(async () => {
         clearTimeout(volver); const X = B; let foto = '';
-        if (est.modo === 'negocio' && op.foto !== false) { if (await abreCam()) { if (B !== X) return apagaCam(); B.modo = 'foto'; pinta(); for (let i = 0; i < 40 && !(($('.cam video') || {}).videoWidth); i++) await pausa(100); await pausa(1300); foto = retrata(); const f = $('.cam>i'); if (f && foto) f.className = 'fl'; await pausa(180); apagaCam(); if (B !== X) return; } else { B.modo = 'espera'; pinta(); } }
+        if (op.foto !== false) { if (await abreCam()) { if (B !== X) return apagaCam(); B.modo = 'foto'; pinta(); for (let i = 0; i < 40 && !(($('.cam video') || {}).videoWidth); i++) await pausa(100); await pausa(1300); foto = retrata(); const f = $('.cam>i'); if (f && foto) f.className = 'fl'; await pausa(180); apagaCam(); if (B !== X) return; } else { B.modo = 'espera'; pinta(); } }
         if (X.local) return hazLocal(a, foto);
         let r; try { r = await rpc('nuvoor_pin_checa', args({ p_pase: X.pase, p_accion: a, p_terminal: term(), p_foto: foto })); }
         catch (e) { if (sinRed(e)) return hazLocal(a, foto); B.modo = 'op'; B.mal = (e && e.message) || 'No se pudo registrar.'; return pinta(); }
@@ -231,7 +232,7 @@
     }
     function listo(a, t, foto, av) {
       const n = nom1(B.p.nombre), dentro = a === 'entrada' || a === 'comida_regreso', H = B.turno && B.turno.horario;
-      B = { ...B, modo: 'listo', mal: '', m: a, foto, av, abre: dentro && !kio() && !propio(), deshace: !propio(), ms: dentro ? 5000 : 7000, t: { entrada: 'Buen turno, ', comida_salida: 'Provecho, ', comida_regreso: 'Listo, ', salida: 'Hasta mañana, ' }[a] + n, s: MOM[a] + ' a las ' + hora(t), d: a === 'salida' ? 'Hoy trabajaste ' + lapso((B.turno || {}).minutos || 0) : a === 'entrada' && H && H.salida ? 'Tu turno termina a las ' + h12(H.salida) : '' };
+      B = { ...B, modo: 'listo', mal: '', m: a, foto, av, abre: dentro && !kio() && !propio() && !B.soloCheca, deshace: !propio(), ms: dentro ? 5000 : 7000, t: { entrada: 'Buen turno, ', comida_salida: 'Provecho, ', comida_regreso: 'Listo, ', salida: 'Hasta mañana, ' }[a] + n, s: MOM[a] + ' a las ' + hora(t), d: a === 'salida' ? 'Hoy trabajaste ' + lapso((B.turno || {}).minutos || 0) : a === 'entrada' && H && H.salida ? 'Tu turno termina a las ' + h12(H.salida) : '' };
       pinta(); ov.scrollTop = 0; luego(B.ms, () => (B.abre ? entra() : otra())); if (op.alChecar) try { op.alChecar({ ...B.p, accion: a, instante: t }); } catch (e) { /* aviso opcional */ }
     }
     const deshacer = () => yaVa(async () => { clearTimeout(volver); const a = B.m; if (B.colaId) { await base.quita('cola', B.colaId).catch(() => {}); red(); return otra(a === 'entrada' ? 'No se marcó nada. Pon tu PIN otra vez.' : 'Se quitó la ' + MOM[a].toLowerCase() + '.'); } let r; try { r = await rpc('nuvoor_pin_deshace', args({ p_pase: B.pase })); } catch (e) { r = { error: 'No se pudo deshacer. Avisa a gerencia.' }; } if (r.ok) await alDia(B.p.persona, r.turno || null); if (r.ok) return otra(a === 'entrada' ? 'No se marcó nada. Pon tu PIN otra vez.' : 'Se quitó la ' + MOM[a].toLowerCase() + '.'); B.av = r.error; B.deshace = false; pinta(); luego(5000, otra); });
@@ -268,7 +269,7 @@
       if (!ov.hidden) return; apagados = [].concat(op.fondo ? val(op.fondo) : []).filter((f) => f && !f.inert); if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       ov.hidden = false; apagados.forEach((f) => { f.inert = true; }); document.documentElement.classList.add('npk-abierta'); B = vacio(); accionPedida = (o && o.accion) || ''; esqueleto(); pinta(); ov.scrollTop = 0;
       timers = [setInterval(reloj, 5000), setInterval(() => { if (espera && B && (B.modo === 'pin' || B.modo === 'aval')) { if (segs() <= 0) { espera = 0; guarda('espera', null); B.mal = ''; } if (segs() > 0 || !espera) pinta(); } }, 1000), setInterval(mandaCola, 60000)];
-      if (est.qr && est.terminal && est.modo === 'negocio') { qrNuevo(); timers.push(setInterval(qrNuevo, 20000), setInterval(qrUsado, 2000)); }
+      if (est.qr && checaAqui()) { qrNuevo(); timers.push(setInterval(qrNuevo, 20000), setInterval(qrUsado, 2000)); }
       if (!primera) estado().then(() => { if (B && B.modo === 'pin' && !B.pin) { esqueleto(); pinta(); if (est.qr) qrNuevo(); } }).catch(() => {}); primera = false; mandaCola();
     }
     function cierra() { timers.forEach(clearInterval); timers = []; clearTimeout(volver); clearTimeout(paso); apagaCam(); B = null; qrVivo = null; ov.hidden = true; ov.innerHTML = ''; apagados.forEach((f) => { f.inert = false; }); apagados = []; document.documentElement.classList.remove('npk-abierta'); }
@@ -297,7 +298,7 @@
       bloquea, checar, cierra, abierta: () => !ov.hidden, estado: () => ({ ...est }), refresca: estado, quita: () => { cierra(); ov.remove(); document.removeEventListener('keydown', teclado, true); window.removeEventListener('online', vuelta); window.removeEventListener('offline', vuelta); window.removeEventListener('nuvoor:checkin', conCel); },
       pendientes: async () => (await base.todo('cola').catch(() => [])).filter((q) => q.cuenta === op.cuenta).length, manda: mandaCola, elemento: ov,
       /* para la lista de equipo de cada producto */
-      equipo: () => rpc('nuvoor_pin_equipo', args()), libre: () => rpc('nuvoor_pin_libre', args()), guarda: (persona, pin) => rpc('nuvoor_pin_guarda', args({ p_persona: persona, p_pin: pin, p_pase: null })), quitaPin: (persona) => rpc('nuvoor_pin_quita', args({ p_persona: persona })), ajustes: (d) => rpc('nuvoor_pin_ajustes', args({ p_datos: d })).then((r) => { estado().catch(() => {}); return r; })
+      equipo: () => rpc('nuvoor_pin_equipo', args()), libre: () => rpc('nuvoor_pin_libre', args()), guarda: (persona, pin) => rpc('nuvoor_pin_guarda', args({ p_persona: persona, p_pin: pin, p_pase: null })), registra: (activo, nombre) => rpc('nuvoor_pin_terminal', args({ p_terminal: term(), p_activo: activo !== false, p_nombre: nombre || null })).then((r) => estado().then(() => r)), quitaPin: (persona) => rpc('nuvoor_pin_quita', args({ p_persona: persona })), ajustes: (d) => rpc('nuvoor_pin_ajustes', args({ p_datos: d })).then((r) => { estado().catch(() => {}); return r; })
     };
   }
 
