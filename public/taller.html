@@ -20852,7 +20852,10 @@ async function bajaMesCompras(mes, boton){
           (r.factura&&r.factura.folio)||"", num(r.factura&&r.factura.total).toFixed(2),
           (r.factura&&r.factura.pdf)?"sí":"no", (r.factura&&r.factura.xml)?"sí":"no",
           (ESTADO_REQ[r.estado]||{}).txt||r.estado]; }));
-    zip.file(raiz+"relacion-"+mes+".csv", "\uFEFF" + rel.map(f=>f.map(v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"').join(",")).join("\r\n"));
+    /* En el CSV, un texto que empieza con = + - @ lleva apóstrofo para que Excel no lo tome por fórmula. */
+    const celCSV = v=>{ let t = String(v==null?"":v); if(/^[=+\-@\t\r]/.test(t) && !/^-?\d+(\.\d+)?$/.test(t)) t = "'"+t; return '"'+t.replace(/"/g,'""')+'"'; };
+    zip.file(raiz+"relacion-"+mes+".csv", "\uFEFF" + rel.map(f=>f.map(celCSV).join(",")).join("\r\n"));
+    try{ if(window.NuvoorReportes) zip.file(raiz+"relacion-"+mes+".xlsx", await NuvoorReportes.relacion(mes, lista)); }catch(e){ console.warn("relación en Excel", e); }
     for(const r of lista){
       const pv = provDe(r.provId) || {};
       const carpeta = raiz + limpiaNombre(r.folio) + " " + limpiaNombre(pv.nombre||"proveedor") + "/";
@@ -21298,18 +21301,7 @@ function entraComo(id){
 }
 
 /* ============ REPORTES EN EXCEL ============ */
-function hojaXls(wb, nombre, filas, anchos){
-  const ws = XLSX.utils.aoa_to_sheet(filas);
-  if(anchos) ws["!cols"] = anchos.map(w=>({wch:w}));
-  XLSX.utils.book_append_sheet(wb, ws, nombre.slice(0,31));
-}
-function bajaLibro(wb, nombre){
-  if(window.__exigeVigenciaNuvoor && !window.__exigeVigenciaNuvoor()) return;
-  try{
-    const datos = XLSX.write(wb, {bookType:"xlsx", type:"array"});
-    descargaBlob(new Blob([datos], {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}), nombre);
-  }catch(e){ console.error(e); toast("No se pudo armar el reporte"); }
-}
+/* 26 dic 2026 · Los reportes y su presentación viven en reportes-excel.js. Aquí sólo queda la descarga, que también usan los .zip y los PDF. */
 async function descargaBlob(blob, nombre){
   if(window.__exigeVigenciaNuvoor && !window.__exigeVigenciaNuvoor()) return;
   try{
@@ -21321,275 +21313,9 @@ async function descargaBlob(blob, nombre){
     toast("Descargando "+nombre);
   }catch(e){ toast("No se pudo descargar el reporte"); }
 }
-const encabezado = (titulo, sub) => [[P.empresa.nombre || "Mi taller"], [titulo], [sub||""], []];
-
-function reporte(tipo){
-  if(window.__exigeVigenciaNuvoor && !window.__exigeVigenciaNuvoor()) return;
-  if(typeof XLSX === "undefined"){ toast("La herramienta de Excel no cargó. Recarga la página."); return; }
-  const wb = XLSX.utils.book_new();
-  const hoy = hoyISO();
-
-  if(tipo==="compras"){
-    const rs = compras().slice().sort((a,b)=>a.fecha<b.fecha?-1:1);
-    const filas = encabezado("Reporte de compras", "Todas las requisiciones").concat(
-      [["Folio","Fecha","Proveedor","RFC","La pidió","Renglones","Total","Estado","Autorizó","Recibida","Faltantes","Factura","Total facturado","PDF","XML","Pagada"]],
-      rs.map(r=>{ const pv = provDe(r.provId)||{};
-        return [r.folio, r.fecha, pv.nombre||"", pv.rfc||"", r.solicita||"", (r.partidas||[]).length,
-          totalReq(r), (ESTADO_REQ[r.estado]||{}).txt||r.estado,
-          (r.autoriza&&r.autoriza.quien)||"", r.recibida||"",
-          faltantesDe(r).map(x=>faltaDe(x)+" × "+x.desc).join("; "),
-          (r.factura&&r.factura.folio)||"", num(r.factura&&r.factura.total),
-          (r.factura&&r.factura.pdf)?"sí":"no", (r.factura&&r.factura.xml)?"sí":"no", r.pagada||""]; }),
-      [[]],
-      [["TOTAL","","","","","", rs.filter(r=>!anulada(r)).reduce((s,r)=>s+totalReq(r),0)]]
-    );
-    hojaXls(wb, "Compras", filas, [18,12,26,16,18,10,14,18,18,18,30,14,14,8,8,18]);
-
-    const det = [["Folio","Fecha","Proveedor","Concepto","Pedido","Recibido","Falta","Costo c/u","Importe","Entró al inventario"]];
-    rs.forEach(r=>{ const pv = provDe(r.provId)||{};
-      (r.partidas||[]).forEach(x=> det.push([r.folio, r.fecha, pv.nombre||"", x.desc, num(x.cant), num(x.recibido||0),
-        faltaDe(x), num(x.costo), num(x.cant)*num(x.costo), x.artId ? "sí" : "no"])); });
-    hojaXls(wb, "Renglones", det, [18,12,26,32,10,10,10,12,14,18]);
-
-    const porPv = {};
-    rs.filter(r=>!anulada(r)).forEach(r=>{ const k = (provDe(r.provId)||{}).nombre || "Sin proveedor";
-      porPv[k] = porPv[k] || {n:0,t:0}; porPv[k].n++; porPv[k].t += totalReq(r); });
-    hojaXls(wb, "Por proveedor", [["Proveedor","Requisiciones","Total"]].concat(
-      Object.keys(porPv).sort().map(k=>[k, porPv[k].n, porPv[k].t])), [28,16,14]);
-
-    hojaXls(wb, "Proveedores", [["Proveedor","Contacto","WhatsApp","Correo","RFC","Días de crédito","Qué le compras"]].concat(
-      proveedores().map(pv=>[pv.nombre, pv.contacto||"", pv.tel||"", pv.correo||"", pv.rfc||"", num(pv.credito), pv.notas||""])), [26,20,16,28,16,14,30]);
-
-    XLSX.writeFile(wb, "compras-"+hoy+".xlsx");
-    toast("Reporte de compras listo");
-    return;
-  }
-
-  if(tipo==="nomina"){
-    const R = rangoNomina(nmPer, nmRef), rs = renglonesDelPeriodo(R);
-    const n = nominaCerradaDe(R);
-    hojaXls(wb, "Nómina", encabezado("Nómina", etiquetaNomina(nmPer, R) +
-        (n ? " · " + n.folio + (n.pagada ? " · pagada " + n.pagada : " · sin pagar") : " · sin cerrar")).concat(
-      [["Persona","Puesto","Cómo se paga","Días checados","Horas","Sueldo del periodo","Horas extra",
-        "Percepciones extra","Bruto","Deducciones","Neto"]],
-      rs.map(r=>[r.nombre, r.puesto, MODOS_PAGO[r.modo]||"", r.trabajo.dias,
-                 Math.round(r.trabajo.horas*100)/100, r.base, r.extra, r.extras, r.bruto, r.menos, r.neto]),
-      [[]],
-      [["TOTAL","","","","","","","", rs.reduce((s,r)=>s+r.bruto,0), rs.reduce((s,r)=>s+r.menos,0),
-        rs.reduce((s,r)=>s+r.neto,0)]]),
-      [24,18,22,14,10,16,13,17,12,13,12]);
-
-    const det = [["Persona","Tipo","Concepto","Monto"]];
-    rs.forEach(r=>{
-      r.percep.filter(x=>num(x.monto)).forEach(x=> det.push([r.nombre,"Percepción", x.concepto||"", num(x.monto)]));
-      r.deduc.filter(x=>num(x.monto)).forEach(x=> det.push([r.nombre,"Deducción",  x.concepto||"", num(x.monto)]));
-    });
-    hojaXls(wb, "Renglones", det, [24,13,28,12]);
-
-    hojaXls(wb, "Cerradas", [["Folio","Periodo","Del","Al","Personas","Neto","Cerrada","Pagada","La cerró"]].concat(
-      nominas.slice().sort((a,b)=>a.ini<b.ini?-1:1).map(x=>[x.folio, x.etiqueta, x.ini, x.fin,
-        x.renglones.length, x.renglones.reduce((s,r)=>s+r.neto,0), x.cerrada, x.pagada||"", x.cerroQuien||""])),
-      [18,24,12,12,10,13,12,12,20]);
-
-    bajaLibro(wb, "nomina-"+hoy+".xlsx");
-    return;
-  }
-
-  if(tipo==="asistencia"){
-    const R = rango(asPer, asRef), dias = diasDelRango(R);
-    const evs = asistencias.filter(a=>a.fecha>=R.ini && a.fecha<=R.fin)
-      .slice().sort((a,b)=> (a.fecha+a.hora) < (b.fecha+b.hora) ? -1 : 1);
-    hojaXls(wb, "Checadas", encabezado("Asistencia", etiquetaRango(asPer, R)).concat(
-      [["Fecha","Hora","Persona","Movimiento","Con foto","Registrado desde"]],
-      evs.map(a=>[a.fecha, a.hora, a.nombre||"", a.tipo==="entrada"?"Entrada":"Salida",
-                  (a.foto && (a.foto.url||a.foto.data)) ? "sí" : (a.foto && a.foto.vieja ? "se borró" : "no"),
-                  (a.desde && a.desde.nombre) || ""])), [12,9,24,13,11,24]);
-
-    const gente = personasChecador();
-    const res = [["Persona"].concat(dias.map(d=>d)).concat(["Total horas","Días"])];
-    gente.forEach(u=>{
-      const porDia = dias.map(d=>horasDec(minutosDia(u.id, d)));
-      const tot = porDia.reduce((s,x)=>s+x, 0);
-      if(tot > 0) res.push([u.nombre||""].concat(porDia.map(h=>h||"")).concat([Math.round(tot*100)/100, porDia.filter(h=>h>0).length]));
-    });
-    hojaXls(wb, "Horas por día", encabezado("Horas trabajadas", etiquetaRango(asPer, R)).concat(res),
-            [24].concat(dias.map(()=>9)).concat([13,8]));
-
-    const turnos = [["Fecha","Persona","Entrada","Salida","Horas"]];
-    gente.forEach(u=> dias.forEach(d=> turnosDe(u.id, d).forEach(t=>
-      turnos.push([d, u.nombre||"", t.entrada.hora, t.salida ? t.salida.hora : "sin salida",
-                   t.salida ? horasDec(minutosTurno(t)) : ""]))));
-    hojaXls(wb, "Turnos", turnos, [12,24,11,13,9]);
-
-    bajaLibro(wb, "asistencia-"+hoy+".xlsx");
-    return;
-  }
-
-  if(tipo==="ventas"){
-    const R = rango(venPer, venRef);
-    const vs = ventas.filter(v=>v.fecha>=R.ini && v.fecha<=R.fin).sort((a,b)=>a.fecha<b.fecha?-1:1);
-    const filas = encabezado("Reporte de ventas", etiquetaRango(venPer, R)).concat(
-      [["Folio","Fecha","Cliente","Artículo","Piezas","Total","Costo","Utilidad","Margen %","Forma de pago","Estado","Recibido","Por cobrar","Factura"]],
-      vs.map(v=>[v.folio, v.fecha, v.cliente||"", v.articulo||"", num(v.piezas), num(v.total), num(v.costo),
-        num(v.utilidad), num(v.total)? +(num(v.utilidad)/num(v.total)*100).toFixed(1):0,
-        v.pago||"", v.estado||"", num(v.recibido), Math.max(0,num(v.total)-num(v.recibido)),
-        v.factura&&v.factura.requiere ? (v.factura.estado==="facturada"?"Facturada":"Por facturar") : "No"]),
-      [[]],
-      [["TOTALES","","","", vs.reduce((s,v)=>s+num(v.piezas),0), vs.reduce((s,v)=>s+num(v.total),0),
-        vs.reduce((s,v)=>s+num(v.costo),0), vs.reduce((s,v)=>s+num(v.utilidad),0)]]
-    );
-    hojaXls(wb, "Ventas", filas, [16,12,26,32,8,12,12,12,10,16,12,12,12,14]);
-
-    const dias = {}; vs.forEach(v=>{ dias[v.fecha] = dias[v.fecha] || {t:0,u:0,n:0,p:0};
-      dias[v.fecha].t += num(v.total); dias[v.fecha].u += num(v.utilidad); dias[v.fecha].n++; dias[v.fecha].p += num(v.piezas); });
-    hojaXls(wb, "Por día", [["Fecha","Órdenes","Piezas","Ventas","Utilidad"]].concat(
-      Object.keys(dias).sort().map(k=>[k, dias[k].n, dias[k].p, dias[k].t, dias[k].u])), [14,10,10,14,14]);
-
-    const pagos = {}; vs.forEach(v=>{ pagos[v.pago||"Otro"] = (pagos[v.pago||"Otro"]||0) + num(v.total); });
-    hojaXls(wb, "Formas de pago", [["Forma de pago","Importe"]].concat(
-      Object.keys(pagos).map(k=>[k, pagos[k]])), [22,14]);
-    bajaLibro(wb, "Ventas_"+R.ini+"_a_"+R.fin+".xlsx");
-    return;
-  }
-
-  if(tipo==="caja"){
-    const cs = cortes.filter(c=>c.cierre).sort((a,b)=>a.fecha<b.fecha?-1:1);
-    const filas = encabezado("Cortes de caja", "Generado el "+hoy).concat(
-      [["Fecha","Apertura","Cierre","Fondo","Entradas","Salidas","Debe haber","Contado","Diferencia","Nota"]],
-      cs.map(c=>{
-        const ent = (c.movs||[]).filter(m=>m.tipo!=="salida").reduce((s,m)=>s+num(m.monto),0);
-        const sal = (c.movs||[]).filter(m=>m.tipo==="salida").reduce((s,m)=>s+num(m.monto),0);
-        const esp = num(c.fondo)+ent-sal;
-        return [c.fecha, c.hora||"", c.cierre.hora||"", num(c.fondo), ent, sal, esp, num(c.cierre.contado),
-                num(c.cierre.contado)-esp, c.cierre.nota||""];
-      })
-    );
-    hojaXls(wb, "Cortes", filas, [12,10,10,12,12,12,13,12,12,30]);
-    const movs = [];
-    cs.concat(Object.keys(cajas).map(k=>cajas[k]).filter(c=>c && !c.cierre)).forEach(c=>{
-      (c.movs||[]).forEach(m=> movs.push([c.fecha, m.hora, m.tipo==="salida"?"Salida":m.tipo==="venta"?"Venta":"Entrada",
-        m.concepto, m.folio||"", (m.tipo==="salida"?-1:1)*num(m.monto)]));
-    });
-    hojaXls(wb, "Movimientos", [["Fecha","Hora","Tipo","Concepto","Folio","Monto"]].concat(movs.sort()), [12,8,10,36,16,12]);
-    bajaLibro(wb, "Caja_"+hoy+".xlsx");
-    return;
-  }
-
-  if(tipo==="produccion"){
-    const ops = ordenesConfirmadas();
-    const filas = encabezado("Órdenes de producción", "Generado el "+hoy).concat(
-      [["Orden","Cotización","Cliente","Trabajo","Confirmada","Entrega","Hora","Falta","Días","Horas","Estatus","Prioridad","Pendiente marcado","Revisada","Piezas","Aplicaciones","Archivos","Avance","Responsable","Notas"]],
-      ops.map(o=>{
-        const piezas = (o.tallas&&o.tallas.length)? sumaTallas(o) : Math.round(num(o.cantidad,1));
-        const apps = (o.apps||[]).map(a=>{ const t = cat.tecnicas.find(t=>t.id===a.tecnicaId);
-          return (a.ubic||"")+": "+(t?t.nombre:"")+(t&&t.modo==="area"? " "+num(a.ancho)+"x"+num(a.alto)+"cm":""); }).join(" | ");
-        const listos = CHECKS.filter((c,i)=> o.checklist && o.checklist[i]).length;
-        const f = faltaPara(o);
-        const ad = adm(o);
-        return [o.op.folio, o.folio, o.cliente||"", o.ref||"", o.op.fecha, o.entrega||"", o.entrega? (o.entregaHora||"18:00") : "",
-                f.sin? "" : f.texto,
-                f.sin? "" : (f.vencida? -1 : 1) * Math.floor(Math.abs(f.ms)/86400000),
-                f.sin? "" : Math.floor((Math.abs(f.ms)%86400000)/3600000),
-                o.op.estatus||"Pendiente",
-                (PRIORIDADES.find(p=>p[0]===(ad.prioridad||"normal"))||["","Normal"])[1],
-                ad.alerta||"", ad.revisada? (ad.revisada.fecha+" "+ad.revisada.hora+" · "+ad.revisada.por) : "",
-                piezas, apps,
-                (o.apps||[]).filter(a=>a.art).length+" de "+(o.apps||[]).length,
-                Math.round(listos/CHECKS.length*100)+"%", o.resp||"", o.notas||""];
-      })
-    );
-    hojaXls(wb, "Órdenes", filas, [16,16,24,24,12,12,7,20,7,7,18,12,34,26,8,44,12,9,16,34]);
-    const tallas = [];
-    ops.forEach(o=> (o.tallas||[]).filter(t=>num(t.cant)>0).forEach(t=>
-      tallas.push([o.op.folio, o.cliente||"", t.talla||"", t.color||"", Math.round(num(t.cant))])));
-    hojaXls(wb, "Tallas", [["Orden","Cliente","Talla","Color","Cantidad"]].concat(tallas), [16,24,10,14,10]);
-    const hist = [];
-    ops.forEach(o=> (o.op.historial||[]).forEach(h=> hist.push([o.op.folio, h.fecha, h.hora, h.estatus])));
-    hojaXls(wb, "Movimientos", [["Orden","Fecha","Hora","Estatus"]].concat(hist), [16,12,8,20]);
-    const notas = [];
-    ops.forEach(o=> (o.op.bitacora||[]).forEach(n=> notas.push([o.op.folio, o.cliente||"", n.fecha, n.hora,
-      n.autor||"", (ROLES[n.rol]||ROLES.admin).nombre, n.texto])));
-    hojaXls(wb, "Bitácora", [["Orden","Cliente","Fecha","Hora","Quién","Rol","Nota"]].concat(notas), [16,22,12,8,18,14,60]);
-    bajaLibro(wb, "Produccion_"+hoy+".xlsx");
-    return;
-  }
-
-  if(tipo==="clientes"){
-    const filas = encabezado("Directorio de clientes", "Generado el "+hoy).concat(
-      [["Nombre","Razón social","RFC","Régimen","Uso CFDI","Calle","Colonia","Ciudad","Estado","C.P.","Teléfono","Correo","Documentos","Compras","Notas"]],
-      clientes.map(c=>{
-        const suyas = ventas.filter(v=>v.clienteId===c.id);
-        return [c.nombre||"", c.razon||"", c.rfc||"", c.regimen||"", c.uso||"", c.calle||"", c.colonia||"",
-                c.ciudad||"", c.estado||"", c.cp||"", c.tel||"", c.mail||"",
-                (c.docs||[]).length, suyas.reduce((s,v)=>s+num(v.total),0), c.notas||""];
-      })
-    );
-    hojaXls(wb, "Clientes", filas, [26,26,15,10,10,26,18,16,16,8,16,26,12,14,30]);
-    const docs = [];
-    clientes.forEach(c=> (c.docs||[]).forEach(d=> docs.push([c.nombre||"", d.tipo||"", d.nombre||"", d.fecha||"", d.kb||0])));
-    hojaXls(wb, "Expedientes", [["Cliente","Tipo de documento","Archivo","Fecha","KB"]].concat(docs), [26,30,34,12,8]);
-    bajaLibro(wb, "Clientes_"+hoy+".xlsx");
-    return;
-  }
-
-  if(tipo==="inventario"){
-    const filas = encabezado("Inventario", "Generado el "+hoy).concat(
-      [["Artículo","Categoría","¿Lleva tallas?","Existencia","Mínimo","¿Resurtir?","Costo unitario","Valor en existencia","Precio público"]],
-      cat.articulos.map(a=>[a.nombre, a.cat||"", a.tallas? "Sí":"No", num(a.existencia), num(a.minimo_inv),
-        (num(a.minimo_inv)>0 && num(a.existencia)<=num(a.minimo_inv))? "SÍ":"", num(a.costo),
-        num(a.existencia)*num(a.costo), num(a.precio)]),
-      [[]],
-      [["TOTAL","","", cat.articulos.reduce((t,a)=>t+num(a.existencia),0), "", "", "",
-        cat.articulos.reduce((t,a)=>t+num(a.existencia)*num(a.costo),0)]]
-    );
-    hojaXls(wb, "Existencias", filas, [34,14,14,12,10,11,14,18,14]);
-    hojaXls(wb, "Movimientos", [["Fecha","Artículo","Movimiento","Cantidad","Quedó en","Requisición","¿Con documento?","Concepto","Quién"]].concat(
-      (cat.invMovs||[]).map(m=>[m.fecha, m.articulo, m.tipo, m.delta, m.queda,
-        (m.req&&m.req.folio)||"", (m.req&&m.req.archivo)? "Sí":"No", m.nota||"", m.quien||""])), [18,34,12,10,10,16,15,30,18]);
-    bajaLibro(wb, "Inventario_"+hoy+".xlsx");
-    return;
-  }
-
-  if(tipo==="archivo"){
-    const ops = ordenesArchivables();
-    const filas = encabezado("Archivo de pedidos", "Generado el "+hoy).concat(
-      [["Cliente","Mes","Orden","Cotización","Nota de venta","Compras al proveedor","Trabajo","Confirmada","Entrega","Estatus","OC del cliente","Factura","Otros","Diseños"]],
-      ops.sort((a,b)=> (a.cliente||"")+mesDeOrden(a) < (b.cliente||"")+mesDeOrden(b) ? -1 : 1).map(g=>{
-        const d = g.op.docs||[];
-        const v = ventas.find(v=>v.folio===g.folio);
-        const pide = v && v.factura && v.factura.requiere;
-        const nvL = window.nvLigasDe ? window.nvLigasDe(g.folio) : null;
-        return [g.cliente||"Público general", mesDeOrden(g), g.op.folio, g.folio, (nvL && nvL.nota) || "",
-          nvL ? nvL.ocs.filter(o=>!o.anulada).map(o=>o.folio||o.req).join(", ") : "", g.ref||g.desc||"",
-          g.op.fecha, g.entrega||"", g.op.estatus||"Pendiente",
-          d.filter(x=>x.clase==="oc").map(x=>x.nombre).join(", ") || "FALTA",
-          d.filter(x=>x.clase==="factura").map(x=>x.nombre).join(", ") || (pide? "PENDIENTE" : "No aplica"),
-          d.filter(x=>x.clase==="otro").length,
-          (g.apps||[]).filter(a=>a.art).length];
-      })
-    );
-    hojaXls(wb, "Archivo", filas, [26,10,16,16,16,24,28,12,12,18,28,28,8,9]);
-    bajaLibro(wb, "Archivo_"+hoy+".xlsx");
-    return;
-  }
-
-  if(tipo==="cotizaciones"){
-    const filas = encabezado("Cotizaciones", "Generado el "+hoy).concat(
-      [["Folio","Fecha","Cliente","Trabajo","Artículo","Piezas","Total","Estado","Orden","Estatus de producción","Entrega"]],
-      guardadas.slice().sort((a,b)=>a.fecha<b.fecha?1:-1).map(g=>[
-        g.folio, g.fecha, g.cliente||"", g.ref||"", g.desc||"",
-        (g.tallas&&g.tallas.length)? sumaTallas(g) : Math.round(num(g.cantidad,1)),
-        num(g._total), g.estado==="confirmada"?"Pedido confirmado":"Borrador",
-        g.op? g.op.folio : "", g.op? (g.op.estatus||"Pendiente") : "", g.entrega||""])
-    );
-    hojaXls(wb, "Cotizaciones", filas, [16,12,24,24,30,8,13,18,16,20,12]);
-    bajaLibro(wb, "Cotizaciones_"+hoy+".xlsx");
-    return;
-  }
-}
 document.addEventListener("click", e=>{
-  const b = e.target.closest("[data-reporte]");
-  if(b) reporte(b.dataset.reporte);
+  const b = e.target.closest("[data-reporte]"); if(!b) return;
+  if(window.NuvoorReportes) NuvoorReportes.baja(b.dataset.reporte, b); else toast("La herramienta de reportes no cargó. Recarga la página.");
 });
 
 /* ============ VISOR DE ARCHIVOS ============ */
@@ -29267,10 +28993,10 @@ async function accionAyuda(e) {
 }
 </script>
 
-<script>window.BUILD="20261225-1915";</script>
+<script>window.BUILD="20261225-1937";</script>
 <script>
 (function(){
-  var mio = "20261225-1915";
+  var mio = "20261225-1937";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
@@ -29301,6 +29027,7 @@ async function accionAyuda(e) {
 <script src="suspension.js?v=20261104-1712"></script>
 <script src="nota-venta.js?v=20261225-1800"></script>
 <script src="enviar-pdf.js?v=20261225-1800"></script>
+<script src="reportes-excel.js?v=20261225-1937"></script>
 <script src="personal/semana.js?v=20261212-1400"></script>
 <script src="personal/semana-ui.js?v=20261217-1019"></script>
 <script src="personal/actividades.js?v=20261217-1019"></script>
