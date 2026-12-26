@@ -235,6 +235,14 @@ do $$ begin
       language sql stable security definer set search_path = public as 'select false'$f$;
   end if;
 end $$;
+-- Horario del día cuando el producto lo guarda en su propia tabla: {"entrada":"09:00","salida":"17:00"} o {"libre":true}. Sólo se pregunta si Personal no lo tiene.
+do $$ begin
+  if to_regprocedure('public.nuvoor_pin_horario_extra(uuid,text)') is null then
+    execute $f$create function public.nuvoor_pin_horario_extra(p_cuenta uuid, p_persona text) returns jsonb
+      language sql stable security definer set search_path = public as 'select null::jsonb'$f$;
+  end if;
+end $$;
+revoke all on function public.nuvoor_pin_horario_extra(uuid, text) from public, anon, authenticated;
 revoke all on function public.nuvoor_pin_activos_extra(uuid) from public, anon, authenticated;
 revoke all on function public.nuvoor_pin_modo_extra(uuid) from public, anon, authenticated;
 revoke all on function public.nuvoor_pin_gerencia_extra(uuid, text) from public, anon, authenticated;
@@ -382,6 +390,10 @@ begin
   if v_hor is null then
     select case when h->>'libre' = 'true' then jsonb_build_object('libre', true) when coalesce(h->>'e', '') <> '' then jsonb_build_object('entrada', h->>'e', 'salida', h->>'s') end into v_hor
       from (select p.horario->((array['dom', 'lun', 'mar', 'mie', 'jue', 'vie', 'sab'])[extract(dow from hoy)::int + 1]) h from public.rest_personal_perfiles p where p.cuenta_id = p_cuenta and p.persona = p_persona) x;
+  end if;
+  if v_hor is null then
+    begin v_hor := public.nuvoor_pin_horario_extra(p_cuenta, p_persona); exception when others then v_hor := null; end;   -- un horario mal escrito no detiene a nadie en la puerta
+    if v_hor->>'libre' is distinct from 'true' and coalesce(v_hor->>'entrada', '') !~ '^\d{1,2}:\d{2}' then v_hor := null; end if;
   end if;
   return jsonb_build_object('estado', v_estado, 'opciones', v_ops, 'ultima', v_sit->'ultima', 'entrada', v_primera, 'minutos', round(v_min), 'horario', v_hor, 'homeOffice', v_sit->'homeOffice', 'ahora', ahora);
 end $$;
@@ -661,6 +673,35 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
+-- Quitar el PIN de alguien, en el formato nuevo y en el de antes. Nunca el último de gerencia: el negocio se quedaría sin quien abra.
+create or replace function public.nuvoor_pin_quita(p_cuenta uuid, p_aparato text, p_persona text)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare v_n integer := 0; k integer;
+begin
+  perform public.nuvoor_pin_modo(p_cuenta);
+  perform public.nuvoor_pin_exige_gerencia(p_cuenta, p_aparato);
+  if coalesce(p_persona, '') = '' then raise exception 'Falta la persona.' using errcode = '22023'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('personal39:' || p_cuenta::text, 0));
+  if exists (select 1 from public.nuvoor_pin_activos(p_cuenta) a join public.nuvoor_pines p on p.cuenta_id = p_cuenta and p.persona = a.persona where a.persona = p_persona and a.rol = 'gerente')
+     and not exists (select 1 from public.nuvoor_pin_activos(p_cuenta) a join public.nuvoor_pines p on p.cuenta_id = p_cuenta and p.persona = a.persona where a.persona <> p_persona and a.rol = 'gerente') then
+    return jsonb_build_object('ok', false, 'codigo', 'ultimo', 'error', 'Es el único PIN de gerencia. Cámbialo por otro en lugar de quitarlo.');
+  end if;
+  delete from public.nuvoor_imprenta_pines where cuenta_id = p_cuenta and persona = p_persona; get diagnostics k = row_count; v_n := v_n + k;
+  update public.documentos set actualizado = clock_timestamp(), cuerpo = (cuerpo - 'pin' - 'pinHash') || '{"pin_hash":""}'::jsonb
+   where cuenta_id = p_cuenta and coleccion = 'rest_equipo' and cuerpo->>'id' = p_persona and coalesce(cuerpo->>'eventoId', '') = ''
+     and (coalesce(cuerpo->>'pin_hash', '') <> '' or coalesce(cuerpo->>'pin', '') <> '' or coalesce(cuerpo->>'pinHash', '') <> ''); get diagnostics k = row_count; v_n := v_n + k;
+  delete from public.nuvoor_pines where cuenta_id = p_cuenta and persona = p_persona; get diagnostics k = row_count; v_n := v_n + k;
+  -- Lo que tenga abierto con ese PIN se cierra, menos este aparato si es quien lo está quitando.
+  delete from public.nuvoor_pin_pases where cuenta_id = p_cuenta and persona = p_persona;
+  update public.rest_personal_operadores set vence = clock_timestamp() where cuenta_id = p_cuenta and persona = p_persona and aparato <> p_aparato;
+  update public.rest_personal_dispositivos set vence = null where acceso_id in (select id from public.rest_personal_accesos where cuenta_id = p_cuenta and persona_id = p_persona) and aparato <> p_aparato;
+  if v_n > 0 then
+    begin perform public.seguridad_anota('pin_quitado', 'aviso', 'Se quitó un PIN del personal', 'nuvoor_pines', 'delete', p_cuenta, jsonb_build_object('persona', p_persona));
+    exception when others then null; end;
+  end if;
+  return jsonb_build_object('ok', true, 'quitado', v_n > 0);
+end $$;
+
 -- Un PIN libre al azar, para el botón «Poner uno libre».
 create or replace function public.nuvoor_pin_libre(p_cuenta uuid, p_aparato text)
 returns jsonb language plpgsql volatile security definer set search_path = public as $$
@@ -713,7 +754,7 @@ end $$;
 do $$ declare f text; begin
   foreach f in array array['nuvoor_pin_disponible()', 'nuvoor_pin_estado(uuid,text,text)', 'nuvoor_pin_entra(uuid,text,text,text,text)', 'nuvoor_pin_adentro(uuid,text,text)', 'nuvoor_pin_abre(uuid,text,uuid,boolean)',
     'nuvoor_pin_checa(uuid,text,uuid,text,text,text)', 'nuvoor_pin_deshace(uuid,text,uuid)', 'nuvoor_pin_atrasadas(uuid,text,text,jsonb)', 'nuvoor_pin_guarda(uuid,text,text,text,uuid)',
-    'nuvoor_pin_libre(uuid,text)', 'nuvoor_pin_equipo(uuid,text)', 'nuvoor_pin_ajustes(uuid,text,jsonb)'] loop
+    'nuvoor_pin_quita(uuid,text,text)', 'nuvoor_pin_libre(uuid,text)', 'nuvoor_pin_equipo(uuid,text)', 'nuvoor_pin_ajustes(uuid,text,jsonb)'] loop
     execute 'revoke all on function public.' || f || ' from public, anon';
     execute 'grant execute on function public.' || f || ' to authenticated';
   end loop;
