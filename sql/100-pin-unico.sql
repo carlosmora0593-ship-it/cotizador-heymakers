@@ -762,6 +762,20 @@ do $$ declare f record; d text; begin
   end loop;
 end $$;
 
+-- El nombre en la revisión de checadas (SQL 64) sólo se buscaba en rest_equipo: ahora, si ahí no está, sale de la lista común (Health y los que vengan).
+do $$ begin
+  if to_regprocedure('public.nuvoor_seguro_nombre(uuid, text)') is not null then
+    execute $f$create or replace function public.nuvoor_seguro_nombre(p_cuenta uuid, p_persona text)
+      returns text language sql stable security definer set search_path = public as $q$
+        select coalesce((select nullif(btrim(d.cuerpo->>'nombre'), '') from public.documentos d where d.cuenta_id = p_cuenta and d.coleccion = 'rest_equipo'
+                          and d.cuerpo->>'id' = p_persona limit 1),
+                        (select x.nombre from public.nuvoor_pin_activos(p_cuenta) x where x.persona = p_persona limit 1), 'Sin nombre')
+      $q$
+    $f$;
+    revoke all on function public.nuvoor_seguro_nombre(uuid, text) from public, anon, authenticated;
+  end if;
+end $$;
+
 -- Un PIN libre al azar, para el botón «Poner uno libre».
 create or replace function public.nuvoor_pin_libre(p_cuenta uuid, p_aparato text)
 returns jsonb language plpgsql volatile security definer set search_path = public as $$

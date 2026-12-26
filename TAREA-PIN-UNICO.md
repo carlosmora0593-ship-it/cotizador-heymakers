@@ -32,6 +32,8 @@ if (candado) candado.bloquea(); // si es null falta el SQL 100: se queda la pant
 - `candado.quitaPin(persona)`: gerencia quita un PIN. Nunca el último de gerencia (responde `codigo: 'ultimo'`). Queda en la bitácora.
 - `candado.checar("entrada")`: quien ya está adentro checa sin volver a poner su PIN. Quien no lleva asistencia (el dueño) se marca con
   `candado.ajustes({ noCheca: { persona, valor: true } })` y entra directo. `horario: persona => ({entrada, salida})` es opcional.
+- `lugar: 'en Personal'` (o `'en Ajustes, PIN y checador'`, o una función) completa los textos «Gerencia lo activa…» y «Puedes cambiarlo cuando quieras…».
+  Sin eso, el texto no dice lugar.
 - `rest_personal_operadores` se llena al **entrar**, no al checar: lo demás de Personal sigue funcionando igual.
 
 **Health & Fitness.** Reemplaza en su SQL cuatro funciones, con `create or replace` y las mismas firmas:
