@@ -6496,10 +6496,11 @@ function pintaTurnoChip(){
     const s = sumaTurno(t);
     ch.className = "turnoChip";
     ch.innerHTML = veDinero()
-      ? cajaLabel + " <b>abierta</b> · " + esc(t.cajero||"") + " · " + mx(s.enCaja)
+      ? "<span>" + cajaLabel + " <b>abierta</b></span> <span>" + mx(s.enCaja) + "</span>"
       : cajaLabel + " <b>abierta</b>";
+    ch.title = t.cajero ? "Cajero: " + t.cajero : "";
   }else{
-    ch.className = "turnoChip cerrado";
+    ch.className = "turnoChip cerrado"; ch.title = "";
     ch.innerHTML = cajaLabel + " <b>cerrada</b>";
   }
   ch.classList.toggle("meseroOculto",rolActual()==="mesero");
