@@ -426,7 +426,8 @@ begin
   select count(*), count(*) filter (where p.largo = v_largo), coalesce(bool_or(p.letras), false) into v_n, v_listos, v_letras
     from public.nuvoor_pines p join public.nuvoor_pin_activos(p_cuenta) a on a.persona = p.persona where p.cuenta_id = p_cuenta;
   return jsonb_build_object('ok', true, 'modo', v_modo, 'largo', v_largo, 'solo', v_n > 0 and v_n = v_listos, 'letras', v_letras, 'sinPin', v_n = 0,
-    'terminal', v_modo in ('negocio', 'propio') and public.nuvoor_pin_terminal_ok(p_cuenta, p_terminal), 'sinCamara', public.nuvoor_pin_sin_camara(p_cuenta),
+    'terminal', v_modo in ('negocio', 'propio') and public.nuvoor_pin_terminal_ok(p_cuenta, p_terminal),
+    'sinChecador', v_modo in ('negocio', 'propio') and not exists (select 1 from public.rest_personal_terminales where cuenta_id = p_cuenta and activo), 'sinCamara', public.nuvoor_pin_sin_camara(p_cuenta),
     'qr', exists (select 1 from public.nuvoor_qr_config where cuenta_id = p_cuenta and activo and lat is not null), 'espera', public.nuvoor_pin_espera(p_cuenta, p_aparato));
 end $$;
 
@@ -748,7 +749,7 @@ returns boolean language sql stable security definer set search_path = public as
 $$;
 revoke all on function public.nuvoor_pin_muestra(uuid) from public, anon, authenticated;
 
--- Las funciones del código (SQL 61 y 64) se quedan igual; sólo cambia a quién le preguntan. Si algún día se vuelve a correr el 61 o el 64, hay que repetir este.
+-- Las funciones del código (SQL 61 y 64) se quedan igual; sólo cambia a quién le preguntan. OJO: si algún día se vuelve a correr el 61 o el 64, hay que correr otra vez este (100).
 do $$ declare f record; d text; begin
   for f in select p.oid, p.proname, p.prosrc from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where n.nspname = 'public' and (p.proname like 'nuvoor\_qr\_%' or p.proname like 'nuvoor\_seguro\_%')
