@@ -51,8 +51,8 @@ span.chip,label.chip,button.chip{display:inline-flex;align-items:center;justify-
 .graf-c>b{display:block;font-size:14px;margin-bottom:8px}
 .grafica .eje{stroke:var(--linea);stroke-width:1}
 .grafica .linea{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
-.nota-x{padding:12px 0;border-bottom:1px solid var(--linea)}
-.nota-x:last-child{border-bottom:0}
+.nota-x{padding:12px 18px;border-top:1px solid var(--linea2)}
+.graf-c .filas .fp:first-child{border-top:0}
 .nota-cab{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .nota-cab small{color:var(--tinta3);font-size:12.5px}
 .nota-x p{margin:6px 0 0;font-size:14.5px;line-height:1.5;overflow-wrap:anywhere}
