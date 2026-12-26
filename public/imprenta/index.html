@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0e1a">
+<title>Nuvoor Imprenta</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="icon" href="../marca/n-512.png">
+<link rel="stylesheet" href="vista.css">
+</head>
+<body>
+<div class="app">
+  <aside class="riel" aria-label="Menú">
+    <div class="marca" style="padding-bottom:12px" ><div class="logo"><img src="../marca/n-512.png" alt=""></div><div><i class="pal" role="img" aria-label="Nuvoor"></i><small data-negocio></small></div></div>
+    <nav id="navs"></nav>
+    <div class="pie">
+      <button class="yo" data-a="elige-yo" data-quien aria-label="Cambiar de persona"></button>
+      <div class="fila" style="gap:8px;flex-wrap:nowrap"><button class="btn chico crece" data-a="bloquea"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3M12 15v2"/></svg><span>Bloquear</span></button></div>
+      <button class="dn largo" data-a="tema" data-tema-i type="button"></button>
+    </div>
+  </aside>
+  <div class="crece">
+    <header class="barra-sup">
+      <div class="marca" ><div class="logo"><img src="../marca/n-512.png" alt=""></div><div><i class="pal" role="img" aria-label="Nuvoor"></i><small data-negocio></small></div></div>
+      <button class="dn" data-a="tema" data-tema-i type="button"></button>
+      <button class="redondo chico" data-a="bloquea" aria-label="Bloquear la pantalla"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3M12 15v2"/></svg></button>
+      <button class="yo" data-a="elige-yo" data-quien aria-label="Cambiar de persona"></button>
+    </header>
+    <main id="main"></main>
+  </div>
+</div>
+<nav class="tabbar" id="tabbar" aria-label="Menú principal"></nav>
+<div class="flujo" id="flujo" hidden></div>
+<div class="velo" id="velo" hidden><div class="hoja" id="hoja" role="dialog" aria-modal="true"></div></div>
+<div id="toast" role="status" hidden></div>
+<script>
+/* Se abre desde el cotizador. Quien llegue directo a esta dirección va a la entrada. */
+if (window.parent === window || !window.parent.NuvoorVista) location.replace("../index.html"); else { window.NuvoorVentasTablero = window.parent.NuvoorVentasTablero; document.documentElement.dataset.tema = window.parent.NuvoorVista.temaClaro() ? "claro" : "oscuro"; }
+</script>
+<script src="nucleo.js"></script>
+<script src="precios.js"></script>
+<script src="servicios.js"></script>
+<script src="arte.js"></script>
+<script src="dibujos.js"></script>
+<script src="costos-motor.js"></script>
+<script src="vista.js"></script>
+</body>
+</html>

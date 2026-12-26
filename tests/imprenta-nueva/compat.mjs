@@ -1,0 +1,20 @@
+// Lo que guarda la rama se abre en la app publicada (main, 8766) y en la vista de antes, y no se pierde al guardar desde ahí.
+import {abre,zz} from './rl.mjs';
+const A=await abre(1366,900,8765);await A.p.evaluate(()=>NuvoorVista.abre({nueva:true}));const f=await A.marco();
+const M0=await f.evaluate(()=>{const N=NI,M=NIM,S=N.S,o={};
+ const L=['lona','vinil'].map(x=>{const p=NISV.copia(x);p.nom+=' HD';NISV.grupoB(p).ops.forEach(k=>{k.p=Math.round(k.p*1.4);k._l={maq:60,pref:80}});return p});const s=NISV.crea({nom:'Gran formato HD',sub:'x',det:'y',dib:'vinil',de:'gran'},L);
+ NISV.quita('s','router');NISV.quita('p','vinil');S.clientes[0].lista='maq';S.clientes[1].pactos={['s:lona:f13']:{v:71,f:N.hoy(),quien:'a'}};NIP.lista('maq').px['s:lona:f13']=55;S.cat.listas.push({id:'gob',nom:'Gobierno',px:{'a:a1':50}});
+ const hz=(cli,fn)=>{const q=N.nueva();q.cliente=cli.nombre;q.clienteId=cli.id;fn(q);N.calcula(q);M.guardaItemActivo(q);const g=N.guarda(q);return [g.folio,g._total]};
+ const sv=(pid,k)=>q=>{q.modo='impresion';const st=M.svStDefault(pid);st.q=k;M.svNormaliza(M.svProd(pid),st);q.svc={pid,st};q.desc=M.svDesc(pid,st)};
+ o.q=[hz(S.clientes[0],sv('lona',2)),hz(S.clientes[1],sv('lona',2)),hz(S.clientes[2],sv(s.prods[0],3)),hz(S.clientes[2],q=>{const a=S.cat.articulos[0];Object.assign(q,{articuloId:a.id,costoArt:a.costo,precioArt:a.precio,desc:a.nombre,cantidad:30,apps:[{id:'z1',ubic:'Frente',tecnicaId:'t1',tamanoId:'s3',ancho:25,alto:20,tintas:1,puntadas:8000,art:null}]});N.calcula(q);NIP.aplica(q,'pieza',99,'cot')})];N.guardaTodo();o.sec=s.id;o.prods=s.prods;return o});
+await zz(2500);console.log(JSON.stringify(M0));
+const lee=p=>p.evaluate(async()=>{const c=(await DB.doc('config/catalogo').get()).data().cat;return {listas:JSON.stringify(c.listas),sec:c.svcCat.secciones.filter(s=>s.propia||s.off).map(s=>s.id+(s.off?'*':'')),pr:Object.keys(c.svcCat.productos).filter(k=>c.svcCat.productos[k].propia||c.svcCat.productos[k].off),cl:JSON.stringify(clientes.slice(0,2).map(x=>[x.lista,x.pactos])),art:c.articulos[1].costo}});
+const a0=await lee(A.p);console.log('guardado',JSON.stringify(a0));
+const revisa=async(p,er,nom)=>{const r=await p.evaluate(async(M0)=>{const o={tabs:{},cot:[]};for(const t of ['inicio','cat','inv','sav','ven','set','cli','pro','dis']){try{document.querySelector('#tabs [data-tab="'+t+'"]').click()}catch(e){o.tabs[t]=e.message}}
+ for(const [f,t] of M0.q){const g=guardadas.find(x=>x.folio===f);if(!g){o.cot.push([f,'no está']);continue}try{cot=JSON.parse(JSON.stringify(g));normalizaItems(cot);renderCot();o.cot.push([f,t,Math.round(calcDe(cot).total*100)/100,(document.querySelector('.svActTxt b')||{}).textContent||''])}catch(e){o.cot.push([f,'ERROR '+e.message])}}
+ try{svPintaCard();o.tiles=document.querySelectorAll('#svCard [data-svsec]').length}catch(e){o.tiles=e.message}
+ cat.articulos[1].costo=81.5;persist('cat');await new Promise(r=>setTimeout(r,2500));return o},M0);console.log(nom,JSON.stringify(r),er);const b=await lee(p);console.log(nom,'después',JSON.stringify(b));['listas','sec','pr','cl'].forEach(k=>JSON.stringify(b[k])===JSON.stringify(a0[k])?0:console.log('  SE PERDIÓ',k))};
+const raw=await f.evaluate(()=>{const o={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);o[k]=localStorage.getItem(k)}return o});console.log('claves',Object.keys(raw).length,Object.keys(raw).filter(k=>/db/.test(k)).join());
+await A.p.evaluate(()=>NuvoorVista.usaClasica(true));await revisa(A.p,A.er,'vista de antes');await A.b.close();
+const B=await abre(1366,900,8766);await B.p.evaluate(r=>{const ls=Object.getPrototypeOf(document.createElement('iframe'))&&(()=>{const i=document.createElement('iframe');document.body.appendChild(i);return i.contentWindow.localStorage})();for(const k in r)if(/^nvdemo:/.test(k)||1)ls.setItem(k,r[k])},raw);
+await B.p.reload({waitUntil:'domcontentloaded'});await zz(6000);console.log('main',await B.p.evaluate(()=>[location.href,guardadas.length,!!cat.listas].join(' ')));await revisa(B.p,B.er,'publicada');await B.b.close();

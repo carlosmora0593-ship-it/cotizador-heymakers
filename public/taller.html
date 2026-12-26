@@ -6770,7 +6770,8 @@ function siguienteFolio(tipo){
 function folioPorFecha(prefijo, usados){
   const d = new Date(), p = n => String(n).padStart(2,"0");
   const base = prefijo + "-" + d.getFullYear() + p(d.getMonth()+1) + p(d.getDate());
-  const n = usados.filter(f => f && String(f).indexOf(base) === 0).length + 1;
+  /* El siguiente al más alto, no «cuántos hay»: si se borró una, contar repetía un folio y encimaba otra cotización. */
+  const n = usados.reduce((m, f) => f && String(f).indexOf(base + "-") === 0 ? Math.max(m, parseInt(String(f).slice(base.length + 1), 10) || 0) : m, 0) + 1;
   return base + "-" + p(n);
 }
 
@@ -7948,6 +7949,18 @@ function escalaDe(q){
   const v = cat.volumen.find(v=>q>=num(v.desde)&&q<=num(v.hasta));
   return v || {desde:1,hasta:1,desc:0};
 }
+function preFijos(q){
+  const px = q.px || {}, pf = q.pf || null, F = {total:null, pieza:null, prenda:null, tec:{}}; let hay = false;
+  const fijo = e => e && e.de !== "pub" && e.v !== "" && e.v != null ? num(e.v) : null;
+  Object.keys(px.tec || {}).forEach(id=>{ const v = fijo(px.tec[id]); if(v != null){ F.tec[id] = v; hay = true; } });
+  const pr = fijo(px.prenda), pz = fijo(px.pieza);
+  if(pr != null){ F.prenda = pr; hay = true; }
+  if(pz != null){ F.pieza = pz; hay = true; }
+  if(pf && pf.m === "prenda"){ F.prenda = num(pf.v); F.pieza = null; hay = true; }
+  if(pf && pf.m === "pieza"){ F.pieza = num(pf.v); hay = true; }
+  if(pf && pf.m === "total"){ F.total = num(pf.v); hay = true; }
+  return hay ? F : null;
+}
 function calc(){
   if(cot.modo === "impresion") return calcImpresion();
   const qty = Math.max(1, usaTallas(cot) ? sumaTallas(cot) : Math.round(num(cot.cantidad,1)));
@@ -7960,6 +7973,7 @@ function calc(){
   const conArmado = new Set();
   (cot.armado||[]).forEach(r=> piezasDe(r).forEach(p=>{ if(p.appId) conArmado.add(p.appId); }));
   let costoApps = 0, setupCosto = 0, precioApps = 0, setupPrecio = 0;
+  const FJ = preFijos(cot), fijas = new Set(); let fijoApps = 0, costoFijas = 0;
   const detalle = [];
   cot.apps.forEach(a=>{
     const t = cat.tecnicas.find(t=>t.id===a.tecnicaId);
@@ -7992,7 +8006,9 @@ function calc(){
     // Si la técnica no tiene precio público capturado, se calcula con la utilidad.
     const tienePrecio = sinMaterial ? !!num(t.precioMO)
       : !!(num(t.precioCm2)||num(t.precioTinta)||num(t.precioPuntada)||num(t.precioMinuto)||num(t.precioMin));
-    const precio = tienePrecio ? pv : aplicaUtil(c);
+    let precio = tienePrecio ? pv : aplicaUtil(c);
+    const fT = FJ && FJ.tec[a.id] != null ? FJ.tec[a.id] : null;
+    if(fT != null){ precio = fT; fijoApps += fT; costoFijas += c; fijas.add(a.id); }
     let s = num(t.setup); if(t.modo==="tintas") s = num(t.setup)*ti;
     let sp = num(t.precioSetup); if(t.modo==="tintas") sp = num(t.precioSetup)*ti;
     if(t.modo==="tiempo"){
@@ -8000,8 +8016,8 @@ function calc(){
       s += ms*cm; sp += ms*num(t.precioMinuto);
     }
     if(!num(t.precioSetup)) sp = aplicaUtil(s);
-    setupCosto += s; costoApps += c; precioApps += precio; setupPrecio += sp;
-    detalle.push({id:a.id,ubic:a.ubic,tecnica:t.nombre,base,costo:c,precio,setup:s,setupPrecio:sp,min:aplicoMin,sinMaterial});
+    setupCosto += s; costoApps += c; if(fT == null) precioApps += precio; setupPrecio += sp;
+    detalle.push({id:a.id,ubic:a.ubic,tecnica:t.nombre,base,costo:c,precio,setup:s,setupPrecio:sp,min:aplicoMin,sinMaterial,fijo:fT != null});
   });
   const merma = 1 + num(P.merma)/100;
   const extrasPieza = cot.extras.filter(e=>e.on).reduce((s,e)=>{ const x=cat.extras.find(x=>x.id===e.id); return s + (x&&x.tipo==="pieza"?num(x.monto):0); },0);
@@ -8012,6 +8028,8 @@ function calc(){
   const precioArtLista = num(cot.precioArt) || aplicaUtil(costoArt * merma);
   let precioBase = porLista ? (precioArtLista + precioApps + extrasPieza)
                             : (aplicaUtil(costoDirecto) + extrasPieza);
+  if(FJ) precioBase = porLista ? ((FJ.prenda != null ? 0 : precioArtLista) + precioApps + extrasPieza)
+                               : (aplicaUtil(((FJ.prenda != null ? 0 : costoArt) + costoApps - costoFijas) * merma) + extrasPieza);
   const esc = escalaDe(qty);
   const descVolPct = (cot.descOn===false) ? 0 : num(esc.desc);
   const setupVenta = porLista ? setupPrecio : aplicaUtil(setupCosto);
@@ -8054,23 +8072,32 @@ function calc(){
     d.precioConMaterial = d.precio + d.materialPieza;
     d.pierde = d.precioConMaterial < d.costoConMaterial - 0.005;
   });
-  const matPiezaPrecio = qty>0 ? armadoBruto/qty : 0;
+  let matPiezaPrecio = qty>0 ? armadoBruto/qty : 0;
+  /* el precio fijo de una impresión ya trae su material: su parte del pliego no se vuelve a cobrar */
+  if(fijas.size && qty>0){ const f = 1 - descVolPct/100; let m = 0; fijas.forEach(id=>{ m += (matApp[id]||0)/(f||1); }); matPiezaPrecio = Math.max(0, matPiezaPrecio - m/qty); if(matPiezaPrecio < 0.0001) matPiezaPrecio = 0; detalle.forEach(d=>{ if(fijas.has(d.id)){ d.materialTotal = d.materialPieza = 0; d.precioConMaterial = d.precio; d.pierde = d.precio < d.costoConMaterial - 0.005; } }); }
   const matPiezaCosto   = qty>0 ? armadoCosto/qty  : 0;
   precioBase += matPiezaPrecio;
   let precioUnit = precioBase * (1 - descVolPct/100);
   const r = num(P.redondeo);
   if(r>0) precioUnit = Math.ceil(precioUnit/r)*r;
-  const subtotalPiezas = precioUnit*qty;
+  let descVisto = descVolPct;
+  if(FJ){
+    if(FJ.pieza != null){ precioUnit = FJ.pieza + extrasPieza; descVisto = 0; }
+    else { if(precioBase < 0.0001){ precioUnit = 0; } if(precioBase - extrasPieza < 0.0001) { precioUnit = extrasPieza; descVisto = 0; } precioUnit += (FJ.prenda != null ? FJ.prenda : 0) + fijoApps; }
+    if(FJ.total != null){ precioUnit = FJ.total/qty; descVisto = 0; }
+  }
+  const cerrado = !!(FJ && FJ.total != null);
+  const subtotalPiezas = cerrado ? FJ.total : precioUnit*qty;
 
-  let subtotal = subtotalPiezas + setupVenta + extrasUnicos;
+  let subtotal = cerrado ? FJ.total : subtotalPiezas + setupVenta + extrasUnicos;
   let descExtra = 0;
-  if(num(cot.descVal)>0){
+  if(num(cot.descVal)>0 && !cerrado){
     descExtra = cot.descTipo==="mxn"
       ? Math.min(num(cot.descVal), subtotal)
       : subtotal * Math.min(100, num(cot.descVal))/100;
   }
   subtotal -= descExtra;
-  const urgencia = subtotal * pctExtra/100;
+  const urgencia = cerrado ? 0 : subtotal * pctExtra/100;
   const base = subtotal + urgencia;
   const iva = P.ivaOn ? base*num(P.iva)/100 : 0;
   const total = base + iva;
@@ -8079,11 +8106,11 @@ function calc(){
   const utilidad = base - costoTotal;
   // El precio por pieza ya es el de la pieza terminada, en los dos modos.
   const unitario = precioUnit;
-  return {qty,costoArt,costoApps,costoDirecto,detalle,esc,descVolPct,descExtra,unitario,
+  return {qty,costoArt,costoApps,costoDirecto,detalle,esc,descVolPct:descVisto,descExtra,unitario,fijo:!!FJ,cerrado,
           matPiezaPrecio,matPiezaCosto,armadoBruto,
-          armado,armadoCosto,armadoVenta,precioBase,precioUnit,subtotalPiezas,setupCosto,setupVenta,
+          armado,armadoCosto,armadoVenta,precioBase,precioUnit,subtotalPiezas,setupCosto,setupVenta:cerrado?0:setupVenta,
           porLista,precioArtLista,precioApps,
-          extrasPieza,extrasUnicos,pctExtra,urgencia,subtotal,iva,total,costoTotal,utilidad,
+          extrasPieza,extrasUnicos:cerrado?0:extrasUnicos,pctExtra,urgencia,subtotal,iva,total,costoTotal,utilidad,
           margenReal: base>0 ? (base-costoTotal)/base*100 : 0};
 }
 
@@ -10400,9 +10427,9 @@ const tpIcoDe = t => !t ? "playera" : t.modo === "tintas" ? "seri" : t.modo === 
 /* Las tarjetas: los tipos abiertos del cotizador, más los que sólo existen en artículos. */
 function tpLista(){
   const out = [];
-  svCat().secciones.forEach(s=>{
+  svSecs().forEach(s=>{
     if(!(s.prods || []).length || !svSeccionAbierta(s)) return;
-    out.push({id:s.id, nom:s.nom, sub:s.sub || "", ico:s.id, prods:s.prods.length, tecs:tpTecnicasDe(s.id)});
+    out.push({id:s.id, nom:s.nom, sub:s.sub || "", ico:svIcoSec(s), prods:svVivos(s).length, tecs:tpTecnicasDe(s.id)});
   });
   const vistos = new Set(out.map(x=>x.id));
   (cat.tecnicas || []).forEach(t=>{
@@ -15315,7 +15342,7 @@ document.addEventListener("change", async e=>{
    entrega, responsable, la orden de producción— es de la cotización entera. */
 const CAMPOS_ITEM = ["articuloId","costoArt","precioArt","desc","cantidad","cantManual","modo","svc","qtyListo",
                      "apps","_apps","armado","extras","tallas",
-                     "descOn","descTipo","descVal","descNota","notas"];
+                     "descOn","descTipo","descVal","descNota","notas","px","pf"];
 
 function itemEnBlanco(){
   const o = {id:uid()};
@@ -26049,10 +26076,10 @@ const SV_GEMELO = {hibLona:"lona", hibVinil:"vinil", lona:"hibLona", vinil:"hibV
 const SV_TRAMO_ICO = {"Rígidos":"hibrido", "Rollo a rollo":"hibRollo"};
 const SV_TRAMO_TXT = {"Rígidos":"Rígidos", "Rollo a rollo":"Rollo"};
 const SV_TRAMO_SUB = {"Rígidos":"Planos", "Rollo a rollo":"Rollo a rollo"};
-const svIcoDe = pid => svTramoDe(pid) === "Rollo a rollo" ? "hibRollo" : svSecDe(pid);
+const svIcoDe = pid => svTramoDe(pid) === "Rollo a rollo" ? "hibRollo" : svIcoSec(svCat().secciones.find(s=>s.id === svSecDe(pid)) || {id:"gran"});
 function svPintaSwitch(s, nav){
   const tramos = [];
-  s.prods.forEach(id=>{ const t = svTramoDe(id); if(t && svProd(id) && tramos.indexOf(t) < 0) tramos.push(t); });
+  svVivos(s, SVV.pid).forEach(id=>{ const t = svTramoDe(id); if(t && svProd(id) && tramos.indexOf(t) < 0) tramos.push(t); });
   const actual = svTramoDe(SVV.pid) || tramos[0], lado = Math.max(0, tramos.indexOf(actual));
   const edP = SVV.catalogo || svPrecios;
   const antes = SVV.ladoSw != null && SVV.ladoSw < tramos.length ? SVV.ladoSw : lado;
@@ -26060,11 +26087,11 @@ function svPintaSwitch(s, nav){
   let h = (edP ? svEstadoHTML(s.id) : '') + '<span class="k">Imprimir en</span><div class="svSwitch" id="svSwitch" data-lado="' + antes + '" role="radiogroup" aria-label="Imprimir en">' +
     '<span class="cv2Perilla" aria-hidden="true"></span>' +
     tramos.map(t=>{
-      const id = t === actual ? SVV.pid : s.prods.find(x=>svTramoDe(x) === t);
+      const id = t === actual ? SVV.pid : svVivos(s).find(x=>svTramoDe(x) === t);
       return '<button type="button" role="radio" aria-checked="' + (t === actual) + '" data-svprod="' + esc(id) + '"' + (edita && t !== actual ? ' disabled' : '') + '>' +
         svIco(SV_TRAMO_ICO[t] || "hibrido") + '<b>' + esc(SV_TRAMO_TXT[t] || t) + '</b><small>' + esc(SV_TRAMO_SUB[t] || "") + '</small></button>';
     }).join("") + '</div>';
-  const deTramo = s.prods.filter(id=>svTramoDe(id) === actual && svProd(id));
+  const deTramo = svVivos(s, SVV.pid).filter(id=>svTramoDe(id) === actual && svProd(id));
   if(deTramo.length > 1 || edP){
     h += '<span class="k">Producto</span>' + deTramo.map(id=>{
       const pr = svProd(id), como = {m2:"por m²", hoja:"por hoja", pieza:"por pieza", ml:"por metro"}[pr.cobro] || "";
@@ -26130,6 +26157,10 @@ function svCat(){
 }
 const svProd = id => { const p = svCat().productos[id]; if(p && !p.id) p.id = id; return p || null; };
 const svSecDe = pid => (svCat().secciones.find(s=>(s.prods||[]).indexOf(pid) >= 0) || {}).id || "gran";
+/* Servicios y trabajos que el negocio quitó de su menú (off) o borró (del): no se ofrecen, pero lo ya cotizado se sigue leyendo. */
+const svVivos = (s, mio) => (s.prods || []).filter(id=>{ const p = svProd(id); return !!p && ((!p.off && !p.del) || id === mio); });
+const svSecs = () => svCat().secciones.filter(s=> !s.off && !s.del && (s.bloq || !(s.prods || []).length || svVivos(s).length));
+const svIcoSec = s => s.propia ? s.de || "gran" : s.id;
 const svSeccionAbierta = s => !s.bloq || (typeof window.__seccionSvc === "function" && !!window.__seccionSvc(s.id));
 const SV_UNI = {m2:{uno:"pieza", pl:"piezas", corto:"pza"}, hoja:{uno:"hoja", pl:"hojas", corto:"hoja"},
                 pieza:{uno:"pieza", pl:"piezas", corto:"pza"}, ml:{uno:"metro", pl:"metros", corto:"m"}};
@@ -26148,8 +26179,22 @@ function svCumple(si, st, pr){
   const v = st.sel[si.g];
   return si.es ? v === si.es : v !== si.no;
 }
-const svGruposVis = (pr, st) => svGrupos(pr).filter(g=> svCumple(g.si, st, pr));
-const svOpsVis = (g, st, pr) => svOpsDe(g, pr).filter(o=> svCumple(o.si, st, pr));
+const svGruposVis = (pr, st) => svGrupos(pr).filter(g=> !g.del && svCumple(g.si, st, pr)).map(g=>{ const k = (g.tipo === "num" || g.tipo === "capa") && st.cong && st.cong[g.id]; return k ? Object.assign({}, g, {p:k.p, c:k.c}) : g; });
+const svUnMaq = {m2:"m²", ml:"metros", hoja:"hojas", pieza:"piezas"};
+function svCostoMaq(o){ const m = o && o.maqId ? maqDe(o.maqId) : null; if(!m) return null; const h = desgloseMaq(m).hora; return Math.round((o.uni === "min" ? h/60 : num(o.vel) > 0 ? h/num(o.vel) : 0)*100)/100 + num(o.cmat); }
+const svOpReal = o => { const c = svCostoMaq(o); return c == null ? o : Object.assign({}, o, {c}); };
+const svOpsVis = (g, st, pr) => { const k = st && st.cong && st.cong[g.id], mia = k && String(st.sel[g.id]) === String(k.id);
+  const L = svOpsDe(g, pr).filter(o=> (!o.off && !o.del) || (mia && String(o.id) === String(k.id))).filter(o=> svCumple(o.si, st, pr)).map(o=> mia && String(o.id) === String(k.id) ? k : svOpReal(o));
+  if(mia && !L.some(o=> String(o.id) === String(k.id))) L.push(k); return L; };
+const svNom = (pid, st) => (st && st.nomS) || (svProd(pid) || {}).nom || "";
+function svCongela(pid, st){ const pr = svProd(pid); if(!pr || !st) return; if(pr.propia && !st.nomS) st.nomS = pr.nom; const C = st.cong = st.cong || {};
+  svGruposVis(pr, st).forEach(g=>{ if(g.tipo === "num" || g.tipo === "capa"){ if(!C[g.id]) C[g.id] = {p:num(g.p), c:num(g.c)}; return; } if(g.tipo === "material"){ const m = svMatSel(st); if(m && !(st.rmat && st.rmat.cong)) st.rmat = Object.assign({}, st.rmat, {cong:{id:m.id, nombre:m.nombre, costo:m.costo, rig:Object.assign({}, m.rig)}}); return; }
+    const o = svOpsVis(g, st, pr).find(x=> String(x.id) === String(st.sel[g.id])); if(o && !(C[g.id] && String(C[g.id].id) === String(o.id))) C[g.id] = JSON.parse(JSON.stringify(o)); }); }
+function svMaquina(pr, st){ for(const g of svGruposVis(pr, st)){ if(!g.esMaq && g.id !== "maq") continue; const o = svOpsVis(g, st, pr).find(x=> String(x.id) === String(st.sel[g.id])); if(o) return o; } return null; }
+function svNoCabe(pr, st){ const m = svMaquina(pr, st); if(!m || !(num(m.tamW) > 0) || (pr.rollos && !(num(m.tamH) > 0))) return ""; const [w0, h0] = svMedidas(pr, st), arm = st.arm && st.arm.on, w = arm ? num(st.arm.w) : w0*100, h = arm ? num(st.arm.h) : h0*100; if(!(w > 0 && h > 0)) return "";
+  const W = num(m.tamW), H = num(m.tamH), a = Math.min(w, h), b = Math.max(w, h), ok = H > 0 ? (a <= Math.min(W, H) + 1e-6 && b <= Math.max(W, H) + 1e-6) : (a <= W + 1e-6);
+  return ok ? "" : m.nom + " trabaja hasta " + (H > 0 ? svN0(W) + " × " + svN0(H) + " cm" : svN0(W) + " cm de ancho") + ": la pieza no cabe. Escoge otra máquina o divídela."; }
+const svRollos = (pr, st) => { const m = st ? svMaquina(pr, st) : null, W = m && num(m.tamW) > 0 ? num(m.tamW)/100 : Infinity, L = (pr.rollos||[]).filter(r=> num(r) <= W + 1e-9); return L.length ? L : (pr.rollos||[]); };
 
 /* Acomoda las piezas a lo ancho del rollo. Prueba las dos orientaciones y
    se queda con la que gasta menos; si no cabe ni girada, va en tramos. */
@@ -26177,12 +26222,13 @@ function svMejorRollo(pr, st){
   let mejor = null, mc = Infinity;
   /* Si el material escogido tiene rollos en inventario, se acomoda en los anchos que sí hay. */
   const hay = typeof icAnchosConStock === "function" ? icAnchosConStock(pr, st) : null;
-  (hay || pr.rollos||[]).forEach(r=>{ const a = svAcomoda(w, h, q, r, pr.orilla, pr.sep); if(a && a.consumo < mc - 1e-9){ mc = a.consumo; mejor = r; } });
+  (hay || svRollos(pr, st)).forEach(r=>{ const a = svAcomoda(w, h, q, r, pr.orilla, pr.sep); if(a && a.consumo < mc - 1e-9){ mc = a.consumo; mejor = r; } });
   return mejor == null ? (pr.rollos||[])[ (pr.rollos||[]).length-1 ] : mejor;
 }
 function svNormaliza(pr, st){
   svGruposVis(pr, st).forEach(g=>{
     if(g.tipo === "num" || g.tipo === "capa" || g.tipo === "material" || g.modo === "rollo") return;
+    if(st.cong && g.agregado && st.sel[g.id] == null) return;
     const ops = svOpsVis(g, st, pr);
     if(!ops.some(o=>o.id === st.sel[g.id])) st.sel[g.id] = ops[0] ? ops[0].id : null;
   });
@@ -26195,12 +26241,19 @@ function svStDefault(pid){
     else if(g.tipo === "capa"){ st.capas = st.capas || {}; st.capas[g.id] = {on:false, w:"", h:"", n:1}; }
     else if(g.tipo === "material") st.rmat = svMatInicial();
     else if(g.modo === "rollo") st.sel[g.id] = null;
-    else st.sel[g.id] = (d.sel && d.sel[g.id]) || (g.ops[0] && g.ops[0].id);
+    else st.sel[g.id] = (d.sel && d.sel[g.id]) || ((g.ops.find(o=>!o.off && !o.del) || {}).id || null);
   });
   svNormaliza(pr, st);
   if(pr.rollos) st.sel.rollo = String(svMejorRollo(pr, st));
   return st;
 }
+function svFijo(st, o){
+  if(!o) return o; const k = o.id == null ? "_" : String(o.id), pf = st.pf, e = (st.px || {})[k];
+  if(pf && pf.m === "unidad" && pf.op === k) return Object.assign({}, o, {p:num(pf.v), fijo:true});
+  if(e && e.v != null) return Object.assign({}, o, {p:num(e.v), fijo:e.de !== "pub"});
+  return o;
+}
+function svCierraTotal(st, total, ren, etq){ if(!(st.pf && st.pf.m === "total")) return total; ren.length = 0; ren.push({t:etq, m:num(st.pf.v)}); return num(st.pf.v); }
 function svCalc(pid, st){
   const pr = svProd(pid);
   if(!pr || !st) return {total:0, costo:0, q:0, cobro:"pieza", U:SV_UNI.pieza, ren:[], avisos:[], acomodo:null, w:0, h:0, A:0, per:0, porPieza:0};
@@ -26211,6 +26264,7 @@ function svCalc(pid, st){
   let cobro = pr.cobro, base = null;
   G.forEach(g=>{ if(g.modo === "base"){ const o = opt(g); if(o){ base = o; if(o.cobro) cobro = o.cobro; } } });
   if(!base) base = {nom:pr.nom, p:0, c:0};
+  base = svFijo(st, base);
   let xp = 1, xc = 1; const xs = [], numBase = [];
   G.forEach(g=>{
     if(g.modo === "x"){ const o = opt(g); if(o && num(o.p) !== 1){ xp *= num(o.p); xc *= (o.cx != null ? num(o.cx) : num(o.p)); xs.push(o.nom.toLowerCase()); } }
@@ -26270,8 +26324,10 @@ function svCalc(pid, st){
   if(cobro === "m2" && !(A > 0)) avisos.push("Escribe el ancho y el alto de la pieza.");
   if(pr.minQ && q > 0 && q < pr.minQ) avisos.push("El mínimo para " + pr.nom.toLowerCase() + " es " + svN0(pr.minQ) + " " + U.pl + ".");
   if(pr.minPedido && q > 0 && total > 0 && total < pr.minPedido){ ren.push({t:"Ajuste al mínimo de pedido de " + mx(pr.minPedido), m: pr.minPedido - total}); total = pr.minPedido; }
+  total = svCierraTotal(st, total, ren, etq + " · " + svN0(q) + " " + (q === 1 ? U.uno : U.pl));
   if(acomodo && acomodo.tramos > 1) avisos.push("La pieza no cabe en el rollo de " + svFmtRollo(acomodo.rollo) + ": sale en " + acomodo.tramos + " tramos que se empalman.");
   if(arm && arm.aviso) avisos.push(arm.aviso);
+  const noC = svNoCabe(pr, st); if(noC) avisos.push(noC);
   return {total, costo, q, cobro, U, ren, avisos, acomodo, arm, w, h, A, per, porPieza: q > 0 ? total/q : 0};
 }
 function svResTxt(g, o){
@@ -26293,8 +26349,9 @@ function svDetalle(pid, st){
     if(g.tipo === "num"){ const v = num(st.num[g.id]); if(v){ const t = svN0(v) + " " + (g.uni||"") + (g.por === "unidad" ? " por " + r.U.uno : ""); d.push({k:g.nom, v:t, r:t}); } return; }
     if(g.modo === "rollo"){ if(st.sel.rollo) d.push({k:"Rollo", v: svFmtRollo(num(st.sel.rollo)), interna:true}); return; }
     const o = svOpsVis(g, st, pr).find(x=>x.id === st.sel[g.id]); if(!o) return;
-    d.push({k:g.nom, v:o.nom, r: svResTxt(g, o), interna: g.id === "arch" && o.id === "listo"});
+    d.push({k:g.nom, v:o.nom, r: svResTxt(g, o), interna: !!g.interna || (g.id === "arch" && o.id === "listo"), maq: !!g.esMaq || g.id === "maq"});
   });
+  if(st.pieza && (st.pieza.mat || (st.pieza.w > 0 && st.pieza.h > 0))){ const z = st.pieza, m = z.mat && window.NIS && window.NIS.MATS[z.mat] ? window.NIS.MATS[z.mat][0] : ""; d.push({k:"Pieza", v:[m, z.w > 0 && z.h > 0 ? svN0(num(z.w)) + " × " + svN0(num(z.h)) + " cm" : ""].filter(Boolean).join(", ")}); }
   return d;
 }
 function svCantTxt(pid, st){
@@ -26310,7 +26367,7 @@ function svResumen(pid, st){
 function svDesc(pid, st){
   const pr = svProd(pid); if(!pr) return "Servicio de impresión";
   const r = svCalc(pid, st);
-  return pr.nom + (r.cobro === "m2" ? " " + svN0(num(st.w)) + " × " + svN0(num(st.h)) + " " + pr.medida : "") +
+  return svNom(pid, st) + (r.cobro === "m2" ? " " + svN0(num(st.w)) + " × " + svN0(num(st.h)) + " " + pr.medida : "") +
          (svResumen(pid, st) ? " · " + svResumen(pid, st) : "");
 }
 
@@ -26445,7 +26502,7 @@ document.addEventListener("click", e=>{
 /* ---------------- la tarjeta de servicios ---------------- */
 function svPintaCard(){
   const w = $("#svCard"); if(!w) return;
-  const sec = svCat().secciones;
+  const sec = svSecs();
   const s = cot.svc, R = s && svProd(s.pid) ? svCalc(s.pid, s.st) : null;
   let h = '';
   if(R){
@@ -26459,7 +26516,7 @@ function svPintaCard(){
   h += '<div class="svRej">' + sec.map(x=>{
     const pz = typeof tpPausa === "function" ? tpPausa(x.id) : null, abierta = svSeccionAbierta(x) && !pz;
     return '<button type="button" class="svTile'+(abierta?'':' bloq')+(pz?' pausa':'')+'" data-svsec="'+esc(x.id)+'">' +
-      (abierta ? '' : '<span class="svCandado">'+(pz ? TP_MOTIVO[pz.motivo] || "Suspendido" : "Próximamente")+'</span>') + svIco(x.id) +
+      (abierta ? '' : '<span class="svCandado">'+(pz ? TP_MOTIVO[pz.motivo] || "Suspendido" : "Próximamente")+'</span>') + svIco(svIcoSec(x)) +
       '<b>'+esc(x.nom)+'</b><small>'+esc(x.sub||"")+'</small></button>';
   }).join("") + '</div><p class="svAvisoBloq" id="svAvisoBloq" hidden></p>';
   w.innerHTML = h;
@@ -26511,7 +26568,7 @@ function svAbre(secId, pid, accion, origen){
   const s = svCat().secciones.find(x=>x.id === secId); if(!s) return;
   if(typeof tpLigaMateriales === "function") tpLigaMateriales();
   svOrigen = origen || null;
-  pid = pid || s.prods[0];
+  pid = pid || svVivos(s)[0] || s.prods[0];
   const edita = accion === "edita" && cot.svc;
   SVV = {modo:"svc", sec:secId, pid, accion,
          st: edita ? JSON.parse(JSON.stringify(cot.svc.st)) : svStDefault(pid),
@@ -26539,10 +26596,10 @@ function svPintaProds(){
   const s = svCat().secciones.find(x=>x.id === SVV.sec);
   const navTec = (SVV.catalogo || svPrecios) && typeof tpNavTec === "function" ? tpNavTec(SVV.sec) : "";
   const edP = SVV.catalogo || svPrecios;
-  const solo = s.prods.length === 1 && !navTec && !edP;
+  const solo = svVivos(s, SVV.pid).length === 1 && !navTec && !edP;
   cu.classList.toggle("solo", solo); nav.hidden = solo;
-  if(s.prods.some(id=>svTramoDe(id))) return svPintaSwitch(s, nav);
-  nav.innerHTML = (edP ? svEstadoHTML(s.id) : '') + '<span class="k">Productos</span>' + s.prods.map(id=>{
+  if(svVivos(s, SVV.pid).some(id=>svTramoDe(id))) return svPintaSwitch(s, nav);
+  nav.innerHTML = (edP ? svEstadoHTML(s.id) : '') + '<span class="k">Productos</span>' + svVivos(s, SVV.pid).map(id=>{
     const pr = svProd(id); if(!pr) return "";
     const como = {m2:"por m²", hoja:"por hoja", pieza:"por pieza", ml:"por metro"}[pr.cobro];
     const sub = id === "subImp" ? "por hoja o por metro" : id === "laserPieza" ? "por minuto" : como;
@@ -26682,7 +26739,7 @@ const SV_RIG_MATS = ["Trovicel", "Coroplast", "Estireno", "Acrílico"];
 const SV_RIG_ESP = [3, 6, 9, 10, 12, 16, 20];
 const svRigidos = () => (typeof cat === "object" && cat && Array.isArray(cat.insumos) ? cat.insumos : []).filter(i=>i && i.rig);
 function svMatInicial(){ const r = svRigidos()[0]; return r ? {mat:r.rig.mat, esp:num(r.rig.esp)} : {mat:"Trovicel", esp:3}; }
-function svMatSel(st){ const m = st.rmat || {}; return svRigidos().find(i=>i.rig.mat === m.mat && num(i.rig.esp) === num(m.esp)) || null; }
+function svMatSel(st){ const m = st.rmat || {}; if(m.cong){ const v = svRigidos().find(i=>i.id === m.cong.id); return Object.assign({}, v || {}, m.cong); } return svRigidos().find(i=>i.rig.mat === m.mat && num(i.rig.esp) === num(m.esp)) || null; }
 const svLamina = i => ({w: num(i.rig.w) || 122, h: num(i.rig.h) || 244});
 /* Blanco y barniz se cobran por su propia medida, base × altura, en las
    unidades de la pieza (cm en rígidos, m en rollo). Vacía = toda la pieza.
@@ -26702,11 +26759,11 @@ function svCapaTxt(pr, c, k){
   return t + (k.n > 1 ? " · " + k.n + " pasadas" : "");
 }
 function svCalcRigido(pid, st, pr){
-  const G = svGrupos(pr);
-  const opt = g => (g.ops || []).find(o=>o.id === st.sel[g.id]) || (g.ops || [])[0] || null;
+  const G = svGruposVis(pr, st);
+  const opt = g => { const L = svOpsVis(g, st, pr); return L.find(o=>o.id === st.sel[g.id]) || (st.cong && g.agregado ? null : L[0]) || null; };
   const q = Math.max(0, num(st.q)), [w, h] = svMedidas(pr, st), A = w*h, per = 2*(w + h), U = SV_UNI.pieza;
   const ren = [], avisos = []; let total = 0, costo = 0;
-  const gImp = G.find(g=>g.modo === "base"), imp = gImp ? opt(gImp) : null;
+  const gImp = G.find(g=>g.modo === "base"), imp = gImp ? svFijo(st, opt(gImp)) : null;
   if(imp){ const m = num(imp.p)*A*q; total += m; costo += num(imp.c)*A*q;
     ren.push({t: gImp.nom + " · " + svN2(A) + " m² c/u × " + mx(imp.p) + "/m²", m}); }
   G.filter(g=>g.tipo === "capa").forEach(g=>{
@@ -26728,15 +26785,18 @@ function svCalcRigido(pid, st, pr){
       " × " + mx(mat.rig.pm2) + "/m²", m});
   } else avisos.push("Escoge el material o agrégalo a tu inventario aquí mismo.");
   G.forEach(g=>{
-    if(g.modo !== "perim" && g.modo !== "pedido" && g.modo !== "porUnidad") return;
+    if(g.modo !== "perim" && g.modo !== "pedido" && g.modo !== "porUnidad" && g.modo !== "porM2") return;
     const o = opt(g); if(!o || (!num(o.p) && !num(o.c))) return;
     if(g.modo === "perim"){ const L = per*q, m = num(o.p)*L; total += m; costo += num(o.c)*L;
       ren.push({t: g.nom + ": " + o.nom.toLowerCase() + " · " + svN2(per) + " m c/u × " + mx(o.p) + "/m", m}); }
+    else if(g.modo === "porM2"){ const m = num(o.p)*A*q; total += m; costo += num(o.c)*A*q; ren.push({t: g.nom + ": " + o.nom.toLowerCase() + " · " + svN2(A) + " m² c/u × " + mx(o.p) + "/m²", m}); }
     else if(g.modo === "porUnidad"){ const m = num(o.p)*q; total += m; costo += num(o.c)*q; ren.push({t: g.nom + ": " + o.nom.toLowerCase(), m}); }
     else { total += num(o.p); costo += num(o.c); ren.push({t: g.nom + ": " + o.nom.toLowerCase() + " · una sola vez", m: num(o.p)}); }
   });
   if(!(q > 0)) avisos.push("Escribe la cantidad.");
   if(!(A > 0)) avisos.push("Escribe el ancho y el alto de la pieza.");
+  const noC = svNoCabe(pr, st); if(noC) avisos.push(noC);
+  total = svCierraTotal(st, total, ren, pr.nom + " · " + svN0(q) + " " + (q === 1 ? U.uno : U.pl));
   return {total, costo, q, cobro:"m2", U, ren, avisos, acomodo:null, lamina, mat, arm:null, w, h, A, per, porPieza: q > 0 ? total/q : 0};
 }
 
@@ -27002,7 +27062,8 @@ function svConsumoServicio(svc){
   });
   if(typeof icMigra === "function"){
     icMigra();
-    const reglas = consumosDe("tipo", svSecDe(svc.pid));
+    let reglas = consumosDe("tipo", svSecDe(svc.pid));
+    if(!reglas.length && pr.propia && pr.base) reglas = consumosDe("tipo", svSecDe(pr.base)); /* un servicio copiado gasta la misma tinta que el original */
     if(reglas.length){
       const b = icBasesServicio(pr, svc.st, r);
       reglas.forEach(cs=>{
@@ -28993,10 +29054,10 @@ async function accionAyuda(e) {
 }
 </script>
 
-<script>window.BUILD="20261225-2343";</script>
+<script>window.BUILD="20261226-1515";</script>
 <script>
 (function(){
-  var mio = "20261225-2343";
+  var mio = "20261226-1515";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
@@ -29035,6 +29096,7 @@ async function accionAyuda(e) {
 <script src="personal/disputas.js?v=20261217-1019"></script><script src="personal/checkin.js?v=20261217-1019"></script><script src="personal/panel.js?v=20261219-2020"></script><script src="personal/guias.js?v=20261212-1400"></script>
 <script src="personal/pin-dueno.js?v=20261212-1400"></script><script src="personal/imprenta.js?v=20261217-1019"></script>
 <script src="personal/imprenta-permisos.js?v=20261201-1400"></script>
+<script src="imprenta/puente.js?v=20261226-1515"></script>
 <script src="cuenta.js?v=20261225-1830"></script>
 <script src="menu-cajon.js?v=20261127-1900"></script>
 <script src="nuvoor-telefono.js?v=20261217-1019"></script>

@@ -1,0 +1,12 @@
+/* ================= DIBUJO DE CADA SERVICIO: dónde se usa =================
+   Los que llevan medida ya tienen su plano a escala; los demás, su máquina y su pieza (dibujos.js). */
+const opMaq = (pid, st) => { const g = (M.svProd(pid).grupos || []).find((q) => q.id === "maq"); return g && (g.ops || []).find((q) => String(q.id) === String((st.sel || {}).maq)); };
+function previaD(pid, st) { const op = opMaq(pid, st), d = NIS.dibuja(pid, st, { maq: op && op.nom }); return '<div class="sv-esc">' + d.svg + '<div class="sv-pie"><b>' + esc(d.t) + "</b>" + d.pie.filter(Boolean).map((x) => "<span>" + esc(x) + "</span>").join("") + "</div></div>"; }
+/* láser: qué se graba y de qué tamaño. Es para el dibujo y para la orden; el precio sigue saliendo de los minutos */
+const esFibra = (pid, st) => { const o = opMaq(pid, st); return (st.sel || {}).maq === "fibra" || !!(o && /fibra|galvo/i.test(o.nom)); };
+function pideLaser(pid, st) { if (NISV.raiz(pid) !== "laserPieza") return ""; const F = esFibra(pid, st), L = F ? NIS.MATS_FIB : NIS.MATS_CO2, z = st.pieza || {}; return '<div class="grupo-op"><b>¿Qué vas a grabar? <span class="mini">no cambia el precio</span></b><div class="chips">' + L.map((k) => chip("lz-m", k, NIS.MATS[k][0], z.mat === k)).join("") + '</div><div class="campos dosf" style="margin-top:10px"><label>Ancho de la pieza, cm<input data-c="lz-t" data-k="w" inputmode="decimal" placeholder="' + (F ? 9 : 20) + '" value="' + (z.w || "") + '"></label><label>Alto de la pieza, cm<input data-c="lz-t" data-k="h" inputmode="decimal" placeholder="' + (F ? 5 : 15) + '" value="' + (z.h || "") + '"></label></div></div>'; }
+A["lz-m"] = (x) => { const st = act().svc.st; st.pieza = Object.assign({}, st.pieza, { mat: st.pieza && st.pieza.mat === x ? "" : x }); trasSv(true); };
+CAMBIA["lz-t"] = (e) => { const st = act().svc.st; st.pieza = Object.assign({}, st.pieza); st.pieza[e.dataset.k] = n(e.value); trasSv(); };
+/* una sola pasada al abrir: el grabado se marca una vez y todo se queda quieto */
+function pasada() { const g = $("#svPrev .sv-dib .graba"); if (!g || !suave()) return; [...g.children].forEach((p, i) => { p.style.strokeDasharray = "1"; const an = p.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 300, delay: i * 140, easing: "cubic-bezier(.2,0,0,1)", fill: "backwards" }); an.onfinish = () => { p.style.strokeDasharray = ""; }; }); }
+const prodD = A["cot-prod"]; A["cot-prod"] = (x) => { prodD(x); if (NISV.raiz(x) === "laserPieza") pasada(); };
