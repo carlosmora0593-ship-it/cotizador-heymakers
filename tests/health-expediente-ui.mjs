@@ -2,6 +2,8 @@
 //   (cd public && python3 -m http.server 8790) &
 //   CHROME=/ruta/a/chromium node tests/health-expediente-ui.mjs http://127.0.0.1:8790/salud/
 import puppeteer from "puppeteer-core";
+import { ponPin, candadoVisible, mensajeCandado } from "./health-candado.mjs";
+
 
 const BASE = process.argv[2] || "http://127.0.0.1:8790/salud/";
 const exe = process.env.CHROME || (await import("@sparticuz/chromium").then((m) => m.default.executablePath()).catch(() => null));
@@ -19,8 +21,7 @@ async function abre(q, ancho = 390) {
   page.on("request", (r) => (/^https?:\/\/(127\.0\.0\.1|localhost)/.test(r.url()) ? r.continue() : r.abort()));
   await page.goto(BASE + "?demo=1&" + q, { waitUntil: "domcontentloaded" });
   await espera(700);
-  await page.evaluate(() => { const e = document.querySelector('#bloqueo [data-pin="acc:abrir"]'); if (e) e.click(); }); await espera(60);
-  for (const d of ["4", "8", "3", "1", "listo"]) { await clic(page, '[data-pin="' + d + '"]'); await espera(50); }
+  await ponPin(page, "4831");
   await espera(300);
   page.errores = errores;
   return page;

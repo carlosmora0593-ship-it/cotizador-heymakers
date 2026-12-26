@@ -63,7 +63,7 @@ de Carlos.**
 
 ## Qué hay en la etapa 3
 - `sql/99-health-fitness-menus.sql` (también en Lab, señal `nuvoor_health_menus_disponible`). Requiere el 97; no
-  necesita el 98.
+  necesita otro.
   - Alimentos propios del consultorio con su fuente (etiqueta, tabla de composición o medición propia, y el detalle).
     No se borran, y un alérgeno marcado no se quita.
   - `salud_alimentos_base`: los alérgenos de las dos bases que trae la app (618 alimentos de la Base Nuvoor y de USDA
@@ -91,34 +91,36 @@ de Carlos.**
   (44,208 casos: para cada alimento de las dos bases y 11 alergias, la pantalla y la base deciden igual; platillos;
   y la base bloquea al guardar) y `tests/health-menus-ui.mjs` (41 revisiones, con capturas y el PDF). Lo que dice la preparación de un platillo también se revisa contra las alergias, y la pantalla avisa si nombra algo que no está en los ingredientes.
 
-## Checar turno desde la pantalla de bloqueo (pedido de Carlos, 26 dic)
-- `sql/98-health-fitness-turno.sql` (también en Lab, señal `nuvoor_health_turno_disponible`). Requiere el 97 y los de
-  Personal (39, 61, 64). **No es otro checador**: las checadas van a `rest_personal_checadas`, con la bitácora sellada
-  del 64 (no se borran ni se cambian), y entrada, comida y salida se deciden con `nuvoor_qr_situacion` del 61.
-  La persona es su usuario de Nuvoor y checa con su PIN de Health (mismos 5 intentos). Origen `pantalla-bloqueo`.
-  Sin foto: cada quien entra en su propia sesión con su correo.
-- Pantalla (misma pieza que Restaurant): hora grande, franja «Checa tu entrada», PIN y «Checar entrada» como acción
-  principal; «Buen turno» y «Entrar a Nuvoor» sin repetir el PIN. Se puede entrar sin checar; adentro, Hoy lo recuerda.
-  En turno: «Ya estás en turno», el PIN abre, y abajo Salir a comer y Checar salida. El dueño, en pantallas anchas, ve
-  el equipo de hoy (con más de 8 personas, sólo el resumen y quién falta) y en Ajustes › Equipo quién entró.
-- Pruebas: `tests/health-turno-sql.sql` (dentro de `tests/health-sql.sh`, 137 revisiones en total) y
-  `tests/health-turno-ui.mjs` (20).
-- **Antes de publicar: confirmar en Lab que el 98 nunca se corrió** (señal `nuvoor_health_turno_disponible` en gris). Se va a retirar: lo reemplaza el PIN único (SQL 100) con el 103 de Health.
+## PIN único y checar turno (pedido de Carlos, 26 dic)
+Carlos, 26 dic 11:00 UTC: «cada empleado debe tener un pin único e irrepetible… solo poniendo el pin pueden entrar y
+salir… para checar con el teléfono debemos escanear código qr… en una tableta del trabajo debe ser con foto sin
+necesidad del qr… poniendo una sola vez el pin». Health usa el PIN único común (SQL 100, rama `pin-unico`), no uno propio.
+- `sql/103-health-fitness-pin-unico.sql` (también en Lab, señal `nuvoor_health_pin_disponible`). Requiere el 100, el 96
+  y el 99. Sólo enchufa a Health en las funciones comunes, sin redefinir ninguna del 100:
+  - Equipo para el PIN: cada persona de Health con usuario y membresía. Dueño = gerencia, recepción = caja, los demás = equipo.
+  - Cada quien entra con su propio correo, también el dueño (modo «propio»). Gerencia es el dueño con su sesión.
+  - Horario de hoy desde `salud_horarios` (primera entrada y última salida), o «descansa».
+  - El checador de recepción se registra con la función común `nuvoor_pin_terminal` (sólo el dueño). Ahí cualquiera del
+    equipo pone su PIN y checa con foto, pero no abre la cuenta de quien dejó la sesión abierta.
+  - Desde el celular sólo se checa con el código que muestra el checador (lo exige la base del 100), dentro del radio del local.
+  - `salud_turno` (Hoy), `salud_turnos_hoy` (el dueño ve quién ya checó) y `salud_checadores` (la lista en Ajustes).
+  - `salud_yo` y `salud_miembros` dicen si la persona ya tiene PIN (`nuvoor_pines`).
+  - Retira el PIN propio de antes: `salud_pines`, `salud_pin_*`, `salud_checar` y la señal del 98, si existen.
+- **El 98 se retiró** de la rama y del Lab, igual que `salud_pines` del 96. Nunca llegó a main; si alguna vez se corrió
+  desde Lab, el 103 quita sus piezas y quien tenía PIN ahí lo crea otra vez al entrar.
+- Pantalla: la pieza común `public/personal/pin-unico.js` (con `checkin.js` para el código). Health pone el nombre del
+  consultorio, el puesto de cada quien y su sesión; sigue el bloqueo por minutos de Ajustes. Crear o cambiar mi PIN sigue
+  en Health (para cambiarlo pide el actual). Ajustes › PIN y checador: registrar este aparato como checador y el panel
+  común del código (ubicación, radio y revisión de checadas). En Hoy, el dueño ve el equipo de hoy.
+- Pruebas: `node tests/health-pin-sql.mjs` (18 casos, con todos los SQL del 01 al 99 más 100 a 103 y los negocios de
+  Restaurant, Store e Imprenta, que no cambian) y `tests/health-pin-ui.mjs` (37, celular, tableta y laptop, de día y de noche).
+  También pasa la prueba completa del PIN único con el 103 puesto (35 de 35).
+- Pendiente de la pieza común (avisado): la revisión de checadas de la base (`nuvoor_seguro_nombre`, SQL 64) sólo lee
+  nombres de Personal, así que para Health dice «Sin nombre». La demo muestra el nombre como debe quedar. Y dos textos
+  comunes mencionan «Personal», que en Health se llama Ajustes › PIN y checador.
 - Antes de publicar, pendiente con el precio y el plan (lo decide Carlos): la regla `cuentas_productos_validos` del SQL 18 sólo acepta taller, restaurant y tiendita en `productos`, así que una cuenta de Health queda con `productos = {taller}`. Es pieza compartida y define qué producto abre cada cuenta: no se toca en esta rama.
 - Antes de publicar: la rama `crm-funciones` (Nuvoor CRM, commit 3fc2e94) ya llama a `salud_crm_servicios`, `salud_crm_libres` y `salud_crm_agenda`. Se publican juntas, o primero `health-fitness`. No cambies la firma ni las respuestas de esas tres funciones sin avisar al hilo de Nuvoor CRM.
-- **En pausa (26 dic, 11:00 UTC).** Carlos cambió la idea: cada empleado con un PIN único e irrepetible en el negocio,
-  que sólo con ponerlo una vez lo identifica y lo deja entrar y salir; en la tableta del trabajo con foto y sin QR; el
-  QR sólo para checar desde el celular. Restaurant hace la nueva versión; aquí se espera a que él la apruebe.
-  Cómo quedó el 98 y qué tendría que cambiar:
-  - Hoy el PIN **no identifica** a nadie: se revisa contra la persona que ya inició sesión (`auth.uid()`). Cada PIN
-    tiene su propia sal, así que **dos personas pueden tener el mismo PIN** y la base no lo impide.
-  - Para un PIN que identifique a la persona en una tableta compartida haría falta: un hash con una clave del negocio
-    (no una sal por persona) para poder buscar por PIN, un índice único `(cuenta_id, hash)`, avisar «ese PIN ya lo usa
-    alguien» sin decir quién, y que la tableta tenga su propia sesión de checador.
-  - Riesgo que hay que cuidar: con 4 números y 30 empleados, adivinar *algún* PIN es mucho más fácil que adivinar uno
-    en particular. Conviene PIN de 6 números para checar, límite de intentos por tableta (no por persona) y la foto.
-  - Lo que sí se queda: las checadas en `rest_personal_checadas`, la bitácora sellada del 64 y las reglas del 61.
-  - La pantalla de esta rama (62c5e42) y la de la demo (sin actualizar) se rehacen con la versión que apruebe.
+- Antes de publicar: primero la rama `pin-unico` (SQL 100), después Health (103).
 
 ## Qué hay en la etapa 4
 - `sql/101-health-fitness-cobros.sql` (también en Lab, señal `nuvoor_health_cobros_disponible`). Requiere el 96.
@@ -166,14 +168,15 @@ base con el usuario que entró; el PIN sólo protege la pantalla abierta.
 
 ## Pruebas
 - SQL, en un Postgres local (no en Supabase): `PGHOST=… PGPORT=… PGUSER=postgres tests/health-sql.sh`
-  (299 revisiones: etapa 1, expediente por área, psicología privada, alergias, receta, archivos, turno, menús,
-  cobros, clases, membresías, la IA de Nuvoor CRM, nada se borra y aislamiento entre negocios). Después, `node tests/health-menus-alergias.mjs` (44,208 casos).
+  (269 revisiones: etapa 1, expediente por área, psicología privada, alergias, receta, archivos, menús,
+  cobros, clases, membresías, la IA de Nuvoor CRM, nada se borra y aislamiento entre negocios). Después, `node tests/health-menus-alergias.mjs` (44,208 casos)
+  y `node tests/health-pin-sql.mjs` (18 del PIN único y el turno, con los demás productos).
 - Capa de datos: `node tests/health-nube.mjs`.
 - Pantalla: `(cd public && python3 -m http.server 8790) & node tests/health-ui.mjs http://127.0.0.1:8790/salud/`
-  (necesita puppeteer-core y Chromium; 26 revisiones en celular y laptop) y
+  (necesita puppeteer-core y Chromium; 28 revisiones en celular y laptop) y
   `node tests/health-expediente-ui.mjs http://127.0.0.1:8790/salud/` (53 revisiones del expediente),
-  `tests/health-turno-ui.mjs` (20), `tests/health-menus-ui.mjs` (41 de menús y PDF) y
-  `tests/health-caja-ui.mjs` (81 de cobros, clases, membresías y la IA de Nuvoor CRM).
+  `tests/health-pin-ui.mjs` (37 del PIN único), `tests/health-menus-ui.mjs` (41 de menús y PDF) y
+  `tests/health-caja-ui.mjs` (85 de cobros, clases, membresías y la IA de Nuvoor CRM).
 
 ## Lo que decide Carlos
 - Precio y plan de Health & Fitness, y cuántas personas caben por plan (la función de invitar usa

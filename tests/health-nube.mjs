@@ -83,9 +83,11 @@ for (const q of llamadas.filter((x) => x.tabla)) {
 ok(!llamadas.some((q) => q.pasos && q.pasos.some((p) => p[0] === "delete")), "los menús nunca se borran");
 ok(llamadas.some((q) => q.rpc === "salud_menu_revisa" && q.a.p_menu === "m"), "el PDF le pide a la base que revise el menú");
 ok(llamadas.some((q) => q.rpc === "salud_menu_prueba" && q.a.p_cuenta === "c1"), "la prueba de alergias va con su consultorio");
-await N.pinVerifica("4831");
-const pinRpc = llamadas.find((x) => x.rpc === "salud_pin_verifica");
-ok(pinRpc && pinRpc.a.p_cuenta === "c1", "el PIN se revisa en la base, con su consultorio");
+await N.pinEntra("hf-aparato-1", "4831"); await N.pinGuarda("hf-aparato-1", "u1", "5920", "pase-1");
+const pinRpc = llamadas.find((x) => x.rpc === "nuvoor_pin_entra"), pinG = llamadas.find((x) => x.rpc === "nuvoor_pin_guarda");
+ok(pinRpc && pinRpc.a.p_cuenta === "c1" && pinRpc.a.p_aparato === "hf-aparato-1", "el PIN se revisa en la base con el PIN único, con su consultorio y su aparato");
+ok(pinG && pinG.a.p_pase === "pase-1" && pinG.a.p_persona === "u1", "cambiar el PIN usa el pase del PIN actual");
+ok(!llamadas.some((x) => /^salud_pin|^salud_checar/.test(x.rpc || "")), "ya no usa el PIN propio de antes");
 ok(Object.keys(guardado).length === 0, "no guarda nada en el navegador");
 console.log(fallas ? fallas + " FALLAS" : "LA CAPA DE DATOS PASÓ");
 process.exit(fallas ? 1 : 0);

@@ -1,7 +1,9 @@
 // Pruebas de pantalla de la etapa 3 (menús, alimentos, alergias y PDF) con datos de ejemplo (?demo=1).
 //   (cd public && python3 -m http.server 8790) &
 //   CHROME=/ruta/a/chromium node tests/health-menus-ui.mjs http://127.0.0.1:8790/salud/ [carpeta-de-capturas]
-import puppeteer from "puppeteer-core"; import fs from "fs";
+import puppeteer from "puppeteer-core";
+import { ponPin, candadoVisible, mensajeCandado } from "./health-candado.mjs";
+ import fs from "fs";
 const BASE = process.argv[2] || "http://127.0.0.1:8790/salud/", FOTOS = process.argv[3] || "";
 const exe = process.env.CHROME || (await import("@sparticuz/chromium").then((m) => m.default.executablePath()).catch(() => null));
 const browser = await puppeteer.launch({ executablePath: exe, headless: true, args: ["--no-sandbox"] });
@@ -18,8 +20,7 @@ async function abre(q, ancho = 390, tema = "claro") {
   page.on("request", (r) => (/^https?:\/\/(127\.0\.0\.1|localhost)/.test(r.url()) ? r.continue() : r.abort()));
   await page.evaluateOnNewDocument((tema) => { try { localStorage.setItem("nuvoor-hf-tema", tema); } catch (e) {} }, tema);
   await page.goto(BASE + "?demo=1&" + q, { waitUntil: "domcontentloaded" }); await espera(700);
-  await page.evaluate(() => { const e = document.querySelector('#bloqueo [data-pin="acc:abrir"]'); if (e) e.click(); }); await espera(60);
-  for (const d of ["4", "8", "3", "1", "listo"]) { await clic(page, '[data-pin="' + d + '"]'); await espera(50); }
+  await ponPin(page, "4831");
   await espera(300); page.errores = errores; return page;
 }
 const clic = (p, s) => p.evaluate((s) => { const L = [...document.querySelectorAll(s)]; const e = L.find((x) => x.offsetParent !== null) || L[0]; if (!e) throw new Error("no existe " + s); e.click(); }, s);

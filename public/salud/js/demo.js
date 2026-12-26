@@ -84,7 +84,7 @@
 
   /* ---------- turno (SQL 103): las mismas reglas que el checador de Personal ---------- */
   D.checadas = [];
-  [["u-nutri", 8 * 60 + 52], ["u-dental", 9 * 60 + 41], ["u-recepcion", 8 * 60 + 30]].forEach(([u, m]) => D.checadas.push({ persona: u, tipo: "entrada", momento: "entrada", instante: iso(hoy(), m) }));
+  [["u-nutri", 8 * 60 + 52], ["u-dental", 9 * 60 + 41], ["u-recepcion", 8 * 60 + 30]].forEach(([u, m]) => D.checadas.push({ persona: u, tipo: "entrada", momento: "entrada", instante: iso(hoy(), m), origen: u === "u-dental" ? "terminal" : "qr", revisar: u === "u-dental" }));
   const situacion = (u) => {
     const L = D.checadas.filter((c) => c.persona === u).sort((a, b) => a.instante < b.instante ? -1 : 1), ult = L[L.length - 1], H = hoy();
     const delDia = L.filter((c) => new Date(new Date(c.instante).getTime() - 6 * 36e5).toISOString().slice(0, 10) === H);
@@ -95,51 +95,69 @@
   };
 
   /* ---------- el PIN único en la demo: lo mismo que responden nuvoor_pin_* (SQL 100) con Health (SQL 103) ---------- */
-  D.pines = { "u-dueno": "4831", "u-nutri": "2468", "u-dental": null, "u-psico": "5791", "u-medico": "8024", "u-recepcion": "3690" };
+  // Cada quien con su PIN único. Quien entra en la demo siempre usa 4831.
+  D.pines = { "u-dueno": "5146", "u-nutri": "2468", "u-dental": "7302", "u-psico": "5791", "u-medico": "8024", "u-recepcion": "3690" }; D.pines[D.yo.id] = "4831";
   if (new URLSearchParams(location.search).get("sinpin")) D.pines[D.yo.id] = null;
-  D.checadores = []; D.pases = {}; D.operador = null;
+  D.checadores = []; D.pases = {};
+  D.qr = { activo: false, lat: null, lng: null, radio: 100, selfie: false }; D.seguro = { redLocal: false, celularUnico: true, testigo: false };
+  const CHK = !!new URLSearchParams(location.search).get("checador");
+  // ?checador=1: este aparato ya es el checador de recepción. ?qr=1: el código para checar desde el celular está encendido.
+  if (CHK || new URLSearchParams(location.search).get("qr")) { D.qr = { activo: true, lat: 19.7, lng: -101.19, radio: 100, selfie: false }; }
   const CAR = { profesional: "mesero", recepcion: "cajero", coach: "mesero" };
   const activos = () => D.equipo.filter((p) => p.activo && p.usuario_id).map((p) => ({ persona: p.usuario_id, nombre: p.nombre, rol: p.usuario_id === "u-dueno" ? "gerente" : CAR[p.cargo] || "mesero", rolPos: null }));
-  const modo = () => (rol() === "admin" ? "negocio" : "propio");
+  const modo = () => "propio";   // en Health cada quien entra con su propio correo, también el dueño
   const terminalOk = (t) => !!t && D.checadores.some((c) => c.t === t && c.activo);
   const horarioDe = (u) => { const p = D.equipo.find((x) => x.usuario_id === u); const dia = new Date(Date.now() - 6 * 36e5).getUTCDay(); const L = p ? D.horarios.filter((h) => h.profesional_id === p.id && Number(h.dia) === dia) : [];
     return L.length ? { entrada: L.map((h) => String(h.desde).slice(0, 5)).sort()[0], salida: L.map((h) => String(h.hasta).slice(0, 5)).sort().pop() } : { libre: true }; };
   const turnoDe = (u) => { const s = situacion(u), est = s.opciones.includes("salida") ? "dentro" : s.opciones.includes("comida_regreso") ? "comida" : s.minutos_hoy || s.entrada_hoy ? "salio" : "fuera";
     return { estado: est, opciones: s.opciones, ultima: s.ultima, entrada: s.entrada_hoy, minutos: s.minutos_hoy, horario: horarioDe(u), ahora: new Date().toISOString(), dentro: est === "dentro", entrada_hoy: s.entrada_hoy, minutos_hoy: s.minutos_hoy }; };
-  const gerencia = (ap) => modo() === "negocio" && ((D.operador && D.operador.ap === ap && activos().some((a) => a.persona === D.operador.persona && a.rol === "gerente")) || !Object.values(D.pines).some(Boolean));
+  const gerencia = () => rol() === "admin";
   const debil = (p) => /^(\d)\1+$/.test(p) || "0123456789".includes(p) || "9876543210".includes(p) || ["2580", "0852", "1397", "7931"].includes(p);
   const ficha = (u, ap, t) => { const a = activos().find((x) => x.persona === u); const pase = id("pase"); D.pases[pase] = { persona: u, ap, vence: Date.now() + 18e4 };
-    return { ok: true, pase, persona: u, nombre: a.nombre, rol: a.rol, rolPos: null, modo: modo(), terminal: modo() === "negocio" && terminalOk(t), turno: turnoDe(u), cambiar: null, largo: 4, noCheca: false }; };
+    return { ok: true, pase, persona: u, nombre: a.nombre, rol: a.rol, rolPos: null, modo: modo(), terminal: terminalOk(t), turno: turnoDe(u), cambiar: null, largo: 4, noCheca: false, soloCheca: u !== D.yo.id }; };
   const pase = (p, ap) => { const x = D.pases[p]; return x && x.ap === ap && x.vence > Date.now() && activos().some((a) => a.persona === x.persona) ? x : null; };
   const PIN_RPC = {
-    nuvoor_pin_estado: (a) => { const n = activos().filter((x) => D.pines[x.persona]).length; return { ok: true, modo: modo(), largo: 4, solo: n > 0, letras: false, sinPin: n === 0, terminal: modo() === "negocio" && terminalOk(a.p_terminal), sinCamara: "revisar", qr: false, espera: 0 }; },
-    nuvoor_pin_entra: (a) => { let v = activos().filter((x) => a.p_pin && D.pines[x.persona] === a.p_pin).map((x) => x.persona); if (modo() === "propio") v = v.filter((x) => x === D.yo.id);
+    nuvoor_pin_estado: (a) => { if (CHK && a.p_terminal && !D.checadores.length) D.checadores.push({ t: a.p_terminal, nombre: "Tableta de recepción", activo: true }); const n = activos().filter((x) => D.pines[x.persona]).length; return { ok: true, modo: modo(), largo: 4, solo: n > 0, letras: false, sinPin: n === 0, terminal: terminalOk(a.p_terminal), sinChecador: !D.checadores.some((c) => c.activo), sinCamara: "revisar", qr: !!(D.qr.activo && D.qr.lat), espera: 0 }; },
+    nuvoor_pin_entra: (a) => { let v = activos().filter((x) => a.p_pin && D.pines[x.persona] === a.p_pin).map((x) => x.persona); if (!terminalOk(a.p_terminal)) v = v.filter((x) => x === D.yo.id);
       if (!v.length) { D.intentos++; return { ok: false, codigo: "pin", espera: 0, error: "Ese PIN no es correcto." }; } D.intentos = 0; return ficha(v[0], a.p_aparato, a.p_terminal); },
-    nuvoor_pin_adentro: (a) => { const u = modo() === "propio" ? D.yo.id : D.operador && D.operador.ap === a.p_aparato ? D.operador.persona : null; return u ? ficha(u, a.p_aparato, a.p_terminal) : { ok: false, codigo: "pin", error: "Pon tu PIN." }; },
-    nuvoor_pin_abre: (a) => { const x = pase(a.p_pase, a.p_aparato); if (!x) return { ok: false, codigo: "pase", error: "Pasó mucho tiempo. Pon tu PIN otra vez." }; if (modo() === "negocio") D.operador = { ap: a.p_aparato, persona: x.persona };
+    nuvoor_pin_adentro: (a) => ficha(D.yo.id, a.p_aparato, a.p_terminal),
+    nuvoor_pin_abre: (a) => { const x = pase(a.p_pase, a.p_aparato); if (!x) return { ok: false, codigo: "pase", error: "Pasó mucho tiempo. Pon tu PIN otra vez." }; if (x.persona !== D.yo.id) return { ok: false, codigo: "otro", error: "Aquí está abierta la cuenta de otra persona. En este aparato sólo puedes checar." };
       const p = activos().find((y) => y.persona === x.persona); return { ok: true, persona: p.persona, nombre: p.nombre, rol: p.rol, rolPos: null }; },
     nuvoor_pin_checa: (a) => { const x = pase(a.p_pase, a.p_aparato); if (!x) return { ok: false, codigo: "pase", error: "Pasó mucho tiempo. Pon tu PIN otra vez." };
-      if (modo() === "negocio" && !terminalOk(a.p_terminal)) return { ok: false, codigo: "terminal", error: "Este aparato no es checador. Gerencia lo activa en Personal." };
+      if (!terminalOk(a.p_terminal)) return { ok: false, codigo: "qr", error: "Desde tu celular se checa con el código de la pantalla del negocio." };
       const ops = situacion(x.persona).opciones; if (!ops.includes(a.p_accion)) return { ok: false, codigo: "accion", error: "Eso ya no aplica.", turno: turnoDe(x.persona) };
       const ult = D.checadas.filter((c) => c.persona === x.persona).pop(); if (ult && Date.now() - new Date(ult.instante) < 15000) return { ok: false, codigo: "reciente", error: "Acabas de checar. Espera unos segundos." };
       const instante = new Date().toISOString(), foto = /^data:image\/jpeg;base64,/.test(a.p_foto || "");
-      D.checadas.push({ persona: x.persona, tipo: ["entrada", "comida_regreso"].includes(a.p_accion) ? "entrada" : "salida", momento: a.p_accion, instante, origen: modo() === "negocio" ? "terminal" : "pantalla-bloqueo", foto }); x.checada = D.checadas.length - 1;
-      return { ok: true, accion: a.p_accion, instante, sinFoto: modo() === "negocio" && !foto, turno: turnoDe(x.persona) }; },
+      D.checadas.push({ persona: x.persona, tipo: ["entrada", "comida_regreso"].includes(a.p_accion) ? "entrada" : "salida", momento: a.p_accion, instante, origen: "terminal", foto }); x.checada = D.checadas.length - 1;
+      return { ok: true, accion: a.p_accion, instante, sinFoto: !foto, turno: turnoDe(x.persona) }; },
     nuvoor_pin_deshace: (a) => { const x = pase(a.p_pase, a.p_aparato); if (!x || x.checada == null) return { ok: false, error: "Ya no se puede deshacer." }; D.checadas.splice(x.checada, 1); x.checada = null; return { ok: true }; },
     nuvoor_pin_atrasadas: () => ({ ok: true, hechas: [], rechazadas: [] }),
     nuvoor_pin_guarda: (a) => { const x = a.p_pase ? pase(a.p_pase, a.p_aparato) : null, propio = (x && x.persona === a.p_persona) || (!a.p_pase && modo() === "propio" && a.p_persona === D.yo.id && !D.pines[a.p_persona]);
       if (a.p_pase && !propio) return { ok: false, codigo: "pase", error: "Pasó mucho tiempo. Pon tu PIN otra vez." };
-      if (!propio && !gerencia(a.p_aparato)) throw new Error("Esto sólo lo hace gerencia. Pon un PIN de gerencia.");
+      if (!propio && !gerencia()) throw new Error("Esto sólo lo hace gerencia. Pon un PIN de gerencia.");
       if (!/^[0-9]{4}$/.test(a.p_pin || "")) return { ok: false, codigo: "largo", error: "El PIN lleva 4 números." };
       if (debil(a.p_pin)) return { ok: false, codigo: "debil", error: "Ese PIN es muy fácil de adivinar. Elige otro." };
       if (Object.entries(D.pines).some(([u, p]) => u !== a.p_persona && p === a.p_pin)) return { ok: false, codigo: "ocupado", error: "Ese PIN no se puede usar. Elige otro." };
       D.pines[a.p_persona] = a.p_pin; const m = D.miembros.find((y) => y.usuario_id === a.p_persona); if (m) m.con_pin = true; return { ok: true }; },
-    nuvoor_pin_quita: (a) => { if (!gerencia(a.p_aparato)) throw new Error("Esto sólo lo hace gerencia. Pon un PIN de gerencia.");
+    nuvoor_pin_quita: (a) => { if (!gerencia()) throw new Error("Esto sólo lo hace gerencia. Pon un PIN de gerencia.");
       if (a.p_persona === "u-dueno") return { ok: false, codigo: "ultimo", error: "Es el único PIN de gerencia. Cámbialo por otro en lugar de quitarlo." };
       D.pines[a.p_persona] = null; const m = D.miembros.find((y) => y.usuario_id === a.p_persona); if (m) m.con_pin = false; return { ok: true }; },
-    nuvoor_pin_equipo: (a) => { if (!gerencia(a.p_aparato)) throw new Error("Esto sólo lo hace gerencia."); return { ok: true, largo: 4, sinCamara: "revisar", personas: activos().map((p) => ({ ...p, noCheca: false, estado: D.pines[p.persona] ? "listo" : "sin", con: [] })), intentos: 0 }; },
+    nuvoor_pin_equipo: () => { if (!gerencia()) throw new Error("Esto sólo lo hace gerencia."); return { ok: true, largo: 4, sinCamara: "revisar", personas: activos().map((p) => ({ ...p, noCheca: false, estado: D.pines[p.persona] ? "listo" : "sin", con: [] })), intentos: 0 }; },
     nuvoor_pin_libre: () => { let p; do { p = String(Math.floor(1000 + Math.random() * 9000)); } while (debil(p) || Object.values(D.pines).includes(p)); return { ok: true, pin: p }; },
     nuvoor_pin_ajustes: () => ({ ok: true }),
+    nuvoor_pin_terminal: (a) => { if (!gerencia()) throw new Error("Esto sólo lo hace gerencia. Pon un PIN de gerencia."); if (!a.p_terminal || a.p_terminal.length < 32) throw new Error("Identificador inválido.");
+      D.checadores = D.checadores.filter((c) => c.t !== a.p_terminal).concat([{ t: a.p_terminal, nombre: a.p_nombre || "Checador del negocio", activo: a.p_activo !== false }]); return { ok: true, terminal: a.p_activo !== false }; },
+    /* el código para checar desde el celular (SQL 61 y 64), como lo ve el dueño */
+    nuvoor_qr_config_leer: () => ({ ok: true, ...D.qr, ubicado: D.qr.lat != null, remotos: [] }),
+    nuvoor_qr_config_guardar: (a) => { const d = a.p_datos || {}; if ("lat" in d) { D.qr.lat = Number(d.lat); D.qr.lng = Number(d.lng); } ["radio", "selfie", "activo"].forEach((k) => { if (k in d) D.qr[k] = k === "radio" ? Number(d[k]) : d[k] === true || d[k] === "true"; });
+      if (D.qr.activo && D.qr.lat == null) throw new Error("Primero fija la ubicación del local desde este aparato."); return PIN_RPC.nuvoor_qr_config_leer(); },
+    nuvoor_qr_home_office: () => true,
+    nuvoor_qr_emitir: () => ({ token: "NQ1.demo." + Date.now().toString(36), nonce: id("nonce") }),
+    nuvoor_qr_token_estado: () => ({ usado: false }),
+    nuvoor_seguro_config: (a) => { if (a && a.p_datos) Object.assign(D.seguro, a.p_datos); return { ok: true, ...D.seguro }; },
+    nuvoor_seguro_revisar: () => ({ ok: true, checadas: D.checadas.filter((c) => c.revisar).map((c, i) => ({ id: "rv-" + i, persona: c.persona, nombre: (activos().find((x) => x.persona === c.persona) || {}).nombre || "Sin nombre", instante: c.instante, tipo: c.tipo, momento: c.momento, origen: c.origen, motivos: ["sin_foto"], foto: false, testigo: false })), celulares: [], reclamos: [] }),
+    nuvoor_seguro_verificar: () => ({ ok: true, total: D.checadas.length, ultimoSello: "a3f9c1d27b8e4f60" }),
+    nuvoor_seguro_bitacora: () => [],
   };
   const PINDEMO = { rpc: (f, a) => new Promise((ok) => setTimeout(() => { try { ok(PIN_RPC[f] ? { data: PIN_RPC[f](a || {}), error: null } : { data: null, error: { code: "PGRST202", message: "Could not find the function " + f } }); } catch (e) { ok({ data: null, error: { code: "42501", message: e.message } }); } }, 60)) };
 

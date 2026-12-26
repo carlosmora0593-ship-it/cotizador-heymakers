@@ -144,6 +144,8 @@
     const V = { hoy: vHoy, agenda: vAgenda, pacientes: vPacientes, paciente: vPaciente, ajustes: vAjustes, cobros: () => CAJA.vCobros(), clases: () => CAJA.vClases() }[ST.vista] || vHoy;
     $("#main").innerHTML = V();
     if (pinta.ult !== ST.vista) { const mm = $("#main"); mm.classList.remove("cambio"); void mm.offsetWidth; mm.classList.add("cambio"); pinta.ult = ST.vista; }
+    // El código para checar desde el celular y la revisión de checadas: el panel común de Personal (public/personal/checkin.js).
+    const qa = $("#hf-qr-admin"); if (qa && window.NuvoorCheckin && API.cliente()) window.NuvoorCheckin.admin(qa, { client: API.cliente(), cuenta: S.cuenta.id, mensaje: toast, equipo: () => S.equipo.filter((p) => p.usuario_id).map((p) => ({ id: p.usuario_id, nombre: p.nombre, activo: p.activo })) });
   }
 
   /* ---------- Hoy ---------- */
@@ -262,11 +264,12 @@
     } else {
       h += '<section class="tarjeta"><h2>Mi PIN</h2><p class="sub">Es sólo tuyo: con él entras y checas tu turno, y nadie en el consultorio tiene el mismo.</p><div class="fila" style="margin-top:12px"><button class="btn pri" data-a="cambia-pin">' + (S.info.con_pin ? "Cambiar mi PIN" : "Poner mi PIN") + '</button><button class="btn" data-a="bloquear">Bloquear ahora</button></div></section>';
       if (esDueno()) {
-        const C = S.checadores || [], aqui = !!terminal();
+        const C = S.checadores || [], aqui = esChecador();
         h += '<section class="tarjeta"><h2>Checador de recepción</h2><p class="sub">En la tableta de recepción cada quien pone su PIN y checa con foto. Desde su celular, cada quien checa escaneando el código que muestra la tableta.</p>' +
           '<div class="renglon" style="margin-top:12px"><span class="crece"><b>' + (aqui ? "Este aparato es el checador" : "Este aparato no es checador") + '</b><small class="mini" style="display:block">' + (aqui ? "Al bloquearse, cada quien pone su PIN y checa. Sólo tú abres Nuvoor aquí." : "Ábrelo en la tableta de recepción con tu sesión y actívalo ahí.") + '</small></span>' +
           (aqui ? '<button class="btn" data-a="checador-no">Dejar de usarlo</button>' : '<button class="btn pri" data-a="checador-si">Usar como checador</button>') + "</div>" +
-          (C.length ? '<p class="mini" style="margin-top:10px">Checadores del consultorio: ' + esc(C.map((c) => c.nombre + (c.activo ? "" : " (apagado)")).join(", ")) + "</p>" : "") + "</section>";
+          (C.length ? '<p class="mini" style="margin-top:10px">Checadores del consultorio: ' + esc(C.map((c) => c.nombre + (c.activo ? "" : " (apagado)")).join(", ")) + "</p>" : "") + "</section>" +
+          '<section class="tarjeta"><h2>Checar desde el celular</h2><p class="sub">El checador de recepción muestra un código. Cada quien lo escanea con su celular, sólo dentro del consultorio.</p><div id="hf-qr-admin"></div></section>';
       }
     }
     return h;
@@ -431,9 +434,10 @@
   /* ---------- el PIN único: la pantalla de bloqueo que comparten todos los productos (public/personal/pin-unico.js) ---------- */
   // Este aparato: un número que no cambia, para el límite de intentos y para saber quién lo usa.
   const APARATO = (() => { const k = "nuvoor-hf-aparato"; let v = null; try { v = localStorage.getItem(k); } catch (e) { v = null; } if (!v || !/^[a-zA-Z0-9_-]{8,120}$/.test(v)) { v = "hf-" + Math.random().toString(36).slice(2, 12) + Date.now().toString(36); try { localStorage.setItem(k, v); } catch (e) { /* privado */ } } return v; })();
-  // Si este aparato es el checador de recepción, aquí guarda su código (la base sólo tiene su huella).
+  // La clave de este aparato para que gerencia lo registre como checador. Sólo sirve si la base lo tiene registrado (guarda su huella).
   const LLAVE_CHK = () => "nuvoor-hf-checador-" + (S.cuenta ? S.cuenta.id : "");
-  const terminal = () => { try { return localStorage.getItem(LLAVE_CHK()) || null; } catch (e) { return null; } };
+  const terminal = () => { try { let t = localStorage.getItem(LLAVE_CHK()); if (!t) { t = "hfc-" + Array.from(crypto.getRandomValues(new Uint8Array(24)), (x) => x.toString(16).padStart(2, "0")).join(""); localStorage.setItem(LLAVE_CHK(), t); } return t; } catch (e) { return null; } };
+  const esChecador = () => !!(CAND && CAND.estado().terminal);
   let CAND = null;
   function puesto(p) {
     const e = S.equipo.find((x) => x.usuario_id === p.persona);
@@ -485,6 +489,7 @@
     const L = largoPin();
     if (k === "cancela") { if (S.info.con_pin) { $("#bloqueo").hidden = true; bloqueado = false; } return; }
     if (k === "borra") { PIN.buf = PIN.buf.slice(0, -1); return pintaCandado(); }
+    if (k === "listo" && !PIN.buf) return;
     if (k !== "listo") { if (PIN.buf.length < L) PIN.buf += k; pintaCandado(); if (PIN.buf.length < L) return; }
     if (PIN.buf.length !== L) return pintaCandado("El PIN lleva " + L + " números.");
     try {
@@ -547,18 +552,17 @@
       if (a === "otra-area") return hojaOtraArea(id);
       if (a === "pon-area") { await API.agregaArea(id, b.dataset.v); cierraHoja(); await cargaPacientes(); pinta(); toast("Área agregada."); return; }
       if (a === "archiva-pac") { if (!confirm("¿Archivar a " + paciente(id).nombre + "? Su expediente y sus citas se conservan.")) return; await API.editaPaciente(id, { archivado_en: new Date().toISOString() }); await cargaPacientes(); ST.vista = "pacientes"; pinta(); toast("Paciente archivado."); return; }
-      if (a === "tab-aj") { ST.tabAj = b.dataset.v; if (ST.tabAj === "equipo" && esDueno() && !S.miembros) S.miembros = await API.miembros(); if (ST.tabAj === "equipo" && esDueno() && !S.turnos) S.turnos = await API.turnosHoy().catch(() => null); if (ST.tabAj === "planes" || ST.tabAj === "crm") await CAJA.carga(ST.tabAj); pinta(); return; }
+      if (a === "tab-aj") { ST.tabAj = b.dataset.v; if (ST.tabAj === "pin" && esDueno() && !S.checadores) S.checadores = await API.checadores().catch(() => null); if (ST.tabAj === "equipo" && esDueno() && !S.miembros) S.miembros = await API.miembros(); if (ST.tabAj === "equipo" && esDueno() && !S.turnos) S.turnos = await API.turnosHoy().catch(() => null); if (ST.tabAj === "planes" || ST.tabAj === "crm") await CAJA.carga(ST.tabAj); pinta(); return; }
       if (a === "aj-modo") { S.info.modo = b.dataset.v; await API.configura(S.info); pinta(); toast("Guardado."); return; }
       if (a === "aj-area") { const v = b.dataset.v, L = areasNeg().includes(v) ? areasNeg().filter((x) => x !== v) : areasNeg().concat(v); if (!L.length) return toast("Deja al menos un área."); S.info.areas = L; await API.configura(S.info); pinta(); return; }
       if (a === "aj-bloqueo") { S.info.bloqueo_minutos = Number(b.dataset.v); await API.configura(S.info); pinta(); toast("La pantalla se bloquea a los " + b.dataset.v + " min."); return; }
       if (a === "persona") { if (esDueno() && !S.miembros) S.miembros = await API.miembros(); return hojaPersona(id); }
       if (a === "invita") return hojaInvita();
       if (a === "quita-pin") { if (!confirm("¿Quitar su PIN? Pondrá uno nuevo la próxima vez que entre.")) return; const r = await API.pinQuita(APARATO, b.dataset.u); if (r && r.ok === false) return toast(r.error || "No se pudo quitar."); S.miembros = await API.miembros(); cierraHoja(); pinta(); toast("PIN quitado."); return; }
-      if (a === "checador-si") { if (!CAND) return toast("Primero pon tu PIN."); const t = terminal() || "hfc-" + Array.from(crypto.getRandomValues(new Uint8Array(24)), (x) => x.toString(16).padStart(2, "0")).join("");
-        try { localStorage.setItem(LLAVE_CHK(), t); } catch (e) { return toast("Este navegador no deja guardar el checador."); }
-        try { await CAND.registra(true, "Tableta de recepción"); } catch (e) { try { localStorage.removeItem(LLAVE_CHK()); } catch (z) { /* privado */ } throw e; }
+      if (a === "checador-si") { if (!CAND) return toast("Primero pon tu PIN."); if (!terminal()) return toast("Este navegador no deja guardar el checador.");
+        await CAND.registra(true, "Tableta de recepción");
         S.checadores = await API.checadores().catch(() => null); pinta(); toast("Listo: este aparato ya es el checador de recepción."); return; }
-      if (a === "checador-no") { if (!confirm("¿Dejar de usar este aparato como checador?")) return; if (CAND && terminal()) await CAND.registra(false, "Tableta de recepción"); try { localStorage.removeItem(LLAVE_CHK()); } catch (e) { /* privado */ } if (CAND) await CAND.refresca().catch(() => {}); S.checadores = await API.checadores().catch(() => null); pinta(); toast("Este aparato ya no es checador."); return; }
+      if (a === "checador-no") { if (!confirm("¿Dejar de usar este aparato como checador?")) return; if (CAND) await CAND.registra(false, "Tableta de recepción"); S.checadores = await API.checadores().catch(() => null); pinta(); toast("Este aparato ya no es checador."); return; }
       if (a === "servicio") return hojaServicio(id);
       if (a === "horario") return hojaHorario(b.dataset.prof);
       if (a === "borra-horario") { await API.borraHorario(id); await cargaCatalogo(); pinta(); return; }

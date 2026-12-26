@@ -3,6 +3,8 @@
 //   (cd public && python3 -m http.server 8790) &
 //   CHROME=/ruta/a/chromium node tests/health-ui.mjs http://127.0.0.1:8790/salud/
 import puppeteer from "puppeteer-core";
+import { ponPin, candadoVisible, mensajeCandado } from "./health-candado.mjs";
+
 
 const BASE = process.argv[2] || "http://127.0.0.1:8790/salud/";
 const exe = process.env.CHROME || (await import("@sparticuz/chromium").then((m) => m.default.executablePath()).catch(() => null));
@@ -32,11 +34,13 @@ const visible = (page, s) => page.$eval(s, (e) => !e.hidden).catch(() => false);
 // 1. Dueña: bloqueo, PIN, Hoy, agenda, cita nueva
 {
   const p = await abre("");
-  ok(await visible(p, "#bloqueo"), "al abrir pide el PIN");
-  await pin(p, ["0", "0", "0", "0"]);
-  ok(/incorrecto/i.test(await txt(p, ".candado-err")), "un PIN equivocado no abre");
-  await pin(p, ["4", "8", "3", "1"]);
-  ok(!(await visible(p, "#bloqueo")), "el PIN bueno abre");
+  ok(await candadoVisible(p), "al abrir pide el PIN (la pantalla de bloqueo compartida)");
+  await ponPin(p, "0000", { entra: false });
+  ok(/no es correcto/i.test(await mensajeCandado(p)), "un PIN equivocado no abre");
+  await ponPin(p, "5146", { entra: false });
+  ok(/no es correcto/i.test(await mensajeCandado(p)), "en su sesión no sirve el PIN de otra persona del equipo");
+  await ponPin(p, "4831");
+  ok(!(await candadoVisible(p)), "su PIN abre");
   ok(/consultas? hoy/i.test(await txt(p, "h1.titulo")), "Hoy dice cuántas consultas hay");
   ok((await p.$$("section.agenda .fp")).length === 13, "Hoy enlista las 13 citas por hora");
   ok(/Para que no se te pase/.test(await txt(p, ".tarjeta.lis")), "Hoy muestra lo pendiente");
@@ -62,9 +66,10 @@ const visible = (page, s) => page.$eval(s, (e) => !e.hidden).catch(() => false);
 // 2. Recepción: no ve ajustes del negocio ni archiva
 {
   const p = await abre("como=recepcion");
-  await pin(p, ["4", "8", "3", "1"]);
+  await ponPin(p, "4831");
   await clic(p, '[data-ir="ajustes"]'); await espera(300);
   ok((await p.$$('[data-a="tab-aj"]')).length === 1, "recepción sólo ve «Mi PIN» en ajustes");
+  ok(!(await p.$("#hf-qr-admin")), "recepción no ve el checador ni el código");
   await clic(p, '[data-ir="pacientes"]'); await espera(300); await clic(p, '[data-a="abre-pac"]'); await espera(400);
   ok(!(await p.$('[data-a="archiva-pac"]')), "recepción no archiva pacientes");
   ok(/sólo lo ven el dueño y los profesionales/.test(await txt(p, "#main")), "recepción no ve el expediente");
@@ -73,7 +78,7 @@ const visible = (page, s) => page.$eval(s, (e) => !e.hidden).catch(() => false);
 // 3. Profesional: su agenda primero
 {
   const p = await abre("como=dental");
-  await pin(p, ["4", "8", "3", "1"]);
+  await ponPin(p, "4831");
   await clic(p, '[data-ir="agenda"]'); await espera(400);
   ok((await p.$$(".columnas > section")).length === 1, "la dentista ve primero su propia columna");
   await clic(p, '[data-a="nueva-cita"]'); await espera(400);
@@ -87,7 +92,7 @@ const visible = (page, s) => page.$eval(s, (e) => !e.hidden).catch(() => false);
   await pin(p, ["5", "9", "2", "0"]); await pin(p, ["5", "9", "2", "1"]);
   ok(/No coinciden/.test(await txt(p, ".candado-err")), "si no coinciden lo pide de nuevo");
   await pin(p, ["5", "9", "2", "0"]); await pin(p, ["5", "9", "2", "0"]);
-  ok(!(await visible(p, "#bloqueo")), "con el PIN repetido bien, entra");
+  ok(!(await visible(p, "#bloqueo")) && !(await candadoVisible(p)), "con el PIN repetido bien, entra");
   await p.close();
 }
 // 5. Primer uso: la dueña elige qué da y sus áreas
@@ -102,7 +107,7 @@ const visible = (page, s) => page.$eval(s, (e) => !e.hidden).catch(() => false);
 // 6. Laptop: sin desbordes
 {
   const p = await abre("", 1366);
-  await pin(p, ["4", "8", "3", "1"]);
+  await ponPin(p, "4831");
   for (const v of ["hoy", "agenda", "pacientes", "ajustes"]) {
     await clic(p, '.riel [data-ir="' + v + '"]'); await espera(300);
     const ancho = await p.evaluate(() => document.documentElement.scrollWidth);
