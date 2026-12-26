@@ -23,9 +23,9 @@ if(grupo==='turno'){
     assert.deepEqual(await p.evaluate("[...document.querySelectorAll('#tabs [data-tab]')].map(b=>b.dataset.tab)"),['mesas','cocina'],'sólo ve lo de su puesto');
   });
   await caso('bloquear no borra la cuenta que estaba abierta, y otra persona entra con su PIN',async()=>{
-    await p.locator('.mesa[data-mesa]').first().click();await p.waitForTimeout(500);if(await p.locator('#modalComensales:not([hidden])').count())await p.locator('#modalComensales .btn.primary').first().click();
-    await p.waitForSelector('#tab-comanda:not([hidden])');await p.locator('#comPlatillos [data-plat]').first().click();await p.waitForTimeout(400);if(await p.locator('#modalMods:not([hidden])').count())await p.locator('#modalMods .btn.primary').first().click();
-    const lineas=()=>p.locator('#tab-comanda').innerText();const antes=await lineas();await candado(p);await puesta(p);assert.equal(await p.evaluate("document.querySelector('.wrap').inert||getComputedStyle(document.querySelector('.wrap')).display==='none'"),true);
+    await p.locator('#mesaCroquis .cmesa').first().click();await p.waitForSelector('#modalComensales:not([hidden])');await p.locator('#modalComensales .btn.primary').first().click();
+    await p.waitForSelector('#tab-comanda:not([hidden])');await p.locator('[data-lp-cat]').nth(2).click();await p.waitForTimeout(500);await p.locator('#comPlatillos [data-plat]:visible').first().click();await p.waitForTimeout(400);if(await p.locator('#modalMods:not([hidden])').count())await p.locator('#modalMods .btn.primary').first().click();
+    const lineas=async()=>(await p.locator('#tab-comanda').innerText());const antes=await lineas();assert.doesNotMatch(antes,/Nada pedido/);await candado(p);await puesta(p);assert.equal(await p.evaluate("document.querySelector('.wrap').inert||getComputedStyle(document.querySelector('.wrap')).display==='none'"),true);
     await pin(p,'1357');await modo(p,'op');assert.match(await p.locator('.npk-t').innerText(),/Trabajado/);await p.locator('.npk [data-a=entrar]').first().click();await quita(p);assert.equal((await lineas()).replace(/\d+ min/g,''),antes.replace(/\d+ min/g,''));
     await candado(p);await pin(p,'90210');await modo(p,'op');await p.locator('.npk [data-a=entrar]').last().click();await quita(p);assert.match(await toast(p),/Dani Mora/);assert.ok((await p.evaluate("[...document.querySelectorAll('#tabs [data-tab]')].map(b=>b.dataset.tab)")).includes('caja'));
     assert.equal(q(`select persona from rest_personal_operadores where cuenta_id='${R}'`)[0].persona,'r-dani');
@@ -39,7 +39,8 @@ if(grupo==='turno'){
   });
   await caso('sin internet: entra quien ya había entrado, la checada se guarda y llega sola',async()=>{
     const antes=q('select count(*)::int n from rest_personal_checadas')[0].n;await candado(p);await puesta(p);await p.context().setOffline(true);await p.waitForTimeout(300);await pin(p,'1357');await modo(p,'op');await p.locator('.npk [data-x=salida]').click();await modo(p,'listo');await p.waitForTimeout(300);await cap(p,'5-sin-internet');
-    assert.equal(q('select count(*)::int n from rest_personal_checadas')[0].n,antes);await p.context().setOffline(false);await p.waitForFunction("!document.querySelector('.npk-red')?.innerText.trim()",null,{timeout:15000}).catch(()=>{});for(let i=0;i<20&&q('select count(*)::int n from rest_personal_checadas')[0].n===antes;i++)await p.waitForTimeout(400);assert.equal(q('select count(*)::int n from rest_personal_checadas')[0].n,antes+1);
+    assert.equal(q('select count(*)::int n from rest_personal_checadas')[0].n,antes);await p.context().setOffline(false);/* espera 65 segundos por si la persona la deshace: aquí se le quitan dos minutos a la hora guardada */
+    await p.evaluate(()=>new Promise(ok=>{const o=indexedDB.open('nuvoor-pin');o.onsuccess=()=>{const t=o.result.transaction('cola','readwrite'),c=t.objectStore('cola'),k=c.openCursor();k.onsuccess=()=>{const q=k.result;if(!q)return;q.update({...q.value,instante:new Date(Date.parse(q.value.instante)-12e4).toISOString()});q.continue();};t.oncomplete=()=>ok();};}));await p.evaluate(()=>window.dispatchEvent(new Event('online')));for(let i=0;i<20&&q('select count(*)::int n from rest_personal_checadas')[0].n===antes;i++)await p.waitForTimeout(400);assert.equal(q('select count(*)::int n from rest_personal_checadas')[0].n,antes+1);
   });
 }
 if(grupo==='equipo'){

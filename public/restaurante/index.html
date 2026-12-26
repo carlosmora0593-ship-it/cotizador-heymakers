@@ -11485,6 +11485,7 @@ cierraCheca=function(){pfConfirmacion=null;pfCierraChecaAnterior();};
 let candado=null,candadoMontando=null,pinEquipo=null;
 const pideAccesoAnterior=pideAcceso,cierraAccesoAnterior=cierraAcceso,abreChecaSinCandado=abreCheca;
 const candadoAnuncio=$('#anunBloq');
+{const pieza=$('#anunBloqPieza'),sello=candadoAnuncio.querySelector('span');[candadoAnuncio,pieza,sello].forEach(n=>n.removeAttribute('style'));pieza.className='anunBloqPieza';sello.className='anunBloqSello';}
 function candadoHorario(p){
   const u=EQUIPO.find(x=>x.id===p.persona);if(!u||!u.horario)return null;
   const h=horarioDe(u);if(!DIAS_SEM.some(d=>h[d.k].e))return null;   /* nadie le ha puesto horario: no se inventa un descanso */
