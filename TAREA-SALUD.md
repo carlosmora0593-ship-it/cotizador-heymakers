@@ -73,6 +73,19 @@ de Carlos.**
   el equipo de hoy (con más de 8 personas, sólo el resumen y quién falta) y en Ajustes › Equipo quién entró.
 - Pruebas: `tests/health-turno-sql.sql` (dentro de `tests/health-sql.sh`, 137 revisiones en total) y
   `tests/health-turno-ui.mjs` (20).
+- **En pausa (26 dic, 11:00 UTC).** Carlos cambió la idea: cada empleado con un PIN único e irrepetible en el negocio,
+  que sólo con ponerlo una vez lo identifica y lo deja entrar y salir; en la tableta del trabajo con foto y sin QR; el
+  QR sólo para checar desde el celular. Restaurant hace la nueva versión; aquí se espera a que él la apruebe.
+  Cómo quedó el 98 y qué tendría que cambiar:
+  - Hoy el PIN **no identifica** a nadie: se revisa contra la persona que ya inició sesión (`auth.uid()`). Cada PIN
+    tiene su propia sal, así que **dos personas pueden tener el mismo PIN** y la base no lo impide.
+  - Para un PIN que identifique a la persona en una tableta compartida haría falta: un hash con una clave del negocio
+    (no una sal por persona) para poder buscar por PIN, un índice único `(cuenta_id, hash)`, avisar «ese PIN ya lo usa
+    alguien» sin decir quién, y que la tableta tenga su propia sesión de checador.
+  - Riesgo que hay que cuidar: con 4 números y 30 empleados, adivinar *algún* PIN es mucho más fácil que adivinar uno
+    en particular. Conviene PIN de 6 números para checar, límite de intentos por tableta (no por persona) y la foto.
+  - Lo que sí se queda: las checadas en `rest_personal_checadas`, la bitácora sellada del 64 y las reglas del 61.
+  - La pantalla de esta rama (62c5e42) y la de la demo (sin actualizar) se rehacen con la versión que apruebe.
 
 ## Cómo se entra
 Cada persona entra con su propio correo (la invita el dueño desde Ajustes › Equipo, con la
