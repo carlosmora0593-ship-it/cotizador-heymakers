@@ -22,8 +22,7 @@
   const con = (q, fn) => M.usa(q, fn);
 
   /* ---------- cotización ---------- */
-  const nuevas = new Set();
-  function nueva() { const q = M.nuevaCot(false); nuevas.add(q.folio); q.fecha = hoy(); q.items = [M.itemDeCot(q)]; q.itemId = q.items[0].id; q.iAct = 0; return q; }
+  function nueva() { const q = M.nuevaCot(false); q.fecha = hoy(); q.items = [M.itemDeCot(q)]; q.itemId = q.items[0].id; q.iAct = 0; return q; }
   const itemBlanco = (modo) => { const q = M.nuevaCot(false); q.modo = modo; const it = M.itemDeCot(q); it.id = uid(); return it; };
   /* deja activo el concepto i (lo que en el cotizador hace la tira de conceptos) */
   function activa(q, i) { M.guardaItemActivo(q); const it = q.items[i]; if (!it) return; q.iAct = i; q.itemId = it.id; M.CAMPOS_ITEM.forEach((k) => { q[k] = it[k]; }); if (!q.apps) q.apps = []; if (!q.tallas) q.tallas = []; if (!q.armado) q.armado = []; if (!q.extras) q.extras = []; }
@@ -49,13 +48,22 @@
   /* guarda la cotización: se ve al momento y sube a la nube; si no pudo, avisa y se puede reintentar */
   function guarda(q) {
     M.guardaItemActivo(q); if (!q.vendedor || !q.vendedor.nombre) q.vendedor = { id: yo().id || "", nombre: yo().nombre || "" };
-    /* si mientras tanto otro aparato usó ese folio, ésta toma el que sigue */
-    if (nuevas.has(q.folio)) { nuevas.delete(q.folio); if (de(q.folio)) q.folio = M.folioNuevo(); }
+    /* si ese folio ya es de otra cotización, ésta toma el que sigue */
+    if (q.nid && S.guardadas.some((x) => x.folio === q.folio && x.nid !== q.nid)) q.folio = M.folioNuevo();
     const r = calcula(q), g = copia(q); g._total = r.total; g._unit = r.precioUnit; g.clienteFicha = B.fichaPara(g); if (window.NIP) window.NIP.congela(g);
     const i = S.guardadas.findIndex((x) => x.folio === g.folio); if (i >= 0) S.guardadas[i] = g; else S.guardadas.push(g);
     return sube(g); }
-  const porSubir = {};
-  function sube(g) { porSubir[g.folio] = 1; foto(g); g_avisa("subiendo"); B.guardaCotizacion(g).then((x) => { if (x.error) { porSubir[g.folio] = 2; avisa.falla && avisa.falla(g, x.error); } else delete porSubir[g.folio]; g_avisa("listo"); }); return g; }
+  const porSubir = {}, subiendo = {};
+  function sube(g) {
+    const era = g.folio; porSubir[era] = 1; foto(g); g_avisa("subiendo");
+    /* una subida a la vez por cotización: la segunda espera a que la primera tenga su folio */
+    const va = (subiendo[era] || Promise.resolve()).then(() => B.guardaCotizacion(g)).then((x) => {
+      if (x.error) { porSubir[era] = 2; if (avisa.falla) avisa.falla(g, x.error); }
+      else { delete porSubir[era]; if (x.folio) { foto(g); if (avisa.folio) avisa.folio(x.antes, x.folio); } }
+      if (subiendo[era] === va) delete subiendo[era]; g_avisa("listo"); return x; });
+    subiendo[era] = va; return g; }
+  /* antes de confirmar o cobrar: que la cotización ya esté en la nube con su folio definitivo */
+  const asegura = (g) => subiendo[g.folio] || (porSubir[g.folio] === 2 ? (sube(g), subiendo[g.folio]) : Promise.resolve({ ok: true }));
   const g_avisa = (k) => { if (avisa.subida) avisa.subida(k, Object.keys(porSubir).length); }, avisa = {};
   const de = (folio) => S.guardadas.find((g) => g.folio === folio);
   const ventaDe = (folio) => S.ventas.find((v) => v.folio === folio);
@@ -222,7 +230,7 @@
     S.clientes.forEach((c) => { if (cambio(c)) B.guardaCliente(c); });
     S.guardadas.forEach((g) => { if (cambio(g)) sube(g); });
   }
-  const H = { M, V, B, nuevas, uid, n, r2, hoy, hora, suma, copia, yo, rol, ve, veCostos, veDinero, nueva, itemBlanco, activa, calcula, totalDe, itemsDe, appsDe, appDe, piezasDe, filasPliego, faltaConfirmar, guarda, reintenta: () => S.guardadas.filter((g) => porSubir[g.folio] === 2).forEach(sube), porSubir, alGuardar: avisa, de, ventaDe, cajaDe, cajaCerrada, enCaja, mov, credito, motivoFiscal, confirma, puedeCancelar, cancela, abona, debeParaEntregar, llevaArte, estDiseno, nota, ponArte, revisa, faltanPliegos, libera, SECUENCIA, sinLiberar, produce, pasa, sigEst, puedeProducir, puedeEntregar, avisa: avisaCli, entrega, factura, sigue, PUESTO, meToca, camino, PASOS6, vende, bajoMinimo, totalReq, requisicion, mueveReq, clienteDe, con, fotoTodo, guardaTodo,
+  const H = { M, V, B, uid, n, r2, hoy, hora, suma, copia, yo, rol, ve, veCostos, veDinero, nueva, itemBlanco, activa, calcula, totalDe, itemsDe, appsDe, appDe, piezasDe, filasPliego, faltaConfirmar, guarda, asegura, reintenta: () => S.guardadas.filter((g) => porSubir[g.folio] === 2).forEach(sube), porSubir, alGuardar: avisa, de, ventaDe, cajaDe, cajaCerrada, enCaja, mov, credito, motivoFiscal, confirma, puedeCancelar, cancela, abona, debeParaEntregar, llevaArte, estDiseno, nota, ponArte, revisa, faltanPliegos, libera, SECUENCIA, sinLiberar, produce, pasa, sigEst, puedeProducir, puedeEntregar, avisa: avisaCli, entrega, factura, sigue, PUESTO, meToca, camino, PASOS6, vende, bajoMinimo, totalReq, requisicion, mueveReq, clienteDe, con, fotoTodo, guardaTodo,
     get S() { return S; }, carga() { if (window.NIP) window.NIP.asegura(); fotoTodo(); return S; } };
   window.NI = H;
 })();

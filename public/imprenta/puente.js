@@ -34,11 +34,20 @@ NIM.NEG = {
 
 /* ---------- guardar ---------- */
 const plan = () => { if(window.__exigeVigenciaNuvoor && !window.__exigeVigenciaNuvoor()) throw new Error("Tu plan está suspendido. Actualiza tu pago para guardar cambios."); };
+const yaEnNube = new Set();              /* señas de lo que esta sesión ya creó; lo demás se confirma con la nube */
 /* Una cotización hecha en la vista nueva: mismo documento y mismos campos que guardaCot(). */
 async function guardaCotizacion(rec){
   try{
     plan();
-    if(DB) await DB.collection("cotizaciones").doc(rec.folio).set({cot:rec, fecha:rec.fecha, cliente:rec.cliente||"", total:num(rec._total)});
+    const doc = () => ({cot:rec, fecha:rec.fecha, cliente:rec.cliente||"", total:num(rec._total)});
+    /* la primera vez se crea sin encimar: si otro aparato ya usó ese folio, toma el que sigue */
+    if(rec.nid && !yaEnNube.has(rec.nid)){
+      const antes = rec.folio;
+      await apartaFolio("cotizaciones", "cot", rec, doc, f=>guardadas.some(g=>g !== rec && g.folio === f && !mismoDoc(g, rec)), folioNuevo);
+      yaEnNube.add(rec.nid);
+      if(!DB) lsSet("cots", guardadas);
+      if(rec.folio !== antes) return {ok:true, folio:rec.folio, antes};
+    } else if(DB) await DB.collection("cotizaciones").doc(rec.folio).set(doc());
     else lsSet("cots", guardadas);
   }catch(e){ return {error: e && e.message && e.code !== "red" ? e.message : "No se guardó en la nube. Revisa tu internet y vuelve a intentarlo."}; }
   return {ok:true};

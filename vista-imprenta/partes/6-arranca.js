@@ -14,6 +14,7 @@ let an = innerWidth < 900; addEventListener("resize", () => { const a = innerWid
 /* mientras se usa esta vista, el bloqueo por inactividad del cotizador no corre */
 ["pointerdown", "keydown", "wheel", "touchstart"].forEach((e) => document.addEventListener(e, () => B.toca(), { passive: true, capture: true }));
 /* ---- subir a la nube: se avisa sólo si no se pudo ---- */
+N.alGuardar.folio = (antes, f) => { if (ui.p && ui.p.f === antes) { ui.p.f = f; if ($("#flujo").hidden) pinta(); } toast("El folio " + antes + " ya era de otra cotización. Ésta quedó como " + f + "."); };
 N.alGuardar.falla = (g, m) => { B.abre({ sigue: true }); pregunta("No se guardó en la nube", esc(m) + " Tu cotización " + g.folio + " sigue aquí mientras no cierres la aplicación.", "Reintentar", () => N.reintenta(), "Después"); };
 addEventListener("online", () => N.reintenta());
 addEventListener("beforeunload", (e) => { if (Object.keys(N.porSubir).length) { e.preventDefault(); e.returnValue = ""; } });

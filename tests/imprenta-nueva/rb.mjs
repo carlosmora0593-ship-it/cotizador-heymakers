@@ -2,7 +2,7 @@
 import {abre,zz} from './rl.mjs';const W=+process.argv[2]||390,H=+process.argv[3]||844,fo=process.argv[4];const {b,p,er,marco}=await abre(W,H);
 await p.evaluate((MODO)=>{document.documentElement.classList.remove("nvdOn");document.querySelector('#nvdBar')?.remove();if(MODO)NuvoorVista.ponTema(true);NuvoorVista.abre({nueva:true})},!!process.env.DIA);
 const f=await marco();f.evaluate(()=>{window.__e=[];addEventListener('error',e=>__e.push(e.message));addEventListener('unhandledrejection',e=>__e.push('p '+(e.reason&&e.reason.message)))});
-const foto=async n=>{if(fo)await p.screenshot({path:'im/'+fo+'-'+n+'.png'})};let pant=0;const mal=[];
+const foto=async n=>{if(fo)await zz(550);if(fo&&n==='lona')console.log(await f.evaluate(()=>document.querySelector('#flujo .precio-v').innerText.replace(/\n/g,' ')));if(fo)await p.screenshot({path:'im/'+fo+'-'+n+'.png'})};let pant=0;const mal=[];
 const rev=async n=>{pant++;const r=await f.evaluate(()=>{const de=document.documentElement,x=[];if(de.scrollWidth>innerWidth+1)x.push('desborda '+de.scrollWidth);document.querySelectorAll('#flujo:not([hidden]) .flujo-cuerpo,#velo:not([hidden]) .hoja,#main').forEach(c=>{if(c.scrollWidth>c.clientWidth+2)x.push((c.id||c.className)+' ancho '+c.scrollWidth+'>'+c.clientWidth)});const t=document.body.innerText;const m=t.match(/undefined|NaN|\[object/);if(m)x.push(m[0]+' '+t.slice(Math.max(0,m.index-40),m.index+30));x.push(...__e.splice(0));return x});if(r.length)mal.push([n,...r])};
 const k=async(s,ms=60)=>{const ok=await f.evaluate(s=>{const e=document.querySelector(s);if(!e)return 0;e.click();return 1},s);if(!ok)mal.push(['NO '+s]);await zz(ms)};
 await f.evaluate(()=>{const c=NI.S.clientes[0];c.lista='maq';NIP.lista('maq').px['s:lona:f13']=55});

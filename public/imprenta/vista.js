@@ -27,6 +27,9 @@ const chip = (a, x, t, on, y) => '<button class="chip" data-a="' + a + '" data-x
 const et = (t, c) => '<span class="et ' + (c || "") + '">' + t + "</span>";
 const av = (u, g) => '<span class="av pers ' + (g ? "g" : "") + '" style="background:' + (u.color || "#b5afe5") + '">' + esc(ini(u.nombre)) + "</span>";
 function anillo(v, tope, color, dentro, t, tam) { tam = tam || 96; const r = tam / 2 - 8, c = 2 * Math.PI * r, p = Math.max(0, Math.min(1, tope ? v / tope : 0)); return '<div class="anillo-et"><div class="anillo"><svg width="' + tam + '" height="' + tam + '" viewBox="0 0 ' + tam + " " + tam + '"><circle class="f" cx="' + tam / 2 + '" cy="' + tam / 2 + '" r="' + r + '" fill="none" stroke-width="10"/><circle class="v" cx="' + tam / 2 + '" cy="' + tam / 2 + '" r="' + r + '" fill="none" stroke-width="10" stroke-dasharray="' + c + '" stroke-dashoffset="' + c * (1 - p) + '" style="stroke:' + color + ";--c:" + c + '"/></svg><div class="dentro"><span class="num" style="--t:' + (String(dentro).length > 5 ? 20 : 28) + 'px">' + dentro + "</span></div></div>" + t + "</div>"; }
+/* un aviso es de la pantalla donde salió: al tocar otra cosa o cambiar de pantalla se quita */
+function quitaAviso() { const e = $("#toast"); if (e && !e.hidden) { clearTimeout(toast.t); e.hidden = true; } }
+document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("button,[data-a]")) quitaAviso(); }, true);
 function toast(t) { const e = $("#toast"); e.textContent = t; e.hidden = false; e.style.animation = "none"; void e.offsetWidth; e.style.animation = ""; clearTimeout(toast.t); toast.t = setTimeout(() => { e.hidden = true; }, 3400); }
 function confeti() { return ""; } /* sin confeti: guía visual */
 const LISTO = '<svg class="listo-anim" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/><path d="M38 62l15 15 30-32"/></svg>';
@@ -262,10 +265,10 @@ const tecDib = (t) => '<svg class="tx" viewBox="0 0 24 24" fill="none" stroke="c
 const act = () => C.q, itA = () => M.itemDeCot(C.q), arti = () => S.cat.articulos.find((a) => a.id === C.q.articuloId);
 const PASOS = () => act().modo === "impresion" ? [["cliente", "Cliente"], ["servicio", "Servicio"], ["detalle", "Medidas"], ["entrega", "Entrega"], ["revisa", "Revisa"]] : [["cliente", "Cliente"], ["articulo", "Artículo"], ["impresion", "Impresión"], ["extras", "Extras"], ["entrega", "Entrega"], ["revisa", "Revisa"]];
 /* lo que se está cotizando se guarda en este aparato mientras se arma: si se cierra la aplicación, se sigue donde iba */
-const LSB = "nuvoor_vista_borrador", borrPon = () => { clearTimeout(borrPon.t); borrPon.t = setTimeout(() => { if (!C || $("#flujo").hidden || C.paso === "que") return; try { window.parent.localStorage.setItem(LSB, JSON.stringify({ q: C.q, paso: C.paso, de: S.yo, n: N.nuevas.has(C.q.folio), t: Date.now() })); } catch (e) { /* sin espacio */ } }, 500); };
+const LSB = "nuvoor_vista_borrador", borrPon = () => { clearTimeout(borrPon.t); borrPon.t = setTimeout(() => { if (!C || $("#flujo").hidden || C.paso === "que") return; try { window.parent.localStorage.setItem(LSB, JSON.stringify({ q: C.q, paso: C.paso, de: S.yo, n: !S.guardadas.some((g) => C.q.nid ? g.nid === C.q.nid : g.folio === C.q.folio), t: Date.now() })); } catch (e) { /* sin espacio */ } }, 500); };
 const borrQuita = () => { clearTimeout(borrPon.t); try { window.parent.localStorage.removeItem(LSB); } catch (e) { /* nada */ } }, borrLee = () => { try { const b = JSON.parse(window.parent.localStorage.getItem(LSB) || "null"); return b && b.q && b.de === S.yo && Date.now() - b.t < 3 * 864e5 && (b.q.cliente || b.q.svc || b.q.articuloId) ? b : null; } catch (e) { return null; } };
 A.cotizar = () => { cierraHoja(); const b = borrLee(); if (!b) return abreCot(N.nueva(), "que"); abreCot(N.nueva(), "que"); hoja(hojaCab("Tienes una cotización a medias") + '<p class="sub" style="margin:0">' + esc([b.q.cliente || "Sin cliente", b.q.desc].filter(Boolean).join(" · ")) + '</p><div class="hoja-pie">' + btn("borr-no", "Empezar otra") + btn("borr-si", "Seguirla", { c: "pri" }) + "</div>", { t: "Cotización a medias" }); };
-A["borr-no"] = () => { borrQuita(); cierraHoja(); }; A["borr-si"] = () => { const b = borrLee(); cierraHoja(); if (b) { if (b.n) { b.q.folio = M.folioNuevo(); N.nuevas.add(b.q.folio); } abreCot(b.q, b.paso); } };
+A["borr-no"] = () => { borrQuita(); cierraHoja(); }; A["borr-si"] = () => { const b = borrLee(); cierraHoja(); if (b) { if (b.n) { b.q.folio = M.folioNuevo(); } abreCot(b.q, b.paso); } };
 function abreCot(q, paso) { if (!q.entrega) { q.entrega = N.suma(N.hoy(), 5); if (new Date(q.entrega + "T12:00").getDay() === 0) q.entrega = N.suma(q.entrega, 1); } C = { q, paso, sel: "", cat: "", col: "", vista: "frente", sec: "" }; antes.cot = 0; if (paso !== "que") C.max = 9; pintaC(true); }
 function limpiaCot() { antes.cot = 0; }
 A["cot-que"] = (x) => { if (x === "mos") { cierraFlujo(); return va("vender"); } const m = act().modo; if (m !== x || C.nuevo) { const it = N.itemBlanco(x), q = act(), i = q.iAct || 0; it.id = q.itemId || it.id; M.CAMPOS_ITEM.forEach((k) => { q[k] = it[k]; }); q.items[i] = M.itemDeCot(q); } C.paso = C.nuevo ? (x === "impresion" ? "servicio" : "articulo") : "cliente"; C.nuevo = false; pintaC(true); };
@@ -1454,11 +1457,12 @@ let an = innerWidth < 900; addEventListener("resize", () => { const a = innerWid
 /* mientras se usa esta vista, el bloqueo por inactividad del cotizador no corre */
 ["pointerdown", "keydown", "wheel", "touchstart"].forEach((e) => document.addEventListener(e, () => B.toca(), { passive: true, capture: true }));
 /* ---- subir a la nube: se avisa sólo si no se pudo ---- */
+N.alGuardar.folio = (antes, f) => { if (ui.p && ui.p.f === antes) { ui.p.f = f; if ($("#flujo").hidden) pinta(); } toast("El folio " + antes + " ya era de otra cotización. Ésta quedó como " + f + "."); };
 N.alGuardar.falla = (g, m) => { B.abre({ sigue: true }); pregunta("No se guardó en la nube", esc(m) + " Tu cotización " + g.folio + " sigue aquí mientras no cierres la aplicación.", "Reintentar", () => N.reintenta(), "Después"); };
 addEventListener("online", () => N.reintenta());
 addEventListener("beforeunload", (e) => { if (Object.keys(N.porSubir).length) { e.preventDefault(); e.returnValue = ""; } });
 /* ---- quien la abre (puente.js) dice a dónde llegar ---- */
-function llega(q, ya) { if (q.sigue) return; tema(); huecos(); N.fotoTodo(); if (q.vista && LISTAS.includes(q.vista)) { ui.dentro = true; va(q.vista, q.p); return; }
+function llega(q, ya) { if (q.sigue) return; quitaAviso(); tema(); huecos(); N.fotoTodo(); if (q.vista && LISTAS.includes(q.vista)) { ui.dentro = true; va(q.vista, q.p); return; }
   if (q.cot) { const g = N.de(q.cot); if (g) { ui.dentro = false; $("#main").innerHTML = ""; const c = N.copia(g); if (!c.items || !c.items.length) { c.items = [M.itemDeCot(c)]; c.itemId = c.items[0].id; c.iAct = 0; } return abreCot(c, "revisa"); } }
   if (!ya || q.nueva) { ui.dentro = false; $("#main").innerHTML = ""; menu(); A.cotizar(); } }
 function huecos() { const h = B.huecos(); ["t", "r", "b", "l"].forEach((k, i) => document.documentElement.style.setProperty("--hueco-" + k, h[i])); }
