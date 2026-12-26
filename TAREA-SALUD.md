@@ -104,6 +104,7 @@ de Carlos.**
 - Pruebas: `tests/health-turno-sql.sql` (dentro de `tests/health-sql.sh`, 137 revisiones en total) y
   `tests/health-turno-ui.mjs` (20).
 - **Antes de publicar: confirmar en Lab que el 98 nunca se corrió** (señal `nuvoor_health_turno_disponible` en gris). Se va a retirar: lo reemplaza el PIN único (SQL 100) con el 103 de Health.
+- Antes de publicar: la rama `crm-funciones` (Nuvoor CRM, commit 3fc2e94) ya llama a `salud_crm_servicios`, `salud_crm_libres` y `salud_crm_agenda`. Se publican juntas, o primero `health-fitness`. No cambies la firma ni las respuestas de esas tres funciones sin avisar al hilo de Nuvoor CRM.
 - **En pausa (26 dic, 11:00 UTC).** Carlos cambió la idea: cada empleado con un PIN único e irrepetible en el negocio,
   que sólo con ponerlo una vez lo identifica y lo deja entrar y salir; en la tableta del trabajo con foto y sin QR; el
   QR sólo para checar desde el celular. Restaurant hace la nueva versión; aquí se espera a que él la apruebe.
@@ -143,8 +144,8 @@ de Carlos.**
   - La cita queda con `agendada_por = 'ia'` y origen `nexus`; desde la app nadie la marca como de la IA ni lo cambia.
   - Bitácora de la IA (sin datos del paciente) que sólo ve el dueño.
   - **No toca las tablas de Nuvoor CRM** (`nexus_*`): sólo lee `nexus_negocios` y `nexus_miembros` para saber quién
-    es dueño. Falta que la función de Nuvoor CRM (rama `crm-funciones`, otro hilo) llame a estas tres cuando el negocio
-    esté ligado. Cobrar junto o separado no está decidido; Google Calendar es otra tarea.
+    es dueño. La función de Nuvoor CRM ya llama a estas tres (rama `crm-funciones`, otro hilo, commit 3fc2e94,
+    probada con un consultorio simulado). Cobrar junto o separado no está decidido; Google Calendar es otra tarea.
 - Pantalla (`js/caja.js`): Cobros (corte del día, por cobrar, cobros con folio), hoja para cobrar desde la cita o
   libre, recibo y su PDF, cancelar con motivo; Clases (semana, cupo, reservar, asistencia, membresías activas);
   Ajustes › Membresías y Ajustes › IA de Nuvoor CRM (ligar, encender, desligar y lo que la IA ve y nunca ve).
