@@ -37,7 +37,7 @@
     function aplicaRol(){
       const admin=manager(),u=api.usuario(),key=String(u.id)+'/'+u.rol+'/'+api.contexto();
       $$('[data-personal-admin]').forEach(b=>b.hidden=!admin);
-      root.querySelectorAll('[data-save-config="personal"],#userNuevo').forEach(b=>b.hidden=!admin);
+      document.querySelectorAll('[data-save-config="personal"],#userNuevo').forEach(b=>b.hidden=!admin);
       if(key!==roleKey){roleKey=key;selected=admin?'resumen':'asistencias';cancelTouch();dragging=null}
       if(!admin){['#personalResumenStats','#personalCostoComparado','#personalEquipoHoy','#personalPrenomina','#personalSucursalActual','#personalSemana','#expLista','#t_equipo','#recResumen','#recQuien','#t_retardos'].forEach(s=>$(s).replaceChildren());if(expediente){expediente.hidden=true;document.getElementById('expCuerpo').replaceChildren();}}
       elegir(selected);

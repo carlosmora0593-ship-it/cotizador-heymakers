@@ -1568,6 +1568,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 <link rel="stylesheet" href="./puerta-imprenta.css">
 <link rel="stylesheet" href="../bloqueo-pin.css?v=20261121-2100">
 <link rel="stylesheet" href="./actividades.css">
+<link rel="stylesheet" href="./estilo-2027.css?v=20261226-1800">
 <link rel="stylesheet" href="../nuvoor-letra.css?v=20261207-1400">
 </head>
 <body>
@@ -1734,7 +1735,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
     <h2 style="font-size:19px">Cocina</h2>
     <span class="kdsSoloVer" id="kdsSoloVer" hidden>Sólo ver</span>
     <span id="kdsResumen" style="color:var(--ink-3);font-size:12.5px"></span>
-    <button type="button" class="btn sm" id="kdsTv" hidden title="Abre la pantalla de pedidos para la TV de cocina">📺 Pantalla para TV</button>
+    <button type="button" class="btn sm" id="kdsTv" hidden title="Abre la pantalla de pedidos para la TV de cocina">Pantalla para TV</button>
     <div class="seg" id="kdsVista" style="margin-left:auto">
       <button type="button" data-kv="pendiente" aria-pressed="true">Por hacer</button>
       <button type="button" data-kv="todo" aria-pressed="false">Todo</button>
@@ -2696,7 +2697,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 <script src="./catalogo-alimentos.js?v=1"></script>
 <script src="./personal-api.js?v=20261125-1552"></script>
 <script src="./personal-admin.js?v=1"></script>
-<script src="../personal/disputas.js?v=20261212-1400"></script><script src="../personal/checkin.js?v=20261216-2312"></script><script src="../personal/pin-dueno.js?v=20261212-1400"></script><script src="../personal/pin-unico.js?v=20261226-1700"></script><script src="./personal-panel.js?v=20261212-1400"></script><script src="../personal/guias.js?v=20261212-1400"></script>
+<script src="../personal/disputas.js?v=20261212-1400"></script><script src="../personal/checkin.js?v=20261226-1700"></script><script src="../personal/pin-dueno.js?v=20261212-1400"></script><script src="../personal/pin-unico.js?v=20261226-1700"></script><script src="./personal-panel.js?v=20261226-1800"></script><script src="../personal/guias.js?v=20261212-1400"></script>
 <script src="../bloqueo.js?v=20261104-1712"></script>
 <script src="../personal/semana.js?v=20261212-1400"></script>
 <script src="./red-local.js?v=20261128-0930"></script>
@@ -3777,7 +3778,7 @@ const ICO = {
   eventos:'<path d="M3 16h2l2-6h8l3 6h2v3H3z"/><path d="M7 10V6h6l3 4"/><circle cx="7" cy="19" r="1.7"/><circle cx="17" cy="19" r="1.7"/>'
 };
 const PESTANAS = [
-  {k:"inicio", t:"Inicio"}, {k:"mesas", t:"Mesas"}, {k:"caja", t:"Caja"}, {k:"eventos", t:"Eventos y punto móvil"},
+  {k:"inicio", t:"Inicio"}, {k:"mesas", t:"Mesas"}, {k:"caja", t:"Caja"}, {k:"eventos", t:"Eventos"},
   {k:"cocina", t:"Cocina"}, {k:"menu", t:"El menú"}, {k:"ventas", t:"Ventas"},
   {k:"personal", t:"Personal"}, {k:"costos", t:"Costos"}, {k:"set", t:"Ajustes"}
 ];
@@ -11399,7 +11400,7 @@ function pfMonta(){
   pfPanel.load();
   const action=document.createElement('button');action.type='button';action.className='btn sm ghost';action.id='pfMiJornada';action.textContent='Mi jornada';action.onclick=()=>{sessionStorage.setItem('nuvoor_jornada_aparato_'+RESTAURANT_ACCOUNT.accountId,RESTAURANT_SB.personal?.device||REST_NUBE.deviceId);location.href='./jornada.html?cuenta='+encodeURIComponent(RESTAURANT_ACCOUNT.accountId);};
   action.classList.add('lpCajonItem');($('#lpCuenta')||$('#barra')).append(action);
-  const terminal=document.createElement('div');terminal.id='pfTerminal';terminal.className='pfBloque';terminal.innerHTML='<label><input type="checkbox" id="pfEsTerminal"> Este aparato es checador</label><p class="hint">Sólo gerencia puede autorizarlo. Las sesiones personales nunca checan desde su teléfono.</p><button class="btn" type="button" id="pfSincronizaPerfiles">Sincronizar sueldos y horarios para Mi jornada</button>';
+  const terminal=document.createElement('div');terminal.id='pfTerminal';terminal.className='pfBloque';terminal.innerHTML='<label><input type="checkbox" id="pfEsTerminal"> Este aparato es checador</label><p class="hint">Aquí tu equipo checa con su PIN y foto. Desde su celular checan escaneando el código del negocio. Sólo gerencia puede cambiarlo.</p><button class="btn" type="button" id="pfSincronizaPerfiles">Sincronizar sueldos y horarios para Mi jornada</button>';
   $('#personalPanel_equipo').append(terminal);
   $('#pfEsTerminal').onchange=async e=>{const wanted=e.target.checked;if(!esGerente()){e.target.checked=!wanted;return;}try{const r=await pfRpc('terminal',{activo:wanted,nombre:'Checador del negocio'});pfAplicaEstado(r);toast(wanted?'Este aparato puede registrar checadas.':'Checador desactivado.');}catch(x){e.target.checked=!wanted;toast(x.message);}};
   $('#pfSincronizaPerfiles').onclick=async()=>{if(!esGerente())return;try{for(const u of EQUIPO.filter(u=>u.activo!==false))await pfRpc('perfil',{persona:u.id,horas:u.horasSemana??48,pago:{...pagoDe(u),tolerancia:num(P.tolerancia,10)},horario:horarioDe(u)});await pfImportaAsistencias();await pfPanel.load();toast('Sueldos, horarios y asistencias sincronizados.');}catch(e){toast(e.message);}};
@@ -11861,11 +11862,21 @@ function lpCierraPops(regresaFoco){
 }
 
 /* ---------- el título de arriba sigue a la vista ---------- */
+/* Los títulos dicen qué hay, en pocas palabras: «3 cosas por atender», «Ventas». */
+const R27_TITULOS = {"Ventas del restaurante":"Ventas","Menú del restaurante":"Menú","Ajustes del restaurante":"Ajustes","Caja y turnos":"Caja","Eventos y punto móvil":"Eventos"};
+function r27Hoy(){
+  const n = document.querySelectorAll("#lpAtencion .cxItem").length, h = new Date().getHours(), u = usuarioActual();
+  const f = new Date().toLocaleDateString("es-MX",{weekday:"long",day:"numeric",month:"long"});
+  return {t: n ? n+(n === 1 ? " cosa por atender" : " cosas por atender") : "Todo en orden",
+    sub:(h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches")+", "+(String(u.nombre||"").trim().split(/\s+/)[0]||"")+" · "+f.charAt(0).toUpperCase()+f.slice(1).replace(",","")};
+}
 function lpPintaBarra(){
   const k = lpVista();
   let t = LP_TITULOS[k] || "Nuvoor Restaurant", sub = "";
   const head = document.querySelector("#tab-"+k+" .pageHeading h1");
   if(head && head.textContent.trim()) t = head.textContent.trim();
+  t = R27_TITULOS[t] || t;
+  if(k === "inicio"){ const h = r27Hoy(); t = h.t; sub = h.sub; }
   if(k === "mesas"){ t = lpEl("mesasTitulo").textContent || "Mesas"; sub = lpEl("mesasResumen").textContent; }
   if(k === "comanda"){
     t = lpEl("comTitulo").textContent || "Cuenta";
@@ -12216,6 +12227,7 @@ function lpPintaHoy(){
     '<span class="cxItemAcc"><button type="button" class="btn sm'+(x.tono === "warn" ? " primary" : " ghost")+'" data-lp-accion="'+i+'">'+esc(x.b)+'</button></span></li>').join("")
     : '<li class="cxVacio">Todo en orden. No hay pendientes por ahora.</li>';
   lpEl("lpAtencionHint").textContent = items.length ? items.length+" por revisar" : "al día";
+  if(lpVista() === "inicio") setTimeout(lpPintaBarra, 0);
 }
 function lpPintaTema(){
   const b = document.querySelector("#tab-inicio .nvTheme"); if(!b) return;
@@ -12524,6 +12536,7 @@ iniciaRestaurant();
   window.addEventListener("appinstalled",()=>{button.hidden=true;avisaInstalacion("Nuvoor Restaurant quedó instalada.");});
 })();
 </script><script src="../uso.js?v=20261110-1700" data-producto="restaurant" defer></script>
+<script src="./estilo-2027.js?v=20261226-1800" defer></script>
 <script src="../nuvoor-telefono.js?v=20261205-2200" defer></script>
 </body>
 </html>

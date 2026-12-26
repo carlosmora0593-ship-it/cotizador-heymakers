@@ -19,3 +19,13 @@ Se conserva la forma de trabajar y lo guardado: cuentas, mesas, cortes, menús y
 - `public/restaurante/candado.css`.
 - Prueba: `tests/restaurant/etapa-1.mjs turno|equipo|orillas` (16), con la app real contra un Postgres con todos los SQL.
 - Falta: cámara, tableta y celular de verdad, y el Supabase real.
+
+## Etapa 2, hecha (sin SQL)
+
+- `public/restaurante/estilo-2027.css`: el estilo de la guía visual sobre toda la app. Vive en una capa (`@layer r27`) declarada antes que la de la letra: le gana a las hojas anteriores sin tocarlas. Quitar su `<link>` regresa el aspecto de antes.
+- `public/restaurante/estilo-2027.js`: en laptop y tableta acostada el menú queda fijo a la izquierda (236 px), con el logo, «Nueva venta», quién está, el candado y Día/Noche. En tableta parada y celular sigue guardado. Sólo cambia de lugar botones que ya existían.
+- `public/letra/barlow-condensed-800-italic.woff2`: la letra de los títulos, servida por la app (licencia OFL al lado).
+- Inicio dice cuántas cosas hay por atender. Los avisos salen arriba y ya no tapan renglones. Personal: «Agregar persona» y «Guardar cambios» dejaron de encimarse, y el texto del checador ya dice que desde el celular se checa con el código.
+- `personal-panel.js` esconde esos dos botones a quien no es gerencia aunque estén en la barra de arriba.
+- Prueba: `tests/restaurant/etapa-2.mjs c|k|tp|ta|l dia|noche [carpeta]` (8): recorre todas las pantallas y mide desbordes, contraste de 4.5, letra de 11.5 px o más, sombras, degradados y movimientos.
+- Falta: verla en un celular, una tableta y una laptop de verdad.
