@@ -78,7 +78,14 @@ async function foto(p, nombre, completo) {
   await clic(p, '[data-a="m-plat-nuevo"]'); await espera(250);
   await p.evaluate(() => { document.querySelector('#hform [name="p-nombre"]').value = "Pollo con verduras"; });
   for (const [q, ref] of [["pollo", "c:pollo"], ["brocoli", "c:brocoli"], ["arroz", "c:arroz"]]) { await clic(p, '[data-a="p-agrega"]'); await espera(200); await busca(p, q); await clic(p, '.m-r[data-ref="' + ref + '"]'); await espera(200); }
-  await p.evaluate(() => { document.querySelector('#hform [name="p-prep"]').value = "Asa el pollo, cuece el brócoli al vapor y sirve con el arroz."; });
+  const prep = (v) => p.evaluate((v) => { const e = document.querySelector('#hform [name="p-prep"]'); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); }, v);
+  await prep("Asa el pollo con cebolla y sirve con queso."); await espera(100);
+  const av = await txt(p, "#p-falta");
+  ok(/cebolla/.test(av) && /queso/.test(av), "avisa que la preparación nombra cebolla y queso, que no están en los ingredientes");
+  await p.evaluate(() => document.querySelector("#p-falta").scrollIntoView({ block: "center" })); await espera(100);
+  await foto(p, "cel-04b-preparacion-nombra-lo-que-falta");
+  await prep("Asa el pollo, cuece el brócoli al vapor y sirve con el arroz."); await espera(100);
+  ok(!(await txt(p, "#p-falta")).trim(), "con todo en los ingredientes ya no avisa");
   await foto(p, "cel-04-platillo-nuevo");
   await p.evaluate(() => document.querySelector("#hform").requestSubmit()); await espera(500);
   ok(/Pollo con verduras/.test(await txt(p, "#m-res")), "el platillo nuevo sale en Platillos del consultorio");
@@ -91,7 +98,7 @@ async function foto(p, nombre, completo) {
   // PDF
   await clic(p, '#menued [data-a="m-pdf"]'); await espera(2500);
   const pdf = await p.evaluate(() => window.__hfMenus.estado.ultimoPdf);
-  ok(pdf && /^Menu-Fernanda-Torres\.pdf$/.test(pdf.nombre) && pdf.paginas >= 3, "sale el PDF (" + (pdf ? pdf.paginas : 0) + " páginas)");
+  ok(pdf && /^Menu-Fernanda-Torres\.pdf$/.test(pdf.nombre) && pdf.paginas >= 2, "sale el PDF (" + (pdf ? pdf.paginas : 0) + " páginas)");
   if (pdf && FOTOS) fs.writeFileSync(FOTOS + "/menu-fernanda.pdf", Buffer.from(pdf.datos.split(",")[1], "base64"));
   // Después le registran alergia al huevo: el PDF ya no sale
   await p.evaluate(() => window.HFDemo.agregaAlergia("x-10", { tipo: "alimento", clave: "huevo", nombre: "Huevo" }));

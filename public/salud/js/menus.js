@@ -52,7 +52,7 @@
     // Alérgenos y nombres de un renglón (los de la base, los marcados y los del nombre), como la base.
     function detalle(it) {
       if (it.t === "p") { const q = platDe(it.ref); if (!q) return { al: AL.porNombre(it.nombre), nombres: [], fuentes: [], sinRevisar: false };
-        const al = new Set(AL.porNombre(it.nombre).concat(AL.porNombre(q.nombre))), nombres = [q.nombre], fuentes = new Set(); let sr = false;
+        const al = new Set(AL.porNombre(it.nombre).concat(AL.porNombre(q.nombre), AL.porNombre(q.preparacion || ""))), nombres = [q.nombre, q.preparacion || ""], fuentes = new Set(); let sr = false;
         q.ingredientes.forEach((i) => { const a = CAT().de(i.ref); nombres.push(i.nombre); AL.porNombre(i.nombre).forEach((x) => al.add(x)); if (a) { a.alergenos.forEach((x) => al.add(x)); AL.porNombre(a.nombre).forEach((x) => al.add(x)); fuentes.add(a.fuente); if (!a.revisado) sr = true; } });
         return { al: [...al], nombres, fuentes: [...fuentes], sinRevisar: sr }; }
       const a = CAT().de(it.ref), al = new Set(AL.porNombre(it.nombre));
@@ -66,13 +66,15 @@
 
     /* ---------- dibujos ---------- */
     let icoN = 0;
+    // Para lo que no tiene dibujo propio: un plato con el color de su grupo (nunca una letra sola).
+    const generico = (grupo) => { const c = GC[grupo] || "#a8b2d8"; return '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><ellipse cx="32" cy="50" rx="22" ry="4" fill="#000" opacity=".08"/><path d="M8 30h48c0 12-10.7 20-24 20S8 42 8 30z" fill="#fff" stroke="#c9d3e6" stroke-width="2"/><path d="M14 30c2-7 9-12 18-12s16 5 18 12z" fill="' + c + '"/><circle cx="24" cy="24" r="3" fill="#fff" opacity=".55"/><circle cx="36" cy="21" r="2.4" fill="#fff" opacity=".45"/><path d="M8 30h48" stroke="#c9d3e6" stroke-width="2"/></svg>'; };
     function ico(ref, nombre, grupo) {
       const a = ref && !ref.startsWith("q:") ? CAT().de(ref) : null, q = ref && ref.startsWith("q:") ? platDe(ref) : null;
       const arte = (id) => { const v = (window.HF_ARTE || {})[id]; if (!v) return ""; icoN++; return v.replace(/id="/g, 'id="m' + icoN + "-").replace(/url\(#/g, "url(#m" + icoN + "-"); };
       if (a && a.arte && (window.HF_ARTE || {})[a.arte]) return '<span class="m-ico" style="--gc:' + (GC[a.grupo] || "#a8b2d8") + '">' + arte(a.arte) + "</span>";
       if (q) { const ids = q.ingredientes.map((i) => (CAT().de(i.ref) || {}).arte).filter((id) => id && (window.HF_ARTE || {})[id]).slice(0, 3);
         if (ids.length) return '<span class="m-ico plato" style="--gc:#79cce0">' + ids.map((id) => "<i>" + arte(id) + "</i>").join("") + "</span>"; }
-      return '<span class="m-ico letra" style="--gc:' + (GC[grupo || (a && a.grupo)] || "#a8b2d8") + '"><b>' + esc(String(nombre || "?").slice(0, 1)) + "</b></span>";
+      const g = grupo || (a && a.grupo) || (q ? "Platillos" : ""); return '<span class="m-ico" style="--gc:' + (GC[g] || "#a8b2d8") + '">' + generico(g) + "</span>";
     }
     const chips = (al) => al.length ? '<span class="m-al">' + al.map((k) => '<i title="' + esc(AL.nombre(k)) + '">' + esc(AL.corto(k)) + "</i>").join("") + "</span>" : "";
     const badge = (a) => a.origen === "nuvoor" ? '<span class="m-fte n">Base Nuvoor</span>' : a.origen === "propio" ? '<span class="m-fte p">Del consultorio</span>' : '<span class="m-fte u">USDA · traducido</span>';
@@ -192,29 +194,44 @@
         '<div class="m-campos"><label>kcal<input name="kcal" type="number" min="0" step="0.1"></label><label>Proteína (g)<input name="prot" type="number" min="0" step="0.1"></label><label>Carbohidratos (g)<input name="carb" type="number" min="0" step="0.1"></label><label>Grasa (g)<input name="grasa" type="number" min="0" step="0.1"></label></div>' +
         '<fieldset class="m-alg"><legend>Lleva</legend>' + AL.CLAVES.map((k) => '<label class="chk"><input type="checkbox" name="al-' + k + '">' + esc(AL.nombre(k)) + "</label>").join("") + "</fieldset>" +
         '<p class="mini">Si el nombre lo dice («pan», «queso»…), se marca aunque no lo marques. Un alérgeno marcado ya no se quita.</p>' +
+        '<label>Dibujo<select name="dibujo"><option value="">Plato del color de su grupo</option>' + (window.HF_ALIMENTOS || []).filter((a) => (window.HF_ARTE || {})[a.id]).map((a) => '<option value="' + esc(a.id) + '">' + esc(a.nombre) + "</option>").join("") + "</select></label>" +
         '<div class="m-campos"><label>Fuente de los datos<select name="fuente"><option value="etiqueta">Etiqueta del producto</option><option value="tabla">Tabla de composición</option><option value="propio">Receta o medición propia</option></select></label><label>Detalle de la fuente<input name="detalle" maxlength="120" placeholder="Marca, edición de la tabla…"></label></div>' + pie("Dar de alta"),
         async () => {
           const n = (k) => Number(val(k)) || 0, f = $("#hform");
           if (val("nombre").length < 2 || !(n("gramos") > 0)) return toast("Escribe el nombre y los gramos de la porción.");
           const x = await API.altaAlimento({ nombre: val("nombre"), grupo: val("grupo"), porcion: val("porcion") || n("gramos") + " g", gramos: n("gramos"), kcal: n("kcal"), prot: n("prot"), carb: n("carb"), grasa: n("grasa"),
-            alergenos: AL.CLAVES.filter((k) => f.elements["al-" + k].checked), fuente: val("fuente"), fuente_detalle: val("detalle") });
+            alergenos: AL.CLAVES.filter((k) => f.elements["al-" + k].checked), fuente: val("fuente"), fuente_detalle: val("detalle"), dibujo: val("dibujo") });
           CAT().ponPropios(await API.alimentosPropios()); cierraHoja(); toast(x.nombre + " dado de alta.");
           if (vuelve === "platillo") hojaAgrega(0, "platillo"); else if (M.ed) { hojaAgrega(M.busca.tiempo); const q = $('#hform [name="m-q"]'); if (q) { q.value = x.nombre; M.busca.q = x.nombre; pintaRes(); } }
         });
     }
 
     /* ---------- platillos ---------- */
+    // Lo que nombra la preparación y no está en los ingredientes: no se revisaría ni entraría al súper.
+    const COMUNES = ["pepino", "cebolla", "ajo", "chile", "cilantro", "limon", "queso", "crema", "mantequilla", "tomate", "jitomate", "lechuga", "aguacate", "pimiento", "champinon", "elote", "epazote", "perejil", "ajonjoli", "cacahuate", "nuez", "almendra", "pan", "tortilla", "huevo", "leche", "yogur", "frijol", "arroz", "pollo", "atun", "camaron", "zanahoria", "espinaca", "nopal", "calabacita", "papa", "platano", "manzana", "fresa", "mango", "miel", "avena", "chia", "tofu", "soya", "harina", "salsa de soya", "mayonesa"];
+    function faltanEnPrep(P) {
+      const prep = AL.texto(P.prep || ""); if (!prep) return [];
+      const ing = P.ing.map((i) => AL.texto(i.nombre + " " + ((CAT().de(i.ref) || {}).nombre || ""))).join("_");
+      const sing = (w) => w.replace(/(es|s)$/, "");
+      const pal = [...new Set(COMUNES.concat((window.HF_ALIMENTOS || []).map((a) => AL.texto(a.nombre).split("_")[0]).filter((w) => w.length >= 4), CAT().propios().map((a) => AL.texto(a.nombre).split("_")[0]).filter((w) => w.length >= 4)))].map(AL.texto);
+      const falta = pal.filter((w) => new RegExp("(^|_)" + w + "(s|es)?(_|$)").test(prep) && !new RegExp("(^|_)" + sing(w)).test(ing));
+      const alIng = new Set(P.ing.flatMap((i) => detalle({ t: "a", ref: i.ref, nombre: i.nombre }).al));
+      AL.porNombre(P.prep).filter((k) => !alIng.has(k)).forEach((k) => { if (!falta.some((w) => AL.porNombre(w).includes(k))) falta.push(AL.corto(k)); });
+      return [...new Set(falta)];
+    }
     function hojaPlatillo() {
       const P = M.plat, n = P.ing.reduce((t, i) => { const a = CAT().de(i.ref); if (a) { const z = nutAl(a, i.g); t.kcal += z.kcal; } t.g += i.g; return t; }, { kcal: 0, g: 0 });
       abreHoja('<h2>' + (P.id ? "Editar platillo" : "Nuevo platillo") + '</h2><label>Nombre<input name="p-nombre" maxlength="80" value="' + esc(P.nombre) + '" placeholder="Por ejemplo: Enfrijoladas de pollo"></label><label>Rinde (porciones)<input name="p-porc" type="number" min="1" max="20" value="' + P.porciones + '"></label>' +
         '<div class="m-ing">' + (P.ing.length ? P.ing.map((i, k) => '<div class="m-item">' + ico(i.ref, i.nombre) + '<div class="crece"><b>' + esc(i.nombre) + "</b>" + chips(detalle({ t: "a", ref: i.ref, nombre: i.nombre }).al) + '</div><label class="m-g"><input type="number" min="1" max="3000" value="' + Math.round(i.g) + '" data-a="p-gramos" data-i="' + k + '"><span>g</span></label><button type="button" class="btn chico m-x" data-a="p-quita" data-i="' + k + '">✕</button></div>').join("") : '<p class="vacio">Agrega sus ingredientes en gramos.</p>') + "</div>" +
-        '<button type="button" class="btn chico" data-a="p-agrega">+ Ingrediente</button><p class="mini">' + Math.round(n.g) + " g en total · " + Math.round(n.kcal / Math.max(1, P.porciones)) + ' kcal por porción. Sus alergias salen de cada ingrediente.</p>' +
-        '<label>Preparación (va en el PDF)<textarea name="p-prep" maxlength="2000" rows="3">' + esc(P.prep) + "</textarea></label>" + pie("Guardar platillo"),
+        '<button type="button" class="btn chico" data-a="p-agrega">+ Ingrediente</button><p class="mini">' + Math.round(n.g) + " g en total · " + Math.round(n.kcal / Math.max(1, P.porciones)) + ' kcal por porción. Sus alergias salen de cada ingrediente y de lo que diga la preparación.</p>' +
+        '<label>Preparación (va en el PDF)<textarea name="p-prep" maxlength="2000" rows="3" data-a="p-prep">' + esc(P.prep) + '</textarea></label><div id="p-falta" role="status">' + avisoPrep(P) + "</div>" + pie("Guardar platillo"),
         async () => { leePlat(); if (P.nombre.trim().length < 2 || !P.ing.length) return toast("Ponle nombre y al menos un ingrediente.");
+          const fp = faltanEnPrep(P); if (fp.length && !confirm("La preparación nombra " + fp.join(", ") + ", que no está en los ingredientes. Así no se revisa en el súper. ¿Guardar de todos modos?")) return;
           const q = await API.guardaPlatillo({ id: P.id, nombre: P.nombre.trim(), porciones: P.porciones, preparacion: P.prep, ingredientes: P.ing.map((i) => ({ ref: i.ref, nombre: i.nombre, g: Math.round(i.g * 10) / 10 })) });
           M.platillos = await API.platillos(); M.plat = null; cierraHoja(); toast(q.nombre + " guardado.");
           if (M.ed) { hojaAgrega(M.vuelveT != null ? M.vuelveT : M.busca.tiempo); M.busca.tab = "platillos"; pintaRes(); document.querySelectorAll('[data-a="m-tab"]').forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === "platillos"))); } });
     }
+    const avisoPrep = (P) => { const f = faltanEnPrep(P); return f.length ? '<div class="aviso alerta">La preparación nombra <b>' + esc(f.join(", ")) + "</b>, que no " + (f.length > 1 ? "están" : "está") + " en los ingredientes. " + (f.length > 1 ? "Agrégalos para que entren" : "Agrégalo para que entre") + " a la lista del súper. Contra las alergias sí se revisa lo que dice la preparación.</div>" : ""; };
     function leePlat() { const f = $("#hform"); if (!f || !M.plat) return; if (f.elements["p-nombre"]) M.plat.nombre = f.elements["p-nombre"].value; if (f.elements["p-porc"]) M.plat.porciones = Math.max(1, Math.min(20, Number(f.elements["p-porc"].value) || 1)); if (f.elements["p-prep"]) M.plat.prep = f.elements["p-prep"].value; }
 
     /* ---------- PDF ---------- */
@@ -225,14 +242,17 @@
         return abreHoja('<h2>El PDF no sale todavía</h2><p class="sub">Desde que se guardó, el paciente tiene alergias que chocan con el menú:</p><ul class="m-lista">' + r.choques.map((c) => "<li><b>" + esc(c.item) + "</b> choca con su alergia a " + esc(c.alergia) + "</li>").join("") + '</ul><p class="mini">Abre el menú, cambia esos alimentos y guárdalo. Después sale el PDF.</p>' +
           '<div class="hoja-pie"><button type="button" class="btn" data-a="cierra">Cerrar</button><button type="button" class="btn pri" data-a="m-abre" data-id="' + esc(id) + '">Abrir el menú</button></div>');
       }
-      await guion("lib/jspdf.umd.min.js"); await guion("js/datos/alimentos-png.js"); await logo();
+      await guion("lib/jspdf.umd.min.js"); await guion("js/datos/alimentos-png.js"); await logo(); await genericos();
       (r.platillos || []).forEach((q) => { if (!platDe("q:" + q.id)) M.platillos.push(q); });
       const pac = r.menu.paciente_id ? X.paciente(r.menu.paciente_id) : null, doc = hazPdf(r.menu, pac, r);
       const nom = ("Menu " + (pac ? pac.nombre : r.menu.nombre)).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/-+$/, "") + ".pdf";
       M.ultimoPdf = { nombre: nom, paginas: doc.getNumberOfPages(), datos: doc.output("datauristring") };
       doc.save(nom); toast("PDF listo: " + nom + ". Se revisó contra sus alergias en este momento.");
     }
-    let LOGO = null;
+    let LOGO = null; const GEN = {};
+    // Los platos genéricos en PNG, para el PDF (se dibujan una vez en el navegador).
+    async function genericos() { const gs = Object.keys(GC).filter((g) => !GEN[g]);
+      await Promise.all(gs.map((g) => new Promise((ok) => { const im = new Image(); im.onload = () => { try { const c = document.createElement("canvas"); c.width = c.height = 96; c.getContext("2d").drawImage(im, 0, 0, 96, 96); GEN[g] = c.toDataURL("image/png"); } catch (e) { /* sin dibujo */ } ok(); }; im.onerror = () => ok(); im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(generico(g)); }))); }
     function logo() { if (LOGO) return Promise.resolve(); return new Promise((ok) => { const im = new Image(); im.onload = () => { try { const c = document.createElement("canvas"); c.width = c.height = 128; c.getContext("2d").drawImage(im, 0, 0, 128, 128); LOGO = c.toDataURL("image/png"); } catch (e) { LOGO = null; } ok(); }; im.onerror = () => ok(); im.src = "../marca/n-192.png"; }); }
     // Lo que se compra para la semana, en gramos (los platillos se abren en sus ingredientes).
     function compra(m) {
@@ -259,17 +279,21 @@
       const t = (x) => String(x == null ? "" : x).replace(/−/g, "-").replace(/[“”]/g, '"').replace(/·/g, "·");
       const negocio = (X.S.cuenta && X.S.cuenta.nombre) || "Consultorio";
       let y = 0; const nueva = () => { doc.addPage(); y = M0 + 8; };
-      const icono = (ref, x, yy, s) => { doc.setFillColor(241, 244, 252); doc.roundedRect(x, yy, s, s, 5, 5, "F"); const a = ref && !ref.startsWith("q:") ? CAT().de(ref) : null, q = ref && ref.startsWith("q:") ? platDe(ref) : null;
-        const id = a ? a.arte : q ? (q.ingredientes.map((i) => (CAT().de(i.ref) || {}).arte).find((z) => z && PNG[z]) || "") : "";
-        if (id && PNG[id]) doc.addImage(PNG[id], "PNG", x + 1.5, yy + 1.5, s - 3, s - 3, "al-" + id, "FAST");
-        else { doc.setTextColor(61, 70, 110); doc.setFont("helvetica", "bold"); doc.setFontSize(s * 0.5); doc.text(t(((a && a.nombre) || (q && q.nombre) || "?").slice(0, 1)), x + s / 2, yy + s * 0.68, { align: "center" }); } };
+      const pngDe = (a) => (a && a.arte && PNG[a.arte] ? ["al-" + a.arte, PNG[a.arte]] : a && GEN[a.grupo] ? ["gen-" + a.grupo, GEN[a.grupo]] : null);
+      const icono = (ref, x, yy, s) => { doc.setFillColor(241, 244, 252); doc.roundedRect(x, yy, s, s, 5, 5, "F");
+        if (ref && ref.startsWith("q:")) { const q = platDe(ref); // un platillo: sus ingredientes principales, juntos
+          const L = q ? q.ingredientes.slice().sort((u, v) => v.g - u.g).map((i) => pngDe(CAT().de(i.ref))).filter(Boolean).filter((v, k, A) => A.findIndex((w) => w[0] === v[0]) === k).slice(0, 4) : [];
+          if (L.length === 1) { doc.addImage(L[0][1], "PNG", x + 1.5, yy + 1.5, s - 3, s - 3, L[0][0], "FAST"); return; }
+          if (L.length) { const c = (s - 4) / 2; L.forEach((v, k) => doc.addImage(v[1], "PNG", x + 2 + (k % 2) * c + (L.length === 3 && k === 2 ? c / 2 : 0), yy + 2 + Math.floor(k / 2) * c, c, c, v[0], "FAST")); return; }
+          if (GEN.Platillos) doc.addImage(GEN.Platillos, "PNG", x + 1.5, yy + 1.5, s - 3, s - 3, "gen-Platillos", "FAST"); return; }
+        const v = pngDe(ref ? CAT().de(ref) : null); if (v) doc.addImage(v[1], "PNG", x + 1.5, yy + 1.5, s - 3, s - 3, v[0], "FAST"); };
       // portada
       doc.setFillColor(23, 32, 66); doc.rect(0, 0, W, 118, "F"); doc.setFillColor(68, 88, 164); doc.rect(0, 118, W, 4, "F");
       if (LOGO) { doc.setFillColor(242, 246, 251); doc.roundedRect(W - M0 - 52, 30, 52, 52, 12, 12, "F"); doc.addImage(LOGO, "PNG", W - M0 - 46, 36, 40, 40, "logo-n", "FAST"); }
       doc.setTextColor(158, 180, 240); doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.text(t(negocio.toUpperCase()), M0, 40);
       doc.setTextColor(255, 255, 255); doc.setFontSize(26); doc.text("Plan de alimentación", M0, 74);
       doc.setFont("helvetica", "normal"); doc.setFontSize(12);
-      doc.text(t((pac ? pac.nombre + "  ·  " : "") + (m.kcal_meta ? Number(m.kcal_meta).toLocaleString("es-MX") + " kcal al día  ·  " : "") + "versión " + m.version + "  ·  " + new Date(rev.revisado || Date.now()).toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Mexico_City" })), M0, 98);
+      doc.text(t((pac ? pac.nombre + "  ·  " : "") + "versión " + m.version + "  ·  " + new Date(rev.revisado || Date.now()).toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Mexico_City" })), M0, 98);
       y = 146;
       // alergias: siempre a la vista
       const al = rev.alergias || [], fuera = al.filter((a) => !AL.conocido(a.clave));
@@ -280,7 +304,11 @@
       doc.setTextColor(al.length ? 150 : 61, al.length ? 80 : 70, al.length ? 10 : 110); doc.setFont("helvetica", "bold"); doc.setFontSize(10); let yy = y + 16; lineasAl.forEach((l) => { doc.text(l, M0 + 8, yy); yy += 12; });
       doc.setFont("helvetica", "normal"); lineasF.forEach((l) => { doc.text(l, M0 + 8, yy); yy += 12; }); y += altoAl + 14;
       doc.setTextColor(70, 76, 100); doc.setFontSize(10);
-      const tips = ["Las cantidades van en medidas de tu cocina y en gramos, por si usas báscula.", "La lista del súper de la última parte dice cuánto comprar para la semana."];
+      const totDia = m.dias.map((d) => suma(d.flat()).kcal), prom = Math.round(totDia.reduce((a, b) => a + b, 0) / totDia.length);
+      // La meta y lo que suma el menú, dichos por separado.
+      doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.setTextColor(23, 32, 66);
+      doc.text(t((m.kcal_meta ? "Meta: " + Number(m.kcal_meta).toLocaleString("es-MX") + " kcal al día.  " : "") + (m.dias.length === 1 ? "Este menú suma " : "Este menú suma en promedio ") + prom.toLocaleString("es-MX") + " kcal al día."), M0, y); y += 18; doc.setFont("helvetica", "normal"); doc.setFontSize(10);
+      const tips = ["Las cantidades van en medidas de tu cocina y en gramos, por si usas báscula.", "La lista del súper dice cuánto comprar para la semana."];
       if (m.indicaciones) tips.unshift(m.indicaciones);
       tips.forEach((l) => doc.splitTextToSize(t("•  " + l), W - 2 * M0).forEach((z) => { doc.text(z, M0, y); y += 14; })); y += 6;
       const colW = (W - 2 * M0 - 18) / 2;
@@ -296,30 +324,33 @@
         if (T.length === 1) { k = 1; mejor = hs[0]; }
         if (y + 36 + mejor > FIN) nueva();
         doc.setFillColor(241, 244, 252); doc.roundedRect(M0 - 6, y, W - 2 * M0 + 12, 26, 7, 7, "F"); doc.setTextColor(23, 32, 66); doc.setFont("helvetica", "bold"); doc.setFontSize(14); doc.text(t(titulo), M0 + 4, y + 18);
-        const kc = Math.round(suma(d.flat()).kcal); doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(90, 96, 120); doc.text(t(kc.toLocaleString("es-MX") + " kcal"), W - M0 - 4, y + 17, { align: "right" }); y += 36;
+        const kc = Math.round(suma(d.flat()).kcal); doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(90, 96, 120); doc.text(t("Suma " + kc.toLocaleString("es-MX") + " kcal" + (m.kcal_meta ? " · meta " + Number(m.kcal_meta).toLocaleString("es-MX") : "")), W - M0 - 4, y + 17, { align: "right" }); y += 36;
         let y1 = y, y2 = y; T.slice(0, k).forEach(([tm, nom]) => { y1 = pintaT(tm, nom, M0, y1); }); T.slice(k).forEach(([tm, nom]) => { y2 = pintaT(tm, nom, M0 + colW + 18, y2); }); y = Math.max(y1, y2) + 8;
       }
       // recetas de los platillos
       const qs = [...new Set(m.dias.flat(2).filter((it) => it.t === "p").map((it) => it.ref))].map(platDe).filter(Boolean);
-      if (qs.length) { nueva(); doc.setTextColor(23, 32, 66); doc.setFont("helvetica", "bold"); doc.setFontSize(19); doc.text("Tus recetas", M0, y + 6); y += 26;
+      const cabeza = (txt, alto) => { if (y > M0 + 20) y += 18; if (y + alto > FIN) nueva(); doc.setTextColor(23, 32, 66); doc.setFont("helvetica", "bold"); doc.setFontSize(19); doc.text(t(txt), M0, y + 6); y += 26; };
+      if (qs.length) { cabeza("Tus recetas", 26 + 112);
         for (const q of qs) { doc.setFontSize(9); const pasos = doc.splitTextToSize(t(q.preparacion || "Sin pasos escritos."), W - 2 * M0 - 110), alto = Math.max(96, 40 + q.ingredientes.length * 12 + pasos.length * 11); if (y + alto > FIN) nueva();
           icono("q:" + q.id, M0, y, 90); const x0 = M0 + 104; doc.setTextColor(20, 24, 40); doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.text(t(q.nombre), x0, y + 12);
           doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(110, 116, 140); doc.text(t("Rinde " + (q.porciones || 1) + (q.porciones > 1 ? " porciones" : " porción")), x0, y + 25);
           let z = y + 40; doc.setTextColor(61, 70, 110); q.ingredientes.forEach((i) => { doc.text(t("•  " + i.nombre + "  " + Math.round(i.g) + " g"), x0, z); z += 12; });
           z += 4; doc.setTextColor(70, 76, 100); pasos.forEach((l) => { doc.text(l, x0, z); z += 11; }); y += alto + 16; } }
       // súper
-      nueva(); doc.setTextColor(23, 32, 66); doc.setFont("helvetica", "bold"); doc.setFontSize(19); doc.text("Lista del súper de la semana", M0, y + 6); y += 22;
-      doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(110, 116, 140);
-      doc.splitTextToSize(t("Cantidades de la semana en gramos, redondeadas hacia arriba a lo que se compra. Arroz y leguminosas se compran secos: rinden unas tres veces al cocerse."), W - 2 * M0).forEach((l) => { doc.text(l, M0, y); y += 11; }); y += 10;
       const filas = []; Object.entries(compra(m)).forEach(([gr, xs]) => { filas.push({ gr }); xs.forEach((x) => filas.push(x)); });
       let corte = Math.ceil(filas.length / 2); while (corte < filas.length && filas[corte - 1].gr) corte++;
-      const y0 = y; [filas.slice(0, corte), filas.slice(corte)].forEach((L, ci) => { let z = y0; const x = M0 + ci * (colW + 18);
+      const altoCol = (L) => L.reduce((a, f) => a + (f.gr ? 20 : 27), 0);
+      cabeza("Lista del súper de la semana", 50 + Math.max(altoCol(filas.slice(0, corte)), altoCol(filas.slice(corte)))); y -= 4;
+      doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(110, 116, 140);
+      doc.splitTextToSize(t("Cantidades de la semana en gramos, redondeadas hacia arriba a lo que se compra. Arroz y leguminosas se compran secos: rinden unas tres veces al cocerse."), W - 2 * M0).forEach((l) => { doc.text(l, M0, y); y += 11; }); y += 10;
+      const y0 = y; let yFin = y; [filas.slice(0, corte), filas.slice(corte)].forEach((L, ci) => { let z = y0; const x = M0 + ci * (colW + 18);
         for (const f of L) { if (z > FIN - 20) break; if (f.gr) { z += 4; doc.setFont("helvetica", "bold"); doc.setFontSize(9.5); doc.setTextColor(68, 88, 164); doc.text(t(f.gr.toUpperCase()), x, z + 8); z += 16; continue; }
           doc.setDrawColor(150, 156, 180); doc.rect(x, z + 6, 9, 9); icono(f.a ? f.a.ref : "", x + 15, z, 22); doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(20, 24, 40); doc.text(doc.splitTextToSize(t(f.nom), colW - 120)[0], x + 43, z + 10);
-          doc.setTextColor(61, 70, 110); doc.text(t(f.txt), x + colW, z + 10, { align: "right" }); if (f.nota) { doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(130, 136, 160); doc.text(t(f.nota), x + 43, z + 20); } z += 27; } });
+          doc.setTextColor(61, 70, 110); doc.text(t(f.txt), x + colW, z + 10, { align: "right" }); if (f.nota) { doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(130, 136, 160); doc.text(t(f.nota), x + 43, z + 20); } z += 27; } yFin = Math.max(yFin, z); });
+      y = yFin;
       // fuentes
       const F = new Set(); m.dias.flat(2).forEach((it) => detalle(it).fuentes.forEach((f) => F.add(f)));
-      nueva(); doc.setTextColor(23, 32, 66); doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.text("De dónde salen los datos", M0, y + 6); y += 22;
+      y += 14; if (y + 60 + F.size * 11 > FIN) nueva(); doc.setTextColor(23, 32, 66); doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.text("De dónde salen los datos", M0, y + 6); y += 22;
       doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(70, 76, 100);
       [...F].sort().forEach((f) => doc.splitTextToSize(t("•  " + f), W - 2 * M0).forEach((l) => { doc.text(l, M0, y); y += 11; }));
       y += 8; doc.splitTextToSize(t("USDA SR28: base de composición de alimentos del Departamento de Agricultura de Estados Unidos (dominio público). Los nombres en español de esa base se tradujeron automáticamente. La revisión de alergias reconoce 8 grupos (" + AL.CLAVES.map((k) => AL.nombre(k)).join(", ") + ") y no reemplaza revisar las etiquetas."), W - 2 * M0).forEach((l) => { doc.text(l, M0, y); y += 11; });
@@ -363,6 +394,7 @@
       if (t.dataset.a === "m-q") { M.busca.q = t.value; pintaRes(); return; }
       if (t.dataset.a === "m-gramos" && M.ed) { const it = M.ed.dias[M.ed.dia][Number(t.dataset.t)][Number(t.dataset.i)], g = Number(t.value); if (!(g > 0)) return;
         it.g = g; const a = it.t === "a" ? CAT().de(it.ref) : null; it.cant = a ? cantDe(a, g) : (it.t === "p" ? fraccion(g / Math.max(1, nutPlat(platDe(it.ref) || { ingredientes: [], porciones: 1 }, 1).porcion || g)) + " porción" : it.cant); M.ed.sucio = true; }
+      if (t.dataset.a === "p-prep" && M.plat) { M.plat.prep = t.value; const el = $("#p-falta"); if (el) el.innerHTML = avisoPrep(M.plat); return; }
       if (t.dataset.a === "p-gramos" && M.plat) { const g = Number(t.value); if (g > 0) M.plat.ing[Number(t.dataset.i)].g = g; }
       if (M.ed && t.closest && t.closest("#menued") && ["m-nombre", "m-kcal", "m-ind"].includes(t.name)) M.ed.sucio = true;
     });

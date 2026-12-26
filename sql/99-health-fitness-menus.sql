@@ -10,7 +10,8 @@
 --   2. La lista de alérgenos de las dos bases de alimentos que trae la app
 --      (Base Nuvoor y USDA SR28), para que la base no dependa de lo que
 --      mande la pantalla.
---   3. Platillos del consultorio (con sus ingredientes en gramos).
+--   3. Platillos del consultorio (con sus ingredientes en gramos). Lo que
+--      diga la preparación también se revisa contra las alergias.
 --   4. Menús: plantillas del consultorio o el menú de un paciente.
 --   5. Un menú de un paciente NO se guarda si algo choca con sus alergias
 --      a alimentos. La base reconoce 8 grupos (gluten, lácteos, huevo,
@@ -713,10 +714,12 @@ create table if not exists public.salud_alimentos (
   alergenos      text[]      not null default '{}' check (alergenos <@ public.salud_alergenos_validos()),
   fuente         text        not null check (fuente in ('etiqueta','tabla','propio')),
   fuente_detalle text        not null default '' check (char_length(fuente_detalle) <= 120),
+  dibujo         text        not null default '' check (dibujo ~ '^[a-z0-9_]{0,30}$'),
   creado         timestamptz not null default now(),
   creado_por     uuid        not null default auth.uid(),
   retirado_en    timestamptz
 );
+alter table public.salud_alimentos add column if not exists dibujo text not null default '' check (dibujo ~ '^[a-z0-9_]{0,30}$');
 create index if not exists salud_alimentos_cuenta_idx on public.salud_alimentos(cuenta_id);
 alter table public.salud_alimentos enable row level security;
 revoke all on public.salud_alimentos from public, anon;
@@ -881,8 +884,9 @@ begin
         if it->>'t' = 'p' then
           select * into q from public.salud_platillos where id = substr(it->>'ref', 3)::uuid and cuenta_id = p_cuenta;
           if not found then raise exception 'Ese platillo no es de este consultorio.' using errcode = '22023'; end if;
-          al := public.salud_alergenos_de(it->>'nombre') || public.salud_alergenos_de(q.nombre);
-          nombres := nombres || q.nombre;
+          -- La preparación también cuenta: si dice «sirve con queso», lleva lácteos aunque falte el ingrediente.
+          al := public.salud_alergenos_de(it->>'nombre') || public.salud_alergenos_de(q.nombre) || public.salud_alergenos_de(q.preparacion);
+          nombres := nombres || q.nombre || q.preparacion;
           for ing in select * from jsonb_array_elements(q.ingredientes) loop
             al := al || public.salud_alergenos_alimento(p_cuenta, ing->>'ref', ing->>'nombre');
             nombres := nombres || (ing->>'nombre');

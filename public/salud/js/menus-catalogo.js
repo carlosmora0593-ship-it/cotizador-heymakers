@@ -23,11 +23,14 @@
     const K = w.HF_BASE_ALERG || [];
     (w.HF_BASE || []).forEach((r) => MAPA.set("u" + r[0], { ref: "u" + r[0], nombre: r[1], compra: r[1], grupo: r[2], porcion: r[3], gr: r[4], kcal: r[5], p: r[6], c: r[7], g: r[8],
       alergenos: K.filter((_, i) => r[9] & (1 << i)), origen: "usda", fuente: "USDA SR28 (ndb " + r[0] + ") · nombre traducido automáticamente", orig: r[10], revisado: false, compraDe: { u: "kg" } }));
+    // Un alimento de USDA toma el dibujo del de la base Nuvoor que se llama igual al inicio («Jitomate maduro» → jitomate).
+    const claves = [...MAPA.values()].filter((a) => a.origen === "nuvoor").map((a) => [sin(a.nombre).split(/[ ,]/)[0], a.arte]).filter(([k]) => k.length >= 4);
+    MAPA.forEach((a) => { if (a.origen !== "usda") return; const k = sin(a.nombre).split(/[ ,]/)[0], m = claves.find(([c]) => c === k || (k.length >= 5 && c.startsWith(k.slice(0, -1)))); if (m) a.arte = m[1]; });
     return MAPA;
   }
   function propio(x) {
     return { ref: "p:" + x.id, id: x.id, nombre: x.nombre, compra: x.nombre, grupo: x.grupo, porcion: x.porcion, gr: Number(x.gramos), kcal: Number(x.kcal), p: Number(x.prot), c: Number(x.carb), g: Number(x.grasa),
-      alergenos: x.alergenos || [], origen: "propio", fuente: (FUENTE[x.fuente] || "Propio") + (x.fuente_detalle ? " · " + x.fuente_detalle : ""), revisado: true, compraDe: { u: "kg" } };
+      alergenos: x.alergenos || [], arte: x.dibujo || "", origen: "propio", fuente: (FUENTE[x.fuente] || "Propio") + (x.fuente_detalle ? " · " + x.fuente_detalle : ""), revisado: true, compraDe: { u: "kg" } };
   }
   const ponPropios = (L) => { PROPIOS = (L || []).filter((x) => !x.retirado_en).map(propio); };
   const de = (ref) => (ref && ref.startsWith("p:") ? PROPIOS.find((a) => a.ref === ref) : mapa().get(ref)) || null;

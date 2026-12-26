@@ -89,7 +89,7 @@ de Carlos.**
 - La alergia a un alimento ahora se registra por grupo (o «otro alimento» por su nombre).
 - Pruebas: `tests/health-menus-sql.sql` (dentro de `tests/health-sql.sh`), `tests/health-menus-alergias.mjs`
   (44,208 casos: para cada alimento de las dos bases y 11 alergias, la pantalla y la base deciden igual; platillos;
-  y la base bloquea al guardar) y `tests/health-menus-ui.mjs` (39 revisiones, con capturas y el PDF).
+  y la base bloquea al guardar) y `tests/health-menus-ui.mjs` (41 revisiones, con capturas y el PDF). Lo que dice la preparación de un platillo también se revisa contra las alergias, y la pantalla avisa si nombra algo que no está en los ingredientes.
 
 ## Checar turno desde la pantalla de bloqueo (pedido de Carlos, 26 dic)
 - `sql/98-health-fitness-turno.sql` (también en Lab, señal `nuvoor_health_turno_disponible`). Requiere el 97 y los de
@@ -124,13 +124,13 @@ base con el usuario que entró; el PIN sólo protege la pantalla abierta.
 
 ## Pruebas
 - SQL, en un Postgres local (no en Supabase): `PGHOST=… PGPORT=… PGUSER=postgres tests/health-sql.sh`
-  (202 revisiones: etapa 1, expediente por área, psicología privada, alergias, receta, archivos, turno, menús,
+  (203 revisiones: etapa 1, expediente por área, psicología privada, alergias, receta, archivos, turno, menús,
   nada se borra y aislamiento entre negocios). Después, `node tests/health-menus-alergias.mjs` (44,208 casos).
 - Capa de datos: `node tests/health-nube.mjs`.
 - Pantalla: `(cd public && python3 -m http.server 8790) & node tests/health-ui.mjs http://127.0.0.1:8790/salud/`
   (necesita puppeteer-core y Chromium; 26 revisiones en celular y laptop) y
   `node tests/health-expediente-ui.mjs http://127.0.0.1:8790/salud/` (53 revisiones del expediente),
-  `tests/health-turno-ui.mjs` (20) y `tests/health-menus-ui.mjs` (39 de menús y PDF).
+  `tests/health-turno-ui.mjs` (20) y `tests/health-menus-ui.mjs` (41 de menús y PDF).
 
 ## Lo que decide Carlos
 - Precio y plan de Health & Fitness, y cuántas personas caben por plan (la función de invitar usa

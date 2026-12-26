@@ -95,12 +95,12 @@
   };
 
   /* ---------- menús (SQL 99): mismas reglas que la base ---------- */
-  D.propios = [{ id: "a-1", nombre: "Barra de amaranto con chocolate", grupo: "Cereales", porcion: "1 barra", gramos: 30, kcal: 128, prot: 3, carb: 22, grasa: 3.5, alergenos: [], fuente: "etiqueta", fuente_detalle: "Etiqueta del empaque", creado: hace(30) },
-    { id: "a-2", nombre: "Tortilla de nopal", grupo: "Cereales", porcion: "1 pieza", gramos: 30, kcal: 45, prot: 1.5, carb: 9, grasa: 0.4, alergenos: [], fuente: "tabla", fuente_detalle: "SMAE 4a. edición", creado: hace(30) }];
-  D.platillos = [{ id: "q-1", nombre: "Enfrijoladas de pollo", porciones: 1, preparacion: "Calienta las tortillas, báñalas en frijol licuado, rellena con pollo deshebrado y cubre con jitomate y lechuga.",
-      ingredientes: [{ ref: "c:tortilla", nombre: "Tortilla de maíz", g: 52 }, { ref: "c:frijol", nombre: "Frijol negro cocido", g: 86 }, { ref: "c:pollo", nombre: "Pechuga de pollo", g: 60 }, { ref: "c:ensalada", nombre: "Lechuga y pepino", g: 60 }], creado: hace(12) },
+  D.propios = [{ id: "a-1", dibujo: "avena", nombre: "Barra de amaranto con chocolate", grupo: "Cereales", porcion: "1 barra", gramos: 30, kcal: 128, prot: 3, carb: 22, grasa: 3.5, alergenos: [], fuente: "etiqueta", fuente_detalle: "Etiqueta del empaque", creado: hace(30) },
+    { id: "a-2", dibujo: "tortilla", nombre: "Tortilla de nopal", grupo: "Cereales", porcion: "1 pieza", gramos: 30, kcal: 45, prot: 1.5, carb: 9, grasa: 0.4, alergenos: [], fuente: "tabla", fuente_detalle: "SMAE 4a. edición", creado: hace(30) }];
+  D.platillos = [{ id: "q-1", nombre: "Enfrijoladas de pollo", porciones: 1, preparacion: "Calienta las tortillas, báñalas en frijol licuado, rellena con pollo deshebrado y cubre con jitomate, lechuga y pepino.",
+      ingredientes: [{ ref: "c:tortilla", nombre: "Tortilla de maíz", g: 52 }, { ref: "c:frijol", nombre: "Frijoles negros cocidos", g: 86 }, { ref: "c:pollo", nombre: "Pechuga de pollo asada", g: 60 }, { ref: "c:jitomate", nombre: "Jitomate picado", g: 45 }, { ref: "c:ensalada", nombre: "Lechuga", g: 36 }, { ref: "u11205", nombre: "Pepino, con cáscara, crudo", g: 26 }], creado: hace(12) },
     { id: "q-2", nombre: "Avena con fruta", porciones: 1, preparacion: "Cuece la avena en leche, agrega la fresa picada y la almendra.",
-      ingredientes: [{ ref: "c:avena", nombre: "Avena en hojuela", g: 40 }, { ref: "c:leche", nombre: "Leche descremada", g: 240 }, { ref: "c:fresa", nombre: "Fresa", g: 75 }, { ref: "c:almendra", nombre: "Almendras", g: 7 }], creado: hace(12) }];
+      ingredientes: [{ ref: "c:avena", nombre: "Avena en hojuela", g: 40 }, { ref: "c:leche", nombre: "Leche descremada", g: 240 }, { ref: "c:fresa", nombre: "Fresas", g: 75 }, { ref: "c:almendra", nombre: "Almendras", g: 7 }], creado: hace(12) }];
   const it = (ref, nombre, g, cant) => ({ t: ref.startsWith("q:") ? "p" : "a", ref, nombre, g, cant: cant || "" });
   const DIA1 = [[it("q:q-2", "Avena con fruta", 362)], [it("c:manzana", "Manzana", 120, "1 pieza")], [it("q:q-1", "Enfrijoladas de pollo", 258), it("c:aguacate", "Aguacate", 30, "1/3 pieza")], [it("c:yogur", "Yogur natural", 125, "1/2 taza")], [it("c:huevo", "Huevo", 100, "2 piezas"), it("c:tortilla", "Tortilla de maíz", 52, "2 piezas"), it("c:espinaca", "Espinaca cocida", 90, "1/2 taza")]];
   const DIA2 = [[it("c:huevo", "Huevo", 100, "2 piezas"), it("c:tortilla", "Tortilla de maíz", 52, "2 piezas"), it("c:papaya", "Papaya", 140, "1 taza")], [it("c:almendra", "Almendras", 14, "10 piezas")], [it("c:salmon", "Salmón", 90), it("c:arroz", "Arroz cocido", 90, "1/2 taza"), it("c:brocoli", "Brócoli cocido", 92, "1 taza")], [it("c:platano", "Plátano", 60, "1/2 pieza")], [it("p:a-2", "Tortilla de nopal", 60, "2 piezas"), it("c:frijol", "Frijol negro cocido", 86, "1/2 taza")]];
@@ -118,7 +118,7 @@
     dias.forEach((d) => d.forEach((tm) => tm.forEach((x) => {
       let r;
       if (x.t === "p") { const q = D.platillos.find((y) => "q:" + y.id === x.ref); if (!q) throw new Error("Ese platillo no es de este consultorio.");
-        r = { al: window.HFAlergenos.porNombre(q.nombre), nombres: [q.nombre] }; q.ingredientes.forEach((i) => { const z = alergenosDe(i.ref, i.nombre); r.al = r.al.concat(z.al); r.nombres.push(i.nombre, ...z.nombres); });
+        r = { al: window.HFAlergenos.porNombre(q.nombre).concat(window.HFAlergenos.porNombre(q.preparacion || "")), nombres: [q.nombre, q.preparacion || ""] }; q.ingredientes.forEach((i) => { const z = alergenosDe(i.ref, i.nombre); r.al = r.al.concat(z.al); r.nombres.push(i.nombre, ...z.nombres); });
       } else r = alergenosDe(x.ref, x.nombre);
       window.HFAlergenos.choca({ nombre: x.nombre, alergenos: r.al, nombres: r.nombres }, al).forEach((a) => { if (!out.some((o) => o.item === x.nombre && o.alergia === a.nombre)) out.push({ item: x.nombre, alergia: a.nombre }); });
     })));
