@@ -367,7 +367,7 @@ const REPORTES = {
       {nombre:"Checadas", titulo:"Asistencia", periodo, vacio:"No hay checadas en este periodo.",
        kpis:[{t:"Horas trabajadas", v:suma(turnos, t=>t[4]), f:'decimal'}, {t:"Personas", v:new Set(evs.map(a=>a.nombre||"")).size, f:'entero'},
              {t:"Turnos sin salida", v:cuenta(turnos, t=>t[3]==="sin salida"), f:'entero'}],
-       cols:[F("Fecha",{min:14}),T("Hora",{f:'hora',min:11}),T("Persona",{min:30}),T("Movimiento",{min:19}),T("Con foto",{min:15,tono:siNo}),T("Registrado desde",{min:26})],
+       cols:[F("Fecha",{min:14}),T("Hora",{f:'hora',min:11}),T("Persona",{min:34}),T("Movimiento",{min:19}),T("Con foto",{min:15,tono:siNo}),T("Registrado desde",{min:26})],
        filas:evs.map(a=>[a.fecha, a.hora, a.nombre||"", a.tipo==="entrada"?"Entrada":"Salida",
                   (a.foto && (a.foto.url||a.foto.data)) ? "sí" : (a.foto && a.foto.vieja ? "se borró" : "no"),
                   (a.desde && a.desde.nombre) || ""])},
@@ -464,7 +464,7 @@ const REPORTES = {
       {nombre:"Tallas", titulo:"Tallas y colores", periodo:"Todas las órdenes confirmadas",
        cols:[T("Orden"),T("Cliente",{min:24}),T("Talla"),T("Color"),N("Cantidad",{tot:'suma'})], filas:tallas},
       {nombre:"Movimientos", titulo:"Cambios de estatus", periodo:"Todas las órdenes confirmadas",
-       cols:[T("Orden",{min:20}),F("Fecha",{min:16}),T("Hora",{f:'hora',min:12}),E("Estatus",tonoOp,{min:24})], filas:hist},
+       cols:[T("Orden",{min:20}),F("Fecha",{min:16}),T("Hora",{f:'hora',min:12}),E("Estatus",v=>v==="Pendiente"?'':tonoOp(v),{min:24})], filas:hist},
       {nombre:"Bitácora", titulo:"Bitácora de producción", periodo:"Todas las órdenes confirmadas",
        cols:[T("Orden"),T("Cliente",{max:24}),F("Fecha"),T("Hora",{f:'hora'}),T("Quién"),T("Rol"),T("Nota",{min:40,max:60})], filas:notas}
     ]};
