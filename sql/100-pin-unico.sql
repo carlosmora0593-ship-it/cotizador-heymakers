@@ -426,7 +426,7 @@ begin
   select count(*), count(*) filter (where p.largo = v_largo), coalesce(bool_or(p.letras), false) into v_n, v_listos, v_letras
     from public.nuvoor_pines p join public.nuvoor_pin_activos(p_cuenta) a on a.persona = p.persona where p.cuenta_id = p_cuenta;
   return jsonb_build_object('ok', true, 'modo', v_modo, 'largo', v_largo, 'solo', v_n > 0 and v_n = v_listos, 'letras', v_letras, 'sinPin', v_n = 0,
-    'terminal', v_modo = 'negocio' and public.nuvoor_pin_terminal_ok(p_cuenta, p_terminal), 'sinCamara', public.nuvoor_pin_sin_camara(p_cuenta),
+    'terminal', v_modo in ('negocio', 'propio') and public.nuvoor_pin_terminal_ok(p_cuenta, p_terminal), 'sinCamara', public.nuvoor_pin_sin_camara(p_cuenta),
     'qr', exists (select 1 from public.nuvoor_qr_config where cuenta_id = p_cuenta and activo and lat is not null), 'espera', public.nuvoor_pin_espera(p_cuenta, p_aparato));
 end $$;
 
@@ -451,7 +451,8 @@ begin
     v_esp := public.nuvoor_pin_espera(p_cuenta, p_aparato);
     if v_esp > 0 then return jsonb_build_object('ok', false, 'codigo', 'espera', 'espera', v_esp, 'error', 'Demasiados intentos. Espera un momento o avisa a gerencia.'); end if;
     v := case when length(coalesce(p_pin, '')) between 1 and 64 then public.nuvoor_pin_busca(p_cuenta, p_pin) else '{}'::text[] end;
-    if v_modo = 'propio' then v := array(select x from unnest(v) x where x = auth.uid()::text); end if;
+    -- En su propia sesión sólo sirve el suyo. Si es un checador del trabajo, ahí checa todo el equipo.
+    if v_modo = 'propio' and not public.nuvoor_pin_terminal_ok(p_cuenta, p_terminal) then v := array(select x from unnest(v) x where x = auth.uid()::text); end if;
     if cardinality(v) > 1 then
       if p_quien is null then
         return jsonb_build_object('ok', false, 'codigo', 'quien', 'quienes', (select jsonb_agg(jsonb_build_object('persona', x.persona, 'nombre', x.nombre) order by x.nombre) from public.nuvoor_pin_activos(p_cuenta) x where x.persona = any(v)));
@@ -481,11 +482,12 @@ begin
   delete from public.nuvoor_pin_pases where cuenta_id = p_cuenta and vence < clock_timestamp() - interval '1 hour';
   insert into public.nuvoor_pin_pases(cuenta_id, persona, usuario, aparato, vence) values (p_cuenta, v_persona, auth.uid(), p_aparato, clock_timestamp() + interval '3 minutes') returning id into v_pase;
   return jsonb_build_object('ok', true, 'pase', v_pase, 'persona', a.persona, 'nombre', a.nombre, 'rol', a.rol, 'rolPos', a.rol_pos, 'modo', v_modo,
-    'terminal', v_modo = 'negocio' and public.nuvoor_pin_terminal_ok(p_cuenta, p_terminal), 'turno', public.nuvoor_pin_turno(p_cuenta, v_persona),
+    'terminal', v_modo in ('negocio', 'propio') and public.nuvoor_pin_terminal_ok(p_cuenta, p_terminal), 'turno', public.nuvoor_pin_turno(p_cuenta, v_persona),
     -- Conviene que elija otro: lo comparte con alguien, tiene letras o no es del largo que usa el negocio.
     'cambiar', case when p.clave is null and exists (select 1 from public.nuvoor_pines q join public.nuvoor_pin_activos(p_cuenta) y on y.persona = q.persona where q.cuenta_id = p_cuenta and q.persona <> v_persona and q.legado = p.legado) then 'repetido'
                     when p.letras or p.largo is distinct from v_largo::smallint then 'largo' end, 'largo', v_largo,
-    'noCheca', exists (select 1 from public.nuvoor_pin_config c where c.cuenta_id = p_cuenta and v_persona = any(c.no_checan)));
+    'noCheca', exists (select 1 from public.nuvoor_pin_config c where c.cuenta_id = p_cuenta and v_persona = any(c.no_checan)),
+    'soloCheca', v_modo = 'propio' and v_persona <> auth.uid()::text);
 end $$;
 revoke all on function public.nuvoor_pin_ficha(uuid, text, text, text, text) from public, anon, authenticated;
 
@@ -520,6 +522,9 @@ begin
   perform public.nuvoor_pin_vigente(p_cuenta);
   x := public.nuvoor_pin_pase(p_cuenta, p_aparato, p_pase);
   if x.id is null then return jsonb_build_object('ok', false, 'codigo', 'pase', 'error', 'Pasó mucho tiempo. Pon tu PIN otra vez.'); end if;
+  if v_modo = 'propio' and x.persona <> auth.uid()::text then
+    return jsonb_build_object('ok', false, 'codigo', 'otro', 'error', 'Aquí está abierta la cuenta de otra persona. En este aparato sólo puedes checar.');
+  end if;
   select * into a from public.nuvoor_pin_activos(p_cuenta) y where y.persona = x.persona limit 1;
   if v_modo = 'negocio' then
     insert into public.rest_personal_operadores(cuenta_id, usuario, aparato, persona, vence)
@@ -539,21 +544,23 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('personal39:' || p_cuenta::text, 0));
   x := public.nuvoor_pin_pase(p_cuenta, p_aparato, p_pase);
   if x.id is null then return jsonb_build_object('ok', false, 'codigo', 'pase', 'error', 'Pasó mucho tiempo. Pon tu PIN otra vez.'); end if;
-  if v_modo = 'negocio' then
-    if not public.nuvoor_pin_terminal_ok(p_cuenta, p_terminal) then return jsonb_build_object('ok', false, 'codigo', 'terminal', 'error', 'Este aparato no es checador. Gerencia lo activa en Personal.'); end if;
+  -- Regla de Carlos (26 dic 2026): sólo un aparato registrado como checador del trabajo checa con PIN. Cualquier otro, con el código.
+  if v_modo not in ('negocio', 'propio') then
+    return jsonb_build_object('ok', false, 'codigo', 'qr', 'error', 'Desde tu celular se checa con el código de la pantalla del negocio.');
+  elsif not public.nuvoor_pin_terminal_ok(p_cuenta, p_terminal) then
+    return jsonb_build_object('ok', false, 'codigo', case when v_modo = 'propio' then 'qr' else 'terminal' end, 'error', case when v_modo = 'propio' then 'Desde tu celular se checa con el código de la pantalla del negocio.' else 'Este aparato no es checador. Gerencia lo activa en Personal.' end);
+  else
     v_regla := public.nuvoor_pin_sin_camara(p_cuenta);
     if coalesce(p_foto, '') ~ '^data:image/jpeg;base64,[A-Za-z0-9+/=]+$' and length(p_foto) <= 500000 then v_foto := p_foto;
     elsif v_regla = 'exigir' then return jsonb_build_object('ok', false, 'codigo', 'foto', 'error', 'No se pudo tomar la foto. Revisa la cámara o avisa a gerencia.');
     else v_sin := true; end if;
-  elsif v_modo <> 'propio' then
-    return jsonb_build_object('ok', false, 'codigo', 'qr', 'error', 'Desde tu celular se checa con el código de la pantalla del negocio.');
   end if;
   v_ops := public.nuvoor_qr_situacion(p_cuenta, x.persona)->'opciones';
   select max(instante) into v_ult from public.rest_personal_checadas where cuenta_id = p_cuenta and persona = x.persona and anulada_por is null;
   if v_ult > clock_timestamp() - interval '15 seconds' then return jsonb_build_object('ok', false, 'codigo', 'reciente', 'error', 'Acabas de checar. Espera unos segundos.'); end if;
   if not v_ops ? p_accion then return jsonb_build_object('ok', false, 'codigo', 'accion', 'error', 'Eso ya no aplica.', 'turno', public.nuvoor_pin_turno(p_cuenta, x.persona)); end if;
   insert into public.rest_personal_checadas(cuenta_id, persona, tipo, momento, origen, foto, revision, revision_motivo)
-  values (p_cuenta, x.persona, case when p_accion in ('entrada', 'comida_regreso') then 'entrada' else 'salida' end, p_accion, case when v_modo = 'negocio' then 'terminal' else 'pantalla-bloqueo' end, v_foto,
+  values (p_cuenta, x.persona, case when p_accion in ('entrada', 'comida_regreso') then 'entrada' else 'salida' end, p_accion, 'terminal', v_foto,
           case when v_sin and v_regla = 'revisar' then 'pendiente' end, case when v_sin and v_regla = 'revisar' then 'sin_foto' end)
   returning * into reg;
   update public.nuvoor_pin_pases set checada = reg.id where id = x.id;
@@ -581,7 +588,7 @@ create or replace function public.nuvoor_pin_atrasadas(p_cuenta uuid, p_aparato 
 returns jsonb language plpgsql volatile security definer set search_path = public as $$
 declare q jsonb; v_id uuid; v_ini timestamptz; v_acc text; v_foto text; n integer := 0; malas jsonb := '[]'; hechas jsonb := '[]';
 begin
-  if public.nuvoor_pin_modo(p_cuenta) <> 'negocio' or not public.nuvoor_pin_terminal_ok(p_cuenta, p_terminal) then raise exception 'Este aparato no está autorizado como checador.' using errcode = '42501'; end if;
+  if public.nuvoor_pin_modo(p_cuenta) not in ('negocio', 'propio') or not public.nuvoor_pin_terminal_ok(p_cuenta, p_terminal) then raise exception 'Este aparato no está autorizado como checador.' using errcode = '42501'; end if;
   perform public.nuvoor_pin_vigente(p_cuenta);
   if jsonb_typeof(p_lista) is distinct from 'array' or jsonb_array_length(p_lista) > 100 then raise exception 'La lista no es válida.' using errcode = '22023'; end if;
   perform pg_advisory_xact_lock(hashtextextended('personal39:' || p_cuenta::text, 0));
@@ -702,6 +709,58 @@ begin
   return jsonb_build_object('ok', true, 'quitado', v_n > 0);
 end $$;
 
+-- Gerencia registra este aparato como checador del trabajo, o lo quita. Restaurant, Imprenta y Store también pueden seguir usando el suyo.
+create or replace function public.nuvoor_pin_terminal(p_cuenta uuid, p_aparato text, p_terminal text, p_activo boolean, p_nombre text default null)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+begin
+  if public.nuvoor_pin_modo(p_cuenta) not in ('negocio', 'propio') then raise exception 'Un celular personal no puede ser el checador del negocio.' using errcode = '42501'; end if;
+  perform public.nuvoor_pin_vigente(p_cuenta);
+  perform public.nuvoor_pin_exige_gerencia(p_cuenta, p_aparato);
+  if length(coalesce(p_terminal, '')) not between 32 and 200 then raise exception 'Identificador inválido.' using errcode = '22023'; end if;
+  insert into public.rest_personal_terminales(cuenta_id, token_hash, usuario, activo, nombre)
+  values (p_cuenta, encode(sha256(convert_to(p_terminal, 'UTF8')), 'hex'), auth.uid(), coalesce(p_activo, true), left(coalesce(nullif(btrim(p_nombre), ''), 'Checador del negocio'), 120))
+  on conflict (cuenta_id, token_hash) do update set activo = excluded.activo, usuario = excluded.usuario, nombre = excluded.nombre;
+  begin perform public.seguridad_anota('checador_registrado', 'aviso', case when coalesce(p_activo, true) then 'Se registró un checador' else 'Se quitó un checador' end, 'rest_personal_terminales', 'update', p_cuenta, jsonb_build_object('aparato', p_aparato));
+  exception when others then null; end;
+  return jsonb_build_object('ok', true, 'terminal', public.nuvoor_pin_terminal_ok(p_cuenta, p_terminal));
+end $$;
+
+-- ---------- El código de la pantalla, también para productos donde cada quien entra con su correo ----------
+-- Quién es en este celular. Lo de siempre para los demás; en modo «propio», la persona es quien inició sesión.
+create or replace function public.nuvoor_pin_sesion(p_cuenta uuid, p_aparato text)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare a record;
+begin
+  if auth.uid() is not null and public.nuvoor_pin_modo_extra(p_cuenta) = 'propio' then
+    perform public.nuvoor_pin_vigente(p_cuenta);
+    select * into a from public.nuvoor_pin_activos(p_cuenta) x where x.persona = auth.uid()::text limit 1;
+    if a.persona is null then raise exception 'No tienes acceso a este negocio.' using errcode = '42501'; end if;
+    return jsonb_build_object('cuenta', p_cuenta, 'persona', a.persona, 'nombre', a.nombre, 'rol', a.rol);
+  end if;
+  return public.nuvoor_personal_sesion(p_cuenta, p_aparato);
+end $$;
+revoke all on function public.nuvoor_pin_sesion(uuid, text) from public, anon, authenticated;
+
+-- Quién muestra el código y revisa las checadas: la cuenta del negocio o, en los productos con su propia tabla, su gerencia.
+create or replace function public.nuvoor_pin_muestra(p_cuenta uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.nuvoor_qr_es_dueno(p_cuenta) or (auth.uid() is not null and coalesce(public.nuvoor_pin_gerencia_extra(p_cuenta, ''), false))
+$$;
+revoke all on function public.nuvoor_pin_muestra(uuid) from public, anon, authenticated;
+
+-- Las funciones del código (SQL 61 y 64) se quedan igual; sólo cambia a quién le preguntan. Si algún día se vuelve a correr el 61 o el 64, hay que repetir este.
+do $$ declare f record; d text; begin
+  for f in select p.oid, p.proname, p.prosrc from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+            where n.nspname = 'public' and (p.proname like 'nuvoor\_qr\_%' or p.proname like 'nuvoor\_seguro\_%')
+              and (p.prosrc like '%not public.nuvoor_qr_es_dueno(p_cuenta)%' or p.prosrc like '%public.nuvoor_personal_sesion(p_cuenta, p_aparato)%') loop
+    d := replace(replace(pg_get_functiondef(f.oid), 'not public.nuvoor_qr_es_dueno(p_cuenta)', 'not public.nuvoor_pin_muestra(p_cuenta)'), 'public.nuvoor_personal_sesion(p_cuenta, p_aparato)', 'public.nuvoor_pin_sesion(p_cuenta, p_aparato)');
+    if f.proname = 'nuvoor_qr_token_estado' then
+      d := replace(d, 'coalesce(v_nombre, ''Alguien'')', 'coalesce(v_nombre, (select x.nombre from public.nuvoor_pin_activos(p_cuenta) x where x.persona = t.persona limit 1), ''Alguien'')');
+    end if;
+    execute d;
+  end loop;
+end $$;
+
 -- Un PIN libre al azar, para el botón «Poner uno libre».
 create or replace function public.nuvoor_pin_libre(p_cuenta uuid, p_aparato text)
 returns jsonb language plpgsql volatile security definer set search_path = public as $$
@@ -754,7 +813,7 @@ end $$;
 do $$ declare f text; begin
   foreach f in array array['nuvoor_pin_disponible()', 'nuvoor_pin_estado(uuid,text,text)', 'nuvoor_pin_entra(uuid,text,text,text,text)', 'nuvoor_pin_adentro(uuid,text,text)', 'nuvoor_pin_abre(uuid,text,uuid,boolean)',
     'nuvoor_pin_checa(uuid,text,uuid,text,text,text)', 'nuvoor_pin_deshace(uuid,text,uuid)', 'nuvoor_pin_atrasadas(uuid,text,text,jsonb)', 'nuvoor_pin_guarda(uuid,text,text,text,uuid)',
-    'nuvoor_pin_quita(uuid,text,text)', 'nuvoor_pin_libre(uuid,text)', 'nuvoor_pin_equipo(uuid,text)', 'nuvoor_pin_ajustes(uuid,text,jsonb)'] loop
+    'nuvoor_pin_quita(uuid,text,text)', 'nuvoor_pin_terminal(uuid,text,text,boolean,text)', 'nuvoor_pin_libre(uuid,text)', 'nuvoor_pin_equipo(uuid,text)', 'nuvoor_pin_ajustes(uuid,text,jsonb)'] loop
     execute 'revoke all on function public.' || f || ' from public, anon';
     execute 'grant execute on function public.' || f || ' to authenticated';
   end loop;
