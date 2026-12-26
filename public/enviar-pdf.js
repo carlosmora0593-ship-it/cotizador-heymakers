@@ -129,7 +129,9 @@ async function htmlAPdf(html, titulo){
     }
     const pdf = await PDFLib.PDFDocument.create();
     pdf.setTitle(titulo); pdf.setCreator('Nuvoor · app.nuvoor.mx'); pdf.setProducer('Nuvoor');
-    for(const [y0, y1] of paginas(alto, cand)){
+    const cortesPag = paginas(alto, cand);
+    const letra = cortesPag.length > 1 ? await pdf.embedFont(PDFLib.StandardFonts.Helvetica) : null;
+    for(const [y0, y1] of cortesPag){
       const h = y1 - y0;
       const c = document.createElement('canvas');
       c.width = Math.round(ANCHO * escala); c.height = Math.max(1, Math.round(h * escala));
@@ -139,6 +141,12 @@ async function htmlAPdf(html, titulo){
       const pag = pdf.addPage([612, 792]);
       const hPt = h * 612 / ANCHO;
       pag.drawImage(jpg, {x: 0, y: 792 - MARGEN_PT - hPt, width: 612, height: hPt});
+      if(letra){   // con varias hojas, cada una dice de qué documento es y cuál es
+        let pie = titulo + ' · Hoja ' + pdf.getPageCount() + ' de ' + cortesPag.length;
+        try{ letra.encodeText(pie); }catch(e){ pie = 'Hoja ' + pdf.getPageCount() + ' de ' + cortesPag.length; }
+        const w = letra.widthOfTextAtSize(pie, 7.5);
+        pag.drawText(pie, {x: 612 - 33 - w, y: 10, size: 7.5, font: letra, color: PDFLib.rgb(0.45, 0.5, 0.55)});
+      }
     }
     return new Blob([await pdf.save()], {type: 'application/pdf'});
   } finally { fr.remove(); }
@@ -150,7 +158,11 @@ const esProduccion = () => { try{ return typeof rolActual === 'function' && rolA
 const contexto = folio => ()=>({cliente: typeof SB !== 'undefined' ? SB : null,
                                 cuenta: typeof CUENTA !== 'undefined' && CUENTA ? CUENTA.id : null,
                                 sistema: 'taller', documento: folio});
-function nombre(t){ return (typeof nombreArchivo === 'function' ? nombreArchivo(t) : String(t||'documento')).replace(/[·]/g, '-'); }
+/* El nombre del archivo sin acentos ni signos: algunos navegadores y teléfonos cambian «Café» por «download». */
+function nombre(t){
+  return (typeof nombreArchivo === 'function' ? nombreArchivo(t) : String(t||'documento'))
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 ._()&,-]+/g, ' ').replace(/\s+/g, ' ').trim() || 'documento';
+}
 function cliente(g){ return String((g && g.cliente) || '').trim(); }
 function folioFactura(f){ return f ? String((f.serie || '') + (f.folio || '')).trim() : ''; }
 
@@ -495,10 +507,13 @@ css.textContent =
   '#envAyuda.envError{color:var(--warn,#a15c00)}' +
   '.envAcc #envWA{flex:1 1 100%;font-size:15px;padding-top:13px;padding-bottom:13px}' +
   '#nvNotaLista{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));z-index:9000;' +
-    'display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:min(560px,calc(100% - 24px));box-sizing:border-box;padding:12px 14px;border-radius:16px;' +
+    'display:flex;align-items:center;gap:8px;width:min(600px,calc(100% - 24px));box-sizing:border-box;padding:12px 44px 12px 14px;border-radius:16px;' +
     'background:var(--surface,#fff);color:var(--ink,#111);border:1px solid var(--line,#d5dde4);box-shadow:0 18px 50px -18px rgba(0,0,0,.45)}' +
-  '#nvNotaLista[hidden]{display:none}#nvNotaLista>div{flex:1 1 180px;min-width:0;display:flex;flex-direction:column}' +
-  '#nvNotaLista small{color:var(--ink-3,#6b7680);font-size:12px}' +
+  '#nvNotaLista[hidden]{display:none}#nvNotaLista>div{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;line-height:1.3}' +
+  '#nvNotaLista b{font-size:14px}#nvNotaLista small{color:var(--ink-3,#6b7680);font-size:12px}' +
+  '#nvNotaLista [data-nvcierra]{position:absolute;top:8px;right:8px;width:30px;height:30px;padding:0;border-radius:50%}' +
+  '@media (max-width:760px){#nvNotaLista{flex-wrap:wrap;bottom:calc(84px + env(safe-area-inset-bottom,0px))}' +
+    '#nvNotaLista>div{flex:1 1 100%}#nvNotaLista [data-nvpdf],#nvNotaLista [data-nvmanda]{flex:1 1 0}}' +
   '.nvPdfBtn{margin-left:4px}' +
   '@media (max-width:560px){.envDocs{grid-template-columns:1fr 1fr 1fr;gap:6px}.envDoc{padding:8px 9px}.envDoc b{font-size:12.5px}.envDoc small{white-space:normal;overflow-wrap:anywhere;font-size:11px;line-height:1.3}}';
 document.head.append(css);
