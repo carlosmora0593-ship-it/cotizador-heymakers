@@ -263,8 +263,8 @@
       h += '<section class="tarjeta"><h2>Mi PIN</h2><p class="sub">Es sólo tuyo: con él entras y checas tu turno, y nadie en el consultorio tiene el mismo.</p><div class="fila" style="margin-top:12px"><button class="btn pri" data-a="cambia-pin">' + (S.info.con_pin ? "Cambiar mi PIN" : "Poner mi PIN") + '</button><button class="btn" data-a="bloquear">Bloquear ahora</button></div></section>';
       if (esDueno()) {
         const C = S.checadores || [], aqui = !!terminal();
-        h += '<section class="tarjeta"><h2>Checador de recepción</h2><p class="sub">En la tableta de recepción cada quien pone su PIN y checa con foto, sin código. En su celular, cada quien checa con su propia sesión.</p>' +
-          '<div class="renglon" style="margin-top:12px"><span class="crece"><b>' + (aqui ? "Este aparato es el checador" : "Este aparato no es checador") + '</b><small class="mini" style="display:block">' + (aqui ? "Al bloquearse sólo deja checar. Con tu PIN puedes usar Nuvoor aquí." : "Ábrelo en la tableta de recepción con tu sesión y actívalo ahí.") + '</small></span>' +
+        h += '<section class="tarjeta"><h2>Checador de recepción</h2><p class="sub">En la tableta de recepción cada quien pone su PIN y checa con foto. Desde su celular, cada quien checa escaneando el código que muestra la tableta.</p>' +
+          '<div class="renglon" style="margin-top:12px"><span class="crece"><b>' + (aqui ? "Este aparato es el checador" : "Este aparato no es checador") + '</b><small class="mini" style="display:block">' + (aqui ? "Al bloquearse, cada quien pone su PIN y checa. Sólo tú abres Nuvoor aquí." : "Ábrelo en la tableta de recepción con tu sesión y actívalo ahí.") + '</small></span>' +
           (aqui ? '<button class="btn" data-a="checador-no">Dejar de usarlo</button>' : '<button class="btn pri" data-a="checador-si">Usar como checador</button>') + "</div>" +
           (C.length ? '<p class="mini" style="margin-top:10px">Checadores del consultorio: ' + esc(C.map((c) => c.nombre + (c.activo ? "" : " (apagado)")).join(", ")) + "</p>" : "") + "</section>";
       }
@@ -434,7 +434,7 @@
   // Si este aparato es el checador de recepción, aquí guarda su código (la base sólo tiene su huella).
   const LLAVE_CHK = () => "nuvoor-hf-checador-" + (S.cuenta ? S.cuenta.id : "");
   const terminal = () => { try { return localStorage.getItem(LLAVE_CHK()) || null; } catch (e) { return null; } };
-  let CAND = null, kiosco = true;
+  let CAND = null;
   function puesto(p) {
     const e = S.equipo.find((x) => x.usuario_id === p.persona);
     if (p.rol === "gerente") return "Dueño";
@@ -448,17 +448,14 @@
         client: () => API.cliente(), cuenta: S.cuenta.id, aparato: APARATO, terminal,
         negocio: { nombre: S.cuenta.nombre, lema: "Health & Fitness" }, puesto,
         oscuro: () => document.documentElement.dataset.tema === "oscuro", fondo: [document.querySelector(".app"), $("#tabbar")],
-        // La tableta de recepción sólo checa. El dueño, con su PIN, puede usarla para Nuvoor.
-        soloChecar: () => !!terminal() && kiosco, dejaKiosco: () => { kiosco = false; },
         escanear: window.NuvoorCheckin ? (a) => window.NuvoorCheckin.escanear({ client: API.cliente(), cuenta: S.cuenta.id, aparato: APARATO }, a) : null,
         alEntrar: (p) => entro(p),
       });
     } catch (e) { CAND = null; }
     return CAND;
   }
-  // Con la sesión del dueño abierta, sólo el dueño entra a Nuvoor: los expedientes se abren con la sesión de cada quien.
+  // Cada quien entra con su propia sesión: en la tableta de recepción los demás sólo checan (la base lo cuida; esto es por si acaso).
   function entro(p) {
-    kiosco = true;
     if (S.yo && p.persona !== S.yo.id) { bloquea(); toast("Aquí sólo checas, " + corto(p.nombre) + ". Para entrar a Nuvoor, abre tu propia sesión con tu correo."); return; }
     abre(); cargaTurno().then(() => { if (!bloqueado && ST.vista === "hoy") pinta(); });
   }
@@ -557,8 +554,11 @@
       if (a === "persona") { if (esDueno() && !S.miembros) S.miembros = await API.miembros(); return hojaPersona(id); }
       if (a === "invita") return hojaInvita();
       if (a === "quita-pin") { if (!confirm("¿Quitar su PIN? Pondrá uno nuevo la próxima vez que entre.")) return; const r = await API.pinQuita(APARATO, b.dataset.u); if (r && r.ok === false) return toast(r.error || "No se pudo quitar."); S.miembros = await API.miembros(); cierraHoja(); pinta(); toast("PIN quitado."); return; }
-      if (a === "checador-si") { const t = "hfc-" + Array.from(crypto.getRandomValues(new Uint8Array(24)), (x) => x.toString(16).padStart(2, "0")).join(""); await API.checadorRegistra(t, "Tableta de recepción"); try { localStorage.setItem(LLAVE_CHK(), t); } catch (e) { return toast("Este navegador no deja guardar el checador."); } kiosco = true; if (CAND) await CAND.refresca().catch(() => {}); S.checadores = await API.checadores().catch(() => null); pinta(); toast("Listo: esta tableta ya es el checador de recepción."); return; }
-      if (a === "checador-no") { if (!confirm("¿Dejar de usar este aparato como checador?")) return; const t = terminal(); if (t) await API.checadorQuita(t); try { localStorage.removeItem(LLAVE_CHK()); } catch (e) { /* privado */ } if (CAND) await CAND.refresca().catch(() => {}); S.checadores = await API.checadores().catch(() => null); pinta(); toast("Este aparato ya no es checador."); return; }
+      if (a === "checador-si") { if (!CAND) return toast("Primero pon tu PIN."); const t = terminal() || "hfc-" + Array.from(crypto.getRandomValues(new Uint8Array(24)), (x) => x.toString(16).padStart(2, "0")).join("");
+        try { localStorage.setItem(LLAVE_CHK(), t); } catch (e) { return toast("Este navegador no deja guardar el checador."); }
+        try { await CAND.registra(true, "Tableta de recepción"); } catch (e) { try { localStorage.removeItem(LLAVE_CHK()); } catch (z) { /* privado */ } throw e; }
+        S.checadores = await API.checadores().catch(() => null); pinta(); toast("Listo: este aparato ya es el checador de recepción."); return; }
+      if (a === "checador-no") { if (!confirm("¿Dejar de usar este aparato como checador?")) return; if (CAND && terminal()) await CAND.registra(false, "Tableta de recepción"); try { localStorage.removeItem(LLAVE_CHK()); } catch (e) { /* privado */ } if (CAND) await CAND.refresca().catch(() => {}); S.checadores = await API.checadores().catch(() => null); pinta(); toast("Este aparato ya no es checador."); return; }
       if (a === "servicio") return hojaServicio(id);
       if (a === "horario") return hojaHorario(b.dataset.prof);
       if (a === "borra-horario") { await API.borraHorario(id); await cargaCatalogo(); pinta(); return; }

@@ -35,52 +35,54 @@ console.log('Health con el PIN único');
 caso('el equipo de Health aparece con su rol: dueña gerencia, recepción caja, los demás equipo; sin usuario o de otro consultorio no',()=>{
   assert.deepEqual(q(`select nombre,rol from nuvoor_pin_activos('${H}') order by nombre`),[{nombre:'Coach Caro',rol:'mesero'},{nombre:'Dra. Ana',rol:'gerente'},{nombre:'Lic. Nora',rol:'mesero'},{nombre:'Rita',rol:'cajero'}]);
 });
-caso('la sesión de la dueña es la del consultorio; quien entra con su correo, la suya; un extraño no entra',()=>{
-  assert.equal(rpc(dH,'nuvoor_pin_estado',{p_cuenta:H,p_aparato:AP}).modo,'negocio');
+caso('cada quien entra con su propio correo, también la dueña; un extraño no entra',()=>{
+  assert.equal(rpc(dH,'nuvoor_pin_estado',{p_cuenta:H,p_aparato:AP}).modo,'propio');
   assert.equal(rpc(rec,'nuvoor_pin_estado',{p_cuenta:H,p_aparato:CELR}).modo,'propio');
   falla(()=>rpc(ajeno,'nuvoor_pin_estado',{p_cuenta:H,p_aparato:AP}),/No tienes acceso/);
   falla(()=>rpc(dH2,'nuvoor_pin_estado',{p_cuenta:H,p_aparato:AP}),/No tienes acceso/);
 });
-caso('la dueña pone su PIN (todavía no hay ninguno), entra con él y después pone el de recepción',()=>{
+caso('la dueña pone su PIN y el de recepción; los demás crean el suyo pero no el de otro, y no se repite',()=>{
   assert.equal(guarda(dH,dH,'4826').ok,true);
-  const r=pina(dH,'4826');assert.equal(r.persona,dH);assert.equal(r.rol,'gerente');assert.equal(abre(dH,r.pase).ok,true);
-  assert.equal(guarda(dH,rec,'1357').ok,true);
+  const r=pina(dH,'4826',{t:null});assert.equal(r.persona,dH);assert.equal(r.rol,'gerente');assert.equal(abre(dH,r.pase).ok,true);
+  assert.equal(guarda(dH,rec,'1357').ok,true,'gerencia es la dueña con su sesión');
+  assert.equal(guarda(coa,coa,'4826',{ap:CELC}).codigo,'ocupado','el de la dueña no');
+  {const g=guarda(coa,coa,'6194',{ap:CELC});assert.equal(g.ok,true,JSON.stringify(g));}
+  falla(()=>guarda(coa,nut,'9182',{ap:CELC}),/gerencia/i);
+  falla(()=>guarda(rec,rec,'7531',{ap:CELR}),/gerencia/i);   // ya tiene: cambiarlo pide su PIN (pase) o gerencia
 });
 caso('la pantalla sabe quién ya tiene PIN, y el PIN propio de antes ya no existe',()=>{
   assert.equal(rpc(dH,'salud_yo',{p_cuenta:H}).con_pin,true);assert.equal(rpc(rec,'salud_yo',{p_cuenta:H}).con_pin,true);assert.equal(rpc(nut,'salud_yo',{p_cuenta:H}).con_pin,false);
   const m=JSON.parse(psql(DB,[],`select set_config('request.jwt.claim.sub','${dH}',false);set role authenticated;\n\\echo ===\nselect coalesce(json_agg(json_build_object('u',usuario_id,'p',con_pin)),'[]') from salud_miembros('${H}');`).split('===\n')[1].trim());
   const P=Object.fromEntries(m.map(k=>[k.u,k.p]));assert.equal(P[dH],true);assert.equal(P[rec],true);assert.equal(P[nut],false);
   assert.equal(q(`select count(*)::int c from pg_class where relname in ('salud_pines','salud_pin_intentos')`)[0].c,0);
-  assert.equal(q(`select count(*)::int c from pg_proc where proname in ('salud_checar','salud_pin_verifica','salud_pin_cambia','salud_pin_quita')`)[0].c,0);
+  assert.equal(q(`select count(*)::int c from pg_proc where proname in ('salud_checar','salud_pin_verifica','salud_pin_cambia','salud_pin_quita','salud_checador_registra')`)[0].c,0);
 });
-caso('cada quien crea el suyo desde su celular, pero no el de otro; y no se repite',()=>{
-  assert.equal(guarda(coa,coa,'4826',{ap:CELC}).codigo,'ocupado','el de la dueña no');
-  {const g=guarda(coa,coa,'6194',{ap:CELC});assert.equal(g.ok,true,JSON.stringify(g));}
-  falla(()=>guarda(coa,nut,'9182',{ap:CELC}),/gerencia/i);
-  falla(()=>guarda(rec,rec,'7777',{ap:CELR}),/gerencia/i);   // ya tiene: cambiarlo pide su PIN (pase) o gerencia
+caso('regla de Carlos: desde un celular sólo se checa con el código, ni aunque ponga bien su PIN',()=>{
+  const r=pina(coa,'6194',{ap:CELC,t:null});assert.equal(r.persona,coa);assert.equal(r.terminal,false);
+  assert.equal(checa(coa,r.pase,'entrada',{ap:CELC,t:null,foto:''}).codigo,'qr');
+  assert.equal(checa(coa,r.pase,'entrada',{ap:CELC,t:'x'.repeat(40),foto:FOTO}).codigo,'qr','una clave inventada tampoco');
+  assert.equal(q(`select count(*)::int n from rest_personal_checadas where cuenta_id='${H}'`)[0].n,0);
 });
-caso('el dueño registra la tableta de recepción como checador; recepción no puede, y la lista no trae la huella',()=>{
-  falla(()=>rpc(rec,'salud_checador_registra',{p_cuenta:H,p_terminal:TH,p_nombre:'Tableta'}),/Sólo el dueño/);
-  assert.equal(rpc(dH,'salud_checador_registra',{p_cuenta:H,p_terminal:TH,p_nombre:'Tableta de recepción'}).ok,true);
-  falla(()=>rpc(dH,'salud_checador_registra',{p_cuenta:H,p_terminal:'corto',p_nombre:'Tableta'}),/no válido/);
+caso('sólo la dueña registra la tableta de recepción como checador, con la función común',()=>{
+  const reg=(u,a)=>rpc(u,'nuvoor_pin_terminal',{p_cuenta:H,p_aparato:AP,p_terminal:TH,p_activo:a,p_nombre:'Tableta de recepción'});
+  falla(()=>reg(rec,true),/gerencia/i);assert.equal(reg(dH,true).terminal,true);
   assert.deepEqual(rpc(dH,'salud_checadores',{p_cuenta:H}),[{nombre:'Tableta de recepción',activo:true}]);
   falla(()=>rpc(rec,'salud_checadores',{p_cuenta:H}),/Sólo el dueño/);
   assert.equal(q(`select usuario from rest_personal_terminales where cuenta_id='${H}'`)[0].usuario,dH);
 });
-caso('en la tableta: Rita pone su PIN una vez, ve su horario y checa con foto',()=>{
-  const r=pina(dH,'1357');assert.equal(r.persona,rec);assert.equal(r.nombre,'Rita');assert.equal(r.terminal,true);assert.deepEqual(r.turno.horario,{libre:true},'hoy no le toca');
-  const c=checa(dH,r.pase,'entrada');assert.equal(c.ok,true);
+caso('en la tableta: Rita pone su PIN una vez, ve su horario y checa con foto, pero no abre la cuenta de la dueña',()=>{
+  const r=pina(dH,'1357');assert.equal(r.persona,rec);assert.equal(r.nombre,'Rita');assert.equal(r.terminal,true);assert.equal(r.soloCheca,true);assert.deepEqual(r.turno.horario,{libre:true},'hoy no le toca');
+  assert.equal(abre(dH,r.pase).codigo,'otro');
+  const c=checa(dH,r.pase,'entrada');assert.equal(c.ok,true,JSON.stringify(c));
   assert.deepEqual(q(`select origen,tipo,length(foto)>0 f from rest_personal_checadas where cuenta_id='${H}' and persona='${rec}'`),[{origen:'terminal',tipo:'entrada',f:true}]);
 });
-caso('en una tableta que no está registrada no se checa',()=>{
-  const r=pina(dH,'6194',{t:'z'.repeat(40)});assert.equal(r.persona,coa);assert.equal(r.terminal,false);
-  assert.equal(checa(dH,r.pase,'entrada',{t:'z'.repeat(40)}).codigo,'terminal');
-});
-caso('Caro en su celular: sólo su PIN sirve, ve su horario del día y checa desde la pantalla de bloqueo',()=>{
-  assert.equal(pina(coa,'1357',{ap:CELC,t:null}).ok,false,'el de Rita no sirve en el celular de Caro');
-  const r=pina(coa,'6194',{ap:CELC,t:null});assert.equal(r.persona,coa);assert.deepEqual(r.turno.horario,{entrada:'09:00',salida:'19:00'});
-  const c=checa(coa,r.pase,'entrada',{ap:CELC,t:null,foto:''});assert.equal(c.ok,true);
-  assert.equal(q(`select origen from rest_personal_checadas where persona='${coa}'`)[0].origen,'pantalla-bloqueo');
+caso('Caro checa con el código de la tableta desde su celular, ve su horario del día y no desde su casa',()=>{
+  assert.ok(rpc(dH,'nuvoor_qr_config_guardar',{p_cuenta:H,p_datos:{activo:true,lat:19.7,lng:-101.19,radio:100,selfie:false}}));
+  falla(()=>rpc(rec,'nuvoor_qr_emitir',{p_cuenta:H}),/administración/);
+  const cod=rpc(dH,'nuvoor_qr_emitir',{p_cuenta:H}),can=(geo)=>rpc(coa,'nuvoor_qr_canjear',{p_cuenta:H,p_aparato:CELC,p_token:cod.token,p_accion:'entrada',p_geo:geo});
+  assert.equal(can({lat:'20.7',lng:'-101.19',precision:'10'}).codigo,'lejos');
+  const b=can({lat:'19.7',lng:'-101.19',precision:'10'});assert.equal(b.ok,true,JSON.stringify(b));
+  assert.equal(rpc(dH,'nuvoor_qr_token_estado',{p_cuenta:H,p_nonce:cod.nonce}).nombre,'Coach Caro');
   const t=rpc(coa,'salud_turno',{p_cuenta:H});assert.equal(t.dentro,true);assert.deepEqual(t.horario,{entrada:'09:00',salida:'19:00'});
 });
 caso('la dueña ve quién ya checó hoy; los demás no',()=>{
@@ -92,9 +94,9 @@ caso('la dueña ve quién ya checó hoy; los demás no',()=>{
 });
 caso('quitar un PIN: sólo gerencia, y nunca el último de gerencia',()=>{
   falla(()=>quita(rec,coa,{ap:CELR}),/gerencia/i);
-  const r=pina(dH,'1357');abre(dH,r.pase);   // ahora usa la tableta Rita
-  falla(()=>quita(dH,coa),/gerencia/i);
-  const d=pina(dH,'4826');abre(dH,d.pase);   // vuelve la dueña
+  assert.equal(abre(dH,pina(dH,'1357').pase).codigo,'otro','Rita en la tableta no se vuelve gerencia');
+  const ger=(u,ap)=>psql(DB,[],`select set_config('request.jwt.claim.sub','${u}',false);select nuvoor_pin_gerencia_extra('${H}','${ap}');`).trim().split('\n').pop();
+  assert.equal(ger(dH,''),'t','sin aparato responde por la sesión');assert.equal(ger(rec,''),'f');assert.equal(ger(dH2,''),'f');
   assert.equal(quita(dH,coa).ok,true);assert.equal(pina(coa,'6194',{ap:CELC,t:null}).ok,false);
   assert.equal(quita(dH,dH).codigo,'ultimo');assert.equal(pina(dH,'4826').persona,dH);
 });
@@ -105,7 +107,7 @@ caso('quien se da de baja o sale del consultorio ya no entra',()=>{
 });
 caso('un consultorio no ve el equipo ni los checadores de otro',()=>{
   assert.equal(q(`select 1 from nuvoor_pin_activos('${H2}') where persona in ('${dH}','${rec}','${coa}','${nut}')`).length,0);
-  falla(()=>rpc(dH2,'salud_checador_registra',{p_cuenta:H,p_terminal:TH,p_nombre:'Robada'}),/Sólo el dueño/);
+  falla(()=>rpc(dH2,'nuvoor_pin_terminal',{p_cuenta:H,p_aparato:AP,p_terminal:'w'.repeat(40),p_activo:true,p_nombre:'Robada'}),/No tienes acceso/);
   falla(()=>rpc(dH,'salud_checadores',{p_cuenta:H2}),/Sólo el dueño/);
 });
 
@@ -129,15 +131,13 @@ caso('un PIN de Health no abre otro negocio, y la dueña de Health no entra a un
   assert.equal(q(`select 1 from nuvoor_pines where cuenta_id in ('${R}','${S}','${I}') and persona in ('${dH}','${rec}','${coa}')`).length,0);
   falla(()=>rpc(dH,'nuvoor_pin_estado',{p_cuenta:R,p_aparato:AP}),/No tienes acceso/);
 });
-caso('el checador de Health no registra aparatos en otros productos',()=>{
-  falla(()=>rpc(dR,'salud_checador_registra',{p_cuenta:R,p_terminal:'q'.repeat(40),p_nombre:'Tableta'}),/Sólo el dueño/);
-  falla(()=>rpc(dR,'salud_checador_quita',{p_cuenta:R,p_terminal:TR}),/Sólo el dueño/);
+caso('la lista de checadores de Health no toca ni muestra los de otros productos',()=>{
   assert.equal(q(`select activo from rest_personal_terminales where cuenta_id='${R}'`)[0].activo,true);
   assert.deepEqual(rpc(dR,'salud_checadores',{p_cuenta:R}),[],'tampoco lista los de Restaurant');
 });
 caso('las funciones nuevas no se pueden llamar sin sesión, y los enchufes no desde el navegador',()=>{
   for(const f of ['nuvoor_pin_activos_extra(uuid)','nuvoor_pin_modo_extra(uuid)','nuvoor_pin_gerencia_extra(uuid,text)','nuvoor_pin_horario_extra(uuid,text)','salud_turno_de(uuid,text)'])
     assert.equal(q(`select has_function_privilege('authenticated','public.${f}','execute') p`)[0].p,false,f);
-  for(const f of ['salud_checador_registra(uuid,text,text)','salud_turnos_hoy(uuid)','salud_turno(uuid)'])assert.equal(q(`select has_function_privilege('anon','public.${f}','execute') p`)[0].p,false,f);
+  for(const f of ['salud_checadores(uuid)','salud_turnos_hoy(uuid)','salud_turno(uuid)'])assert.equal(q(`select has_function_privilege('anon','public.${f}','execute') p`)[0].p,false,f);
 });
 console.log(`\n${n} casos bien.`);
