@@ -2697,7 +2697,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 <script src="./catalogo-alimentos.js?v=1"></script>
 <script src="./personal-api.js?v=20261125-1552"></script>
 <script src="./personal-admin.js?v=1"></script>
-<script src="../personal/disputas.js?v=20261212-1400"></script><script src="../personal/checkin.js?v=20261226-1700"></script><script src="../personal/pin-dueno.js?v=20261212-1400"></script><script src="../personal/pin-unico.js?v=20261226-1700"></script><script src="./personal-panel.js?v=20261226-1800"></script><script src="../personal/guias.js?v=20261212-1400"></script>
+<script src="../personal/disputas.js?v=20261212-1400"></script><script src="../personal/checkin.js?v=20261226-1700"></script><script src="../personal/pin-dueno.js?v=20261212-1400"></script><script src="../personal/pin-unico.js?v=20261226-1800"></script><script src="./personal-panel.js?v=20261226-1800"></script><script src="../personal/guias.js?v=20261212-1400"></script>
 <script src="../bloqueo.js?v=20261104-1712"></script>
 <script src="../personal/semana.js?v=20261212-1400"></script>
 <script src="./red-local.js?v=20261128-0930"></script>
@@ -11504,7 +11504,7 @@ async function candadoEntra(p){
 function candadoMonta(){
   if(candado)return Promise.resolve(candado);if(candadoMontando)return candadoMontando;
   if(!window.NuvoorPin||RESTAURANT_ACCOUNT.localOnly||LP_MAQUETA)return Promise.resolve(null);
-  candadoMontando=NuvoorPin.montar({
+  candadoMontando=NuvoorPin.montar({ lugar:'en Personal',
     client:()=>RESTAURANT_SB?.personal?.raw||RESTAURANT_SB,cuenta:RESTAURANT_ACCOUNT.accountId,
     aparato:()=>RESTAURANT_SB?.personal?.device||REST_NUBE.deviceId,terminal:()=>RESTAURANT_ACCOUNT.personal?null:pfToken(),
     negocio:()=>({nombre:RESTAURANT_ACCOUNT.accountName||P.negocio.nombre||'Mi restaurante',lema:'Tu restaurante, en orden'}),

@@ -26,7 +26,7 @@ const APP_ASSETS = [
   new URL("estilo-2027.css?v=20261226-1800", APP_SCOPE).href,
   new URL("estilo-2027.js?v=20261226-1800", APP_SCOPE).href,
   new URL("candado.css?v=20261226-1700", APP_SCOPE).href,
-  new URL("../personal/pin-unico.js?v=20261226-1700", APP_SCOPE).href,
+  new URL("../personal/pin-unico.js?v=20261226-1800", APP_SCOPE).href,
   new URL("../personal/pin-unico.css?v=20261226-1700", APP_SCOPE).href,
   new URL("../letra/barlow-condensed-800-italic.woff2", APP_SCOPE).href,
   new URL("../nuvoor-telefono.css?v=20261205-2200", APP_SCOPE).href,
