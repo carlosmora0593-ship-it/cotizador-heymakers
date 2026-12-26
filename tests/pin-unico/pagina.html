@@ -4,10 +4,10 @@
 <script>
 const Q=new URLSearchParams(location.search),C=JSON.parse(Q.get('c'));
 const client={rpc:(f,a)=>fetch('/rpc/'+f,{method:'POST',headers:{'x-quien':C.quien},body:JSON.stringify(a||{})}).then(r=>r.json())};
-const ROL={gerente:'Gerencia',mesero:'Mesera',cajero:'Caja',cocina:'Cocina'};
+window.horarios=C.horario;const ROL={gerente:'Gerencia',mesero:'Mesera',cajero:'Caja',cocina:'Cocina'};
 window.entradas=[];
 window.lista=NuvoorPin.montar({client:()=>client,cuenta:C.cuenta,aparato:C.aparato,terminal:C.terminal,negocio:{nombre:C.negocio,lema:'Tu restaurante, en orden'},puesto:p=>ROL[p.rol]||'',oscuro:()=>!!C.oscuro,fondo:document.getElementById('app'),
- equipo:()=>[{id:'r-eli',nombre:'Eli Paz',rol:'mesero',activo:true},{id:'r-caro',nombre:'Caro Peña',rol:'cocina',activo:true}],soloChecar:()=>!!window.kiosco,dejaKiosco:()=>{window.kiosco=false;},
+ equipo:()=>[{id:'r-eli',nombre:'Eli Paz',rol:'mesero',activo:true},{id:'r-caro',nombre:'Caro Peña',rol:'cocina',activo:true}],soloChecar:()=>!!window.kiosco,dejaKiosco:()=>{window.kiosco=false;},horario:()=>window.horarios||null,
  escanear:a=>NuvoorCheckin.escanear({client,cuenta:C.cuenta,aparato:C.aparato},a),
  anuncio:C.anuncio?el=>{el.innerHTML='<small>Publicidad</small><b style="font-size:20px">Espacio del anunciante</b><small>Lo pone cada producto</small>';}:null,
  alEntrar:(p,o)=>{entradas.push({...p,...o});document.getElementById('quien').textContent='Entró '+p.nombre;}}).then(k=>{window.candado=k;if(k)k.bloquea();return !!k;});

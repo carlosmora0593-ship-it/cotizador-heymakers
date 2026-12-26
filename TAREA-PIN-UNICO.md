@@ -13,7 +13,7 @@ La usan Restaurant, Imprenta, Store y Health. Ningún producto hace la suya: si 
   ni claves a mano: la llave se crea sola en el cajón cifrado (Vault).
 - `public/personal/pin-unico.js` y `pin-unico.css`: la pantalla de bloqueo.
 - `public/personal/checkin.js`: sólo se agregó `NuvoorCheckin.escanear(op, accion)`.
-- Pruebas: `tests/pin-unico-sql.mjs` (33), `tests/pin-unico-ui.mjs` (13), `tests/pin-unico-lab.mjs`. Las dos primeras arman un
+- Pruebas: `tests/pin-unico-sql.mjs` (33), `tests/pin-unico-ui.mjs` (15), `tests/pin-unico-lab.mjs`. Las dos primeras arman un
   Postgres con **todos** los SQL del proyecto (01 al 93, menos el 74 que pide `pg_net`) y negocios con los PIN de hoy, y
   después corren el 100.
 
@@ -29,6 +29,8 @@ if (candado) candado.bloquea(); // si es null falta el SQL 100: se queda la pant
 - `aparato` y `terminal` son los mismos que ya usa Personal en ese producto. Si cambian, el aparato deja de ser checador.
 - Lista de equipo: `candado.equipo()` (estado `listo`, `viejo`, `sin`, `repetido` con quién, `largo`), `candado.libre()`,
   `candado.guarda(persona, pin)`, `candado.ajustes({ largo, sinCamara })`. Piden que quien usa el aparato sea de gerencia.
+- `candado.checar("entrada")`: quien ya está adentro checa sin volver a poner su PIN. Quien no lleva asistencia (el dueño) se marca con
+  `candado.ajustes({ noCheca: { persona, valor: true } })` y entra directo. `horario: persona => ({entrada, salida})` es opcional.
 - `rest_personal_operadores` se llena al **entrar**, no al checar: lo demás de Personal sigue funcionando igual.
 
 **Health & Fitness.** Reemplaza en su SQL tres funciones, con `create or replace` y las mismas firmas:

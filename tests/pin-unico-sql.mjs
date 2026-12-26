@@ -114,7 +114,7 @@ caso('nadie de fuera, y sin sesión tampoco',()=>{falla(()=>pina('609358',{quien
 caso('las tablas y las funciones internas no se pueden leer desde el navegador',()=>{
   for(const t of ['nuvoor_pines','nuvoor_pin_llavero','nuvoor_pin_pases','nuvoor_pin_intentos','nuvoor_pin_config'])falla(()=>psql(DB,[],`set role authenticated;select * from ${t};`),/permission denied/);
   const abiertas=q(`select p.proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'nuvoor_pin%' and has_function_privilege('authenticated',p.oid,'execute')`).map(k=>k.proname).filter(k=>!['nuvoor_pin_plazo','nuvoor_pin_plazo_disponible','nuvoor_pin_plazo_guardar','nuvoor_pin_recuperacion_disponible'].includes(k)).sort();
-  assert.deepEqual(abiertas,['nuvoor_pin_abre','nuvoor_pin_ajustes','nuvoor_pin_atrasadas','nuvoor_pin_checa','nuvoor_pin_deshace','nuvoor_pin_disponible','nuvoor_pin_entra','nuvoor_pin_equipo','nuvoor_pin_estado','nuvoor_pin_guarda','nuvoor_pin_libre']);
+  assert.deepEqual(abiertas,['nuvoor_pin_abre','nuvoor_pin_adentro','nuvoor_pin_ajustes','nuvoor_pin_atrasadas','nuvoor_pin_checa','nuvoor_pin_deshace','nuvoor_pin_disponible','nuvoor_pin_entra','nuvoor_pin_equipo','nuvoor_pin_estado','nuvoor_pin_guarda','nuvoor_pin_libre']);
   assert.equal(q(`select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'nuvoor_pin%' and p.proname not like 'nuvoor_pin_plazo%' and p.proname not like 'nuvoor_pin_recup%' and has_function_privilege('anon',p.oid,'execute')`).length,0);
 });
 caso('un producto con su propia tabla de personas (Health) se conecta sólo con los tres enchufes',()=>{

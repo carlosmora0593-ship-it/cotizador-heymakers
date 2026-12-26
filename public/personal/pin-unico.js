@@ -16,13 +16,14 @@
        alEntrar: persona => { … },                                  // { persona, nombre, rol, rolPos }
        anuncio: el => { … },                                        // opcional: pinta la publicidad en ese espacio
        oscuro: () => true|false, fondo: elemento que se apaga detrás,
+       horario: persona => ({ entrada: '09:00', salida: '17:00' }), // opcional: si el servidor no lo tiene
        equipo: () => [{ id, nombre, rol, rolPos }],                 // sólo para que gerencia abra sin internet
        revisaLocal: async pin => persona|null,                      // opcional: cómo reconocía el producto un PIN sin internet
        soloChecar: () => false,                                     // aparato que nada más checa
        escanear: accion => { … }                                    // celular propio: abre el lector (NuvoorCheckin.escanear)
      });
      if (!candado) { …se queda la pantalla de antes: falta el SQL 100… } else candado.bloquea();
-   candado.bloquea() cierra; candado.abierta() dice si está puesta; candado.checar(persona) la abre ya identificada;
+   candado.bloquea() cierra; candado.abierta() dice si está puesta; candado.checar('entrada') la abre con quien ya está adentro, sin PIN;
    candado.pendientes() cuántas checadas faltan por mandar; candado.quita() la desmonta. */
 (function () {
   'use strict';
@@ -70,14 +71,17 @@
     const term = () => val(op.terminal) || null;
     let est = guardado('estado', null);
     async function estado() { est = await rpc('nuvoor_pin_estado', args({ p_terminal: term() })); guarda('estado', est); return est; }
-    try { await estado(); } catch (e) { if (falta(e) || (e && e.code === '42501')) return null; if (!est) { if (!sinRed(e)) return null; est = { largo: 4, solo: false, modo: 'negocio', terminal: !!term(), letras: false, sinCamara: 'revisar', qr: false, aprox: true }; } }
+    /* si este aparato ya la había abierto, sale de inmediato con lo que recuerda y se pone al día por detrás */
+    let deAntes = !!est;
+    if (deAntes) estado().then(() => { if (B && B.modo === 'pin' && !B.pin) { esqueleto(); pinta(); if (est.qr) qrNuevo(); } }).catch(() => {});
+    else try { await estado(); } catch (e) { if (falta(e) || (e && e.code === '42501')) return null; if (!est) { if (!sinRed(e)) return null; est = { largo: 4, solo: false, modo: 'negocio', terminal: !!term(), letras: false, sinCamara: 'revisar', qr: false, aprox: true }; } }
 
     /* ---- armado ---- */
     estilo();
     const ov = document.createElement('div'); ov.className = 'npk'; ov.hidden = true; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Pantalla de bloqueo');
     ov.style.setProperty('--npk-pal', 'url("' + URLDE('../marca/palabra-96.png') + '")'); (op.donde || document.body).append(ov);
     const $ = (s) => ov.querySelector(s);
-    let B = null, timers = [], volver = 0, paso = 0, cam = null, camQue = null, ocupado = false, espera = guardado('espera', 0), qrVivo = null, primera = true;
+    let B = null, timers = [], volver = 0, paso = 0, cam = null, camQue = null, ocupado = false, accionPedida = '', adentro = false, espera = guardado('espera', 0), qrVivo = null, primera = true;
     const vacio = (bien) => ({ modo: 'pin', pin: '', mal: '', bien: bien || '' });
     const enLinea = () => navigator.onLine !== false;
     const kio = () => !!(op.soloChecar && op.soloChecar()) && est.modo === 'negocio', propio = () => est.modo === 'personal', checaAqui = () => est.modo === 'propio' || (est.modo === 'negocio' && est.terminal);
@@ -165,8 +169,12 @@
       guarda('fallos', null); const p = { persona: r.persona, nombre: r.nombre, rol: r.rol, rolPos: r.rolPos };
       if ('terminal' in r && !r.local && est.terminal !== r.terminal) { est.terminal = r.terminal; guarda('estado', est); }
       B = { modo: 'op', p, pase: r.pase, turno: r.turno, cambiar: r.pase ? r.cambiar : null, largo: r.largo, local: !!r.local, aval: r.aval || null };
-      if (op.yaEntro && op.yaEntro(p)) return entra();     /* el producto puede pedir que alguien entre directo (dueños que no checan) */
-      if (accionPedida) { const a = accionPedida; accionPedida = ''; if ((r.turno.opciones || []).includes(a)) return haz(a); }
+      if (r.turno && !r.turno.horario && op.horario) try { r.turno.horario = op.horario(p) || null; } catch (e) { /* sin horario */ }
+      /* si aquí no va a checar (no es checador, o no lleva asistencia), con el PIN entra directo, como siempre */
+      const puede = checaAqui() || (propio() && est.qr && op.escanear);
+      if (!kio() && !accionPedida && !B.cambiar && !adentro && (r.noCheca || !puede)) { B.modo = 'espera'; pinta(); setTimeout(() => { if (B && B.p === p) entra(); }, 0); return; }
+      adentro = false;
+      if (accionPedida) { const a = accionPedida; accionPedida = ''; if ((r.turno.opciones || []).includes(a)) { B.modo = 'espera'; pinta(); setTimeout(() => { if (B && B.p === p) haz(a); }, 0); return; } }
       pinta(); luego(25000, otra); ov.scrollTop = 0;
     }
 
@@ -253,7 +261,6 @@
     async function qrUsado() { const m = qrVivo; if (!m || document.hidden || !enLinea()) return; try { const r = await rpc('nuvoor_qr_token_estado', { p_cuenta: op.cuenta, p_nonce: m.nonce }); if (r && r.usado && qrVivo === m) { qrVivo = null; if (B && B.modo === 'pin' && !B.pin) { B.bien = nom1(r.nombre) + ' checó con su celular'; B.mal = ''; pinta(); luego(6000, otra); } qrNuevo(); } } catch (e) { /* la próxima vuelta */ } }
 
     /* ---- abrir y cerrar ---- */
-    let accionPedida = '';
     function bloquea(o) {
       if (!ov.hidden) return; const f = op.fondo && val(op.fondo); if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       ov.hidden = false; if (f) f.inert = true; document.documentElement.classList.add('npk-abierta'); B = vacio(); accionPedida = (o && o.accion) || ''; esqueleto(); pinta(); ov.scrollTop = 0;
@@ -262,6 +269,9 @@
       if (!primera) estado().then(() => { if (B && B.modo === 'pin' && !B.pin) { esqueleto(); pinta(); if (est.qr) qrNuevo(); } }).catch(() => {}); primera = false; mandaCola();
     }
     function cierra() { timers.forEach(clearInterval); timers = []; clearTimeout(volver); clearTimeout(paso); apagaCam(); B = null; qrVivo = null; ov.hidden = true; ov.innerHTML = ''; const f = op.fondo && val(op.fondo); if (f) f.inert = false; document.documentElement.classList.remove('npk-abierta'); }
+
+    /* desde adentro ya se sabe quién es: no se le pide el PIN otra vez */
+    async function checar(accion) { bloquea({ accion: accion || '' }); if (!accion) accionPedida = ''; await yaVa(async () => { let r; try { r = await rpc('nuvoor_pin_adentro', args({ p_terminal: term() })); } catch (e) { r = null; } if (!B || B.modo !== 'pin' || B.pin) return; if (r && r.ok) { adentro = true; recibe(r); } }); }
 
     const A = { k: tecla, listo: () => manda(), otra: () => otra(), haz, entrar: entra, deshacer, soy: (x) => manda(x), qr: () => op.escanear && op.escanear(''), nuevo: () => { clearTimeout(volver); B.modo = 'nuevo'; B.pin = B.uno = B.mal = ''; pinta(); luego(90000, otra); }, despues: () => { B.modo = 'op'; B.cambiar = null; B.pin = B.mal = ''; pinta(); luego(25000, otra); },
       letras: () => { B = { ...vacio(), letras: !B.letras }; pinta(); }, aval: () => { B = { ...vacio(), modo: 'aval' }; pinta(); luego(60000, otra); }, usar: () => { if (op.dejaKiosco) op.dejaKiosco(); entra(); },
@@ -281,7 +291,7 @@
     document.addEventListener('keydown', teclado, true); window.addEventListener('online', vuelta); window.addEventListener('offline', vuelta); window.addEventListener('nuvoor:checkin', conCel);
     mandaCola();
     return {
-      bloquea, cierra, abierta: () => !ov.hidden, estado: () => ({ ...est }), refresca: estado, quita: () => { cierra(); ov.remove(); document.removeEventListener('keydown', teclado, true); window.removeEventListener('online', vuelta); window.removeEventListener('offline', vuelta); window.removeEventListener('nuvoor:checkin', conCel); },
+      bloquea, checar, cierra, abierta: () => !ov.hidden, estado: () => ({ ...est }), refresca: estado, quita: () => { cierra(); ov.remove(); document.removeEventListener('keydown', teclado, true); window.removeEventListener('online', vuelta); window.removeEventListener('offline', vuelta); window.removeEventListener('nuvoor:checkin', conCel); },
       pendientes: async () => (await base.todo('cola').catch(() => [])).filter((q) => q.cuenta === op.cuenta).length, manda: mandaCola, elemento: ov,
       /* para la lista de equipo de cada producto */
       equipo: () => rpc('nuvoor_pin_equipo', args()), libre: () => rpc('nuvoor_pin_libre', args()), guarda: (persona, pin) => rpc('nuvoor_pin_guarda', args({ p_persona: persona, p_pin: pin, p_pase: null })), ajustes: (d) => rpc('nuvoor_pin_ajustes', args({ p_datos: d })).then((r) => { estado().catch(() => {}); return r; })

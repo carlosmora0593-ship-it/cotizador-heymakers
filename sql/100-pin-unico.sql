@@ -56,8 +56,10 @@ create table if not exists public.nuvoor_pin_config (
   cuenta_id uuid primary key references public.cuentas(id) on delete cascade,
   largo smallint not null default 4 check (largo between 4 and 8),
   sin_camara text check (sin_camara in ('revisar', 'exigir')),   -- vacío: como hoy en cada producto
+  no_checan text[] not null default '{}',   -- quien no lleva asistencia (el dueño, por ejemplo): con su PIN entra directo
   actualizado timestamptz not null default now()
 );
+alter table public.nuvoor_pin_config add column if not exists no_checan text[] not null default '{}';
 
 create table if not exists public.nuvoor_pin_intentos (
   cuenta_id uuid not null references public.cuentas(id) on delete cascade,
@@ -419,7 +421,7 @@ end $$;
 -- El PIN, una sola vez. Dice quién es, qué le toca y da un pase de 3 minutos para checar o entrar con un botón.
 create or replace function public.nuvoor_pin_entra(p_cuenta uuid, p_aparato text, p_pin text, p_terminal text default null, p_quien text default null)
 returns jsonb language plpgsql volatile security definer set search_path = public as $$
-declare v_modo text := public.nuvoor_pin_modo(p_cuenta); v_esp integer; v text[]; v_persona text; a record; v_pase uuid; r jsonb; v_largo integer; p public.nuvoor_pines%rowtype;
+declare v_modo text := public.nuvoor_pin_modo(p_cuenta); v_esp integer; v text[]; v_persona text; r jsonb;
 begin
   perform public.nuvoor_pin_vigente(p_cuenta);
   if coalesce(p_aparato, '') !~ '^[a-zA-Z0-9_-]{1,120}$' then raise exception 'Dispositivo inválido.' using errcode = '22023'; end if;
@@ -452,6 +454,14 @@ begin
     v_persona := v[1];
   end if;
 
+  return public.nuvoor_pin_ficha(p_cuenta, p_aparato, v_persona, v_modo, p_terminal);
+end $$;
+
+-- Quién es, qué le toca y su pase de 3 minutos.
+create or replace function public.nuvoor_pin_ficha(p_cuenta uuid, p_aparato text, p_persona text, p_modo text, p_terminal text)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare a record; v_pase uuid; v_largo integer; p public.nuvoor_pines%rowtype; v_persona text := p_persona; v_modo text := p_modo;
+begin
   select * into a from public.nuvoor_pin_activos(p_cuenta) x where x.persona = v_persona limit 1;
   if a.persona is null then return jsonb_build_object('ok', false, 'codigo', 'pin', 'error', 'Ese PIN no es correcto.'); end if;
   select * into p from public.nuvoor_pines where cuenta_id = p_cuenta and persona = v_persona;
@@ -462,7 +472,22 @@ begin
     'terminal', v_modo = 'negocio' and public.nuvoor_pin_terminal_ok(p_cuenta, p_terminal), 'turno', public.nuvoor_pin_turno(p_cuenta, v_persona),
     -- Conviene que elija otro: lo comparte con alguien, tiene letras o no es del largo que usa el negocio.
     'cambiar', case when p.clave is null and exists (select 1 from public.nuvoor_pines q join public.nuvoor_pin_activos(p_cuenta) y on y.persona = q.persona where q.cuenta_id = p_cuenta and q.persona <> v_persona and q.legado = p.legado) then 'repetido'
-                    when p.letras or p.largo is distinct from v_largo::smallint then 'largo' end, 'largo', v_largo);
+                    when p.letras or p.largo is distinct from v_largo::smallint then 'largo' end, 'largo', v_largo,
+    'noCheca', exists (select 1 from public.nuvoor_pin_config c where c.cuenta_id = p_cuenta and v_persona = any(c.no_checan)));
+end $$;
+revoke all on function public.nuvoor_pin_ficha(uuid, text, text, text, text) from public, anon, authenticated;
+
+-- Ya está adentro y quiere checar: no se le vuelve a pedir el PIN. Vale mientras siga siendo quien usa el aparato (12 horas).
+create or replace function public.nuvoor_pin_adentro(p_cuenta uuid, p_aparato text, p_terminal text default null)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare v_modo text := public.nuvoor_pin_modo(p_cuenta); v_persona text;
+begin
+  perform public.nuvoor_pin_vigente(p_cuenta);
+  if v_modo = 'personal' then v_persona := public.nuvoor_personal_sesion(p_cuenta, p_aparato)->>'persona';
+  elsif v_modo = 'propio' then v_persona := auth.uid()::text;
+  else select persona into v_persona from public.rest_personal_operadores where cuenta_id = p_cuenta and usuario = auth.uid() and aparato = p_aparato and vence > clock_timestamp(); end if;
+  if v_persona is null then return jsonb_build_object('ok', false, 'codigo', 'pin', 'error', 'Pon tu PIN.'); end if;
+  return public.nuvoor_pin_ficha(p_cuenta, p_aparato, v_persona, v_modo, p_terminal);
 end $$;
 
 create or replace function public.nuvoor_pin_pase(p_cuenta uuid, p_aparato text, p_pase uuid)
@@ -659,7 +684,7 @@ begin
   perform public.nuvoor_pin_exige_gerencia(p_cuenta, p_aparato);
   select coalesce((select largo from public.nuvoor_pin_config where cuenta_id = p_cuenta), 4) into v_largo;
   return jsonb_build_object('ok', true, 'largo', v_largo, 'sinCamara', public.nuvoor_pin_sin_camara(p_cuenta),
-    'personas', coalesce((select jsonb_agg(jsonb_build_object('persona', a.persona, 'nombre', a.nombre, 'rol', a.rol,
+    'personas', coalesce((select jsonb_agg(jsonb_build_object('persona', a.persona, 'nombre', a.nombre, 'rol', a.rol, 'noCheca', exists (select 1 from public.nuvoor_pin_config c where c.cuenta_id = p_cuenta and a.persona = any(c.no_checan)),
         'estado', case when p.persona is null then 'sin' when cardinality(r.con) > 0 then 'repetido' when p.letras or (p.largo is not null and p.largo <> v_largo) then 'largo' when p.clave is null then 'viejo' else 'listo' end,
         'con', to_jsonb(r.con)) order by lower(a.nombre))
       from public.nuvoor_pin_activos(p_cuenta) a left join public.nuvoor_pines p on p.cuenta_id = p_cuenta and p.persona = a.persona
@@ -677,12 +702,16 @@ begin
   if p_datos ? 'sinCamara' and coalesce(p_datos->>'sinCamara', '') not in ('revisar', 'exigir') then raise exception 'Escoge una regla para cuando no hay cámara.' using errcode = '22023'; end if;
   insert into public.nuvoor_pin_config(cuenta_id) values (p_cuenta) on conflict do nothing;
   update public.nuvoor_pin_config set largo = coalesce((p_datos->>'largo')::smallint, largo), sin_camara = coalesce(p_datos->>'sinCamara', sin_camara), actualizado = now() where cuenta_id = p_cuenta;
+  if jsonb_typeof(p_datos->'noCheca') = 'object' then
+    update public.nuvoor_pin_config set no_checan = array_remove(no_checan, p_datos->'noCheca'->>'persona') || case when p_datos->'noCheca'->>'valor' = 'true' then array[left(p_datos->'noCheca'->>'persona', 120)] else '{}'::text[] end
+     where cuenta_id = p_cuenta;
+  end if;
   return public.nuvoor_pin_equipo(p_cuenta, p_aparato);
 end $$;
 
 -- ---------- Permisos ----------
 do $$ declare f text; begin
-  foreach f in array array['nuvoor_pin_disponible()', 'nuvoor_pin_estado(uuid,text,text)', 'nuvoor_pin_entra(uuid,text,text,text,text)', 'nuvoor_pin_abre(uuid,text,uuid,boolean)',
+  foreach f in array array['nuvoor_pin_disponible()', 'nuvoor_pin_estado(uuid,text,text)', 'nuvoor_pin_entra(uuid,text,text,text,text)', 'nuvoor_pin_adentro(uuid,text,text)', 'nuvoor_pin_abre(uuid,text,uuid,boolean)',
     'nuvoor_pin_checa(uuid,text,uuid,text,text,text)', 'nuvoor_pin_deshace(uuid,text,uuid)', 'nuvoor_pin_atrasadas(uuid,text,text,jsonb)', 'nuvoor_pin_guarda(uuid,text,text,text,uuid)',
     'nuvoor_pin_libre(uuid,text)', 'nuvoor_pin_equipo(uuid,text)', 'nuvoor_pin_ajustes(uuid,text,jsonb)'] loop
     execute 'revoke all on function public.' || f || ' from public, anon';
