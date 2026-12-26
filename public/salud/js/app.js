@@ -536,7 +536,7 @@
       if (a && a.startsWith("x-") && (await EXP.clic(a, b, id))) return;
       if (a && (a.startsWith("m-") || a.startsWith("p-")) && (await MEN.clic(a, b, id))) return;
       if (a && a.startsWith("k-") && (await CAJA.clic(a, b, id))) return;
-      if (b.dataset.ir) { EXP.olvida(); MEN.olvida(); ST.vista = b.dataset.ir; if (ST.vista === "agenda") await cargaDia(); if (ST.vista === "cobros" || ST.vista === "clases") { $("#main").innerHTML = '<p class="vacio" style="margin:40px auto">Abriendo…</p>'; await CAJA.carga(ST.vista); } pinta(); window.scrollTo(0, 0); return; }
+      if (b.dataset.ir) { cierraHoja(); EXP.olvida(); MEN.olvida(); ST.vista = b.dataset.ir; if (ST.vista === "agenda") await cargaDia(); if (ST.vista === "cobros" || ST.vista === "clases") { $("#main").innerHTML = '<p class="vacio" style="margin:40px auto">Abriendo…</p>'; await CAJA.carga(ST.vista); } pinta(); window.scrollTo(0, 0); return; }
       if (a === "cierra") return cierraHoja();
       if (a === "pu-modo") { PU.modo = b.dataset.v; return pintaPrimerUso(); }
       if (a === "pu-area") { const v = b.dataset.v; PU.areas = PU.areas.includes(v) ? PU.areas.filter((x) => x !== v) : PU.areas.concat(v); return pintaPrimerUso(); }

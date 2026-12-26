@@ -78,6 +78,7 @@ for (const [ancho, tag, tema] of [[390, "cel", "claro"], [1180, "tab", "claro"],
   // Clases
   await ir(p, "clases");
   ok(/clases/i.test(await txt(p, "#main .titulo")), tag + ": abre Clases");
+  ok(await p.$eval("#velo", (e) => e.hidden), tag + ": al cambiar de sección no se queda abierta la ventana anterior");
   ok((await cuenta(p, ".k-clase")) >= 6, tag + ": se ven las clases de la semana");
   ok(!(await desborda(p)), tag + ": Clases no se sale de la pantalla");
   await foto(p, tag + "-05-clases", true);

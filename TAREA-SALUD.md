@@ -103,6 +103,7 @@ de Carlos.**
   el equipo de hoy (con más de 8 personas, sólo el resumen y quién falta) y en Ajustes › Equipo quién entró.
 - Pruebas: `tests/health-turno-sql.sql` (dentro de `tests/health-sql.sh`, 137 revisiones en total) y
   `tests/health-turno-ui.mjs` (20).
+- **Antes de publicar: confirmar en Lab que el 98 nunca se corrió** (señal `nuvoor_health_turno_disponible` en gris). Se va a retirar: lo reemplaza el PIN único (SQL 100) con el 103 de Health.
 - **En pausa (26 dic, 11:00 UTC).** Carlos cambió la idea: cada empleado con un PIN único e irrepetible en el negocio,
   que sólo con ponerlo una vez lo identifica y lo deja entrar y salir; en la tableta del trabajo con foto y sin QR; el
   QR sólo para checar desde el celular. Restaurant hace la nueva versión; aquí se espera a que él la apruebe.
