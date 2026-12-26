@@ -462,7 +462,65 @@ export function horaBonita(s) {
   return DIAS[d.getUTCDay()] + " " + (+m[3]) + " " + MESES[+m[2] - 1] + ", " + m[4] + ":" + m[5];
 }
 
-export function citasEnTexto(c) {
+// ---------- Agenda de Nuvoor Health & Fitness (SQL 102) ----------
+// Si el negocio ligó su Nuvoor CRM con su consultorio y la opción está encendida, la IA ofrece los
+// servicios que se agendan en línea y las horas libres de cada profesional, y agenda con nombre y
+// teléfono. Nunca pide ni recibe el motivo de consulta ni nada del expediente. Ante una urgencia,
+// dice que llamen al 911 y pasa la plática a una persona. Sin la liga, o sin el SQL 102, todo sigue
+// con las citas propias de Nuvoor CRM.
+const ZONA_MX = "America/Mexico_City";
+const diaMX = (t) => new Intl.DateTimeFormat("en-CA", { timeZone: ZONA_MX, year: "numeric", month: "2-digit", day: "2-digit" }).format(t);
+export const claveMX = (iso) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: ZONA_MX, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+  return p.year + "-" + p.month + "-" + p.day + "T" + p.hour + ":" + p.minute;
+};
+const URGENCIA = /(urgen|emergenc|me muero|no puedo respirar|me falta el aire|dolor (muy )?fuerte|dolor en el pecho|infarto|sangr|desmay|convuls|me quiero morir|suicid|quitarme la vida|envenen|sobredosis|accidente|me desmayo)/i;
+export const esUrgencia = (t) => { const x = String(t || ""); return URGENCIA.test(x) || URGENCIA.test(x.normalize("NFD").replace(/[\u0300-\u036f]/g, "")); };
+export const TEXTO_URGENCIA = "Si es una emergencia, llama al 911 ahora mismo. Ya le avisé a alguien del consultorio para que te conteste en cuanto pueda.";
+
+// Arma lo que la IA puede ofrecer: hasta 5 servicios en línea y hasta 4 horarios libres de cada uno, en los próximos 14 días.
+export async function citasSalud(negocioId, llama = rpc) {
+  const s = await llama("salud_crm_servicios", { p_negocio: negocioId }).catch(() => null);
+  if (!s || s.ligado !== true) return null;
+  const servicios = (Array.isArray(s.servicios) ? s.servicios : []).filter((x) => x && x.id && Array.isArray(x.con) && x.con.length).slice(0, 5);
+  const libres = [];
+  for (const sv of servicios) {
+    let n = 0;
+    for (let d = 0; d < 14 && n < 4; d++) {
+      const filas = await llama("salud_crm_libres", { p_negocio: negocioId, p_servicio: sv.id, p_dia: diaMX(Date.now() + d * 864e5), p_profesional: null }).catch(() => []);
+      const vistos = new Set();
+      for (const f of Array.isArray(filas) ? filas : []) {
+        if (n >= 4) break;
+        const clave = claveMX(f.inicia);
+        if (vistos.has(clave.slice(0, 13))) continue;            // una por hora, para no ofrecer seis de la misma mañana
+        vistos.add(clave.slice(0, 13));
+        libres.push({ codigo: "H" + (libres.length + 1), servicio_id: sv.id, servicio: txt(sv.nombre, 80), profesional_id: f.profesional_id,
+          profesional: txt(f.profesional, 80), inicia: new Date(f.inicia).toISOString(), clave });
+        n++;
+      }
+    }
+  }
+  return { activo: true, salud: true, servicios: servicios.map((x) => ({ id: x.id, nombre: txt(x.nombre, 80), minutos: Number(x.minutos) || 30, precio: x.precio == null ? null : Number(x.precio) })), libres };
+}
+
+export function citasSaludEnTexto(c, red) {
+  const l = ["Citas del consultorio: agendas en su agenda. Servicios que se agendan en línea:"];
+  for (const s of c.servicios) l.push("  - " + s.nombre + " (" + s.minutos + " min" + (s.precio != null ? ", " + dinero(s.precio) : "") + ")");
+  if (!c.libres.length) l.push("Ahora no hay horarios libres: si piden cita, pon persona=true.");
+  else {
+    l.push("Horarios libres (hora del consultorio). Ofrece SÓLO estos, dos o tres a la vez, con el nombre de quien atiende:");
+    for (const x of c.libres) l.push("  " + x.codigo + " = " + x.servicio + ", " + horaBonita(x.clave) + ", con " + x.profesional);
+    l.push("Para agendar necesitas el nombre completo del paciente" + (red === "whatsapp" ? "" : " y un teléfono de 10 dígitos") + ". Pídelos si faltan.");
+    l.push("Cuando el cliente elija claramente un horario y tengas esos datos, confirma en tu respuesta y pon \"cita\": {\"horario\": \"H1\", \"nombre\": \"...\"" + (red === "whatsapp" ? "" : ", \"telefono\": \"...\"") + "}. No inventes horarios.");
+  }
+  l.push("Nunca preguntes el motivo de la consulta, síntomas, enfermedades, medicinas ni nada de salud: eso lo ve el profesional en la cita. Si el cliente lo cuenta, no lo repitas.");
+  l.push("Si parece una urgencia o el cliente está en peligro, pon persona=true.");
+  return l.join("\n");
+}
+
+export function citasEnTexto(c, red) {
+  if (c && c.salud) return citasSaludEnTexto(c, red);
   if (!c || !c.activo) return "";
   const libres = (Array.isArray(c.libres) ? c.libres : []).filter((x) => horaBonita(x)).slice(0, 12);
   const l = ["Citas: el negocio agenda citas de " + (Number(c.minutos) || 30) + " minutos" + (c.servicios ? " para: " + txt(c.servicios, 300) : "") + "."];
@@ -478,7 +536,7 @@ export function citasEnTexto(c) {
 export function armaMensajesIA(negocio, base, historial, red, personalidad, citas) {
   const tono = tonoEnTexto(personalidad);
   const yo = nombreAsistente(personalidad);
-  const agenda = citasEnTexto(citas);
+  const agenda = citasEnTexto(citas, red);
   const sistema = [
     `Eres ${yo}, el asistente automático del negocio. Contestas los mensajes de ${RED_NOMBRE[red] || "redes"} del negocio «${txt(negocio?.nombre, 80)}»${negocio?.giro ? " (" + txt(negocio.giro, 60) + ")" : ""}, en español de México, amable y breve (máximo 4 renglones).`,
     "Reglas que no se rompen:",
@@ -606,8 +664,9 @@ async function modelos(sesion, d) {
   return json(200, { ok: !error, modelo: modeloQueSirve, configurado: env("IA_MODELO") || "", prueba: txt(prueba, 80), error, candidatos: eligeModelos(ids).slice(0, 8), total: ids.length });
 }
 
-async function revisorIA(cfg, base, pregunta, respuesta, f) {
+async function revisorIA(cfg, base, pregunta, respuesta, f, agenda = "") {
   const m = [{ role: "system", content: "Revisas respuestas de un asistente de ventas antes de mandarlas. Base del negocio:\n" + (baseEnTexto(base) || "(vacía)") +
+      (agenda ? "\nAgenda que sí puede ofrecer (servicios, horarios libres y quién atiende):\n" + agenda : "") +
       "\nAprueba sólo si todo lo que afirma está en la base, es amable y no promete nada fuera de la base. Contesta SÓLO JSON: {\"ok\": true, \"motivo\": \"\"}" },
     { role: "user", content: "Cliente: " + txt(pregunta, 1500) + "\nRespuesta propuesta: " + txt(respuesta, 1500) }];
   const j = leeJSON(await pideIA(cfg, m, f));
@@ -622,6 +681,8 @@ export async function decide(d, f = fetch, cfg = iaConfig()) {
     const que = { imagen: "una foto", audio: "un audio", video: "un video", documento: "un archivo", ubicacion: "su ubicación", sticker: "un sticker" }[d.clase] || "algo que no es texto";
     return { retener: true, motivo: "El cliente mandó " + que + ". Lo ve una persona" };
   }
+  // Consultorio ligado: ante una urgencia no se agenda ni se contesta otra cosa (SQL 102).
+  if (d.citas && d.citas.salud && esUrgencia(texto)) return { de: "ia", texto: TEXTO_URGENCIA, botones: [], cotizar: [], urgencia: true };
   const s = respondeSinIA(texto, d.base);
   if (s.tipo === "sin_ia") return { de: s.filtro ? "filtro" : "base", texto: s.texto, botones: s.botones || [] };
   // En horario, cuando nadie contestó a tiempo: sólo lo de la base o una cotización con sus precios (SQL 79).
@@ -644,16 +705,23 @@ export async function decide(d, f = fetch, cfg = iaConfig()) {
     extra.push(sub, Math.round(sub * 16) / 100, sub + Math.round(sub * 16) / 100);
     for (const x of cotizar) extra.push(Number(ids.get(x.id).precio) * x.cantidad);
   }
+  if (d.citas && d.citas.salud) for (const sv of d.citas.servicios || []) if (sv.precio != null) extra.push(sv.precio);
   const reglas = revisaReglas(j.respuesta, d.base, extra);
   if (!reglas.ok) return { retener: true, motivo: reglas.motivo, propuesta: txt(j.respuesta, 1200) };
   if (cfg.revisor) {
     let rv;
-    try { rv = await revisorIA(cfg, d.base, texto, j.respuesta, f); } catch { rv = { ok: false, falla: true, motivo: "El revisor no contestó" }; }
+    try { rv = await revisorIA(cfg, d.base, texto, j.respuesta, f, citasEnTexto(d.citas, d.red)); } catch { rv = { ok: false, falla: true, motivo: "El revisor no contestó" }; }
     if (!rv.ok) return { retener: true, falla: !!rv.falla, motivo: rv.motivo, propuesta: txt(j.respuesta, 1200) };
   }
   // Cita: sólo un horario de la lista de libres (SQL 88).
   let cita = null;
-  if (j.cita && typeof j.cita === "object" && d.citas && d.citas.activo) {
+  if (j.cita && typeof j.cita === "object" && d.citas && d.citas.salud) {
+    const h = (d.citas.libres || []).find((x) => x.codigo === String(j.cita.horario || "").trim().toUpperCase());
+    if (!h) return { retener: true, motivo: "La IA quiso agendar un horario que no está libre", propuesta: txt(j.respuesta, 1200) };
+    const tel = d.red === "whatsapp" ? String(d.contacto || "") : String(j.cita.telefono || "").replace(/\D/g, "");
+    cita = { salud: true, servicio_id: h.servicio_id, profesional_id: h.profesional_id, inicia: h.inicia, clave: h.clave, servicio: h.servicio, profesional: h.profesional,
+      nombre: txt(j.cita.nombre || d.cliente || "", 120).trim(), telefono: tel };
+  } else if (j.cita && typeof j.cita === "object" && d.citas && d.citas.activo) {
     const ini = String(j.cita.inicio || "");
     if (!(d.citas.libres || []).includes(ini)) return { retener: true, motivo: "La IA quiso agendar un horario que no está libre", propuesta: txt(j.respuesta, 1200) };
     cita = { inicio: ini, servicio: txt(j.cita.servicio || "", 120) };
@@ -892,8 +960,37 @@ async function procesa(r) {
   const personalidad = r.negocio && r.negocio.id ? await rpc("nexus_ia_personalidad_servicio", { p_negocio: r.negocio.id }).catch(() => null) : null;
   // Citas (SQL 88): si el negocio agenda, la IA ofrece horarios libres.
   if (r.negocio && r.negocio.id) await sincronizaCalendario(r.negocio.id).catch(() => null);
-  const citas = r.negocio && r.negocio.id ? await rpc("nexus_ia_citas_servicio", { p_negocio: r.negocio.id }).catch(() => null) : null;
+  const salud = r.negocio && r.negocio.id ? await citasSalud(r.negocio.id).catch(() => null) : null;
+  const citas = salud || (r.negocio && r.negocio.id ? await rpc("nexus_ia_citas_servicio", { p_negocio: r.negocio.id }).catch(() => null) : null);
   const d = await decide(Object.assign({}, r, { personalidad, citas }));
+  // Consultorio: primero se agenda y sólo si quedó, se confirma. Si se ocupó, se ofrecen otras horas.
+  if (!d.retener && d.cita && d.cita.salud && !r.propone) {
+    const a = await rpc("salud_crm_agenda", { p_negocio: r.negocio.id, p_servicio: d.cita.servicio_id, p_profesional: d.cita.profesional_id, p_inicia: d.cita.inicia,
+      p_nombre: d.cita.nombre, p_telefono: d.cita.telefono }).catch(() => ({ ok: false, motivo: "error" }));
+    if (a && a.ok) {
+      // La confirmación sale de lo que quedó en la agenda, no de lo que escribió la IA.
+      const nombre = d.cita.nombre ? d.cita.nombre.split(/\s+/)[0] : "", sv = String(a.servicio || d.cita.servicio || "");
+      const servicio = /^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]/.test(sv) ? sv[0].toLowerCase() + sv.slice(1) : sv, con = a.con || d.cita.profesional;
+      d.texto = "Listo" + (nombre ? ", " + nombre : "") + ": tu cita de " + servicio + " quedó el " + horaBonita(claveMX(a.inicia || d.cita.inicia)).replace(", ", " a las ") +
+        (con ? " con " + con : "") + "." + (a.precio != null ? " El costo es de " + dinero(a.precio) + "." : "") + " Si necesitas cambiarla, escríbeme por aquí.";
+    }
+    if (!a || !a.ok) {
+      const m = a && a.motivo;
+      if (m === "ocupado" || m === "hora") {
+        const otra = await citasSalud(r.negocio.id).catch(() => null);
+        const ops = ((otra && otra.libres) || []).filter((x) => x.servicio_id === d.cita.servicio_id && x.clave !== d.cita.clave).slice(0, 3);
+        d.texto = ops.length ? "Ese horario se acaba de ocupar. Te puedo ofrecer: " + ops.map((x) => horaBonita(x.clave) + " con " + x.profesional).join("; ") + ". ¿Cuál te acomoda?"
+          : "Ese horario se acaba de ocupar y por ahora no veo otro libre. Le pido a alguien del consultorio que te escriba.";
+        d.necesita = !ops.length; d.cita = null;
+      } else if (m === "datos") {
+        d.texto = "Para apartar tu cita necesito tu nombre completo" + (r.red === "whatsapp" ? "" : " y un teléfono de 10 dígitos") + ". ¿Me los compartes?"; d.cita = null;
+      } else {
+        await rpc("nexus_ia_guarda_salida", { p_platica: r.platica_id, p_de: "ia", p_texto: d.texto, p_estado: "retenido", p_id_meta: "", p_error: "",
+          p_media: { propuesta: true }, p_clase: "texto", p_necesita: true, p_motivo: "La IA no pudo agendar en el consultorio. Revísala con el cliente" });
+        return;
+      }
+    }
+  }
   if (r.propone && !d.retener) {
     // La IA sólo propone: una persona la manda desde la bandeja.
     await rpc("nexus_ia_guarda_salida", { p_platica: r.platica_id, p_de: d.de, p_texto: d.texto, p_estado: "retenido", p_id_meta: "", p_error: "",
@@ -911,9 +1008,10 @@ async function procesa(r) {
   try { res = await manda(canal, { texto: d.texto, botones: d.botones }); } catch (e) { res = { error: e instanceof Falla ? e.message : "No se pudo hablar con Meta" }; }
   const g = await rpc("nexus_ia_guarda_salida", { p_platica: r.platica_id, p_de: d.de, p_texto: d.texto, p_estado: res.error ? "fallo" : "enviado",
     p_id_meta: res.id || "", p_error: res.error || "", p_media: d.botones && d.botones.length ? { botones: d.botones } : {}, p_clase: "texto",
-    p_necesita: !!res.error, p_motivo: res.error ? "No se pudo mandar: " + res.error : "" });
+    p_necesita: !!res.error || !!d.urgencia || !!d.necesita,
+    p_motivo: res.error ? "No se pudo mandar: " + res.error : d.urgencia ? "Posible urgencia: el cliente necesita a una persona ya" : d.necesita ? "No hay horarios libres en el consultorio" : "" });
   await motivo(g, r.motivo_ia);
-  if (!res.error && d.cita) {
+  if (!res.error && d.cita && !d.cita.salud) {
     const a = await rpc("nexus_ia_agenda_ia", { p_platica: r.platica_id, p_inicio: d.cita.inicio, p_servicio: d.cita.servicio }).catch(() => null);
     if (!a || !a.ok) await rpc("nexus_ia_guarda_salida", { p_platica: r.platica_id, p_de: "ia", p_texto: "", p_estado: "retenido", p_id_meta: "", p_error: "",
       p_media: {}, p_clase: "texto", p_necesita: true, p_motivo: "La IA confirmó una cita pero ese horario ya se ocupó. Revísala con el cliente" }).catch(() => {});
@@ -1276,7 +1374,8 @@ async function probar(sesion, d) {
   if (!personalidad) personalidad = await rpc("nexus_ia_personalidad", { p_negocio: d.negocio }, sesion).then((x) => x && x.personalidad).catch(() => null);
   const cc = await rpc("nexus_ia_citas", { p_negocio: d.negocio, p_desde: null, p_dias: 7 }, sesion).catch(() => null);
   const cf = cc ? await rpc("nexus_ia_citas_config", { p_negocio: d.negocio }, sesion).catch(() => null) : null;
-  const citas = cf && cf.activo ? { activo: true, minutos: cf.minutos, servicios: cf.servicios, libres: cc.libres || [] } : null;
+  // «Pruébalo» con el consultorio ligado: ofrece sus horas, pero nunca agenda (SQL 102).
+  const citas = (await citasSalud(d.negocio).catch(() => null)) || (cf && cf.activo ? { activo: true, minutos: cf.minutos, servicios: cf.servicios, libres: cc.libres || [] } : null);
   const r = await decide({ texto: txt(d.texto, 1500), clase: "texto", base, negocio, red: "whatsapp", personalidad, citas, historial: historial.concat({ de: "cliente", texto: txt(d.texto, 1500) }) });
   return json(200, { ok: true, ...r });
 }
