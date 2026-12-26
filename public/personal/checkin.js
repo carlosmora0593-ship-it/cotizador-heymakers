@@ -224,10 +224,10 @@
     g.botones.forEach(b=>{b.className=b.className.replace(/\b(pend|dentro)\b/g,'').trim()+' '+r.c;b.querySelector('.t').textContent=r.t;b.setAttribute('aria-label',est.requiere?'Checar entrada con el QR del negocio':'Tu asistencia de hoy: '+r.t+'. Toca para marcar salida a comer, regreso o salida');});
   }
 
-  function abreEscaner(g,bloqueo,preset){
+  function abreEscaner(g,bloqueo,preset,pide){
     if(g.cierra)return;
     const op=g.op,est=g.estado||{};
-    let opciones=(est.opciones&&est.opciones.length?est.opciones:['entrada']).slice(),accion=opciones[0];
+    let opciones=(est.opciones&&est.opciones.length?est.opciones:['entrada']).slice(),accion=opciones.includes(pide)?pide:opciones[0];
     const ov=document.createElement('div');ov.className='qrOv';ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');ov.setAttribute('aria-labelledby','qrT');
     ov.innerHTML='<div class="qrCard"><div class="qrLogo"><img alt="" src="'+MARCA+'n-64.png"><span class="qrWm" role="img" aria-label="Nuvoor"></span></div><h2 id="qrT"></h2><p class="qrSub"></p><div class="qrOpc"></div><div class="qrVisor" hidden><video playsinline muted></video><div class="qrMarco"></div></div><p class="qrMsg" role="status" aria-live="polite"></p><div class="qrBot"><button type="button" class="pri qrIni">Abrir cámara</button><button type="button" class="qrFoto" hidden>Tomar selfie</button><button type="button" class="qrSemB" hidden>Mi semana</button><button type="button" class="qrNo" hidden>Cerrar</button></div></div>';
     const q=s=>ov.querySelector(s),video=q('video'),visor=q('.qrVisor'),msg=q('.qrMsg'),ini=q('.qrIni'),foto=q('.qrFoto'),no=q('.qrNo'),card=q('.qrCard');
@@ -841,6 +841,8 @@
     return caja;
   }
 
-  const api={guardia,estacion,admin,refresca,miSemana,libBase:null,_cierra:quitaGuardia};
+  /* Para la pantalla de bloqueo compartida (pin-unico.js): abre el lector ya con lo que la persona escogió. */
+  async function escanear(op,accion){await guardia(op);const g=G;if(!g||!g.estado||!g.estado.activo||g.estado.sinSesion||g.estado.dueno)return false;if(g.cierra)g.cierra();abreEscaner(g,false,null,accion);return true;}
+  const api={guardia,estacion,admin,refresca,miSemana,escanear,libBase:null,_cierra:quitaGuardia};
   window.NuvoorCheckin=api;
 })();
