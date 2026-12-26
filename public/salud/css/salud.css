@@ -204,3 +204,6 @@ label.fp.k-plan{display:flex!important;flex-direction:row!important;align-items:
 .hoja .filas > .renglon.k-res{padding-top:12px;padding-bottom:12px}
 .k-crm .datos{margin-top:14px}.k-crm .datos dt{margin-bottom:2px}
 .k-crm > .fila + p,.k-crm > .fila + .datos{margin-top:14px}
+
+/* Ajustes › PIN y checador: el aviso de que quedó registrado, junto al botón */
+.chk-nota{display:block;margin-top:6px;font-size:13px;color:var(--verde);font-weight:600}

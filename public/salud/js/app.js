@@ -266,7 +266,7 @@
       if (esDueno()) {
         const C = S.checadores || [], aqui = esChecador();
         h += '<section class="tarjeta"><h2>Checador de recepción</h2><p class="sub">En la tableta de recepción cada quien pone su PIN y checa con foto. Desde su celular, cada quien checa escaneando el código que muestra la tableta.</p>' +
-          '<div class="renglon" style="margin-top:12px"><span class="crece"><b>' + (aqui ? "Este aparato es el checador" : "Este aparato no es checador") + '</b><small class="mini" style="display:block">' + (aqui ? "Al bloquearse, cada quien pone su PIN y checa. Sólo tú abres Nuvoor aquí." : "Ábrelo en la tableta de recepción con tu sesión y actívalo ahí.") + '</small></span>' +
+          '<div class="renglon" style="margin-top:12px"><span class="crece"><b>' + (aqui ? "Este aparato es el checador" : "Este aparato no es checador") + '</b><small class="mini" style="display:block">' + (aqui ? "Al bloquearse, cada quien pone su PIN y checa. Sólo tú abres Nuvoor aquí." : "Ábrelo en la tableta de recepción con tu sesión y actívalo ahí.") + '</small>' + (S.chkNota ? '<small class="chk-nota" role="status">' + esc(S.chkNota) + "</small>" : "") + '</span>' +
           (aqui ? '<button class="btn" data-a="checador-no">Dejar de usarlo</button>' : '<button class="btn pri" data-a="checador-si">Usar como checador</button>') + "</div>" +
           (C.length ? '<p class="mini" style="margin-top:10px">Checadores del consultorio: ' + esc(C.map((c) => c.nombre + (c.activo ? "" : " (apagado)")).join(", ")) + "</p>" : "") + "</section>" +
           '<section class="tarjeta"><h2>Checar desde el celular</h2><p class="sub">El checador de recepción muestra un código. Cada quien lo escanea con su celular, sólo dentro del consultorio.</p><div id="hf-qr-admin"></div></section>';
@@ -469,6 +469,8 @@
     if (!CAND) return montaCandado().then((c) => { if (c) bloquea(); });
     bloqueado = true; cierraHoja(); $("#bloqueo").hidden = true; CAND.bloquea();
   }
+  // El aviso queda junto al botón (un aviso flotante lo taparía en el celular) y se va solo.
+  function avisoChecador(t) { S.chkNota = t; pinta(); clearTimeout(avisoChecador.t); avisoChecador.t = setTimeout(() => { S.chkNota = ""; if (ST.vista === "ajustes" && ST.tabAj === "pin") pinta(); }, 4000); }
   function checaDesdeAdentro(accion) { if (!CAND) return bloquea(); bloqueado = true; cierraHoja(); CAND.checar(accion || ""); }
 
   /* ---------- crear o cambiar mi PIN ---------- */
@@ -561,8 +563,8 @@
       if (a === "quita-pin") { if (!confirm("¿Quitar su PIN? Pondrá uno nuevo la próxima vez que entre.")) return; const r = await API.pinQuita(APARATO, b.dataset.u); if (r && r.ok === false) return toast(r.error || "No se pudo quitar."); S.miembros = await API.miembros(); cierraHoja(); pinta(); toast("PIN quitado."); return; }
       if (a === "checador-si") { if (!CAND) return toast("Primero pon tu PIN."); if (!terminal()) return toast("Este navegador no deja guardar el checador.");
         await CAND.registra(true, "Tableta de recepción");
-        S.checadores = await API.checadores().catch(() => null); pinta(); toast("Listo: este aparato ya es el checador de recepción."); return; }
-      if (a === "checador-no") { if (!confirm("¿Dejar de usar este aparato como checador?")) return; if (CAND) await CAND.registra(false, "Tableta de recepción"); S.checadores = await API.checadores().catch(() => null); pinta(); toast("Este aparato ya no es checador."); return; }
+        S.checadores = await API.checadores().catch(() => null); avisoChecador("Listo, ya quedó como checador."); return; }
+      if (a === "checador-no") { if (!confirm("¿Dejar de usar este aparato como checador?")) return; if (CAND) await CAND.registra(false, "Tableta de recepción"); S.checadores = await API.checadores().catch(() => null); avisoChecador("Listo, ya no es checador."); return; }
       if (a === "servicio") return hojaServicio(id);
       if (a === "horario") return hojaHorario(b.dataset.prof);
       if (a === "borra-horario") { await API.borraHorario(id); await cargaCatalogo(); pinta(); return; }

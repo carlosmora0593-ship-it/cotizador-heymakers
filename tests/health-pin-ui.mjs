@@ -41,8 +41,10 @@ const clic = (p, s) => p.evaluate((s) => { const e = [...document.querySelectorA
   await clic(p, '[data-ir="ajustes"]'); await espera(300); await clic(p, '[data-a="tab-aj"][data-v="pin"]'); await espera(700);
   ok(/Este aparato no es checador/.test(await p.evaluate(() => document.querySelector("#main").innerText)), "celular · Ajustes dice que este aparato no es checador");
   await clic(p, '[data-a="checador-si"]'); await espera(700);
-  ok(/Este aparato es el checador/.test(await p.evaluate(() => document.querySelector("#main").innerText)), "celular · la dueña lo registra como checador desde Ajustes");
+  { const m4 = await p.evaluate(() => document.querySelector("#main").innerText); ok(/Este aparato es el checador/.test(m4) && /ya quedó como checador/.test(m4), "celular · la dueña lo registra como checador desde Ajustes y el aviso queda junto al botón"); }
+  ok(await p.evaluate(() => document.querySelector("#toast").hidden), "celular · ningún aviso flotante tapa «Dejar de usarlo»");
   ok(/Checar desde el celular/.test(await p.evaluate(() => document.querySelector("#main").innerText)), "celular · y ve dónde se enciende el código para el celular");
+  await p.evaluate(() => document.querySelector(".chk-nota").scrollIntoView({ block: "center" })); await espera(200);
   await foto(p, "cel-04-ajustes-checador");
   ok(p.errores.length === 0, "celular · sin errores (" + p.errores.join(" | ") + ")"); await p.ctx.close();
 }
