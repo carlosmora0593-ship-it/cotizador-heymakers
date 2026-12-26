@@ -31,6 +31,7 @@ const desborda = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
 // Foto de la pantalla, o del editor completo (que vive en una capa fija con su propio desplazamiento).
 async function foto(p, nombre, completo) {
   if (!FOTOS) return;
+  await p.evaluate(() => { const t = document.querySelector("#toast"); if (t) t.hidden = true; });
   if (completo) { await p.addStyleTag({ content: "body>*:not(#menued){display:none!important}.menued{position:absolute!important;inset:0 0 auto 0!important;min-height:100vh;height:auto!important}.menued .flujo-cuerpo{overflow:visible!important;flex:none}" }); await espera(150); }
   await p.screenshot({ path: FOTOS + "/" + nombre + ".png", fullPage: !!completo });
   if (completo) { await p.evaluate(() => { const s = [...document.querySelectorAll("style")].pop(); s.remove(); }); await espera(80); }
