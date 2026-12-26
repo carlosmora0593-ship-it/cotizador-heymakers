@@ -126,6 +126,41 @@
       if (q.id) return ok(await SB.from("salud_platillos").update(fila).eq("id", q.id).eq("cuenta_id", CUENTA.id).select("*").single());
       return ok(await SB.from("salud_platillos").insert({ ...fila, cuenta_id: CUENTA.id }).select("*").single());
     },
+    /* ---------- cobros, clases y membresías (SQL 101) ---------- */
+    async cobros(desde, hasta) {
+      return ok(await SB.from("salud_cobros").select("id,folio,paciente_id,cita_id,membresia_id,profesional_id,conceptos,total,iva,metodo,recibido,cambio,referencia,estado,motivo_cancela,cancelado_en,creado,creado_por")
+        .eq("cuenta_id", CUENTA.id).gte("creado", new Date(desde + "T00:00:00" + DESFASE).toISOString()).lt("creado", new Date(hasta + "T00:00:00" + DESFASE).toISOString()).order("folio", { ascending: false }).limit(2000)) || [];
+    },
+    async cobra(c) {
+      const f = { cuenta_id: CUENTA.id, conceptos: c.conceptos, metodo: c.metodo, recibido: c.recibido || 0, referencia: c.referencia || "" };
+      if (c.paciente_id) f.paciente_id = c.paciente_id; if (c.cita_id) f.cita_id = c.cita_id; if (c.membresia_id) f.membresia_id = c.membresia_id;
+      return ok(await SB.from("salud_cobros").insert(f).select("id,folio,total,cambio").single());
+    },
+    async cancelaCobro(id, motivo) { ok(await SB.from("salud_cobros").update({ estado: "cancelado", motivo_cancela: motivo }).eq("id", id).eq("cuenta_id", CUENTA.id)); },
+    async recibo(id) { return ok(await SB.rpc("salud_recibo", { p_cobro: id })); },
+    async corte(dia) { return ok(await SB.rpc("salud_corte", { p_cuenta: CUENTA.id, p_dia: dia })); },
+    async clases() { return ok(await SB.from("salud_clases").select("*").eq("cuenta_id", CUENTA.id).order("dia").order("hora")) || []; },
+    async guardaClase(c) {
+      const f = { nombre: c.nombre, coach_id: c.coach_id, dia: c.dia, hora: c.hora, minutos: c.minutos, cupo: c.cupo, sala: c.sala || "", activo: c.activo !== false };
+      if (c.id) return ok(await SB.from("salud_clases").update(f).eq("id", c.id).eq("cuenta_id", CUENTA.id));
+      return ok(await SB.from("salud_clases").insert({ ...f, cuenta_id: CUENTA.id }));
+    },
+    async reservas(desde, hasta) { return ok(await SB.from("salud_reservas").select("id,clase_id,fecha,paciente_id,membresia_id,estado,origen").eq("cuenta_id", CUENTA.id).gte("fecha", desde).lt("fecha", hasta).limit(5000)) || []; },
+    async reserva(r) { return ok(await SB.from("salud_reservas").insert({ cuenta_id: CUENTA.id, clase_id: r.clase_id, fecha: r.fecha, paciente_id: r.paciente_id, membresia_id: r.membresia_id || null }).select("id").single()).id; },
+    async estadoReserva(id, estado) { ok(await SB.from("salud_reservas").update({ estado }).eq("id", id).eq("cuenta_id", CUENTA.id)); },
+    async planes() { return ok(await SB.from("salud_membresia_planes").select("*").eq("cuenta_id", CUENTA.id).order("precio")) || []; },
+    async guardaPlan(p) {
+      const f = { nombre: p.nombre, precio: p.precio, dias: p.dias, clases: p.clases, activo: p.activo !== false };
+      if (p.id) return ok(await SB.from("salud_membresia_planes").update(f).eq("id", p.id).eq("cuenta_id", CUENTA.id));
+      return ok(await SB.from("salud_membresia_planes").insert({ ...f, cuenta_id: CUENTA.id }));
+    },
+    async membresias() { return ok(await SB.rpc("salud_membresias_de", { p_cuenta: CUENTA.id })) || []; },
+    async vendeMembresia(m) { return ok(await SB.from("salud_membresias").insert({ cuenta_id: CUENTA.id, paciente_id: m.paciente_id, plan_id: m.plan_id, inicia: m.inicia }).select("id").single()); },
+    /* ---------- la IA de Nuvoor CRM agenda aquí (SQL 102) ---------- */
+    async crmLiga() { return ok(await SB.from("salud_crm_ligas").select("*").eq("cuenta_id", CUENTA.id).maybeSingle()); },
+    async crmMisNegocios() { return ok(await SB.rpc("salud_crm_mis_negocios")) || []; },
+    async crmLigar(negocio, encendida) { return ok(await SB.rpc("salud_crm_liga", { p_cuenta: CUENTA.id, p_negocio: negocio, p_encendida: !!encendida })); },
+    async crmDesliga() { ok(await SB.rpc("salud_crm_desliga", { p_cuenta: CUENTA.id })); },
     async salir() { await SB.auth.signOut(); location.replace("../acceso.html?producto=salud"); }
   };
 })();

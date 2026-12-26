@@ -55,7 +55,7 @@ const visible = (page, s) => page.$eval(s, (e) => !e.hidden).catch(() => false);
   if (hay) { await clic(p, "#horas .chip"); await clic(p, "#hform .hoja-pie .pri"); await espera(600); ok(/Cita agendada/.test(await txt(p, "#toast")), "agenda la cita en un horario libre"); }
   else ok(true, "sin horarios libres ese día (domingo); se salta");
   await clic(p, '[data-ir="ajustes"]'); await espera(300);
-  ok((await p.$$('[data-a="tab-aj"]')).length === 5, "la dueña ve todos los ajustes");
+  ok((await p.$$('[data-a="tab-aj"]')).length === 7, "la dueña ve todos los ajustes (con Membresías e IA de Nuvoor CRM)");
   ok(p.errores.length === 0, "sin errores en la página de la dueña (" + p.errores.join(" | ") + ")");
   await p.close();
 }

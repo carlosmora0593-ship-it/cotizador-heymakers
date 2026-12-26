@@ -11,8 +11,8 @@ de Carlos.**
 2. **Consulta y expediente por área** (lista): nutrición, dental, psicología y medicina; fisioterapia,
    optometría y podología con una consulta sencilla (valoración y plan) por ahora.
 3. **Menús, alimentos con su fuente, alergias y PDF** (lista en la rama).
-4. Cobros, recibos, clases y membresías, y Nuvoor CRM con la agenda. La factura va por el
-   camino que ya existe, en pruebas.
+4. **Cobros, recibos, clases y membresías, y Nuvoor CRM con la agenda** (lista en la rama, salvo la
+   factura: ver abajo).
 
 ## Qué hay en la etapa 1
 - `sql/96-health-fitness-base.sql` (también en Lab → Base de datos, con su señal
@@ -117,6 +117,45 @@ de Carlos.**
   - Lo que sí se queda: las checadas en `rest_personal_checadas`, la bitácora sellada del 64 y las reglas del 61.
   - La pantalla de esta rama (62c5e42) y la de la demo (sin actualizar) se rehacen con la versión que apruebe.
 
+## Qué hay en la etapa 4
+- `sql/101-health-fitness-cobros.sql` (también en Lab, señal `nuvoor_health_cobros_disponible`). Requiere el 96.
+  - **Cobros** con folio propio de cada consultorio (sin huecos: se toma con candado). Se registra cómo pagó:
+    efectivo (con cambio), tarjeta de la terminal o transferencia. **Nuvoor no cobra tarjetas aquí** y la base no
+    acepta un número de tarjeta en la referencia. Precio con IVA incluido; cada concepto dice 16 %, 0 o exento.
+  - Un cobro **no se cambia ni se borra**: se cancela con motivo, y queda quién y cuándo. El dueño cancela
+    cualquiera; quien lo hizo, sólo el mismo día.
+  - Quién ve: el dueño y recepción, todo y el corte del día; un profesional o coach, lo que cobró y lo de sus citas.
+  - **Recibo** (`salud_recibo`) y su PDF: negocio, folio, fecha, a quién, quién atendió, conceptos, total y forma
+    de pago. Nada del expediente. Dice que no es factura.
+  - **Clases** con horario semanal, coach (alguien que da clases) y cupo. **Reservas** por fecha: la base no deja
+    pasar el cupo aunque dos reserven al mismo tiempo (probado con dos sesiones a la vez). Asistencia el día de la clase.
+  - **Membresías**: los planes los pone el consultorio (precio, días, clases). Al venderla se copian precio, días y
+    clases; si después cambia el plan, lo vendido no cambia. Sólo el dueño la cancela, con motivo.
+- `sql/102-health-fitness-crm-agenda.sql` (también en Lab, señal `nuvoor_health_crm_agenda_disponible`). Requiere el
+  96 y el 75. Pedido de Carlos (26 dic): «Sí, como opción».
+  - **Apagada de inicio.** El dueño del consultorio la liga a un Nuvoor CRM del que también es dueño; queda apagada
+    hasta que la enciende. Se apaga o se desliga al momento, y queda registro (no se borra la liga).
+  - Lo que llama Nuvoor CRM (sólo con la llave de servicio, nunca el navegador): `salud_crm_servicios` (servicios
+    marcados «en línea», precio, duración y con quién), `salud_crm_libres` (horas libres de 30 en 30, hasta 60 días) y
+    `salud_crm_agenda` (crea la cita con nombre y teléfono; si la persona ya está por su teléfono, no la duplica).
+    **Nunca leen expedientes, notas, alergias ni motivos.** Responden «ocupado» si dos piden la misma hora.
+  - La cita queda con `agendada_por = 'ia'` y origen `nexus`; desde la app nadie la marca como de la IA ni lo cambia.
+  - Bitácora de la IA (sin datos del paciente) que sólo ve el dueño.
+  - **No toca las tablas de Nuvoor CRM** (`nexus_*`): sólo lee `nexus_negocios` y `nexus_miembros` para saber quién
+    es dueño. Falta que la función de Nuvoor CRM (rama `crm-funciones`, otro hilo) llame a estas tres cuando el negocio
+    esté ligado. Cobrar junto o separado no está decidido; Google Calendar es otra tarea.
+- Pantalla (`js/caja.js`): Cobros (corte del día, por cobrar, cobros con folio), hoja para cobrar desde la cita o
+  libre, recibo y su PDF, cancelar con motivo; Clases (semana, cupo, reservar, asistencia, membresías activas);
+  Ajustes › Membresías y Ajustes › IA de Nuvoor CRM (ligar, encender, desligar y lo que la IA ve y nunca ve).
+- **Factura de un cobro: pendiente de un sí.** El camino que ya existe (`facturacion-ventas`, SQL 28, 52, 55 y 65)
+  sólo acepta `taller`, `restaurant` y `tiendita`, y lee la venta de `documentos`. Para Health habría que cambiar
+  piezas compartidas con Imprenta, Restaurant y Store: el `check` de `fiscal_pos_facturas.sistema`, las funciones
+  `fiscal_pos_contexto` y `fiscal_pos_reserva` (lista de sistemas y de dónde leer el documento), y en la función
+  `facturacion-ventas` y `_shared/fiscal-ventas.ts` la lista de sistemas y cómo leer un cobro de Health (claves SAT
+  por concepto). No se tocó nada de eso.
+- Pruebas: `tests/health-cobros-sql.sql` (61) y `tests/health-crm-sql.sql` (35) dentro de `tests/health-sql.sh`, y
+  `tests/health-caja-ui.mjs` (81, en celular, tableta, laptop y noche, con recepción y una nutrióloga).
+
 ## Cómo se entra
 Cada persona entra con su propio correo (la invita el dueño desde Ajustes › Equipo, con la
 función `invitar-usuario` que ya existe) y desbloquea con su PIN. Los permisos los decide la
@@ -124,18 +163,21 @@ base con el usuario que entró; el PIN sólo protege la pantalla abierta.
 
 ## Pruebas
 - SQL, en un Postgres local (no en Supabase): `PGHOST=… PGPORT=… PGUSER=postgres tests/health-sql.sh`
-  (203 revisiones: etapa 1, expediente por área, psicología privada, alergias, receta, archivos, turno, menús,
-  nada se borra y aislamiento entre negocios). Después, `node tests/health-menus-alergias.mjs` (44,208 casos).
+  (299 revisiones: etapa 1, expediente por área, psicología privada, alergias, receta, archivos, turno, menús,
+  cobros, clases, membresías, la IA de Nuvoor CRM, nada se borra y aislamiento entre negocios). Después, `node tests/health-menus-alergias.mjs` (44,208 casos).
 - Capa de datos: `node tests/health-nube.mjs`.
 - Pantalla: `(cd public && python3 -m http.server 8790) & node tests/health-ui.mjs http://127.0.0.1:8790/salud/`
   (necesita puppeteer-core y Chromium; 26 revisiones en celular y laptop) y
   `node tests/health-expediente-ui.mjs http://127.0.0.1:8790/salud/` (53 revisiones del expediente),
-  `tests/health-turno-ui.mjs` (20) y `tests/health-menus-ui.mjs` (41 de menús y PDF).
+  `tests/health-turno-ui.mjs` (20), `tests/health-menus-ui.mjs` (41 de menús y PDF) y
+  `tests/health-caja-ui.mjs` (81 de cobros, clases, membresías y la IA de Nuvoor CRM).
 
 ## Lo que decide Carlos
 - Precio y plan de Health & Fitness, y cuántas personas caben por plan (la función de invitar usa
   los topes de los planes que ya existen).
 - Si el alta pública ofrece Health & Fitness (hoy sólo «Agregar un negocio»).
+- Si la factura de un cobro de Health va por el camino de Imprenta, Restaurant y Store (cambia piezas compartidas).
+- Si Nuvoor CRM y Health se cobran juntos o separados.
 
 ## Lo legal que conviene ver con un abogado antes de abrirlo
 No es asesoría legal y no afirma que el sistema cumpla con ninguna norma.
@@ -151,3 +193,7 @@ No es asesoría legal y no afirma que el sistema cumpla con ninguna norma.
 6. Mensajes por WhatsApp o correo al paciente (recordatorios, menús): qué consentimiento hace falta.
 7. Menús y alergias: el aviso de que la revisión reconoce 8 grupos y no reemplaza las etiquetas, y la
    responsabilidad del nutriólogo sobre lo que entrega. Datos de USDA SR28: dominio público, nombres traducidos.
+8. Cobros y recibos: el recibo no es comprobante fiscal; qué servicios de salud van exentos de IVA lo confirma el
+   contador de cada consultorio. Membresías: términos de cancelación y reembolso los pone cada consultorio.
+9. La IA de Nuvoor CRM agendando: aviso a la persona de que la atiende una IA y de qué datos (nombre y teléfono)
+   pasan al consultorio.

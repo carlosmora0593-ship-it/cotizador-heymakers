@@ -17,9 +17,9 @@
   const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"], DC = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
   const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"], MESL = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
   const ICON = { hoy: "M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0M12 8v4l3 2", agenda: "M5 6h14v14H5zM5 10h14M9 4v4M15 4v4", pacientes: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20c1-4 4.5-6 8-6s7 2 8 6",
-    ajustes: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM4 12h2M18 12h2M12 4v2M12 18v2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4", candado: "M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3" };
+    ajustes: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM4 12h2M18 12h2M12 4v2M12 18v2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4", candado: "M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3", cobros: "M4 7h16v10H4zM4 11h16M8 15h3", clases: "M6 20l3-7 3 3 3-6 3 10M12 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4" };
   const svg = (k) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + ICON[k] + '"/></svg>';
-  const VISTAS = { hoy: "Hoy", agenda: "Agenda", pacientes: "Pacientes", ajustes: "Ajustes" };
+  const VISTAS = { hoy: "Hoy", agenda: "Agenda", pacientes: "Pacientes", clases: "Clases", cobros: "Cobros", ajustes: "Ajustes" };
 
   /* ---------- fechas en la hora de Ciudad de México ---------- */
   const fmtDia = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" });
@@ -60,6 +60,8 @@
   function toast(t) { const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 3800); }
   function errorBonito(e) {
     const m = String((e && (e.message || e.error_description || e.details)) || e || "");
+    if (/salud_crm_/.test(m)) return "Falta correr el SQL 102 en Lab › Base de datos.";
+    if (/salud_cobros|salud_clases|salud_reservas|salud_membresia|salud_corte|salud_recibo|salud_folios/.test(m)) return "Falta correr el SQL 101 en Lab › Base de datos.";
     if (/salud_turno|salud_checar|nuvoor_qr_situacion|rest_personal_checadas/.test(m)) return "Falta correr el SQL 98 en Lab › Base de datos.";
     if (/salud_expediente_area|salud_areas_que_veo|salud_alergias|salud_archivos|salud_registra|salud_medicamentos|cedula|privada/.test(m)) return "Falta correr el SQL 97 en Lab › Base de datos.";
     if (/salud_yo|salud_negocio|salud_paciente_areas|salud_pin|function .* does not exist|PGRST20/.test(m)) return "Falta correr el SQL 96 en Lab › Base de datos.";
@@ -129,7 +131,7 @@
   }
 
   /* ---------- menú ---------- */
-  function menu() { const m = ["hoy"]; if (conConsultas()) m.push("agenda", "pacientes"); m.push("ajustes"); return m; }
+  function menu() { const m = ["hoy"]; if (conConsultas()) m.push("agenda", "pacientes"); if (S.info && S.info.modo !== "consultas") { if (!conConsultas()) m.push("pacientes"); m.push("clases"); } m.push("cobros", "ajustes"); return m; }
   function pinta() {
     const m = menu(), actual = ST.vista === "paciente" ? "pacientes" : ST.vista;
     if (!m.includes(actual)) { ST.vista = "hoy"; return pinta(); }
@@ -138,7 +140,7 @@
     $("#tabbar").innerHTML = m.map((k) => '<button data-ir="' + k + '"' + (actual === k ? ' aria-current="page"' : "") + ">" + svg(k) + esc(VISTAS[k]) + "</button>").join("");
     const rolTxt = esDueno() ? "Dueño" : soyProfesional() ? (AREAS[yoPersona().area] || [""])[0] : yoPersona() ? CARGO[yoPersona().cargo] : "Recepción";
     $$("[data-quien]").forEach((e) => (e.innerHTML = '<span class="av" style="width:36px;height:36px;font-size:14px">' + esc(ini(nombreYo())) + '</span><span class="solo-riel"><b style="display:block;font-size:14px">' + esc(nombreYo()) + "</b><small>" + esc(rolTxt) + "</small></span>"));
-    const V = { hoy: vHoy, agenda: vAgenda, pacientes: vPacientes, paciente: vPaciente, ajustes: vAjustes }[ST.vista] || vHoy;
+    const V = { hoy: vHoy, agenda: vAgenda, pacientes: vPacientes, paciente: vPaciente, ajustes: vAjustes, cobros: () => CAJA.vCobros(), clases: () => CAJA.vClases() }[ST.vista] || vHoy;
     $("#main").innerHTML = V();
     if (pinta.ult !== ST.vista) { const mm = $("#main"); mm.classList.remove("cambio"); void mm.offsetWidth; mm.classList.add("cambio"); pinta.ult = ST.vista; }
   }
@@ -233,13 +235,13 @@
 
   /* ---------- Ajustes ---------- */
   function vAjustes() {
-    const tabs = esDueno() ? [["negocio", "Negocio"], ["equipo", "Equipo"], ["servicios", "Servicios"], ["horarios", "Horarios"], ["pin", "Mi PIN"]] : [["pin", "Mi PIN"]];
+    const tabs = esDueno() ? [["negocio", "Negocio"], ["equipo", "Equipo"], ["servicios", "Servicios"], ["horarios", "Horarios"]].concat(S.info.modo !== "consultas" ? [["planes", "Membresías"]] : [], conConsultas() ? [["crm", "IA de Nuvoor CRM"]] : [], [["pin", "Mi PIN"]]) : [["pin", "Mi PIN"]];
     if (!tabs.some((t) => t[0] === ST.tabAj)) ST.tabAj = tabs[0][0];
     let h = '<div class="cab"><div class="crece"><h1 class="titulo">Ajustes</h1><p class="sub" style="margin:4px 0 0">' + esc(S.cuenta.nombre) + '</p></div><button class="btn" data-a="salir">Cerrar sesión</button></div>';
     h += '<div class="tabs" role="tablist">' + tabs.map(([k, t]) => '<button class="tab" role="tab" data-a="tab-aj" data-v="' + k + '" aria-selected="' + (ST.tabAj === k) + '">' + t + "</button>").join("") + "</div>";
     if (ST.tabAj === "negocio") {
       const n = S.info;
-      h += '<section class="tarjeta"><h2>¿Qué das en tu negocio?</h2><div class="chips" style="margin-top:10px">' + [["consultas", "Consultas"], ["clases", "Clases"], ["ambos", "Las dos"]].map(([k, t]) => '<button class="chip" data-a="aj-modo" data-v="' + k + '" aria-pressed="' + (n.modo === k) + '">' + t + "</button>").join("") + '</div><p class="mini" style="margin-top:8px">Las clases y membresías se agregan en la etapa 4.</p></section>';
+      h += '<section class="tarjeta"><h2>¿Qué das en tu negocio?</h2><div class="chips" style="margin-top:10px">' + [["consultas", "Consultas"], ["clases", "Clases"], ["ambos", "Las dos"]].map(([k, t]) => '<button class="chip" data-a="aj-modo" data-v="' + k + '" aria-pressed="' + (n.modo === k) + '">' + t + "</button>").join("") + '</div><p class="mini" style="margin-top:8px">Con clases, aparecen Clases y Ajustes › Membresías.</p></section>';
       h += '<section class="tarjeta"><h2>Áreas del consultorio</h2><p class="mini">Cada profesional ve el expediente de su área. Quitar un área no borra nada.</p><div class="filas" style="margin-top:8px">' + Object.keys(AREAS).map((a) => '<button class="fp" data-a="aj-area" data-v="' + a + '"><i class="pt g" style="background:' + AREAS[a][1] + '"></i><span class="fp-t"><b>' + esc(AREAS[a][0]) + "</b><small>" + esc(AREA_DESC[a]) + (["fisioterapia", "optometria", "podologia"].includes(a) ? " · modelo base" : "") + '</small></span><span class="interruptor" aria-checked="' + areasNeg().includes(a) + '" role="switch"></span></button>').join("") + "</div></section>";
       h += '<section class="tarjeta"><h2>Bloqueo de pantalla</h2><p class="mini">Si nadie usa la pantalla, se bloquea y pide el PIN de quien entró.</p><div class="chips" style="margin-top:10px">' + [2, 5, 10, 15, 30].map((m) => '<button class="chip" data-a="aj-bloqueo" data-v="' + m + '" aria-pressed="' + (n.bloqueo_minutos === m) + '">' + m + " min</button>").join("") + "</div></section>";
     } else if (ST.tabAj === "equipo") {
@@ -253,6 +255,8 @@
       h += '<h2>Horarios de atención</h2><p class="mini">Con estos horarios salen las horas libres al agendar, también para Nuvoor CRM.</p>';
       h += daConsultas().map((p) => { const hs = S.horarios.filter((x) => x.profesional_id === p.id).sort((a, b) => a.dia - b.dia || (a.desde < b.desde ? -1 : 1));
         return '<section class="tarjeta"><div class="fila"><h2 class="crece" style="font-size:16px">' + esc(p.nombre) + '</h2><button class="btn chico" data-a="horario" data-prof="' + esc(p.id) + '">+ Horario</button></div>' + (hs.length ? '<div class="filas">' + hs.map((x) => '<div class="renglon"><span class="crece">' + DIAS[x.dia] + " · " + String(x.desde).slice(0, 5) + " a " + String(x.hasta).slice(0, 5) + '</span><button class="btn chico" data-a="borra-horario" data-id="' + esc(x.id) + '">Quitar</button></div>').join("") + "</div>" : '<p class="vacio">Sin horarios.</p>') + "</section>"; }).join("") || '<div class="aviso">Primero da de alta a tu equipo.</div>';
+    } else if (ST.tabAj === "planes") { h += CAJA.ajPlanes();
+    } else if (ST.tabAj === "crm") { h += CAJA.ajCrm();
     } else {
       h += '<section class="tarjeta"><h2>Mi PIN</h2><p class="sub">Con tu PIN desbloqueas la pantalla. Nadie más lo ve, ni el dueño.</p><div class="fila" style="margin-top:12px"><button class="btn pri" data-a="cambia-pin">' + (S.info.con_pin ? "Cambiar mi PIN" : "Poner mi PIN") + '</button><button class="btn" data-a="bloquear">Bloquear ahora</button></div></section>';
     }
@@ -270,7 +274,7 @@
     const p = paciente(c.paciente_id), s = servicio(c.servicio_id), pr = persona(c.profesional_id), e = ESTADO[c.estado], d = diaDe(c.inicia);
     const pasos = { agendada: [["confirmada", "Confirmar"], ["llego", "Ya llegó"]], confirmada: [["llego", "Ya llegó"], ["atendida", "Atendida"]], llego: [["atendida", "Atendida"]], atendida: [], cancelada: [["agendada", "Reactivar"]], falto: [["agendada", "Reactivar"]] }[c.estado] || [];
     abreHoja('<h2>' + esc(p.nombre) + '</h2><p class="sub" style="margin:0">' + esc(s.nombre) + " · " + esc(DIAS[dow(d)] + " " + fechaC(d)) + " · " + hm(minDe(c.inicia)) + " a " + hm(minDe(c.termina)) + '</p><dl class="datos"><div><dt>Con</dt><dd>' + esc(pr.nombre) + "</dd></div><div><dt>Área</dt><dd>" + esc((AREAS[pr.area] || ["General"])[0]) + "</dd></div><div><dt>Estado</dt><dd>" + esc(e[0]) + "</dd></div><div><dt>Origen</dt><dd>" + (c.origen === "nexus" ? "Agendó la IA" : c.origen === "reserva" ? "Reservó en línea" : "En recepción") + "</dd></div></dl>" + (c.nota ? '<p class="mini">Nota de agenda: ' + esc(c.nota) + "</p>" : "") +
-      '<div class="fila" style="flex-wrap:wrap;gap:8px">' + pasos.map(([k, t]) => '<button type="button" class="btn' + (k === pasos[0][0] ? " pri" : "") + '" data-a="estado" data-id="' + esc(c.id) + '" data-v="' + k + '">' + t + "</button>").join("") + (vivas(c) && c.estado !== "atendida" ? '<button type="button" class="btn" data-a="mover" data-id="' + esc(c.id) + '">Mover</button><button type="button" class="btn" data-a="estado" data-id="' + esc(c.id) + '" data-v="falto">No vino</button><button type="button" class="btn" data-a="estado" data-id="' + esc(c.id) + '" data-v="cancelada">Cancelar cita</button>' : "") + (misFilas().some((x) => x.id === c.profesional_id && x.cargo === "profesional") && p.consentimiento_en && vivas(c) && c.estado !== "atendida" ? '<button type="button" class="btn pri" data-a="abre-pac" data-id="' + esc(p.id) + '" data-consulta="' + esc(pr.area) + '" data-cita="' + esc(c.id) + '">Iniciar ' + (pr.area === "psicologia" ? "sesión" : "consulta") + "</button>" : "") + '<button type="button" class="btn" data-a="abre-pac" data-id="' + esc(p.id) + '">' + (S.info.ve_expediente ? "Abrir expediente" : "Ver paciente") + '</button></div>' + pie(""));
+      '<div class="fila" style="flex-wrap:wrap;gap:8px">' + pasos.map(([k, t]) => '<button type="button" class="btn' + (k === pasos[0][0] ? " pri" : "") + '" data-a="estado" data-id="' + esc(c.id) + '" data-v="' + k + '">' + t + "</button>").join("") + (["llego", "atendida"].includes(c.estado) ? '<button type="button" class="btn' + (c.estado === "atendida" ? " pri" : "") + '" data-a="k-cobra" data-cita="' + esc(c.id) + '">Cobrar</button>' : "") + (vivas(c) && c.estado !== "atendida" ? '<button type="button" class="btn" data-a="mover" data-id="' + esc(c.id) + '">Mover</button><button type="button" class="btn" data-a="estado" data-id="' + esc(c.id) + '" data-v="falto">No vino</button><button type="button" class="btn" data-a="estado" data-id="' + esc(c.id) + '" data-v="cancelada">Cancelar cita</button>' : "") + (misFilas().some((x) => x.id === c.profesional_id && x.cargo === "profesional") && p.consentimiento_en && vivas(c) && c.estado !== "atendida" ? '<button type="button" class="btn pri" data-a="abre-pac" data-id="' + esc(p.id) + '" data-consulta="' + esc(pr.area) + '" data-cita="' + esc(c.id) + '">Iniciar ' + (pr.area === "psicologia" ? "sesión" : "consulta") + "</button>" : "") + '<button type="button" class="btn" data-a="abre-pac" data-id="' + esc(p.id) + '">' + (S.info.ve_expediente ? "Abrir expediente" : "Ver paciente") + '</button></div>' + pie(""));
   }
   function hojaNuevaCita(o) {
     o = o || {};
@@ -517,6 +521,8 @@
   const CTX_M = { $, esc, API, S, toast, errorBonito, abreHoja, cierraHoja, pie, val, fechaC, diaDe, pinta, paciente, estado: () => EXP.estado };
   const MEN = window.HFMenus(CTX_M);
   EXP.conMenus(MEN);
+  const CAJA = window.HFCaja({ $, $$, esc, API, S, ST, toast, errorBonito, abreHoja, cierraHoja, pie, val, fechaC, diaDe, hm, minDe, hoy, suma, dow, DIAS, paciente, persona, servicio, pinta, esDueno });
+  if (/[?&]demo=1/.test(location.search)) window.__hfCaja = CAJA;
   if (/[?&]demo=1/.test(location.search)) window.__hfMenus = MEN; // sólo para las pruebas con datos de ejemplo
 
   /* ---------- clics ---------- */
@@ -529,7 +535,8 @@
     try {
       if (a && a.startsWith("x-") && (await EXP.clic(a, b, id))) return;
       if (a && (a.startsWith("m-") || a.startsWith("p-")) && (await MEN.clic(a, b, id))) return;
-      if (b.dataset.ir) { EXP.olvida(); MEN.olvida(); ST.vista = b.dataset.ir; if (ST.vista === "agenda") await cargaDia(); pinta(); window.scrollTo(0, 0); return; }
+      if (a && a.startsWith("k-") && (await CAJA.clic(a, b, id))) return;
+      if (b.dataset.ir) { EXP.olvida(); MEN.olvida(); ST.vista = b.dataset.ir; if (ST.vista === "agenda") await cargaDia(); if (ST.vista === "cobros" || ST.vista === "clases") { $("#main").innerHTML = '<p class="vacio" style="margin:40px auto">Abriendo…</p>'; await CAJA.carga(ST.vista); } pinta(); window.scrollTo(0, 0); return; }
       if (a === "cierra") return cierraHoja();
       if (a === "pu-modo") { PU.modo = b.dataset.v; return pintaPrimerUso(); }
       if (a === "pu-area") { const v = b.dataset.v; PU.areas = PU.areas.includes(v) ? PU.areas.filter((x) => x !== v) : PU.areas.concat(v); return pintaPrimerUso(); }
@@ -549,7 +556,7 @@
       if (a === "otra-area") return hojaOtraArea(id);
       if (a === "pon-area") { await API.agregaArea(id, b.dataset.v); cierraHoja(); await cargaPacientes(); pinta(); toast("Área agregada."); return; }
       if (a === "archiva-pac") { if (!confirm("¿Archivar a " + paciente(id).nombre + "? Su expediente y sus citas se conservan.")) return; await API.editaPaciente(id, { archivado_en: new Date().toISOString() }); await cargaPacientes(); ST.vista = "pacientes"; pinta(); toast("Paciente archivado."); return; }
-      if (a === "tab-aj") { ST.tabAj = b.dataset.v; if (ST.tabAj === "equipo" && esDueno() && !S.miembros) S.miembros = await API.miembros(); if (ST.tabAj === "equipo" && esDueno() && !S.turnos) S.turnos = await API.turnosHoy().catch(() => null); pinta(); return; }
+      if (a === "tab-aj") { ST.tabAj = b.dataset.v; if (ST.tabAj === "equipo" && esDueno() && !S.miembros) S.miembros = await API.miembros(); if (ST.tabAj === "equipo" && esDueno() && !S.turnos) S.turnos = await API.turnosHoy().catch(() => null); if (ST.tabAj === "planes" || ST.tabAj === "crm") await CAJA.carga(ST.tabAj); pinta(); return; }
       if (a === "aj-modo") { S.info.modo = b.dataset.v; await API.configura(S.info); pinta(); toast("Guardado."); return; }
       if (a === "aj-area") { const v = b.dataset.v, L = areasNeg().includes(v) ? areasNeg().filter((x) => x !== v) : areasNeg().concat(v); if (!L.length) return toast("Deja al menos un área."); S.info.areas = L; await API.configura(S.info); pinta(); return; }
       if (a === "aj-bloqueo") { S.info.bloqueo_minutos = Number(b.dataset.v); await API.configura(S.info); pinta(); toast("La pantalla se bloquea a los " + b.dataset.v + " min."); return; }

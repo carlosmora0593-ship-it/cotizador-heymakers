@@ -127,6 +127,34 @@
   const veNut = () => veArea("nutricion"), deNut = () => deArea("nutricion");
   const sinNut = () => { throw new Error("Los menús los ve el nutriólogo del consultorio."); };
 
+  /* ---------- cobros, clases y membresías de ejemplo (etapa 4) ---------- */
+  D.folio = 0; D.cobros = []; D.clases = []; D.reservas = []; D.planes = []; D.membresias = [];
+  D.liga = { cuenta_id: "demo", negocio_id: "crm-demo", encendida: true, ligada_en: new Date(Date.now() - 864e5 * 9).toISOString(), desligada_en: null };
+  D.negociosCrm = [{ id: "crm-demo", nombre: "Centro Raíz (Nuvoor CRM)" }];
+  const cobraDemo = (c, minutos) => { D.folio++; const total = c.conceptos.reduce((s, x) => s + x.cant * x.precio, 0), iva = c.conceptos.reduce((s, x) => s + ((x.iva || "16") === "16" ? Math.round((x.cant * x.precio - x.cant * x.precio / 1.16) * 100) / 100 : 0), 0);
+    const r = { id: id("k"), folio: D.folio, paciente_id: c.paciente_id || null, cita_id: c.cita_id || null, membresia_id: c.membresia_id || null, profesional_id: c.profesional_id || null, conceptos: c.conceptos, total, iva, metodo: c.metodo,
+      recibido: c.metodo === "efectivo" ? (c.recibido || total) : total, cambio: c.metodo === "efectivo" ? (c.recibido || total) - total : 0, referencia: c.referencia || "", estado: "pagado", motivo_cancela: "", cancelado_en: null,
+      creado: minutos == null ? new Date().toISOString() : iso(H, minutos), creado_por: c.creado_por || D.yo.id };
+    D.cobros.push(r); return r; };
+  D.citas.filter((c) => c.estado === "atendida" && c.inicia.slice(0, 10) >= iso(H, 0).slice(0, 10)).forEach((c, i) => { const sv = D.servicios.find((x) => x.id === c.servicio_id);
+    cobraDemo({ paciente_id: c.paciente_id, cita_id: c.id, profesional_id: c.profesional_id, conceptos: [{ concepto: sv.nombre, cant: 1, precio: c.precio, iva: "exento" }], metodo: ["efectivo", "tarjeta", "transferencia", "tarjeta"][i % 4], recibido: i % 4 === 0 ? 700 : 0, referencia: i % 4 === 1 ? "004512" : "", creado_por: "u-recepcion" }, (new Date(c.termina).getTime() - new Date(iso(H, 0)).getTime()) / 6e4 + 3); });
+  D.equipo.push({ id: "p-vale", nombre: "Vale Ríos", especialidad: "Coach de funcional", area: "", cargo: "coach", color: "#79CCE0", usuario_id: null, activo: true, da_consultas: false, da_clases: true });
+  [["Pilates reformer", "p-dani", [1, 3, 5], "07:00", 50, 8, "Sala 1"], ["Pilates reformer", "p-dani", [2, 4], "19:00", 50, 8, "Sala 1"], ["Funcional", "p-vale", [1, 3, 5], "19:30", 45, 14, "Sala 2"], ["Yoga suave", "p-dani", [6], "09:00", 60, 12, "Sala 1"]]
+    .forEach(([nombre, coach, dias, hora, minutos, cupo, sala]) => dias.forEach((dia) => D.clases.push({ id: id("cl"), nombre, coach_id: coach, dia, hora, minutos, cupo, sala, activo: true })));
+  D.planes.push({ id: "pl-1", nombre: "4 clases al mes", precio: 650, dias: 30, clases: 4, activo: true }, { id: "pl-2", nombre: "8 clases al mes", precio: 1150, dias: 30, clases: 8, activo: true }, { id: "pl-3", nombre: "Ilimitado mensual", precio: 1690, dias: 30, clases: null, activo: true });
+  const venDemo = (pid, plan, hace) => { const p = D.planes.find((x) => x.id === plan), ini = suma(H, -hace); const m = { id: id("mb"), paciente_id: pid, plan_id: plan, nombre: p.nombre, precio: p.precio, inicia: ini, vence: suma(ini, p.dias - 1), clases_total: p.clases, estado: "activa", creado: iso(ini, 600) }; D.membresias.push(m); return m; };
+  [venDemo("x-7", "pl-2", 6), venDemo("x-3", "pl-3", 12), venDemo("x-11", "pl-1", 20), venDemo("x-1", "pl-2", 2)];
+  { const lun = suma(H, -((new Date(H + "T12:00:00Z").getUTCDay() + 6) % 7)), pers = ["x-7", "x-3", "x-11", "x-1", "x-5", "x-8", "x-12", "x-9", "x-2", "x-6"];
+    for (let i = 0; i < 7; i++) { const d = suma(lun, i), dw = new Date(d + "T12:00:00Z").getUTCDay();
+      D.clases.filter((c) => c.dia === dw).forEach((c, j) => { const n = Math.min(c.cupo, (c.nombre === "Funcional" ? 9 : c.cupo - 1 - (i % 3)) + (c.hora === "07:00" && i === 2 ? 1 : 0));
+        for (let k = 0; k < n; k++) { const pid = pers[(k + i + j) % pers.length], m = D.membresias.find((x) => x.paciente_id === pid && d >= x.inicia && d <= x.vence);
+          if (D.reservas.some((r) => r.clase_id === c.id && r.fecha === d && r.paciente_id === pid)) continue;
+          if (m && m.clases_total != null && D.reservas.filter((r) => r.membresia_id === m.id && r.estado !== "cancelada").length >= m.clases_total) continue;
+          D.reservas.push({ id: id("rs"), clase_id: c.id, fecha: d, paciente_id: pid, membresia_id: m ? m.id : null, estado: d < H ? (k % 6 === 5 ? "falto" : "asistio") : "reservada", origen: k === 2 ? "crm" : "nuvoor" }); } }); } }
+  cobraDemo({ paciente_id: "x-1", membresia_id: D.membresias[3].id, conceptos: [{ concepto: "Membresía · 8 clases al mes", cant: 1, precio: 1150, iva: "16" }], metodo: "transferencia", referencia: "SPEI 88213", creado_por: "u-recepcion" }, 545);
+  const veCajaD = () => rol() === "admin" || quien === "recepcion";
+  const usadasD = (m) => D.reservas.filter((r) => r.membresia_id === m.id && r.estado !== "cancelada").length;
+
   const espera = (v) => new Promise((r) => setTimeout(() => r(JSON.parse(JSON.stringify(v === undefined ? null : v))), 40));
   const yoProf = () => D.equipo.filter((p) => p.usuario_id === D.yo.id && p.activo);
   const rol = () => quien === "dueno" ? "admin" : "ventas";
@@ -252,6 +280,45 @@
     async guardaPlatillo(q) { if (!deNut()) sinNut(); if (!q.ingredientes || !q.ingredientes.length) throw new Error("Un platillo lleva de 1 a 40 ingredientes.");
       if (q.id) { Object.assign(D.platillos.find((x) => x.id === q.id), q); return espera(D.platillos.find((x) => x.id === q.id)); }
       const x = { ...q, id: id("q"), creado: new Date().toISOString() }; D.platillos.push(x); return espera(x); },
+    /* ---------- cobros, clases y membresías (SQL 101) ---------- */
+    async cobros(desde, hasta) { const a = new Date(desde + "T00:00:00-06:00").toISOString(), b = new Date(hasta + "T00:00:00-06:00").toISOString(), mias = yoProf().map((p) => p.id);
+      return espera(D.cobros.filter((c) => c.creado >= a && c.creado < b && (veCajaD() || c.creado_por === D.yo.id || mias.includes(c.profesional_id))).sort((x, y) => y.folio - x.folio)); },
+    async cobra(c) {
+      if (!c.conceptos || !c.conceptos.length) throw new Error("Un cobro lleva conceptos.");
+      if (/\d{13,}/.test(c.referencia || "")) throw new Error("No escribas el número de la tarjeta. Basta con el folio del voucher o de la transferencia.");
+      const cita = c.cita_id ? D.citas.find((x) => x.id === c.cita_id) : null, m = c.membresia_id ? D.membresias.find((x) => x.id === c.membresia_id) : null;
+      const r = cobraDemo({ ...c, paciente_id: (cita && cita.paciente_id) || (m && m.paciente_id) || c.paciente_id, profesional_id: cita ? cita.profesional_id : null }, null);
+      if (r.metodo === "efectivo" && r.recibido < r.total) { D.cobros.pop(); D.folio--; throw new Error("Lo recibido no cubre el total."); }
+      return espera({ id: r.id, folio: r.folio, total: r.total, cambio: r.cambio }); },
+    async cancelaCobro(cid, motivo) { const c = D.cobros.find((x) => x.id === cid);
+      if (c.estado === "cancelado") throw new Error("Ese cobro ya está cancelado."); if (!motivo || motivo.trim().length < 5) throw new Error("Escribe por qué se cancela.");
+      if (rol() !== "admin" && !(c.creado_por === D.yo.id && c.creado.slice(0, 10) === new Date().toISOString().slice(0, 10))) throw new Error("Sólo el dueño cancela un cobro de otro día.");
+      Object.assign(c, { estado: "cancelado", motivo_cancela: motivo.trim(), cancelado_en: new Date().toISOString() }); return espera(); },
+    async recibo(cid) { const c = D.cobros.find((x) => x.id === cid); if (!c) return espera(null); const p = D.pacientes.find((x) => x.id === c.paciente_id), pr = D.equipo.find((x) => x.id === c.profesional_id);
+      return espera({ negocio: "Centro Raíz · Salud y Movimiento", folio: c.folio, fecha: c.creado, para: p ? p.nombre : "Público en general", atendio: pr ? pr.nombre : "", conceptos: c.conceptos.map((x) => ({ concepto: x.concepto, cant: x.cant, precio: x.precio, iva: x.iva || "16" })), total: c.total, iva: c.iva, metodo: c.metodo, recibido: c.recibido, cambio: c.cambio, referencia: c.referencia, estado: c.estado, motivo_cancela: c.motivo_cancela, cancelado_en: c.cancelado_en }); },
+    async corte(dia) { if (!veCajaD()) throw new Error("El corte lo ven el dueño y recepción."); const a = new Date(dia + "T00:00:00-06:00").toISOString(), b = new Date(suma(dia, 1) + "T00:00:00-06:00").toISOString(), L = D.cobros.filter((c) => c.creado >= a && c.creado < b), V = L.filter((c) => c.estado === "pagado"), s = (m) => V.filter((c) => !m || c.metodo === m).reduce((t, c) => t + c.total, 0);
+      return espera({ dia, cobros: V.length, cancelados: L.length - V.length, total: s(), efectivo: s("efectivo"), tarjeta: s("tarjeta"), transferencia: s("transferencia") }); },
+    async clases() { return espera(D.clases); },
+    async guardaClase(c) { if (rol() !== "admin") throw new Error("Sólo el dueño cambia las clases."); if (!D.equipo.some((p) => p.id === c.coach_id && p.da_clases && p.activo)) throw new Error("Elige a alguien del equipo que dé clases.");
+      if (c.id) Object.assign(D.clases.find((x) => x.id === c.id), c); else D.clases.push({ ...c, id: id("cl") }); return espera(); },
+    async reservas(desde, hasta) { return espera(D.reservas.filter((r) => r.fecha >= desde && r.fecha < hasta)); },
+    async reserva(r) { const c = D.clases.find((x) => x.id === r.clase_id), hoyD = H;
+      if (new Date(r.fecha + "T12:00:00Z").getUTCDay() !== c.dia) throw new Error("Esa clase no es ese día."); if (r.fecha < hoyD) throw new Error("No se reserva una clase que ya pasó.");
+      if (D.reservas.some((x) => x.clase_id === r.clase_id && x.fecha === r.fecha && x.paciente_id === r.paciente_id && x.estado !== "cancelada")) throw new Error("Esa persona ya reservó esta clase.");
+      if (D.reservas.filter((x) => x.clase_id === r.clase_id && x.fecha === r.fecha && x.estado !== "cancelada").length >= c.cupo) throw new Error("La clase ya está llena.");
+      if (r.membresia_id) { const m = D.membresias.find((x) => x.id === r.membresia_id); if (m.clases_total != null && usadasD(m) >= m.clases_total) throw new Error("A esa membresía ya no le quedan clases."); }
+      const nid = id("rs"); D.reservas.push({ id: nid, ...r, estado: "reservada", origen: "nuvoor" }); return espera(nid); },
+    async estadoReserva(rid, estado) { const r = D.reservas.find((x) => x.id === rid); if (r.estado === "cancelada") throw new Error("Esa reserva ya está cancelada."); if (["asistio", "falto"].includes(estado) && r.fecha > H) throw new Error("La asistencia se marca el día de la clase."); r.estado = estado; return espera(); },
+    async planes() { return espera(D.planes); },
+    async guardaPlan(p) { if (rol() !== "admin") throw new Error("Sólo el dueño cambia los planes."); if (p.id) Object.assign(D.planes.find((x) => x.id === p.id), p); else D.planes.push({ ...p, id: id("pl") }); return espera(); },
+    async membresias() { return espera(D.membresias.map((m) => ({ ...m, usadas: usadasD(m) }))); },
+    async vendeMembresia(m) { const p = D.planes.find((x) => x.id === m.plan_id); if (!p || !p.activo) throw new Error("Ese plan no está disponible.");
+      const x = { id: id("mb"), paciente_id: m.paciente_id, plan_id: p.id, nombre: p.nombre, precio: p.precio, inicia: m.inicia, vence: suma(m.inicia, p.dias - 1), clases_total: p.clases, estado: "activa", creado: new Date().toISOString() }; D.membresias.push(x); return espera({ id: x.id }); },
+    /* ---------- la IA de Nuvoor CRM (SQL 102) ---------- */
+    async crmLiga() { return espera(D.liga); },
+    async crmMisNegocios() { return espera(rol() === "admin" ? D.negociosCrm : []); },
+    async crmLigar(neg, on) { if (rol() !== "admin") throw new Error("Sólo el dueño del consultorio liga su Nuvoor CRM."); D.liga = { cuenta_id: "demo", negocio_id: neg, encendida: !!on, ligada_en: D.liga && !D.liga.desligada_en ? D.liga.ligada_en : new Date().toISOString(), desligada_en: null }; return espera(D.liga); },
+    async crmDesliga() { if (rol() !== "admin") throw new Error("Sólo un dueño desliga."); if (D.liga) Object.assign(D.liga, { encendida: false, desligada_en: new Date().toISOString() }); return espera(); },
     async salir() { location.reload(); }
   };
 })();
