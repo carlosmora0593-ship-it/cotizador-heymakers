@@ -25,7 +25,7 @@ async function abre(q, ancho = 390) {
   return page;
 }
 const clic = (p, s) => p.evaluate((s) => { const L = [...document.querySelectorAll(s)]; const e = L.find((x) => x.offsetParent !== null) || L[0]; if (!e) throw new Error("no existe " + s); e.click(); }, s);
-const pin = async (page, digitos) => { for (const d of digitos.concat("listo")) { await clic(page, '[data-pin="' + d + '"]'); await espera(60); } await espera(300); };
+const pin = async (page, digitos) => { await page.evaluate(() => { const e = document.querySelector('#bloqueo [data-pin="acc:abrir"]'); if (e) e.click(); }); await espera(60); for (const d of digitos.concat("listo")) { await clic(page, '[data-pin="' + d + '"]'); await espera(60); } await espera(300); };
 const txt = (page, s) => page.$eval(s, (e) => e.textContent).catch(() => "");
 const visible = (page, s) => page.$eval(s, (e) => !e.hidden).catch(() => false);
 

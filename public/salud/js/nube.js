@@ -74,6 +74,10 @@
     async pinCambia(actual, nuevo) { return ok(await SB.rpc("salud_pin_cambia", { p_cuenta: CUENTA.id, p_actual: actual || null, p_nuevo: nuevo })); },
     async pinVerifica(pin) { return ok(await SB.rpc("salud_pin_verifica", { p_cuenta: CUENTA.id, p_pin: pin })); },
     async pinQuita(usuario) { return ok(await SB.rpc("salud_pin_quita", { p_cuenta: CUENTA.id, p_usuario: usuario })); },
+    /* ---------- turno con el checador de Personal (SQL 98) ---------- */
+    async turno() { return ok(await SB.rpc("salud_turno", { p_cuenta: CUENTA.id })); },
+    async checar(pin, accion) { return ok(await SB.rpc("salud_checar", { p_cuenta: CUENTA.id, p_pin: pin, p_accion: accion || null })); },
+    async turnosHoy() { return ok(await SB.rpc("salud_turnos_hoy", { p_cuenta: CUENTA.id })) || []; },
     /* ---------- expediente (etapa 2, SQL 97) ---------- */
     async areasQueVeo(pid) { return ok(await SB.rpc("salud_areas_que_veo", { p_paciente: pid })) || []; },
     async expediente(pid, area) { return ok(await SB.rpc("salud_expediente_area", { p_paciente: pid, p_area: area })); },

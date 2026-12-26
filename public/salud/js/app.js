@@ -39,7 +39,7 @@
   const saludo = () => { const h = +fmtHora.format(new Date()).slice(0, 2); return h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches"; };
 
   /* ---------- estado ---------- */
-  const S = { yo: null, cuenta: null, cuentas: [], info: null, equipo: [], servicios: [], horarios: [], pacientes: [], pacAreas: [], citasHoy: [], citasDia: [], citasPac: [], miembros: null };
+  const S = { yo: null, cuenta: null, cuentas: [], info: null, equipo: [], servicios: [], horarios: [], pacientes: [], pacAreas: [], citasHoy: [], citasDia: [], citasPac: [], miembros: null, turno: null, turnos: null };
   const ST = { vista: "hoy", dia: null, filtro: null, busca: "", areaF: "todas", pac: null, tabAj: "negocio" };
   const esDueno = () => S.info && S.info.rol === "admin";
   const misFilas = () => (S.info && S.info.yo) || [];
@@ -60,6 +60,7 @@
   function toast(t) { const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 3800); }
   function errorBonito(e) {
     const m = String((e && (e.message || e.error_description || e.details)) || e || "");
+    if (/salud_turno|salud_checar|nuvoor_qr_situacion|rest_personal_checadas/.test(m)) return "Falta correr el SQL 98 en Lab › Base de datos.";
     if (/salud_expediente_area|salud_areas_que_veo|salud_alergias|salud_archivos|salud_registra|salud_medicamentos|cedula|privada/.test(m)) return "Falta correr el SQL 97 en Lab › Base de datos.";
     if (/salud_yo|salud_negocio|salud_paciente_areas|salud_pin|function .* does not exist|PGRST20/.test(m)) return "Falta correr el SQL 96 en Lab › Base de datos.";
     if (/salud_|relation .* does not exist/.test(m)) return "Falta correr el SQL 73 en Lab › Base de datos.";
@@ -95,6 +96,7 @@
       ST.vista = params.get("vista") && VISTAS[params.get("vista")] ? params.get("vista") : "hoy";
       pinta();
       if (!S.info.con_pin) creaPin(true); else if (debeBloquear()) bloquea();
+      cargaTurno().then(() => { if (!bloqueado && ST.vista === "hoy") pinta(); });
       vigila();
     } catch (e) { pantallaMensaje("No se pudo abrir Nuvoor Health & Fitness", errorBonito(e)); }
   }
@@ -150,6 +152,8 @@
     const pacsHoy = [...new Set(mias.map((c) => c.paciente_id))], sinFirma = pacsHoy.map(paciente).filter((p) => p.id && !p.consentimiento_en);
     const tit = mias.length + (mias.length === 1 ? " consulta hoy" : " consultas hoy");
     let h = '<section class="hoy-cab"><div class="crece"><p class="sub">' + esc(saludo()) + ", " + esc(corto(nombreYo())) + " · " + esc(fechaLarga(d)) + '</p><h1 class="titulo">' + esc(tit) + '</h1></div><div class="fila"><button class="btn" data-ir="agenda">Agenda</button><button class="btn pri" data-a="nueva-cita">Nueva cita</button></div></section>';
+    const et = estadoTurno(S.turno);
+    if (et && (et.falta || et.comida) && S.info.con_pin) h += '<div class="aviso informativo turno-aviso">' + (et.comida ? "Sigues en tu comida." : "Todavía no checas tu entrada de hoy.") + '<div class="acciones"><button class="btn pri chico" data-a="checar-turno">' + (et.comida ? "Regresar" : "Checar entrada") + "</button></div></div>";
     const kp = [["Atendidas", at + " de " + mias.length, mias.length ? at / mias.length : 0, prox ? "Siguiente " + hm(minDe(prox.inicia)) : "Sin más citas hoy"],
       ["Por confirmar", String(noConf.length), null, noConf.length === 1 ? "cita sin confirmar" : "citas sin confirmar"],
       ["Sin consentimiento", String(sinFirma.length), null, "de los pacientes de hoy"],
@@ -241,7 +245,7 @@
     } else if (ST.tabAj === "equipo") {
       h += '<div class="fila"><h2 class="crece">Tu equipo</h2><button class="btn" data-a="invita">Invitar por correo</button><button class="btn pri" data-a="persona">+ Persona</button></div><p class="mini">Cada persona entra con su propio correo y su PIN. Recepción ve la agenda y los pacientes, nunca el expediente.</p>';
       h += '<section class="tarjeta"><div class="filas">' + S.equipo.map((p) => { const m = (S.miembros || []).find((x) => x.usuario_id === p.usuario_id);
-        return '<button class="fp" data-a="persona" data-id="' + esc(p.id) + '"' + (p.activo ? "" : ' style="opacity:.6"') + '><span class="av chico">' + esc(ini(p.nombre)) + '</span><span class="fp-t"><b>' + esc(p.nombre) + "</b><small>" + esc(CARGO[p.cargo] || p.cargo) + (p.area ? " · " + esc(AREAS[p.area][0]) : "") + (p.da_clases ? " · da clases" : "") + (p.activo ? "" : " · inactiva") + '</small></span><span class="est ' + (p.usuario_id ? (m && !m.con_pin ? "m" : "v") : "a") + '">' + (p.usuario_id ? (m && !m.con_pin ? "Sin PIN" : "Con acceso") : "Sin acceso") + "</span></button>"; }).join("") + "</div></section>";
+        return '<button class="fp" data-a="persona" data-id="' + esc(p.id) + '"' + (p.activo ? "" : ' style="opacity:.6"') + '><span class="av chico">' + esc(ini(p.nombre)) + '</span><span class="fp-t"><b>' + esc(p.nombre) + "</b><small>" + esc(CARGO[p.cargo] || p.cargo) + (p.area ? " · " + esc(AREAS[p.area][0]) : "") + (p.da_clases ? " · da clases" : "") + (p.activo ? "" : " · inactiva") + (function () { const t = (S.turnos || []).find((x) => x.usuario_id && x.usuario_id === p.usuario_id), e = t ? (t.dentro ? "Entró " + hm(minDe(t.entrada_hoy || t.ultima.instante)) : (t.opciones || [])[0] === "comida_regreso" ? "Comiendo" : t.minutos_hoy ? "Salió · " + horasTxt(t.minutos_hoy) : "Sin checar hoy") : ""; return e ? " · " + esc(e) : ""; })() + '</small></span><span class="est ' + (p.usuario_id ? (m && !m.con_pin ? "m" : "v") : "a") + '">' + (p.usuario_id ? (m && !m.con_pin ? "Sin PIN" : "Con acceso") : "Sin acceso") + "</span></button>"; }).join("") + "</div></section>";
     } else if (ST.tabAj === "servicios") {
       h += '<div class="fila"><h2 class="crece">Servicios</h2><button class="btn pri" data-a="servicio">+ Servicio</button></div><p class="mini">Cada servicio es de un área: sólo se agenda con profesionales de esa área.</p>';
       h += '<section class="tarjeta"><div class="filas">' + (S.servicios.length ? S.servicios.map((s) => '<button class="fp" data-a="servicio" data-id="' + esc(s.id) + '"' + (s.activo ? "" : ' style="opacity:.6"') + '><span class="fp-t"><b>' + esc(s.nombre) + "</b><small>" + (s.area ? esc(AREAS[s.area][0]) : "General") + " · " + s.minutos + " min" + (s.en_linea ? " · en línea" : "") + '</small></span><span class="fp-s">$' + Number(s.precio || 0).toLocaleString("es-MX") + "</span></button>").join("") : '<p class="vacio">Agrega tu primer servicio, por ejemplo «Primera consulta, 60 min».</p>') + "</div></section>";
@@ -383,13 +387,68 @@
     setInterval(() => { if (!bloqueado && S.info && S.info.con_pin && Date.now() - ultimo > (S.info.bloqueo_minutos || 5) * 6e4) bloquea(); }, 15000);
     document.addEventListener("visibilitychange", () => { if (!document.hidden && !bloqueado && S.info && S.info.con_pin && debeBloquear()) bloquea(); });
   }
-  const PIN = { buf: "", modo: "abrir", primero: "", actual: "" };
+  const PIN = { buf: "", modo: "abrir", primero: "", actual: "", acc: null, listo: null };
+  /* ---------- turno: el checador de Personal desde la pantalla de bloqueo (SQL 98) ---------- */
+  const MOV = { entrada: "Entrada", comida_salida: "Salida a comer", comida_regreso: "Regreso de comer", salida: "Salida" };
+  const horasTxt = (m) => { m = Math.max(0, Math.round(m || 0)); const h = Math.floor(m / 60), r = m % 60; return h ? h + " h" + (r ? " " + r + " min" : "") : r + " min"; };
+  async function cargaTurno() { try { S.turno = await API.turno(); } catch (e) { S.turno = null; } }
+  function accInicial(t) {
+    if (!t) return "abrir"; const ops = t.opciones || [];
+    if (ops.length === 1 && ops[0] === "comida_regreso") return "comida_regreso";
+    return !t.dentro && !t.minutos_hoy ? "entrada" : "abrir";
+  }
+  // Para el aviso de Hoy: si todavía no checa.
+  function estadoTurno(t) { return t ? { falta: accInicial(t) === "entrada" && !t.minutos_hoy, comida: accInicial(t) === "comida_regreso" } : null; }
+  function horarioHoy() { const me = yoPersona(); if (!me) return null; return (S.horarios || []).find((h) => h.profesional_id === me.id && Number(h.dia) === dow(hoy())) || null; }
+  function franja() {
+    const t = S.turno; if (!t) return "";
+    const a = PIN.acc, u = t.ultima, ent = t.entrada_hoy || (u && u.instante), H = horarioHoy();
+    const de = (x) => String(x || "").slice(0, 5), tarde = H && a === "entrada" ? ahoraMin() - (+de(H.desde).slice(0, 2) * 60 + +de(H.desde).slice(3)) : 0;
+    let cls = "", tit = "", sub = "";
+    if (a === "entrada") { tit = "Checa tu entrada"; sub = H ? "Tu horario de hoy es de " + de(H.desde) + " a " + de(H.hasta) + (tarde > 10 ? " · vas " + horasTxt(tarde) + " tarde" : "") : "Registra la hora a la que llegas."; }
+    else if (a === "comida_regreso") { tit = "Regresa de comer"; sub = "Saliste a las " + hm(minDe(u.instante)); }
+    else if (a === "comida_salida") { tit = "Sales a comer"; sub = "Entraste a las " + hm(minDe(ent)); }
+    else if (a === "salida") { tit = "Checa tu salida"; sub = "Entraste a las " + hm(minDe(ent)) + " · llevas " + horasTxt(t.minutos_hoy); }
+    else if (t.dentro) { cls = "si"; tit = "Ya estás en turno"; sub = "Desde las " + hm(minDe(ent)) + " · llevas " + horasTxt(t.minutos_hoy); }
+    else if (t.minutos_hoy) { cls = "no"; tit = "Terminaste tu jornada"; sub = "Hoy trabajaste " + horasTxt(t.minutos_hoy); }
+    else return "";
+    return '<div class="franja-t ' + cls + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">' + (cls === "si" ? '<path d="M5 12.5l4.5 4.5L19 7"/>' : '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>') + '</svg><div><b>' + esc(tit) + "</b>" + (sub ? "<span>" + esc(sub) + "</span>" : "") + "</div></div>";
+  }
+  function equipoHoy() {
+    if (!esDueno() || !S.turnos || !S.turnos.length) return "";
+    const L = S.turnos.map((t) => ({ t, p: S.equipo.find((x) => x.id === t.profesional_id) || {} })).filter((x) => x.p.nombre);
+    const O = (t) => accInicial(t) === "entrada" ? 0 : accInicial(t) === "comida_regreso" ? 1 : t.dentro ? 2 : 3;
+    L.sort((a, b) => O(a.t) - O(b.t));
+    const dentro = L.filter((x) => x.t.dentro).length, falta = L.filter((x) => O(x.t) === 0).length;
+    const cabEq = '<div class="eq-cab"><b>Equipo de hoy</b><small>' + dentro + " en turno" + (falta ? ' · <b class="mal">' + (falta === 1 ? "falta 1" : "faltan " + falta) + "</b>" : "") + "</small></div>";
+    // Con más de 8 personas la lista ya no cabe: sólo el resumen y quién falta (pedido de Carlos, 26 dic).
+    if (L.length > 8) { const F = L.filter((x) => O(x.t) === 0).map((x) => corto(x.p.nombre)); return '<section class="eq-hoy">' + cabEq + '<div class="eq-res"><div><b>' + dentro + '</b><small>en turno</small></div><div><b class="' + (falta ? "mal" : "") + '">' + falta + '</b><small>sin checar</small></div><div><b>' + L.length + '</b><small>en el equipo</small></div></div>' + (F.length ? '<p class="mini">Sin checar: ' + esc(F.slice(0, 6).join(", ") + (F.length > 6 ? " y " + (F.length - 6) + " más" : "")) + "</p>" : "") + '<p class="mini">Cada quien checa con su propio PIN, desde su sesión.</p></section>'; }
+    return '<section class="eq-hoy">' + cabEq +
+      L.map(({ t, p }) => { const k = O(t), d = k === 0 ? "Sin checar hoy" : k === 1 ? "Salió a comer a las " + hm(minDe(t.ultima.instante)) : k === 2 ? "En turno desde las " + hm(minDe(t.entrada_hoy || t.ultima.instante)) : "Terminó · " + horasTxt(t.minutos_hoy);
+        return '<div class="eq-u' + (k === 0 ? " falta" : "") + '"><span class="av chico">' + esc(ini(p.nombre)) + '</span><span class="crece"><b>' + esc(p.nombre) + '</b><small class="' + (k === 2 ? "si" : "") + '">' + esc(d) + "</small></span></div>"; }).join("") +
+      '<p class="mini">Cada quien checa con su propio PIN, desde su sesión.</p></section>';
+  }
+  async function checaTurno(accion) {
+    if (PIN.buf.length < 4) return pintaCandado("Escribe tu PIN para checar.");
+    if (accion === "salida" && !confirm("¿Terminar tu jornada? Llevas " + horasTxt(S.turno && S.turno.minutos_hoy) + " hoy.")) return;
+    const pin = PIN.buf; PIN.buf = "";
+    try {
+      const r = await API.checar(pin, accion);
+      if (!r.ok) { if (r.codigo === "sin_pin") { S.info.con_pin = false; return creaPin(true); } return pintaCandado(r.error || "No se registró."); }
+      S.turno = r.turno; S.turnos = null; if (esDueno()) API.turnosHoy().then((x) => { S.turnos = x; if (PIN.listo) pintaCandado(); }).catch(() => {});
+      PIN.listo = { accion: r.accion, instante: r.instante, entrar: ["entrada", "comida_regreso"].includes(r.accion) };
+      pintaCandado();
+    } catch (e) { pintaCandado(errorBonito(e)); }
+  }
+  function abre() { $("#bloqueo").hidden = true; bloqueado = false; ultimo = Date.now(); marcaDesbloqueo(); PIN.listo = null; PIN.acc = null; if (ST.vista === "hoy" || ST.vista === "ajustes") pinta(); }
   function bloquea() {
     if (!S.info.con_pin) return creaPin(true);
-    bloqueado = true; cierraHoja(); PIN.buf = ""; PIN.modo = "abrir"; pintaCandado();
+    bloqueado = true; cierraHoja(); PIN.buf = ""; PIN.modo = "abrir"; PIN.listo = null; PIN.acc = accInicial(S.turno); pintaCandado();
+    Promise.all([cargaTurno(), esDueno() ? API.turnosHoy().then((x) => (S.turnos = x)).catch(() => null) : null]).then(() => { if (bloqueado && PIN.modo === "abrir" && !PIN.listo) { if (!PIN.buf) PIN.acc = accInicial(S.turno); pintaCandado(); } });
   }
   function creaPin(obligado) { bloqueado = true; PIN.buf = ""; PIN.primero = ""; PIN.actual = ""; PIN.modo = S.info.con_pin ? "actual" : "nuevo"; PIN.obligado = !!obligado; pintaCandado(); }
   function pintaCandado(err) {
+    if (PIN.modo === "abrir") return pintaAbrir(err);
     const b = $("#bloqueo"); b.hidden = false;
     const tit = { abrir: "Escribe tu PIN", actual: "Escribe tu PIN actual", nuevo: S.info.con_pin ? "Escribe tu PIN nuevo" : "Crea tu PIN", repite: "Escríbelo otra vez" }[PIN.modo];
     const sub = PIN.modo === "nuevo" && !S.info.con_pin ? "De 4 a 8 números. Con él desbloqueas la pantalla; nadie más lo ve." : PIN.modo === "abrir" ? "La pantalla se bloqueó para cuidar los datos de tus pacientes." : "";
@@ -400,15 +459,44 @@
       '<p class="candado-err" role="alert">' + esc(err || "") + '</p><div class="teclado">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => '<button type="button" data-pin="' + n + '">' + n + "</button>").join("") + '<button type="button" data-pin="borra" aria-label="Borrar">⌫</button><button type="button" data-pin="0">0</button><button type="button" data-pin="listo" class="pri" aria-label="Entrar">✓</button></div>' +
       '<div class="fila" style="justify-content:center">' + (PIN.modo === "abrir" || PIN.obligado ? '<button type="button" class="btn chico" data-a="salir">Salir de la cuenta</button>' : '<button type="button" class="btn chico" data-pin="cancela">Cancelar</button>') + "</div></div>";
   }
+  function pintaAbrir(err) {
+    const b = $("#bloqueo"); b.hidden = false;
+    const reloj = new Intl.DateTimeFormat("es-MX", { timeZone: TZ, hour: "numeric", minute: "2-digit" }).format(new Date());
+    const cab = '<header class="bq-cab"><div class="marca"><div class="logo"><img src="../marca/n-64.png" alt="Nuvoor"></div><div><span class="palabra" role="img" aria-label="Nuvoor"></span><b>Health &amp; Fitness</b></div></div><small class="corta">' + esc(S.cuenta.nombre) + "</small></header>";
+    const quien = '<div class="bq-quien"><span class="av">' + esc(ini(nombreYo())) + '</span><div class="crece"><b>' + esc(nombreYo()) + "</b><small>" + esc(esDueno() ? "Dueño" : soyProfesional() ? (AREAS[yoPersona().area] || [""])[0] : yoPersona() ? CARGO[yoPersona().cargo] : "Equipo") + '</small></div><button type="button" class="btn chico" data-a="salir">No soy yo</button></div>';
+    let h;
+    if (PIN.listo) {
+      const L = PIN.listo, n = corto(nombreYo());
+      const t = { entrada: "Buen turno, ", comida_salida: "Provecho, ", comida_regreso: "Listo, ", salida: "Hasta mañana, " }[L.accion] + n;
+      const d = L.accion === "salida" ? "Hoy trabajaste " + horasTxt(S.turno && S.turno.minutos_hoy) : L.accion === "entrada" && horarioHoy() ? "Tu horario termina a las " + String(horarioHoy().hasta).slice(0, 5) : "";
+      h = quien + '<div class="bq-fin"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="var(--verde)" opacity=".14"/><path d="M14 25l7 7 13-15" fill="none" stroke="var(--verde)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg><h2>' + esc(t) + "</h2><b>" + esc(MOV[L.accion] + " a las " + hm(minDe(L.instante))) + "</b>" + (d ? '<span class="mini">' + esc(d) + "</span>" : "") + "</div>" +
+        (L.entrar ? '<button type="button" class="btn pri grande todo" data-pin="entrar-ya">Entrar a Nuvoor</button>' : '<button type="button" class="btn grande todo" data-pin="otra-vez">Listo</button>');
+    } else {
+      const a = PIN.acc || "abrir", chk = a !== "abrir", t = S.turno;
+      h = quien + franja() + '<p class="bq-p">Escribe tu PIN para ' + (chk ? "checar" : "entrar") + '</p><div class="puntos" aria-label="' + PIN.buf.length + ' números escritos">' + Array.from({ length: Math.max(4, PIN.buf.length) }, (_, i) => '<i class="' + (i < PIN.buf.length ? "si" : "") + '"></i>').join("") + "</div>" +
+        '<p class="candado-err" role="alert">' + esc(err || "") + '</p><div class="teclado">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => '<button type="button" data-pin="' + n + '">' + n + "</button>").join("") + '<button type="button" data-pin="limpia" class="txt">Borrar</button><button type="button" data-pin="0">0</button><button type="button" data-pin="borra" class="txt" aria-label="Borrar el último">Atrás</button></div>' +
+        '<button type="button" class="btn pri grande todo" data-pin="listo">' + ({ entrada: "Checar entrada", comida_regreso: "Checar regreso", comida_salida: "Checar salida a comer", salida: "Checar salida", abrir: "Entrar" }[a]) + "</button>" +
+        '<div class="bq-x">' + (chk ? '<button type="button" class="btn todo" data-pin="acc:abrir">' + (a === "entrada" || a === "comida_regreso" ? "Entrar sin checar" : "Cancelar") + "</button>"
+          : t && t.dentro ? '<button type="button" class="btn" data-pin="acc:comida_salida">Salir a comer</button><button type="button" class="btn" data-pin="acc:salida">Checar salida</button>'
+          : t && t.minutos_hoy ? '<button type="button" class="btn todo" data-pin="acc:entrada">Volver a entrar</button>' : "") + "</div>";
+    }
+    b.innerHTML = '<div class="bq' + (equipoHoy() ? " con-eq" : "") + '">' + cab + '<div class="bq-g"><section class="bq-izq"><div class="bq-h"><time>' + esc(reloj) + '</time><span>' + esc(fechaLarga(hoy())) + "</span></div>" + equipoHoy() + '</section><section class="bq-t">' + h + "</section></div></div>";
+  }
   async function teclaPin(k) {
     if (k === "cancela") { if (S.info.con_pin) { $("#bloqueo").hidden = true; bloqueado = false; } return; }
+    if (k.startsWith("acc:")) { PIN.acc = k.slice(4); return pintaCandado(); }
+    if (k === "entrar-ya") return abre();
+    if (k === "otra-vez") { PIN.listo = null; PIN.acc = accInicial(S.turno); return pintaCandado(); }
+    if (k === "limpia") { PIN.buf = ""; return pintaCandado(); }
     if (k === "borra") { PIN.buf = PIN.buf.slice(0, -1); return pintaCandado(); }
+    if (PIN.listo) return;
     if (k !== "listo") { if (PIN.buf.length < 8) PIN.buf += k; pintaCandado(); if (PIN.modo !== "abrir" || PIN.buf.length < 4) return; if (PIN.buf.length < 4) return; return; }
     if (PIN.buf.length < 4) return pintaCandado("El PIN lleva de 4 a 8 números.");
     try {
+      if (PIN.modo === "abrir" && PIN.acc && PIN.acc !== "abrir") return checaTurno(PIN.acc);
       if (PIN.modo === "abrir") {
         const r = await API.pinVerifica(PIN.buf); PIN.buf = "";
-        if (r.ok) { $("#bloqueo").hidden = true; bloqueado = false; ultimo = Date.now(); marcaDesbloqueo(); return; }
+        if (r.ok) return abre();
         if (r.sin_pin) { S.info.con_pin = false; return creaPin(true); }
         return pintaCandado(r.error || "PIN incorrecto.");
       }
@@ -456,7 +544,7 @@
       if (a === "otra-area") return hojaOtraArea(id);
       if (a === "pon-area") { await API.agregaArea(id, b.dataset.v); cierraHoja(); await cargaPacientes(); pinta(); toast("Área agregada."); return; }
       if (a === "archiva-pac") { if (!confirm("¿Archivar a " + paciente(id).nombre + "? Su expediente y sus citas se conservan.")) return; await API.editaPaciente(id, { archivado_en: new Date().toISOString() }); await cargaPacientes(); ST.vista = "pacientes"; pinta(); toast("Paciente archivado."); return; }
-      if (a === "tab-aj") { ST.tabAj = b.dataset.v; if (ST.tabAj === "equipo" && esDueno() && !S.miembros) S.miembros = await API.miembros(); pinta(); return; }
+      if (a === "tab-aj") { ST.tabAj = b.dataset.v; if (ST.tabAj === "equipo" && esDueno() && !S.miembros) S.miembros = await API.miembros(); if (ST.tabAj === "equipo" && esDueno() && !S.turnos) S.turnos = await API.turnosHoy().catch(() => null); pinta(); return; }
       if (a === "aj-modo") { S.info.modo = b.dataset.v; await API.configura(S.info); pinta(); toast("Guardado."); return; }
       if (a === "aj-area") { const v = b.dataset.v, L = areasNeg().includes(v) ? areasNeg().filter((x) => x !== v) : areasNeg().concat(v); if (!L.length) return toast("Deja al menos un área."); S.info.areas = L; await API.configura(S.info); pinta(); return; }
       if (a === "aj-bloqueo") { S.info.bloqueo_minutos = Number(b.dataset.v); await API.configura(S.info); pinta(); toast("La pantalla se bloquea a los " + b.dataset.v + " min."); return; }
@@ -468,6 +556,7 @@
       if (a === "borra-horario") { await API.borraHorario(id); await cargaCatalogo(); pinta(); return; }
       if (a === "cambia-pin") return creaPin(false);
       if (a === "bloquear") return bloquea();
+      if (a === "checar-turno") return bloquea();
       if (a === "salir") return API.salir();
     } catch (e) { toast(errorBonito(e)); }
   });

@@ -61,6 +61,19 @@ de Carlos.**
   y plan; escalas PHQ-9 y GAD-7; signos y diagnósticos), notas con correcciones, archivos, quién lo abrió,
   y la consulta paso a paso de cada área (la receta avisa y bloquea alergias; imprimir receta).
 
+## Checar turno desde la pantalla de bloqueo (pedido de Carlos, 26 dic)
+- `sql/98-health-fitness-turno.sql` (también en Lab, señal `nuvoor_health_turno_disponible`). Requiere el 97 y los de
+  Personal (39, 61, 64). **No es otro checador**: las checadas van a `rest_personal_checadas`, con la bitácora sellada
+  del 64 (no se borran ni se cambian), y entrada, comida y salida se deciden con `nuvoor_qr_situacion` del 61.
+  La persona es su usuario de Nuvoor y checa con su PIN de Health (mismos 5 intentos). Origen `pantalla-bloqueo`.
+  Sin foto: cada quien entra en su propia sesión con su correo.
+- Pantalla (misma pieza que Restaurant): hora grande, franja «Checa tu entrada», PIN y «Checar entrada» como acción
+  principal; «Buen turno» y «Entrar a Nuvoor» sin repetir el PIN. Se puede entrar sin checar; adentro, Hoy lo recuerda.
+  En turno: «Ya estás en turno», el PIN abre, y abajo Salir a comer y Checar salida. El dueño, en pantallas anchas, ve
+  el equipo de hoy (con más de 8 personas, sólo el resumen y quién falta) y en Ajustes › Equipo quién entró.
+- Pruebas: `tests/health-turno-sql.sql` (dentro de `tests/health-sql.sh`, 137 revisiones en total) y
+  `tests/health-turno-ui.mjs` (20).
+
 ## Cómo se entra
 Cada persona entra con su propio correo (la invita el dueño desde Ajustes › Equipo, con la
 función `invitar-usuario` que ya existe) y desbloquea con su PIN. Los permisos los decide la

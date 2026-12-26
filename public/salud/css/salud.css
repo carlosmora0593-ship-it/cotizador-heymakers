@@ -72,3 +72,66 @@ body.con-flujo{overflow:hidden}
 .odonto.edita .odonto-fila,.odonto.edita .odonto-linea{min-width:0}
 .odonto.edita .odonto-in{min-width:600px}
 .cubre{margin:10px 0 14px}.cubre summary{cursor:pointer;font-size:13.5px;font-weight:600;color:var(--tinta2)}.cubre p{margin:6px 0 0}
+
+/* ---------- turno desde la pantalla de bloqueo (SQL 98) ---------- */
+.turno-caja{width:100%;border:1px solid var(--linea);border-radius:16px;background:var(--panel);padding:14px 16px;margin:10px 0 4px;display:flex;flex-direction:column;gap:10px;text-align:center}
+.turno-caja.falta{border-color:color-mix(in srgb,var(--marca) 55%,var(--linea));box-shadow:0 0 0 3px color-mix(in srgb,var(--marca) 14%,transparent)}
+.turno-est{margin:0;font-weight:600;font-size:15px}
+.turno-acc{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.turno-acc .btn{flex:1 1 140px}
+.turno-acc .btn.grande{min-height:52px;font-size:17px}
+.turno-caja .mini{margin:0}
+.turno-ok{color:var(--verde)}
+.turno-aviso{margin-bottom:14px}
+
+/* ---------- pantalla de bloqueo con checar turno (misma pieza que Restaurant) ---------- */
+#bloqueo{overflow-y:auto}
+.bq{width:min(1120px,100%);margin:0 auto;padding:clamp(14px,3vw,40px) clamp(12px,3vw,32px) 28px;display:flex;flex-direction:column;gap:14px;min-height:100%}
+.bq-cab{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.bq-cab .marca{margin:0}
+.bq-cab small{color:var(--tinta2);font-size:14px;max-width:45%;text-align:right}
+.bq-g{border:1px solid var(--linea);border-radius:22px;background:var(--panel);display:grid;grid-template-columns:1fr;overflow:hidden;max-width:480px;width:100%;margin:0 auto}
+.bq.con-eq .bq-g{max-width:none}
+@media (min-width:900px){.bq.con-eq .bq-g{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.bq.con-eq .bq-izq{border-right:1px solid var(--linea)}}
+.bq-izq{padding:22px 22px 8px}
+.bq-t{padding:8px 22px 24px;display:flex;flex-direction:column;align-items:stretch;gap:12px}
+.bq.con-eq .bq-t{padding-top:22px}
+.bq-h{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:6px 14px}
+.bq-h time{font:700 clamp(44px,8vw,72px)/1 var(--texto);letter-spacing:-.03em;color:var(--tinta)}
+.bq-h span{color:var(--tinta2);font-size:15px}
+.bq-quien{display:flex;align-items:center;gap:12px}
+.bq-quien .av{width:46px;height:46px;border-radius:12px;font-size:16px}
+.bq-quien b{display:block;font-size:17px}.bq-quien small{color:var(--tinta2)}
+.franja-t{display:flex;align-items:center;gap:14px;border-radius:12px;padding:14px 16px;background:var(--marca);color:var(--sobre-marca,#fff)}
+.franja-t svg{width:28px;height:28px;flex:none}
+.franja-t b{display:block;font-size:19px;line-height:1.2}
+.franja-t span{display:block;font-size:14.5px;opacity:.92;margin-top:2px}
+.franja-t.si{background:color-mix(in srgb,var(--verde) 14%,var(--panel));color:var(--tinta);border:1px solid color-mix(in srgb,var(--verde) 40%,transparent)}
+.franja-t.si svg{color:var(--verde)}
+.franja-t.no{background:var(--panel2);color:var(--tinta);border:1px solid var(--linea)}
+.bq-p{margin:4px 0 0;text-align:center;font-weight:600}
+.bq-t .puntos{justify-content:center}
+.bq-t .candado-err{text-align:center;min-height:20px;margin:0;color:var(--rojo);font-size:14px}
+.bq-t .teclado{grid-template-columns:repeat(3,minmax(0,1fr));width:100%;margin:0}
+.bq-t .teclado button.txt{font-size:15px;color:var(--tinta2)}
+.btn.todo{width:100%}
+.btn.grande{min-height:54px;font-size:17px}
+.bq-x{display:flex;gap:8px}.bq-x:empty{display:none}.bq-x .btn{flex:1}
+.bq-fin{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:18px 0 8px}
+.bq-fin svg{width:64px;height:64px}
+.bq-fin h2{margin:4px 0 0;font-size:24px}
+.bq-fin b{color:var(--verde);font-size:17px}
+.eq-hoy{margin-top:18px}
+.eq-cab{display:flex;align-items:baseline;gap:10px;margin-bottom:6px}
+.eq-cab>b{font-size:16px}.eq-cab small{color:var(--tinta2)}
+.mal{color:var(--rojo)}
+.eq-u{display:flex;align-items:center;gap:12px;padding:10px 6px;border-top:1px solid var(--linea2)}
+.eq-u b{display:block}.eq-u small{color:var(--tinta2)}.eq-u small.si{color:var(--verde)}
+.eq-u.falta{background:color-mix(in srgb,var(--marca) 6%,transparent);border-radius:10px}
+.eq-res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:8px 0}
+.eq-res div{border:1px solid var(--linea);border-radius:12px;padding:12px;text-align:center}
+.eq-res b{display:block;font-size:28px}.eq-res small{color:var(--tinta2)}
+@media (max-width:899px){.bq.con-eq .eq-hoy{display:none}}
+#bloqueo:has(.bq){align-items:flex-start;padding:0}
+.bq .btn{font-family:var(--texto);font-style:normal;text-transform:none;letter-spacing:0;font-weight:600}
+.eq-cab small{white-space:nowrap}

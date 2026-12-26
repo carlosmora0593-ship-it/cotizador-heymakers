@@ -80,6 +80,18 @@
   const nombreDe = (u) => (D.miembros.find((m) => m.usuario_id === u) || {}).nombre || "Usuario";
   const sinAcceso = () => { throw new Error("Este expediente sólo lo ven los profesionales de esa área."); };
 
+  /* ---------- turno (SQL 98): mismas reglas que el checador de Personal ---------- */
+  D.checadas = [];
+  [["u-nutri", 8 * 60 + 52], ["u-dental", 9 * 60 + 41], ["u-recepcion", 8 * 60 + 30]].forEach(([u, m]) => D.checadas.push({ persona: u, tipo: "entrada", momento: "entrada", instante: iso(hoy(), m) }));
+  const situacion = (u) => {
+    const L = D.checadas.filter((c) => c.persona === u).sort((a, b) => a.instante < b.instante ? -1 : 1), ult = L[L.length - 1], H = hoy();
+    const delDia = L.filter((c) => new Date(new Date(c.instante).getTime() - 6 * 36e5).toISOString().slice(0, 10) === H);
+    const abierta = ult && ult.tipo === "entrada" && Date.now() - new Date(ult.instante) < 18 * 36e5;
+    const opciones = !ult ? ["entrada"] : ult.tipo === "salida" && ult.momento === "comida_salida" ? ["comida_regreso"] : ult.tipo === "salida" ? ["entrada"] : abierta ? ["comida_salida", "salida"] : ["entrada"];
+    let min = 0, ab = null; delDia.forEach((c) => { if (c.tipo === "entrada") ab = ab || c.instante; else if (ab) { min += (new Date(c.instante) - new Date(ab)) / 6e4; ab = null; } }); if (ab) min += (Date.now() - new Date(ab)) / 6e4;
+    return { requiere: !delDia.length && !abierta, opciones, dentro: opciones.includes("salida"), entrada_hoy: (delDia.find((c) => c.tipo === "entrada") || {}).instante || null, minutos_hoy: Math.round(min), ultima: ult ? { tipo: ult.tipo, momento: ult.momento, instante: ult.instante } : null };
+  };
+
   const espera = (v) => new Promise((r) => setTimeout(() => r(JSON.parse(JSON.stringify(v === undefined ? null : v))), 40));
   const yoProf = () => D.equipo.filter((p) => p.usuario_id === D.yo.id && p.activo);
   const rol = () => quien === "dueno" ? "admin" : "ventas";
@@ -129,6 +141,18 @@
     async pinCambia(actual, nuevo) { if (!/^[0-9]{4,8}$/.test(nuevo)) return espera({ ok: false, error: "El PIN lleva de 4 a 8 números." }); if (D.pin && actual !== D.pin) return espera({ ok: false, error: "El PIN actual no es correcto." }); D.pin = nuevo; return espera({ ok: true }); },
     async pinVerifica(pin) { if (!D.pin) return espera({ ok: false, sin_pin: true, error: "Todavía no tienes PIN." }); if (pin === D.pin) { D.intentos = 0; return espera({ ok: true }); } D.intentos++; return espera({ ok: false, error: "PIN incorrecto." }); },
     async pinQuita(u) { const m = D.miembros.find((x) => x.usuario_id === u); if (m) m.con_pin = false; return espera(true); },
+    async turno() { return espera(situacion(D.yo.id)); },
+    async checar(pin, accion) {
+      if (!D.pin) return espera({ ok: false, codigo: "sin_pin", error: "Primero crea tu PIN." });
+      if (pin !== D.pin) return espera({ ok: false, codigo: "pin", error: "PIN incorrecto." });
+      const L = D.checadas.filter((c) => c.persona === D.yo.id), ult = L[L.length - 1];
+      if (ult && Date.now() - new Date(ult.instante) < 15000) return espera({ ok: false, codigo: "reciente", error: "Tu registro acaba de quedar. Espera un momento." });
+      const ops = situacion(D.yo.id).opciones; if (!accion && ops.length > 1) return espera({ ok: false, codigo: "elegir", elegir: ops });
+      const a = accion || ops[0]; if (!ops.includes(a)) return espera({ ok: false, codigo: "accion", error: "Ese movimiento ya no aplica. Vuelve a intentarlo." });
+      const instante = new Date().toISOString(); D.checadas.push({ persona: D.yo.id, tipo: ["entrada", "comida_regreso"].includes(a) ? "entrada" : "salida", momento: a, instante });
+      return espera({ ok: true, accion: a, instante, turno: situacion(D.yo.id) });
+    },
+    async turnosHoy() { if (rol() !== "admin") throw new Error("Sólo el dueño ve el turno de todo el equipo."); return espera(D.equipo.filter((p) => p.activo && p.usuario_id).map((p) => ({ profesional_id: p.id, usuario_id: p.usuario_id, ...situacion(p.usuario_id) }))); },
     async areasQueVeo(pid) { return espera(D.areas.filter((a) => a.paciente_id === pid && veArea(a.area)).map((a) => a.area)); },
     async expediente(pid, area) {
       if (!veArea(area)) sinAcceso();
