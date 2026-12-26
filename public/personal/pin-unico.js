@@ -127,6 +127,7 @@
       } else if (B.modo === 'quien') h = `<div class="tt"><h2>¿Quién eres?</h2><small>Dos personas tienen este mismo PIN. Avísale a gerencia para que te ponga uno nuevo.</small></div><div class="li">${B.quienes.map((q) => `<button type="button" data-a="soy" data-x="${esc(q.persona)}"><i class="av">${esc(ini(q.nombre))}</i><b>${esc(q.nombre)}</b></button>`).join('')}</div><div class="x">${boton('otra', 'Volver')}</div>`;
       else if (B.modo === 'lista') h = `<div class="tt"><h2>¿A quién le abres?</h2><small>Queda anotado que le abriste tú.</small></div><div class="li">${B.gente.map((q) => `<button type="button" data-a="abrele" data-x="${esc(q.id)}"><i class="av">${esc(ini(q.nombre))}</i><b>${esc(q.nombre)}</b></button>`).join('')}</div><div class="x">${boton('otra', 'Volver')}</div>`;
       else if (B.modo === 'foto') h = `<div class="ft"><div class="cam"><i></i></div><h2>Mira a la cámara, ${esc(nom1(p.nombre))}</h2><small>Tu foto se toma sola.</small></div>`;
+      else if (B.modo === 'ofrece') h = `<div class="of">${ic('reloj')}<h2>¿Aquí va a checar tu equipo?</h2><p>Cada quien pone su PIN en este aparato y se le toma una foto. Desde su celular sólo se checa con el código del negocio.</p>${B.mal ? `<p role="alert" class="m mal">${esc(B.mal)}</p>` : ''}${boton('aqui', 'Usar este aparato para checar', { c: 'pri todo' })}${boton('luego', 'Ahora no', { c: 'todo' })}<small>Puedes cambiarlo cuando quieras en Personal.</small></div>`;
       else if (B.modo === 'espera') h = `<div class="ft"><h2>Un momento…</h2></div>`;
       else if (B.modo === 'op') {
         const k = t.estado, ops = t.opciones || ['entrada'], aqui = checaAqui() || conCodigo(), solo = kio() || B.soloCheca, abre = (c) => grande('entrar', 'Entrar a Nuvoor', 've', { c }), G = (o, c) => grande('haz', o === 'entrada' && k === 'salio' ? 'Checar entrada otra vez' : HAZ[o], ICO[o], { x: o, c });
@@ -248,8 +249,16 @@
       if (!B || !B.p) return; const X = B; clearTimeout(volver);
       const pasa = async () => { apagaCam(); const p = X.p, a = X.aval; cierra(); if (op.alEntrar) await op.alEntrar(p, { sinInternet: !!X.local, aval: a }); };
       if (X.local) return pasa();
-      await yaVa(async () => { let r; try { r = await rpc('nuvoor_pin_abre', args({ p_pase: X.pase, p_recordar: false })); } catch (e) { if (sinRed(e)) return pasa(); return mal((e && e.message) || 'No se pudo abrir.'); } if (!r.ok) return mal(r.error); await pasa(); });
+      await yaVa(async () => { let r; try { r = await rpc('nuvoor_pin_abre', args({ p_pase: X.pase, p_recordar: false })); } catch (e) { if (sinRed(e)) return pasa(); return mal((e && e.message) || 'No se pudo abrir.'); } if (!r.ok) return mal(r.error);
+        /* primera vez de gerencia y el negocio no tiene ningún checador: se ofrece éste. Se puede dejar para después */
+        if (est.sinChecador && !est.terminal && r.rol === 'gerente' && term() && Date.now() - guardado('despues', 0) > 7 * DIA) { B.modo = 'ofrece'; B.mal = ''; B.pasa = pasa; pinta(); return luego(120000, otra); }
+        await pasa(); });
     }
+    const ofrecido = (si) => yaVa(async () => {
+      const X = B; if (!X || !X.pasa) return; clearTimeout(volver); if (!si) { guarda('despues', Date.now()); return X.pasa(); }
+      try { await rpc('nuvoor_pin_terminal', args({ p_terminal: term(), p_activo: true, p_nombre: null })); await estado(); } catch (e) { X.mal = sinRed(e) ? 'Sin internet no se puede registrar. Hazlo después en Personal.' : (e && e.message) || 'No se pudo registrar.'; pinta(); return luego(120000, otra); }
+      if (op.mensaje) op.mensaje('Listo: aquí ya puede checar tu equipo'); await X.pasa();
+    });
     const nuevo = () => yaVa(async () => {
       if (!B.uno) { B.uno = B.pin; B.pin = ''; return pinta(); } if (B.uno !== B.pin) { B.uno = ''; B.pin = ''; B.mal = 'No coinciden. Empieza otra vez.'; return pinta(); }
       const pin = B.pin; let r; try { r = await rpc('nuvoor_pin_guarda', args({ p_persona: B.p.persona, p_pin: pin, p_pase: B.pase })); } catch (e) { r = { error: sinRed(e) ? 'Sin internet no se puede cambiar. Inténtalo después.' : (e && e.message) || 'No se pudo guardar.' }; }
@@ -277,7 +286,7 @@
     /* desde adentro ya se sabe quién es: no se le pide el PIN otra vez */
     async function checar(accion) { bloquea({ accion: accion || '' }); if (!accion) accionPedida = ''; await yaVa(async () => { let r; try { r = await rpc('nuvoor_pin_adentro', args({ p_terminal: term() })); } catch (e) { r = null; } if (!B || B.modo !== 'pin' || B.pin) return; if (r && r.ok) { adentro = true; recibe(r); } }); }
 
-    const A = { k: tecla, listo: () => manda(), otra: () => otra(), olvide: () => op.olvide(), haz, entrar: entra, deshacer, soy: (x) => manda(x), qr: () => op.escanear && op.escanear(''), nuevo: () => { clearTimeout(volver); B.modo = 'nuevo'; B.pin = B.uno = B.mal = ''; pinta(); luego(90000, otra); }, despues: () => { B.modo = 'op'; B.cambiar = null; B.pin = B.mal = ''; pinta(); luego(25000, otra); },
+    const A = { k: tecla, listo: () => manda(), otra: () => otra(), aqui: () => ofrecido(true), luego: () => ofrecido(false), olvide: () => op.olvide(), haz, entrar: entra, deshacer, soy: (x) => manda(x), qr: () => op.escanear && op.escanear(''), nuevo: () => { clearTimeout(volver); B.modo = 'nuevo'; B.pin = B.uno = B.mal = ''; pinta(); luego(90000, otra); }, despues: () => { B.modo = 'op'; B.cambiar = null; B.pin = B.mal = ''; pinta(); luego(25000, otra); },
       letras: () => { B = { ...vacio(), letras: !B.letras }; pinta(); }, aval: () => { B = { ...vacio(), modo: 'aval' }; pinta(); luego(60000, otra); }, usar: () => { if (op.dejaKiosco) op.dejaKiosco(); entra(); },
       abrele: async (x) => { const q = B.gente.find((k) => k.id === x), por = B.quien; if (!q) return; const g = { persona: q.id, nombre: q.nombre, rol: q.rol, rolPos: q.rolPos }; recibe({ ...g, local: true, aval: por, turno: await turnoLocal(g) }); } };
     const clic = (e) => { const b = e.target.closest('[data-a]'); if (b && ov.contains(b) && A[b.dataset.a]) { e.preventDefault(); A[b.dataset.a](b.dataset.x); } };

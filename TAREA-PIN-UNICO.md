@@ -13,7 +13,7 @@ La usan Restaurant, Imprenta, Store y Health. Ningún producto hace la suya: si 
   ni claves a mano: la llave se crea sola en el cajón cifrado (Vault).
 - `public/personal/pin-unico.js` y `pin-unico.css`: la pantalla de bloqueo.
 - `public/personal/checkin.js`: sólo se agregó `NuvoorCheckin.escanear(op, accion)`.
-- Pruebas: `tests/pin-unico-sql.mjs` (35), `tests/pin-unico-ui.mjs` (17), `tests/pin-unico-lab.mjs`. Las dos primeras arman un
+- Pruebas: `tests/pin-unico-sql.mjs` (35), `tests/pin-unico-ui.mjs` (18), `tests/pin-unico-lab.mjs`. Las dos primeras arman un
   Postgres con **todos** los SQL del proyecto (01 al 93, menos el 74 que pide `pg_net`) y negocios con los PIN de hoy, y
   después corren el 100.
 
@@ -64,6 +64,15 @@ vacío para preguntar si la sesión es de gerencia.
 5. **Largo.** 4 por defecto, de 4 a 8 por negocio. Con más de 10 personas conviene 6. Cuando todos tienen el largo del
    negocio ya no hay que tocar «Listo».
 6. La espera crece por aparato (30 s, 2 min, 10 min); una tableta con fallos no detiene a las demás.
+
+## Orden para publicar (cada paso espera el sí de Carlos)
+
+1. SQL 100 (después del 61, 64 y 66, que ya están puestos). Con las pantallas de hoy no cambia nada a la vista.
+2. Las pantallas nuevas de cada producto, en el orden que él diga. Si una se publica antes que el SQL 100, se queda la de antes.
+3. Cuando todas estén publicadas y sus aparatos actualizados: SQL 110. Deja de mandar el formato viejo del PIN a los aparatos y
+   cierra `nuvoor_checador_foto_registra` sin checador registrado.
+
+**Si alguien vuelve a correr el SQL 61 o el 64, hay que volver a correr el 100**: ellos reponen las funciones del código sin Health.
 
 ## Falta probar
 
