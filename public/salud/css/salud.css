@@ -1,0 +1,31 @@
+/* Nuvoor Health & Fitness · piezas propias de la app real (sobre la guía visual). */
+[data-tema] .bienvenida{background:var(--negro);align-items:center;justify-content:flex-start;padding:24px 16px}
+.bienv-caja{width:min(560px,100%);display:grid;gap:12px;margin:auto 0}
+.opciones{display:grid;gap:10px}
+.et-area{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--tinta2)}.et-area i{width:9px;height:9px;border-radius:50%}
+.pt.g{width:14px;height:14px}
+.busca input{width:100%}
+.horas{display:flex;flex-wrap:wrap;gap:8px;min-height:44px;align-items:center}
+.horas .chip{min-width:64px;justify-content:center}
+.dia.otro{position:relative;justify-content:center;cursor:pointer}
+.dia.otro input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.interruptor{width:42px;height:24px;border-radius:12px;background:var(--linea);position:relative;flex:none}
+.interruptor::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--panel);transition:left var(--t1) var(--curva)}
+.interruptor[aria-checked=true]{background:var(--marca)}.interruptor[aria-checked=true]::after{left:21px}
+.chip input[type=checkbox]{width:18px;height:18px;border-radius:4px}
+label.chip{cursor:pointer;gap:8px}
+#bloqueo{position:fixed;inset:0;z-index:80;background:var(--negro);display:flex;align-items:center;justify-content:center;padding:20px;overflow-y:auto}
+#bloqueo[hidden]{display:none}
+.bloqueo-caja{width:min(360px,100%);display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.bloqueo-caja .marca{margin-bottom:10px}
+.bloqueo-caja .reloj{font:600 44px/1 var(--texto);letter-spacing:-.02em}
+.bloqueo-caja h2{font:600 18px var(--texto);margin:6px 0 0}
+.puntos{display:flex;gap:12px;margin:8px 0 2px}.puntos i{width:14px;height:14px;border-radius:50%;border:2px solid var(--tinta3)}.puntos i.si{background:var(--marca);border-color:var(--marca)}
+.bloqueo-caja-err{min-height:20px;color:var(--rojo);font-size:14px;margin:0}
+.teclado{display:grid;grid-template-columns:repeat(3,72px);gap:12px;margin:6px 0 14px}
+.teclado button{height:60px;border-radius:var(--r-g);border:1px solid var(--linea);background:var(--panel);color:var(--tinta);font:600 22px var(--texto);cursor:pointer}
+.teclado button.pri{background:var(--marca);border-color:var(--marca);color:var(--sobre-marca)}
+.teclado button:focus-visible{outline:3px solid color-mix(in srgb,var(--marca) 50%,transparent);outline-offset:2px}
+code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--panel2);border:1px solid var(--linea);border-radius:var(--r-e);padding:6px 8px;display:inline-block}
+label.casilla{flex-direction:row;align-items:center;gap:10px;font-size:15px;font-weight:600;color:var(--tinta);min-height:44px}
+label.chip{flex-direction:row;align-items:center}

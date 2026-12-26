@@ -3,7 +3,7 @@ const P={
   taller:{name:"Nuvoor Imprenta",example:"https://nuvoor.mx/#imprenta",icon:"✂",sub:"Cotiza y organiza producción",href:"./taller.html"},
   restaurant:{name:"Nuvoor Restaurant",example:"https://nuvoor.mx/#restaurant",icon:"♨",sub:"Mesas, comandas y caja",href:"./restaurante/"},
   tiendita:{name:"Nuvoor Store",example:"https://nuvoor.mx/#store",icon:"▤",sub:"Mostrador, caja e inventario",href:"./tiendita/"},
-  salud:{name:"Nuvoor Salud",example:"https://nuvoor.mx",icon:"✚",sub:"Agenda, pacientes y expediente",href:"./salud/"}
+  salud:{name:"Nuvoor Health & Fitness",example:"https://nuvoor.mx",icon:"✚",sub:"Consultorios y estudios: agenda, pacientes y expediente",href:"./salud/"}
 };
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],params=new URLSearchParams(location.search),validos=Object.keys(P);
 const android=!!window.MakersPrinter||params.get("app")==="android";
