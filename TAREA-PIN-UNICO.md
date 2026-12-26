@@ -1,0 +1,59 @@
+# PIN único de cada persona (parte común de todos los productos)
+
+Pedido de Carlos, 26 dic 2026: «cada empleado debe tener un pin único e irrepetible, por tanto sólo poniendo el pin pueden
+entrar y salir… para checar con el teléfono debemos escanear código qr… en una tableta del trabajo debe ser con foto sin
+necesidad del qr… poniendo una sola vez el pin».
+
+Rama `pin-unico`, desde `main` (8e0ddd6). **No está publicada.** Publicar, correr el SQL y activar algo espera su sí.
+La usan Restaurant, Imprenta, Store y Health. Ningún producto hace la suya: si falta algo, se cambia aquí.
+
+## Archivos
+
+- `sql/100-pin-unico.sql` (también en Lab → Base de datos, señal `nuvoor_pin_disponible`). No lleva funciones de Supabase
+  ni claves a mano: la llave se crea sola en el cajón cifrado (Vault).
+- `public/personal/pin-unico.js` y `pin-unico.css`: la pantalla de bloqueo.
+- `public/personal/checkin.js`: sólo se agregó `NuvoorCheckin.escanear(op, accion)`.
+- Pruebas: `tests/pin-unico-sql.mjs` (33), `tests/pin-unico-ui.mjs` (13), `tests/pin-unico-lab.mjs`. Las dos primeras arman un
+  Postgres con **todos** los SQL del proyecto (01 al 93, menos el 74 que pide `pg_net`) y negocios con los PIN de hoy, y
+  después corren el 100.
+
+## Cómo la usa cada producto
+
+```js
+const candado = await NuvoorPin.montar({ client: () => supabase, cuenta, aparato, terminal, negocio: { nombre, lema },
+  puesto: p => 'Mesera', alEntrar: (p, { sinInternet, aval }) => { … }, anuncio: el => { … }, oscuro: () => false,
+  fondo: elementoDelProducto, equipo: () => EQUIPO, revisaLocal: async pin => persona, escanear: a => NuvoorCheckin.escanear(op, a) });
+if (candado) candado.bloquea(); // si es null falta el SQL 100: se queda la pantalla de antes
+```
+
+- `aparato` y `terminal` son los mismos que ya usa Personal en ese producto. Si cambian, el aparato deja de ser checador.
+- Lista de equipo: `candado.equipo()` (estado `listo`, `viejo`, `sin`, `repetido` con quién, `largo`), `candado.libre()`,
+  `candado.guarda(persona, pin)`, `candado.ajustes({ largo, sinCamara })`. Piden que quien usa el aparato sea de gerencia.
+- `rest_personal_operadores` se llena al **entrar**, no al checar: lo demás de Personal sigue funcionando igual.
+
+**Health & Fitness.** Reemplaza en su SQL tres funciones, con `create or replace` y las mismas firmas:
+`nuvoor_pin_activos_extra(cuenta)`, `nuvoor_pin_modo_extra(cuenta)` (`propio` cuando cada quien entra con su correo) y
+`nuvoor_pin_gerencia_extra(cuenta, aparato)`. Su persona es el id del usuario. Así sobran `salud_pines` y el SQL 98.
+Falta de su lado: una tableta de recepción (modo `negocio`) necesita registrar sus checadores.
+
+## Decisiones
+
+1. **Nadie se queda fuera.** Los PIN de hoy se copian y siguen sirviendo; cada uno pasa al formato nuevo la primera vez que
+   su dueño lo escribe bien. Los de 5 a 12 números y los de Imprenta con letras también entran. Si dos comparten PIN, la
+   pantalla les pregunta quién es y les ofrece cambiarlo ahí mismo. Las pantallas publicadas hoy no se enteran.
+2. **Dos pasos.** El 100 no deja de mandar el formato viejo a los aparatos, porque las pantallas de hoy lo comparan ahí.
+   Eso lo cierra el SQL 110, cuando todas las pantallas nuevas estén publicadas.
+3. **Sin internet.** Reconoce a quien ya entró en ese aparato en los últimos 30 días; se compara con una llave que el
+   navegador no deja sacar. A quien nunca ha entrado ahí le abre gerencia con su PIN y queda anotado. Las checadas se guardan
+   con su hora y llegan «por revisar».
+4. **Sin cámara: propuesta de una sola regla, pendiente de Carlos.** Que la checada pase siempre y quede «por revisar».
+   Mientras no diga que sí, cada producto sigue como hoy: Imprenta exige la foto; Restaurant y Store la dejan pasar.
+5. **Largo.** 4 por defecto, de 4 a 8 por negocio. Con más de 10 personas conviene 6. Cuando todos tienen el largo del
+   negocio ya no hay que tocar «Listo».
+6. La espera crece por aparato (30 s, 2 min, 10 min); una tableta con fallos no detiene a las demás.
+
+## Falta probar
+
+- Con cámara, tableta y celular de verdad (aquí la cámara es simulada).
+- En el Supabase real: que el cajón cifrado cree la llave (la comprobación del SQL lo dice).
+- `NuvoorCheckin.escanear` en un celular con GPS.
