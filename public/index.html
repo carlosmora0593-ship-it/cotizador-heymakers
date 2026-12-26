@@ -25884,9 +25884,24 @@ $("#btnOrden").addEventListener("click", ()=>{
 $("#docClose").addEventListener("click", ()=>{ $("#docview").hidden = true; document.body.style.overflow = ""; });
 $("#docPrint").addEventListener("click", ()=>{ try{ window.print(); }catch(e){ toast("Tu navegador bloqueó la impresión: usa Ctrl+P"); } });
 document.addEventListener("keydown", e=>{ if(e.key==="Escape" && !$("#docview").hidden) $("#docClose").click(); });
-function membrete(){
+/* 26 dic 2026 · Sin logo subido, el membrete ya no toma el de Hey Makers (LOGO_FULL): lleva las
+   iniciales y el nombre del negocio. Quien ya subió su logo lo ve igual que antes. */
+function inicialesNegocio(nombre){
+  const p = String(nombre||"").trim().split(/\s+/).filter(w=> w && !/^(de|del|la|las|el|los|y|e)$/i.test(w));
+  const ini = (p.length > 1 ? p[0][0] + p[1][0] : (p[0]||"N").slice(0,2)).toUpperCase();
+  return ini.replace(/[^A-ZÁÉÍÓÚÑ0-9&]/g, "") || "N";
+}
+function marcaSinLogo(sinNombre){
+  const nom = String((P.empresa && P.empresa.nombre) || "").trim() || "Mi negocio";
+  return '<div style="display:flex;align-items:center;gap:12px;flex:none;max-width:60%">'+
+    '<span style="width:56px;height:56px;border-radius:14px;background:#141414;color:#fff;display:grid;place-items:center;'+
+      'font:700 21px/1 Arial,Helvetica,sans-serif;letter-spacing:.02em;flex:none;-webkit-print-color-adjust:exact;print-color-adjust:exact">'+esc(inicialesNegocio(nom))+'</span>'+
+    (sinNombre ? '' : '<b style="font:700 19px/1.2 Arial,Helvetica,sans-serif;color:#141414">'+esc(nom)+'</b>')+'</div>';
+}
+function membrete(sinNombre){   // sinNombre: la hoja ya pone el nombre del negocio en grande (la cotización)
+  const logo = String((P.empresa && P.empresa.logo) || "").trim();
   return '<div style="display:flex;align-items:center;gap:14px;margin-bottom:10px">'+
-    '<img src="'+esc(P.empresa.logo || LOGO_FULL)+'" alt="" style="height:64px;width:auto">'+
+    (logo ? '<img src="'+esc(logo)+'" alt="" style="height:64px;width:auto">' : marcaSinLogo(sinNombre))+
     '<div style="flex:1;display:flex;height:6px;border-radius:3px;overflow:hidden">'+
     '<i style="flex:1;background:#06A1D7"></i><i style="flex:1;background:#F51B95"></i>'+
     '<i style="flex:1;background:#FFEC30"></i><i style="flex:1;background:#141414"></i></div></div>'+
@@ -25964,7 +25979,7 @@ function hoja(g){
       filas.push([String(filas.length+1),esc(x.nombre),1,mx(x.monto),mx(x.monto)]); });
   });
   $("#hoja").innerHTML =
-   membrete()+
+   membrete(true)+
    '<div class="hoja-head"><div><h1>'+esc(P.empresa.nombre)+'</h1><div>'+esc(P.empresa.eslogan||"")+(P.empresa.tel?" · "+esc(P.empresa.tel):"")+(P.empresa.mail?" · "+esc(P.empresa.mail):"")+'</div></div>'+
    '<div style="text-align:right"><b>COTIZACIÓN '+esc(g.folio)+'</b><br>Fecha: '+esc(g.fecha)+'<br>Vigencia: '+v.toISOString().slice(0,10)+'</div></div>'+
    '<p><b>Cliente:</b> '+esc(g.cliente||"—")+(g.contacto?" · "+esc(g.contacto):"")+'<br><b>Trabajo:</b> '+esc(g.ref||"—")+
@@ -28132,7 +28147,7 @@ function arrancaEquipo(){
   else { usuarioId = equipo[0].id; pideAcceso(); }
 }
 function start(){
-  const al = $("#authLogo"); if(al) al.src = LOGO_MARCA;
+  const al = $("#authLogo"); if(al) al.src = "marca/n-192.png";   // 26 dic 2026: la marca de Nuvoor, no la de Hey Makers
   const ad = $("#authDias"); if(ad && window.CONFIG) ad.textContent = CONFIG.DIAS_DE_PRUEBA;
   /* La edición es la que se lee en la puerta; la marca del taller ya va en el logo. */
   const at = $("#authTitulo");
@@ -29491,10 +29506,10 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 
 </script>
 
-<script>window.BUILD="20261225-1800";</script>
+<script>window.BUILD="20261225-1830";</script>
 <script>
 (function(){
-  var mio = "20261225-1800";
+  var mio = "20261225-1830";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
@@ -29532,7 +29547,7 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 <script src="personal/disputas.js?v=20261217-1019"></script><script src="personal/checkin.js?v=20261217-1019"></script><script src="personal/panel.js?v=20261219-2020"></script><script src="personal/guias.js?v=20261212-1400"></script>
 <script src="personal/pin-dueno.js?v=20261212-1400"></script><script src="personal/imprenta.js?v=20261217-1019"></script>
 <script src="personal/imprenta-permisos.js?v=20261201-1400"></script>
-<script src="cuenta.js?v=20261223-1230"></script>
+<script src="cuenta.js?v=20261225-1830"></script>
 <script src="menu-cajon.js?v=20261127-1900"></script>
 <script src="nuvoor-telefono.js?v=20261217-1019"></script>
 <script src="diagnostico.js?v=20261026-2139"></script>

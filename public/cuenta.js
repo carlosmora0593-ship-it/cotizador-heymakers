@@ -989,7 +989,7 @@ function muroSinPlan(){
   const muro = q("#sinPlanMuro");
   if(!muro) return;
   const lg = q("#muroLogo");
-  if(lg && !lg.src && window.LOGO_MARCA) lg.src = window.LOGO_MARCA;
+  if(lg && !lg.getAttribute('src')) lg.src = (/\/(restaurante|tiendita)\//.test(location.pathname) ? '../' : '') + 'marca/n-192.png';   // 26 dic 2026: Nuvoor, no Hey Makers
   const cerrado = sinPlan();
   muro.hidden = !cerrado;
   document.body.classList.toggle("sin-plan", cerrado);
