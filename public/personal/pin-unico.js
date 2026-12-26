@@ -15,7 +15,8 @@
        negocio: { nombre, lema }, puesto: p => 'Mesera',            // puesto(persona) escribe el rol con las palabras del producto
        alEntrar: persona => { … },                                  // { persona, nombre, rol, rolPos }
        anuncio: el => { … },                                        // opcional: pinta la publicidad en ese espacio
-       oscuro: () => true|false, fondo: elemento que se apaga detrás,
+       oscuro: () => true|false, fondo: elemento (o lista) que se apaga detrás,
+       olvide: () => NuvoorPinDueno.recuperar(),                    // opcional: el dueño recupera su PIN con su correo; sale tras fallar
        horario: persona => ({ entrada: '09:00', salida: '17:00' }), // opcional: si el servidor no lo tiene
        equipo: () => [{ id, nombre, rol, rolPos }],                 // sólo para que gerencia abra sin internet
        revisaLocal: async pin => persona|null,                      // opcional: cómo reconocía el producto un PIN sin internet
@@ -81,7 +82,7 @@
     const ov = document.createElement('div'); ov.className = 'npk'; ov.hidden = true; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Pantalla de bloqueo');
     ov.style.setProperty('--npk-pal', 'url("' + URLDE('../marca/palabra-96.png') + '")'); (op.donde || document.body).append(ov);
     const $ = (s) => ov.querySelector(s);
-    let B = null, timers = [], volver = 0, paso = 0, cam = null, camQue = null, ocupado = false, accionPedida = '', adentro = false, espera = guardado('espera', 0), qrVivo = null, primera = true;
+    let B = null, timers = [], apagados = [], volver = 0, paso = 0, cam = null, camQue = null, ocupado = false, accionPedida = '', adentro = false, espera = guardado('espera', 0), qrVivo = null, primera = true;
     const vacio = (bien) => ({ modo: 'pin', pin: '', mal: '', bien: bien || '' });
     const enLinea = () => navigator.onLine !== false;
     const kio = () => !!(op.soloChecar && op.soloChecar()) && est.modo === 'negocio', propio = () => est.modo === 'personal', checaAqui = () => est.modo === 'propio' || (est.modo === 'negocio' && est.terminal);
@@ -121,7 +122,7 @@
           (B.letras ? '' : `<div class="tec">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 'b', 0, '<'].map((k) => `<button type="button" data-a="k" data-x="${k}"${k === 'b' || k === '<' ? ' class="p"' : ''}${k === '<' ? ' aria-label="Borrar un número"' : ''}>${k === 'b' ? 'Borrar' : k === '<' ? 'Atrás' : k}</button>`).join('')}</div>`) +
           (est.solo && !B.letras && !aval ? '' : boton('listo', est.sinPin && !B.pin && !aval ? 'Entrar' : 'Listo', { c: 'pri todo' })) +
           (propio() && est.qr && op.escanear ? boton('qr', 'Escanear código para checar', { c: 'todo', i: 'escanea' }) : '') +
-          (aval ? `<div class="x">${boton('otra', 'Volver')}</div>` : est.letras ? `<div class="x">${boton('letras', B.letras ? 'Mi PIN es de números' : 'Mi clave tiene letras')}</div>` : B.pideAval ? `<div class="x">${boton('aval', 'Que me abra gerencia')}</div>` : '');
+          (aval ? `<div class="x">${boton('otra', 'Volver')}</div>` : est.letras ? `<div class="x">${boton('letras', B.letras ? 'Mi PIN es de números' : 'Mi clave tiene letras')}</div>` : B.pideAval ? `<div class="x">${boton('aval', 'Que me abra gerencia')}</div>` : op.olvide && !propio() && (B.mal || s > 0) && enLinea() ? `<div class="x">${boton('olvide', 'Soy el dueño y olvidé mi PIN')}</div>` : '');
       } else if (B.modo === 'quien') h = `<div class="tt"><h2>¿Quién eres?</h2><small>Dos personas tienen este mismo PIN. Avísale a gerencia para que te ponga uno nuevo.</small></div><div class="li">${B.quienes.map((q) => `<button type="button" data-a="soy" data-x="${esc(q.persona)}"><i class="av">${esc(ini(q.nombre))}</i><b>${esc(q.nombre)}</b></button>`).join('')}</div><div class="x">${boton('otra', 'Volver')}</div>`;
       else if (B.modo === 'lista') h = `<div class="tt"><h2>¿A quién le abres?</h2><small>Queda anotado que le abriste tú.</small></div><div class="li">${B.gente.map((q) => `<button type="button" data-a="abrele" data-x="${esc(q.id)}"><i class="av">${esc(ini(q.nombre))}</i><b>${esc(q.nombre)}</b></button>`).join('')}</div><div class="x">${boton('otra', 'Volver')}</div>`;
       else if (B.modo === 'foto') h = `<div class="ft"><div class="cam"><i></i></div><h2>Mira a la cámara, ${esc(nom1(p.nombre))}</h2><small>Tu foto se toma sola.</small></div>`;
@@ -262,23 +263,23 @@
 
     /* ---- abrir y cerrar ---- */
     function bloquea(o) {
-      if (!ov.hidden) return; const f = op.fondo && val(op.fondo); if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-      ov.hidden = false; if (f) f.inert = true; document.documentElement.classList.add('npk-abierta'); B = vacio(); accionPedida = (o && o.accion) || ''; esqueleto(); pinta(); ov.scrollTop = 0;
+      if (!ov.hidden) return; apagados = [].concat(op.fondo ? val(op.fondo) : []).filter((f) => f && !f.inert); if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      ov.hidden = false; apagados.forEach((f) => { f.inert = true; }); document.documentElement.classList.add('npk-abierta'); B = vacio(); accionPedida = (o && o.accion) || ''; esqueleto(); pinta(); ov.scrollTop = 0;
       timers = [setInterval(reloj, 5000), setInterval(() => { if (espera && B && (B.modo === 'pin' || B.modo === 'aval')) { if (segs() <= 0) { espera = 0; guarda('espera', null); B.mal = ''; } if (segs() > 0 || !espera) pinta(); } }, 1000), setInterval(mandaCola, 60000)];
       if (est.qr && est.terminal && est.modo === 'negocio') { qrNuevo(); timers.push(setInterval(qrNuevo, 20000), setInterval(qrUsado, 2000)); }
       if (!primera) estado().then(() => { if (B && B.modo === 'pin' && !B.pin) { esqueleto(); pinta(); if (est.qr) qrNuevo(); } }).catch(() => {}); primera = false; mandaCola();
     }
-    function cierra() { timers.forEach(clearInterval); timers = []; clearTimeout(volver); clearTimeout(paso); apagaCam(); B = null; qrVivo = null; ov.hidden = true; ov.innerHTML = ''; const f = op.fondo && val(op.fondo); if (f) f.inert = false; document.documentElement.classList.remove('npk-abierta'); }
+    function cierra() { timers.forEach(clearInterval); timers = []; clearTimeout(volver); clearTimeout(paso); apagaCam(); B = null; qrVivo = null; ov.hidden = true; ov.innerHTML = ''; apagados.forEach((f) => { f.inert = false; }); apagados = []; document.documentElement.classList.remove('npk-abierta'); }
 
     /* desde adentro ya se sabe quién es: no se le pide el PIN otra vez */
     async function checar(accion) { bloquea({ accion: accion || '' }); if (!accion) accionPedida = ''; await yaVa(async () => { let r; try { r = await rpc('nuvoor_pin_adentro', args({ p_terminal: term() })); } catch (e) { r = null; } if (!B || B.modo !== 'pin' || B.pin) return; if (r && r.ok) { adentro = true; recibe(r); } }); }
 
-    const A = { k: tecla, listo: () => manda(), otra: () => otra(), haz, entrar: entra, deshacer, soy: (x) => manda(x), qr: () => op.escanear && op.escanear(''), nuevo: () => { clearTimeout(volver); B.modo = 'nuevo'; B.pin = B.uno = B.mal = ''; pinta(); luego(90000, otra); }, despues: () => { B.modo = 'op'; B.cambiar = null; B.pin = B.mal = ''; pinta(); luego(25000, otra); },
+    const A = { k: tecla, listo: () => manda(), otra: () => otra(), olvide: () => op.olvide(), haz, entrar: entra, deshacer, soy: (x) => manda(x), qr: () => op.escanear && op.escanear(''), nuevo: () => { clearTimeout(volver); B.modo = 'nuevo'; B.pin = B.uno = B.mal = ''; pinta(); luego(90000, otra); }, despues: () => { B.modo = 'op'; B.cambiar = null; B.pin = B.mal = ''; pinta(); luego(25000, otra); },
       letras: () => { B = { ...vacio(), letras: !B.letras }; pinta(); }, aval: () => { B = { ...vacio(), modo: 'aval' }; pinta(); luego(60000, otra); }, usar: () => { if (op.dejaKiosco) op.dejaKiosco(); entra(); },
       abrele: async (x) => { const q = B.gente.find((k) => k.id === x), por = B.quien; if (!q) return; const g = { persona: q.id, nombre: q.nombre, rol: q.rol, rolPos: q.rolPos }; recibe({ ...g, local: true, aval: por, turno: await turnoLocal(g) }); } };
     const clic = (e) => { const b = e.target.closest('[data-a]'); if (b && ov.contains(b) && A[b.dataset.a]) { e.preventDefault(); A[b.dataset.a](b.dataset.x); } };
     const teclado = (e) => {
-      if (ov.hidden || !B || document.querySelector('.qrOv')) return; const t = e.target;
+      if (ov.hidden || !B || document.querySelector('.qrOv')) return; const t = e.target; if (t && t.tagName === 'INPUT' && !ov.contains(t)) return;
       if (t && t.classList && t.classList.contains('cl')) { if (e.key === 'Enter') { e.preventDefault(); B.pin = t.value; manda(); } e.stopPropagation(); return; }
       if (['pin', 'aval', 'nuevo'].includes(B.modo)) { if (/^[0-9]$/.test(e.key)) { e.preventDefault(); tecla(e.key); } else if (e.key === 'Backspace') { e.preventDefault(); tecla('<'); } else if (e.key === 'Enter' && B.modo !== 'nuevo' && !(t && t.closest && t.closest('.x'))) { e.preventDefault(); manda(); } }
       else if (e.key === 'Escape') otra();
