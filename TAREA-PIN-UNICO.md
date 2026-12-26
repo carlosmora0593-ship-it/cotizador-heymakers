@@ -13,7 +13,7 @@ La usan Restaurant, Imprenta, Store y Health. Ningún producto hace la suya: si 
   ni claves a mano: la llave se crea sola en el cajón cifrado (Vault).
 - `public/personal/pin-unico.js` y `pin-unico.css`: la pantalla de bloqueo.
 - `public/personal/checkin.js`: sólo se agregó `NuvoorCheckin.escanear(op, accion)`.
-- Pruebas: `tests/pin-unico-sql.mjs` (33), `tests/pin-unico-ui.mjs` (13), `tests/pin-unico-lab.mjs`. Las dos primeras arman un
+- Pruebas: `tests/pin-unico-sql.mjs` (34), `tests/pin-unico-ui.mjs` (15), `tests/pin-unico-lab.mjs`. Las dos primeras arman un
   Postgres con **todos** los SQL del proyecto (01 al 93, menos el 74 que pide `pg_net`) y negocios con los PIN de hoy, y
   después corren el 100.
 
@@ -29,10 +29,14 @@ if (candado) candado.bloquea(); // si es null falta el SQL 100: se queda la pant
 - `aparato` y `terminal` son los mismos que ya usa Personal en ese producto. Si cambian, el aparato deja de ser checador.
 - Lista de equipo: `candado.equipo()` (estado `listo`, `viejo`, `sin`, `repetido` con quién, `largo`), `candado.libre()`,
   `candado.guarda(persona, pin)`, `candado.ajustes({ largo, sinCamara })`. Piden que quien usa el aparato sea de gerencia.
+- `candado.quitaPin(persona)`: gerencia quita un PIN. Nunca el último de gerencia (responde `codigo: 'ultimo'`). Queda en la bitácora.
+- `candado.checar("entrada")`: quien ya está adentro checa sin volver a poner su PIN. Quien no lleva asistencia (el dueño) se marca con
+  `candado.ajustes({ noCheca: { persona, valor: true } })` y entra directo. `horario: persona => ({entrada, salida})` es opcional.
 - `rest_personal_operadores` se llena al **entrar**, no al checar: lo demás de Personal sigue funcionando igual.
 
-**Health & Fitness.** Reemplaza en su SQL tres funciones, con `create or replace` y las mismas firmas:
-`nuvoor_pin_activos_extra(cuenta)`, `nuvoor_pin_modo_extra(cuenta)` (`propio` cuando cada quien entra con su correo) y
+**Health & Fitness.** Reemplaza en su SQL cuatro funciones, con `create or replace` y las mismas firmas:
+`nuvoor_pin_activos_extra(cuenta)` (roles: dueño = `gerente`, recepción = `cajero`, los demás = `mesero`; sólo `gerente` pone y quita PIN),
+`nuvoor_pin_horario_extra(cuenta, persona)` (el del día: `{entrada, salida}` o `{libre: true}`; se usa sólo si Personal no lo tiene), `nuvoor_pin_modo_extra(cuenta)` (`propio` cuando cada quien entra con su correo) y
 `nuvoor_pin_gerencia_extra(cuenta, aparato)`. Su persona es el id del usuario. Así sobran `salud_pines` y el SQL 98.
 Falta de su lado: una tableta de recepción (modo `negocio`) necesita registrar sus checadores.
 
