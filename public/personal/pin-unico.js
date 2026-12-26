@@ -295,7 +295,7 @@
       bloquea, checar, cierra, abierta: () => !ov.hidden, estado: () => ({ ...est }), refresca: estado, quita: () => { cierra(); ov.remove(); document.removeEventListener('keydown', teclado, true); window.removeEventListener('online', vuelta); window.removeEventListener('offline', vuelta); window.removeEventListener('nuvoor:checkin', conCel); },
       pendientes: async () => (await base.todo('cola').catch(() => [])).filter((q) => q.cuenta === op.cuenta).length, manda: mandaCola, elemento: ov,
       /* para la lista de equipo de cada producto */
-      equipo: () => rpc('nuvoor_pin_equipo', args()), libre: () => rpc('nuvoor_pin_libre', args()), guarda: (persona, pin) => rpc('nuvoor_pin_guarda', args({ p_persona: persona, p_pin: pin, p_pase: null })), ajustes: (d) => rpc('nuvoor_pin_ajustes', args({ p_datos: d })).then((r) => { estado().catch(() => {}); return r; })
+      equipo: () => rpc('nuvoor_pin_equipo', args()), libre: () => rpc('nuvoor_pin_libre', args()), guarda: (persona, pin) => rpc('nuvoor_pin_guarda', args({ p_persona: persona, p_pin: pin, p_pase: null })), quitaPin: (persona) => rpc('nuvoor_pin_quita', args({ p_persona: persona })), ajustes: (d) => rpc('nuvoor_pin_ajustes', args({ p_datos: d })).then((r) => { estado().catch(() => {}); return r; })
     };
   }
 
