@@ -39,7 +39,7 @@
   const MOM = { entrada: 'Entrada', comida_salida: 'Salida a comer', comida_regreso: 'Regreso de comer', salida: 'Salida' };
   const HAZ = { entrada: 'Checar entrada', comida_salida: 'Salir a comer', comida_regreso: 'Regresé de comer', salida: 'Checar salida' };
   const ICO = { entrada: 'reloj', comida_salida: 'comer', comida_regreso: 'comer', salida: 'sale' };
-  const nom1 = (n) => String(n || '').trim().split(/\s+/)[0] || 'Hola', ini = (n) => { const p = String(n || '').trim().split(/\s+/); return ((p[0] || '')[0] || '').toUpperCase() + ((p[1] || '')[0] || '').toUpperCase(); };
+  const nom1 = (n) => { const p = String(n || '').trim().split(/\s+/); return (/^(dra?|lic|ing|arq|mtr[oa]|profa?|sra?|srta|lcda?|enf|psic|nut)\.?$/i.test(p[0]) && p[1] ? p[0] + ' ' + p[1] : p[0]) || 'Hola'; }, ini = (n) => { const p = String(n || '').trim().split(/\s+/); return ((p[0] || '')[0] || '').toUpperCase() + ((p[1] || '')[0] || '').toUpperCase(); };
   const hora = (t) => { const p = new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: TZ }).split(' '); return p[0] + ' ' + (p[1] === 'AM' ? 'am' : 'pm'); };
   const h12 = (hm) => { const m = /^(\d{1,2}):(\d{2})/.exec(hm || ''); if (!m) return hm || ''; const h = +m[1]; return (h % 12 || 12) + (m[2] === '00' ? '' : ':' + m[2]) + (h < 12 ? ' am' : ' pm'); };
   const lapso = (m) => { m = Math.max(0, Math.round(m)); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : ''); };
