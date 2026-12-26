@@ -68,12 +68,12 @@
   D.archivos.push({ id: id("f"), paciente_id: "x-2", area: "medicina", nombre: "Examen general de orina.pdf", tipo: "application/pdf", bytes: 182000, ruta: "demo", creado: hace(7) },
     { id: id("f"), paciente_id: "x-4", area: "odontologia", nombre: "Radiografía panorámica.jpg", tipo: "image/jpeg", bytes: 940000, ruta: "demo", creado: hace(14) });
   [["x-0", "nutricion", "u-dueno", 30], ["x-0", "nutricion", "u-nutri", 12], ["x-6", "psicologia", "u-psico", 14], ["x-2", "medicina", "u-medico", 9]].forEach(([pac, area, u, d]) => D.accesos.push({ paciente_id: pac, area, usuario_id: u, accion: "abrir", creado: hace(d, 3) }));
-  const MEDS = [["para", "Paracetamol 500 mg tableta", []], ["ibu", "Ibuprofeno 400 mg tableta", ["aines"]], ["napro", "Naproxeno 250 mg tableta", ["aines"]], ["amox", "Amoxicilina 500 mg cápsula", ["penicilina"]],
-    ["amoxc", "Amoxicilina con ácido clavulánico 875/125 mg tableta", ["penicilina"]], ["azit", "Azitromicina 500 mg tableta", []], ["tmp", "Trimetoprima con sulfametoxazol 160/800 mg tableta", ["sulfas"]],
-    ["nitro", "Nitrofurantoína 100 mg cápsula", []], ["lora", "Loratadina 10 mg tableta", []], ["ome", "Omeprazol 20 mg cápsula", []], ["butil", "Butilhioscina 10 mg tableta", []],
+  const MEDS = [["para", "Paracetamol 500 mg tableta", []], ["ibu", "Ibuprofeno 400 mg tableta", ["aines"]], ["napro", "Naproxeno 250 mg tableta", ["aines"]], ["diclo", "Diclofenaco 100 mg tableta", ["aines"]], ["keto", "Ketorolaco 10 mg tableta", ["aines"]],
+    ["metam", "Metamizol 500 mg tableta", ["metamizol"]], ["amox", "Amoxicilina 500 mg cápsula", ["penicilina"]], ["amoxc", "Amoxicilina con ácido clavulánico 875/125 mg tableta", ["penicilina"]], ["cefa", "Cefalexina 500 mg cápsula", ["cefalosporina"]],
+    ["azit", "Azitromicina 500 mg tableta", ["macrolido"]], ["clari", "Claritromicina 500 mg tableta", ["macrolido"]], ["cipro", "Ciprofloxacino 500 mg tableta", ["quinolona"]], ["doxi", "Doxiciclina 100 mg cápsula", ["tetraciclina"]],
+    ["tmp", "Trimetoprima con sulfametoxazol 160/800 mg tableta", ["sulfas"]], ["nitro", "Nitrofurantoína 100 mg cápsula", []], ["lora", "Loratadina 10 mg tableta", []], ["ome", "Omeprazol 20 mg cápsula", []], ["butil", "Butilhioscina 10 mg tableta", []],
     ["metf", "Metformina 850 mg tableta", []], ["losa", "Losartán 50 mg tableta", []], ["salb", "Salbutamol 100 mcg inhalador", []]].map(([clave, nombre, grupos]) => ({ clave, nombre, grupos }));
-  const gruposDe = (m) => { const n = String(m.nombre || "").toLowerCase(), g = new Set(((MEDS.find((x) => x.clave === m.clave) || {}).grupos) || []);
-    if (/penicil|amoxicil|ampicil|dicloxacil|bencilpenic/.test(n)) g.add("penicilina"); if (/sulfa|sulfametox/.test(n)) g.add("sulfas"); if (/ibuprof|naprox|diclofen|ketorol|aspirin|acetilsalic|meloxic|indomet|ketoprof|piroxic/.test(n)) g.add("aines"); return [...g]; };
+  const chocaCon = (m, al) => window.HFAlergias.choca(m, al, MEDS);
   const deArea = (area) => yoProf().some((p) => p.cargo === "profesional" && p.area === area);
   const veArea = (area) => deArea(area) || (rol() === "admin" && area !== "psicologia");
   const veExp = () => rol() === "admin" || yoProf().some((p) => p.cargo === "profesional");
@@ -148,7 +148,7 @@
       if (n.tipo === "receta") {
         const meds = (n.cuerpo && n.cuerpo.medicamentos) || []; if (!meds.length) throw new Error("La receta no lleva medicamentos.");
         const al = D.alergias.filter((a) => a.paciente_id === n.paciente_id && a.tipo === "medicamento" && !a.retirada_en);
-        const choca = [...new Set(meds.flatMap((m) => gruposDe(m)).map((g) => (al.find((a) => a.clave === g) || {}).nombre).filter(Boolean))];
+        const choca = [...new Set(meds.flatMap((m) => chocaCon(m, al).map((a) => a.nombre)))];
         if (choca.length) throw new Error("No se guardó: el paciente es alérgico a " + choca.join(", ") + ".");
       }
       const nid = id("n"); D.notas.push({ id: nid, paciente_id: n.paciente_id, area: n.area, tipo: n.tipo, cuerpo: n.cuerpo, privada: !!n.privada, corrige_a: n.corrige_a || null, cita_id: n.cita_id || null, creado: new Date().toISOString(), autor: D.yo.id, autor_nombre: D.yo.nombre });

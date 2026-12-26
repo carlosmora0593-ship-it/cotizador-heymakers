@@ -72,8 +72,21 @@ update public.salud_alergias set retirada_en=now(), motivo_retiro='Era otra pers
 insert into public.salud_notas(cuenta_id,paciente_id,area,tipo,cuerpo) values
  ('b0000000-0000-0000-0000-000000000001','e0000000-0000-0000-0000-000000000003','medicina','receta','{"medicamentos":[{"clave":"amox","nombre":"Amoxicilina 500 mg"}]}');
 select public.t_igual((select count(*) from public.salud_notas where tipo='receta'),2,'retirada la alergia (con motivo), la receta ya se guarda');
+-- Más familias y nombres comerciales; y lo que no alcanza a reconocer
+insert into public.salud_alergias(cuenta_id,paciente_id,tipo,clave,nombre) values
+ ('b0000000-0000-0000-0000-000000000001','e0000000-0000-0000-0000-000000000003','medicamento','cefalosporina','Cefalosporinas'),
+ ('b0000000-0000-0000-0000-000000000001','e0000000-0000-0000-0000-000000000003','medicamento','aines','Antiinflamatorios (AINE)'),
+ ('b0000000-0000-0000-0000-000000000001','e0000000-0000-0000-0000-000000000003','medicamento','clindamicina','Clindamicina');
+select public.t_falla($$insert into public.salud_notas(cuenta_id,paciente_id,area,tipo,cuerpo) values ('b0000000-0000-0000-0000-000000000001','e0000000-0000-0000-0000-000000000003','medicina','receta','{"medicamentos":[{"clave":"","nombre":"Ceftriaxona 1 g inyectable"}]}')$$,'una cefalosporina choca con la alergia a cefalosporinas');
+select public.t_falla($$insert into public.salud_notas(cuenta_id,paciente_id,area,tipo,cuerpo) values ('b0000000-0000-0000-0000-000000000001','e0000000-0000-0000-0000-000000000003','medicina','receta','{"medicamentos":[{"clave":"","nombre":"Flanax 550"}]}')$$,'un nombre comercial conocido (Flanax) choca con AINE');
+select public.t_falla($$insert into public.salud_notas(cuenta_id,paciente_id,area,tipo,cuerpo) values ('b0000000-0000-0000-0000-000000000001','e0000000-0000-0000-0000-000000000003','medicina','receta','{"medicamentos":[{"clave":"","nombre":"Clindamicina 300 mg"}]}')$$,'una alergia fuera de las familias choca si el nombre la lleva');
+insert into public.salud_notas(cuenta_id,paciente_id,area,tipo,cuerpo) values ('b0000000-0000-0000-0000-000000000001','e0000000-0000-0000-0000-000000000003','medicina','receta','{"medicamentos":[{"clave":"","nombre":"Dalacin C 300 mg"}]}');
+select public.t_igual((select count(*) from public.salud_notas where cuerpo->'medicamentos'->0->>'nombre'='Dalacin C 300 mg'),1,'LÍMITE conocido: un nombre comercial que no está en la lista (Dalacin C) no se reconoce');
+reset role;
+select public.t_igual((select count(*) from unnest(public.salud_grupos_de('','Amoxicilina con ácido clavulánico')) g where g='penicilina'),1,'reconoce la familia con acentos');
+set role authenticated;
 select public.t_igual((select count(*) from public.salud_alergias where retirada_en is not null and retirada_por='a0000000-0000-0000-0000-000000000012'),1,'queda quién la retiró');
-select public.t_igual((select count(*) from public.salud_accesos where area='medicina' and accion='escribir'),2,'cada receta queda en la bitácora con su área');
+select public.t_igual((select count(*) from public.salud_accesos where area='medicina' and accion='escribir'),3,'cada receta guardada queda en la bitácora con su área');
 
 -- Archivos: la ruta lleva consultorio, paciente, área y su id
 insert into public.salud_archivos(id,cuenta_id,paciente_id,area,ruta,nombre,tipo,bytes) values
@@ -84,7 +97,7 @@ select public.t_falla($$insert into public.salud_archivos(id,cuenta_id,paciente_
 select public.t_falla($$delete from public.salud_archivos$$,'un archivo no se borra');
 select set_config('test.uid','a0000000-0000-0000-0000-00000000000c',false);
 select public.t_igual((select count(*) from public.salud_archivos),0,'la nutrióloga no ve archivos de medicina');
-select public.t_igual((select count(*) from public.salud_alergias),1,'la nutrióloga sí ve las alergias de los pacientes');
+select public.t_igual((select count(*) from public.salud_alergias),4,'la nutrióloga sí ve las alergias de los pacientes');
 
 -- ===== Otro consultorio =====
 select set_config('test.uid','a0000000-0000-0000-0000-000000000010',false);
@@ -104,5 +117,5 @@ insert into public.salud_notas(cuenta_id,paciente_id,area,tipo,cuerpo,cita_id) v
 delete from public.salud_citas where id='d0000000-0000-0000-0000-0000000000a1';
 select public.t_igual((select count(*) from public.salud_notas where cuerpo->>'motivo'='tos' and cita_id is null),1,'al borrar la cita, la nota se conserva');
 select public.t_falla($$delete from public.cuentas where id='b0000000-0000-0000-0000-000000000001'$$,'borrar el negocio no borra su expediente');
-select public.t_igual((select count(*) from public.salud_notas where cuenta_id='b0000000-0000-0000-0000-000000000001'),7,'las 7 notas del consultorio siguen ahí');
+select public.t_igual((select count(*) from public.salud_notas where cuenta_id='b0000000-0000-0000-0000-000000000001'),8,'las 8 notas del consultorio siguen ahí');
 select 'TODAS LAS PRUEBAS DE LA ETAPA 2 PASARON' as resultado;

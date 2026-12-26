@@ -109,6 +109,10 @@ const desborda = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
   await escribe(p, "amano", "Dicloxacilina 500 mg cápsula"); await clic(p, '[data-a="x-agrega-m"]'); await espera(150);
   ok(/No se puede recetar Dicloxacilina/.test(await txt(p, "#flujo .aviso.alerta")), "tampoco escrita a mano");
   await p.select('#flujo [name="med"]', "para"); await clic(p, '[data-a="x-agrega-m"]'); await espera(150);
+  ok(/Qué familias revisa la receta/.test(await txt(p, "#flujo .cubre")) && /no se reconoce/.test(await txt(p, "#flujo .cubre")), "la receta dice qué familias revisa y qué no alcanza a reconocer");
+  await p.select('#flujo [name="med"]', "cefa"); await clic(p, '[data-a="x-agrega-m"]'); await espera(150);
+  ok(/Precaución: Penicilina y Cefalexina/.test(await txt(p, "#flujo .aviso.cuidado")), "con alergia a penicilina, una cefalosporina avisa (no bloquea)");
+  await clic(p, '[data-a="x-quita-m"][data-i="1"]'); await espera(150);
   await escribe(p, "ind0", "1 cada 8 horas por 3 días"); await sig(p);
   await clic(p, '#flujo [data-a="x-guarda"]'); await espera(500);
   ok((await cuenta(p, '[data-a="x-imprime"]')) === 2, "la receta nueva queda con su botón de imprimir");
@@ -146,6 +150,9 @@ const desborda = (p) => p.evaluate(() => document.documentElement.scrollWidth > 
   ok(await q.$eval('[data-a="x-inicia"]', (b) => b.disabled), "sin consentimiento no se inicia la consulta");
   ok(/Hoy/.test(await txt(q, "#main")) && !/Sin citas próximas/.test(await txt(q, "#main")), "la cita de hoy aparece en su ficha");
   await clic(q, '[data-a="x-alergia"]'); await espera(200);
+  await q.select('#hform [name="grupo"]', ""); await espera(80);
+  ok(!(await q.$eval('[data-solo="otro-med"]', (e) => e.hidden)), "al elegir «Otro medicamento» explica que sólo se detecta por su nombre");
+  await q.select('#hform [name="grupo"]', "penicilina");
   await q.select('#hform [name="tipo"]', "alimento"); await escribe(q, "nombre", "Cacahuate"); await clic(q, "#hform .hoja-pie .pri"); await espera(400);
   ok(/Cacahuate/.test(await txt(q, "#alergias")), "la nutrióloga registra una alergia");
   await clic(q, '#alergias [data-a="x-retira"]'); await espera(200);

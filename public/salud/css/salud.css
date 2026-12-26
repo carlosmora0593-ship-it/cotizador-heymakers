@@ -71,3 +71,4 @@ body.con-flujo{overflow:hidden}
 .flujo-cuerpo .tarjeta{margin-top:12px}
 .odonto.edita .odonto-fila,.odonto.edita .odonto-linea{min-width:0}
 .odonto.edita .odonto-in{min-width:600px}
+.cubre{margin:10px 0 14px}.cubre summary{cursor:pointer;font-size:13.5px;font-weight:600;color:var(--tinta2)}.cubre p{margin:6px 0 0}

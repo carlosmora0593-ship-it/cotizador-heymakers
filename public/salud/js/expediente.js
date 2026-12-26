@@ -22,12 +22,12 @@
       ["A09", "Diarrea y gastroenteritis de presunto origen infeccioso"], ["K29.7", "Gastritis"], ["K21.9", "Reflujo gastroesofágico sin esofagitis"], ["K59.0", "Constipación"], ["R10.4", "Dolor abdominal"], ["N39.0", "Infección de vías urinarias"],
       ["I10", "Hipertensión esencial"], ["E11.9", "Diabetes mellitus tipo 2 sin complicación"], ["E78.5", "Hiperlipidemia"], ["E66.9", "Obesidad"], ["E03.9", "Hipotiroidismo"], ["M54.5", "Lumbago"], ["M25.5", "Dolor en articulación"], ["R51", "Cefalea"], ["G43.9", "Migraña"],
       ["R50.9", "Fiebre"], ["L30.9", "Dermatitis"], ["H10.9", "Conjuntivitis"], ["T78.4", "Alergia no especificada"], ["F41.1", "Trastorno de ansiedad generalizada"], ["F32.9", "Episodio depresivo"], ["G47.0", "Insomnio"], ["Z00.0", "Examen médico general"]];
-    const GRUPOS = { penicilina: "Penicilina", sulfas: "Sulfas", aines: "Antiinflamatorios (AINE)" };
+    const AL = window.HFAlergias, GRUPOS = Object.fromEntries(Object.entries(AL.FAMILIAS).map(([k, [t]]) => [k, t]));
     const TIPO_N = { consulta: "Consulta", receta: "Receta", escala: "Escala", nota: "Nota", medicion: "Medición", plan: "Plan", correccion: "Corrección" };
     const PASOS = { nutricion: ["Medidas", "Nota y plan", "Revisar"], odontologia: ["Motivo", "Odontograma", "Plan de tratamiento", "Revisar"], psicologia: ["Escalas", "Nota de la sesión", "Revisar"], medicina: ["Signos vitales", "Diagnóstico", "Receta", "Revisar"] };
     const pasosDe = (a) => PASOS[a] || ["Valoración", "Revisar"];
     const NOMBRE_CONSULTA = { psicologia: "sesión" };
-    const slug = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 40);
+    const slug = (t) => window.HFAlergias.slug(t);
     const num = (v) => { const n = Number(String(v).replace(",", ".")); return v === "" || v == null || !isFinite(n) ? null : n; };
     const fh = (t) => fechaC(diaDe(t)) + " " + hm(minDe(t));
     const kb = (b) => b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
@@ -35,9 +35,8 @@
     /* ---------- permisos (los mismos que en la base) ---------- */
     const misFilas = () => (S.info && S.info.yo) || [];
     const soyDe = (a) => misFilas().some((p) => p.cargo === "profesional" && p.area === a && p.activo !== false);
-    const gruposDe = (m) => { const n = String(m.nombre || "").toLowerCase(), g = new Set(((E.meds || []).find((x) => x.clave === m.clave) || {}).grupos || []);
-      if (/penicil|amoxicil|ampicil|dicloxacil|bencilpenic/.test(n)) g.add("penicilina"); if (/sulfa|sulfametox/.test(n)) g.add("sulfas"); if (/ibuprof|naprox|diclofen|ketorol|aspirin|acetilsalic|meloxic|indomet|ketoprof|piroxic/.test(n)) g.add("aines"); return [...g]; };
-    const alergiaMed = (m) => { const g = gruposDe(m); return E.alergias.filter((a) => a.tipo === "medicamento" && (g.includes(a.clave) || slug(m.nombre).includes(a.clave))); };
+    const alergiaMed = (m) => AL.choca(m, E.alergias, E.meds);
+    const precaucionMed = (m) => AL.precaucion(m, E.alergias, E.meds);
 
     /* ---------- abrir la ficha ---------- */
     async function abre(pid) {
@@ -135,7 +134,7 @@
       if (!S.info || !S.info.ve_expediente) return '<section class="tarjeta"><div class="sig-c"><h2>Expediente</h2></div><p class="sub">El expediente sólo lo ven el dueño y los profesionales de cada área.</p></section>';
       if (E.pac !== p.id) return '<section class="tarjeta"><div class="sig-c"><h2>Expediente</h2></div><p class="vacio">Abriendo expediente…</p></section>';
       let h = '<section class="tarjeta" id="alergias"><div class="sig-c"><h2>Alergias</h2><button class="btn chico" data-a="x-alergia" data-id="' + esc(p.id) + '">+ Alergia</button></div>' +
-        (E.alergias.length ? '<div class="filas">' + E.alergias.map((a) => '<div class="fp"><span class="al-ico" aria-hidden="true">!</span><span class="fp-t"><b>' + esc(a.nombre) + "</b><small>" + ({ medicamento: "Medicamento", alimento: "Alimento", otro: "Otra" }[a.tipo] || "") + (a.nota ? " · " + esc(a.nota) : "") + '</small></span><button class="btn chico" data-a="x-retira" data-id="' + esc(a.id) + '">Quitar</button></div>').join("") + "</div>" : '<p class="vacio">Sin alergias registradas.</p>') + "</section>";
+        (E.alergias.length ? '<div class="filas">' + E.alergias.map((a) => '<div class="fp"><span class="al-ico" aria-hidden="true">!</span><span class="fp-t"><b>' + esc(a.nombre) + "</b><small>" + ({ medicamento: "Medicamento", alimento: "Alimento", otro: "Otra" }[a.tipo] || "") + (a.nota ? " · " + esc(a.nota) : "") + (a.tipo === "medicamento" && !AL.conocida(a.clave) ? " · la receta la reconoce sólo por su nombre" : "") + '</small></span><button class="btn chico" data-a="x-retira" data-id="' + esc(a.id) + '">Quitar</button></div>').join("") + "</div>" : '<p class="vacio">Sin alergias registradas.</p>') + "</section>";
       const tiene = X.areasDe(p.id), oculta = tiene.filter((a) => !E.areas.includes(a));
       h += '<section class="tarjeta" id="expediente"><div class="sig-c"><h2>Expediente</h2></div>';
       if (E.error) h += '<div class="aviso alerta">' + esc(E.error) + "</div>";
@@ -225,7 +224,10 @@
           '<label>Buscar diagnóstico (CIE-10)<input name="busca" data-a="x-busca" value="' + esc(d.busca) + '" placeholder="Por ejemplo: faringitis o J02"></label><div class="filas">' + L.map((c) => '<button type="button" class="fp" data-a="x-dx" data-v="' + esc(c[0]) + '"><span class="fp-t"><b>' + esc(c[0]) + "</b><small>" + esc(c[1]) + "</small></span><span class=\"est i\">Agregar</span></button>").join("") + '</div><label>Nota (opcional)<textarea name="nota" maxlength="2000" rows="3">' + esc(d.nota) + "</textarea></label>";
       }
       if (a === "medicina" && paso === "Receta") {
-        h += alM.length ? '<div class="aviso alerta">Alérgico a ' + esc(alM.map((x) => x.nombre).join(", ")) + ". La receta no se guarda si lleva algo de eso.</div>" : '<div class="aviso ok">Sin alergias a medicamentos registradas.</div>';
+        const porNombre = alM.filter((x) => !AL.conocida(x.clave)), pre = [...new Set(d.meds.flatMap((m) => precaucionMed(m).map((x) => x.nombre + " y " + m.nombre)))];
+        h += alM.length ? '<div class="aviso alerta">Alérgico a ' + esc(alM.map((x) => x.nombre).join(", ")) + ". No se guarda una receta con un medicamento de esa familia." + (porNombre.length ? " " + esc(porNombre.map((x) => x.nombre).join(", ")) + (porNombre.length === 1 ? " no está" : " no están") + " en una familia conocida: sólo se detecta si el medicamento lleva ese nombre." : "") + "</div>" : '<div class="aviso ok">Sin alergias a medicamentos registradas.</div>';
+        if (pre.length) h += '<div class="aviso cuidado">Precaución: ' + esc(pre.join("; ")) + ". Penicilinas y cefalosporinas a veces cruzan. Valóralo antes de recetar.</div>";
+        h += '<details class="cubre"><summary>Qué familias revisa la receta</summary><p class="mini">' + esc(Object.values(GRUPOS).join(", ")) + ', por nombre genérico y algunos nombres comerciales. Un nombre comercial que no está en la lista, o una alergia fuera de estas familias con otro nombre, no se reconoce: revisa tú la receta.</p></details>';
         const M = E.meds || [];
         h += d.meds.length ? '<div class="filas">' + d.meds.map((m, i) => '<div class="fp"><span class="fp-t"><b>' + esc(m.nombre) + '</b><input name="ind' + i + '" data-a="x-ind" data-i="' + i + '" value="' + esc(m.indicacion) + '" placeholder="Indicación: 1 cada 8 horas por 5 días" maxlength="160"></span><button type="button" class="btn chico" data-a="x-quita-m" data-i="' + i + '" aria-label="Quitar">✕</button></div>').join("") + "</div>" : '<p class="vacio">Sin medicamentos. Si no hace falta receta, sigue.</p>';
         h += '<div class="rejilla"><label>Medicamento<select name="med"><option value="">Elige…</option>' + M.map((m) => { const c = alergiaMed({ clave: m.clave, nombre: m.nombre }); return '<option value="' + esc(m.clave) + '"' + (c.length ? " disabled" : "") + ">" + esc(m.nombre) + (c.length ? " · alérgico" : "") + "</option>"; }).join("") + '</select></label><label>O escríbelo<input name="amano" maxlength="120" value="' + esc(d.aMano) + '" placeholder="Nombre, dosis y forma"></label></div><button type="button" class="btn" data-a="x-agrega-m">Agregar a la receta</button>';
@@ -287,7 +289,7 @@
     }
     function hojaAlergia(pid) {
       abreHoja('<h2>Registrar alergia</h2><label>Tipo<select name="tipo"><option value="medicamento">Medicamento</option><option value="alimento">Alimento</option><option value="otro">Otra</option></select></label>' +
-        '<label data-solo="medicamento">Grupo<select name="grupo">' + Object.entries(GRUPOS).map(([k, t]) => '<option value="' + k + '">' + esc(t) + "</option>").join("") + '<option value="">Otro medicamento</option></select></label>' +
+        '<label data-solo="medicamento">Grupo<select name="grupo">' + Object.entries(GRUPOS).map(([k, t]) => '<option value="' + k + '">' + esc(t) + "</option>").join("") + '<option value="">Otro medicamento</option></select></label><p class="mini" data-solo="otro-med" hidden>Fuera de estas familias, la receta sólo la detecta si el medicamento lleva este mismo nombre. Escribe el nombre genérico.</p>' +
         '<label>Nombre<input name="nombre" maxlength="80" placeholder="Por ejemplo: cacahuate"></label><label>Nota (opcional)<input name="nota" maxlength="200" placeholder="Qué le pasa, desde cuándo"></label><p class="mini">Una alergia no se borra: si fue un error, se quita con el motivo y queda registrado quién lo hizo.</p>' + pie("Registrar"),
         async () => {
           const tipo = val("tipo"), grupo = tipo === "medicamento" ? val("grupo") : "", nombre = grupo ? GRUPOS[grupo] : val("nombre"), clave = grupo || slug(nombre);
@@ -296,7 +298,7 @@
         });
       sincronizaAlergia();
     }
-    function sincronizaAlergia() { const f = $("#hform"); if (!f || !f.elements.grupo) return; const med = f.elements.tipo.value === "medicamento", g = f.elements.grupo.value; f.querySelector('[data-solo="medicamento"]').hidden = !med; f.elements.nombre.closest("label").hidden = med && !!g; }
+    function sincronizaAlergia() { const f = $("#hform"); if (!f || !f.elements.grupo) return; const med = f.elements.tipo.value === "medicamento", g = f.elements.grupo.value; f.querySelector('[data-solo="medicamento"]').hidden = !med; f.elements.nombre.closest("label").hidden = med && !!g; f.querySelector('[data-solo="otro-med"]').hidden = !(med && !g); }
     function hojaRetira(aid) {
       const a = E.alergias.find((x) => x.id === aid); if (!a) return;
       abreHoja("<h2>Quitar alergia a " + esc(a.nombre) + '</h2><p class="sub">Queda en el historial quién la quitó, cuándo y por qué.</p><label>Motivo<input name="motivo" required minlength="3" maxlength="200" placeholder="Por ejemplo: se registró en el paciente equivocado"></label>' + pie("Quitar"),

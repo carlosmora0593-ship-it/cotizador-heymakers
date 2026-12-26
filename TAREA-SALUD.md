@@ -46,6 +46,13 @@ de Carlos.**
   - Alergias (`salud_alergias`): a medicamentos, alimentos u otras. Se retiran con motivo; queda quién y cuándo.
   - La receta no se guarda si lleva un medicamento al que el paciente es alérgico (penicilinas, sulfas,
     antiinflamatorios), también escrito a mano. Lo revisa la base al guardar.
+  - Qué reconoce la receta: penicilinas, cefalosporinas, sulfas, macrólidos, quinolonas, tetraciclinas,
+    antiinflamatorios (AINE) y metamizol, por nombre genérico y algunos comerciales (Augmentin, Bactrim,
+    Keflex, Advil, Flanax, Voltaren, Neo-Melubrina…). Una alergia fuera de esas familias sólo se detecta si
+    el medicamento lleva ese nombre. **No reconoce** otros nombres comerciales (por ejemplo Dalacin C para
+    clindamicina) ni reacciones cruzadas fuera de penicilina y cefalosporina, que sólo avisan sin bloquear.
+    La pantalla lo dice en la receta. La lista está en `js/alergias.js` y en `salud_grupos_de` (SQL 97);
+    `tests/health-alergias.mjs` revisa que las dos reconozcan lo mismo.
   - Archivos (`salud_archivos` + espacio privado `salud-expedientes` en Supabase Storage): PDF o fotos de
     hasta 10 MB; se abren con un enlace que vence a los 5 minutos y queda en la bitácora.
   - La bitácora dice quién abrió, escribió, imprimió o abrió un archivo, y de qué área.
@@ -61,12 +68,12 @@ base con el usuario que entró; el PIN sólo protege la pantalla abierta.
 
 ## Pruebas
 - SQL, en un Postgres local (no en Supabase): `PGHOST=… PGPORT=… PGUSER=postgres tests/health-sql.sh`
-  (115 revisiones: etapa 1 más expediente por área, psicología privada, alergias, receta, archivos,
+  (120 revisiones: etapa 1 más expediente por área, psicología privada, alergias, receta, archivos,
   nada se borra y aislamiento entre negocios).
 - Capa de datos: `node tests/health-nube.mjs`.
 - Pantalla: `(cd public && python3 -m http.server 8790) & node tests/health-ui.mjs http://127.0.0.1:8790/salud/`
   (necesita puppeteer-core y Chromium; 26 revisiones en celular y laptop) y
-  `node tests/health-expediente-ui.mjs http://127.0.0.1:8790/salud/` (50 revisiones del expediente).
+  `node tests/health-expediente-ui.mjs http://127.0.0.1:8790/salud/` (53 revisiones del expediente).
 
 ## Lo que decide Carlos
 - Precio y plan de Health & Fitness, y cuántas personas caben por plan (la función de invitar usa

@@ -150,23 +150,41 @@ drop policy if exists salud_medicamentos_base_ver on public.salud_medicamentos_b
 create policy salud_medicamentos_base_ver on public.salud_medicamentos_base for select using (true);
 insert into public.salud_medicamentos_base(clave, nombre, grupos) values
  ('para','Paracetamol 500 mg tableta','{}'),('ibu','Ibuprofeno 400 mg tableta','{aines}'),('napro','Naproxeno 250 mg tableta','{aines}'),
+ ('diclo','Diclofenaco 100 mg tableta','{aines}'),('keto','Ketorolaco 10 mg tableta','{aines}'),('metam','Metamizol 500 mg tableta','{metamizol}'),
  ('amox','Amoxicilina 500 mg cápsula','{penicilina}'),('amoxc','Amoxicilina con ácido clavulánico 875/125 mg tableta','{penicilina}'),
- ('azit','Azitromicina 500 mg tableta','{}'),('tmp','Trimetoprima con sulfametoxazol 160/800 mg tableta','{sulfas}'),
+ ('cefa','Cefalexina 500 mg cápsula','{cefalosporina}'),('azit','Azitromicina 500 mg tableta','{macrolido}'),('clari','Claritromicina 500 mg tableta','{macrolido}'),
+ ('cipro','Ciprofloxacino 500 mg tableta','{quinolona}'),('doxi','Doxiciclina 100 mg cápsula','{tetraciclina}'),
+ ('tmp','Trimetoprima con sulfametoxazol 160/800 mg tableta','{sulfas}'),
  ('nitro','Nitrofurantoína 100 mg cápsula','{}'),('lora','Loratadina 10 mg tableta','{}'),('ome','Omeprazol 20 mg cápsula','{}'),
  ('butil','Butilhioscina 10 mg tableta','{}'),('metf','Metformina 850 mg tableta','{}'),('losa','Losartán 50 mg tableta','{}'),
  ('salb','Salbutamol 100 mcg inhalador','{}')
 on conflict (clave) do update set nombre = excluded.nombre, grupos = excluded.grupos;
 
--- Grupos de alergia de un medicamento: los de la lista y, si se escribió a mano,
--- los que se reconocen por el nombre.
+-- Familias de alergia de un medicamento: las de la lista y, si se escribió a mano, las que se
+-- reconocen por el nombre genérico o por algunos nombres comerciales. NO es una lista completa:
+-- la pantalla lo dice. La misma lista está en public/salud/js/alergias.js.
+create or replace function public.salud_slug(p text)
+returns text language sql immutable as $$
+  select left(btrim(regexp_replace(translate(lower(coalesce(p, '')), 'áéíóúüñàèìòù', 'aeiouunaeiou'), '[^a-z0-9]+', '_', 'g'), '_'), 40)
+$$;
 create or replace function public.salud_grupos_de(p_clave text, p_nombre text)
 returns text[] language sql stable security definer set search_path = public as $$
+  with n as (select translate(lower(coalesce(p_nombre, '')), 'áéíóúüñàèìòù', 'aeiouunaeiou') as t)
   select array(select distinct g from (
     select unnest(m.grupos) g from public.salud_medicamentos_base m where m.clave = p_clave
-    union all select 'penicilina' where lower(p_nombre) ~ '(penicil|amoxicil|ampicil|dicloxacil|bencilpenic)'
-    union all select 'sulfas' where lower(p_nombre) ~ '(sulfa|sulfametox)'
-    union all select 'aines' where lower(p_nombre) ~ '(ibuprof|naprox|diclofen|ketorol|aspirin|acetilsalic|meloxic|indomet|ketoprof|piroxic)'
+    union all select 'penicilina' from n where t ~ '(penicil|amoxicil|ampicil|dicloxacil|oxacil|piperacil|bencilpenic|augmentin|amoxil|clavulin|pentrexyl)'
+    union all select 'cefalosporina' from n where t ~ '((^|[^a-z])cef|keflex)'
+    union all select 'sulfas' from n where t ~ '(sulfa|bactrim|septrin)'
+    union all select 'macrolido' from n where t ~ '(azitromic|claritromic|eritromic)'
+    union all select 'quinolona' from n where t ~ '(floxacin|ciproxina)'
+    union all select 'tetraciclina' from n where t ~ '(tetraciclin|doxiciclin|minociclin)'
+    union all select 'aines' from n where t ~ '(ibuprof|naprox|diclofen|ketorol|aspirin|acetilsalic|meloxic|indomet|ketoprof|piroxic|celecox|nimesul|advil|motrin|flanax|dolac|voltaren|cataflam)'
+    union all select 'metamizol' from n where t ~ '(metamizol|dipiron|melubrina|prodolina)'
   ) x)
+$$;
+create or replace function public.salud_familias()
+returns text[] language sql immutable as $$
+  select array['penicilina','cefalosporina','sulfas','macrolido','quinolona','tetraciclina','aines','metamizol']::text[]
 $$;
 revoke all on function public.salud_grupos_de(text, text) from public, anon, authenticated;
 
@@ -201,11 +219,13 @@ begin
     if jsonb_typeof(new.cuerpo->'medicamentos') <> 'array' or jsonb_array_length(new.cuerpo->'medicamentos') = 0 then
       raise exception 'La receta no lleva medicamentos.' using errcode = '22023';
     end if;
+    -- Choca por familia, o (para una alergia fuera de las familias) si el nombre la contiene.
     select string_agg(distinct a.nombre, ', ') into v_choca
-      from jsonb_array_elements(new.cuerpo->'medicamentos') m,
-           lateral unnest(public.salud_grupos_de(coalesce(m->>'clave',''), coalesce(m->>'nombre',''))) g
-      join public.salud_alergias a on a.paciente_id = new.paciente_id and a.tipo = 'medicamento'
-                                  and a.retirada_en is null and a.clave = g;
+      from jsonb_array_elements(new.cuerpo->'medicamentos') m
+      join public.salud_alergias a on a.paciente_id = new.paciente_id and a.tipo = 'medicamento' and a.retirada_en is null
+     where a.clave = any (public.salud_grupos_de(coalesce(m->>'clave',''), coalesce(m->>'nombre','')))
+        or (not (a.clave = any (public.salud_familias())) and char_length(a.clave) >= 4
+            and position(a.clave in public.salud_slug(m->>'nombre')) > 0);
     if v_choca is not null then
       raise exception 'No se guardó: el paciente es alérgico a %.', v_choca using errcode = '22023', hint = 'ALERGIA';
     end if;
