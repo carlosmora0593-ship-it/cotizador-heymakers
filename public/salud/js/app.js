@@ -450,7 +450,7 @@
     try {
       CAND = await window.NuvoorPin.montar({
         client: () => API.cliente(), cuenta: S.cuenta.id, aparato: APARATO, terminal,
-        negocio: { nombre: S.cuenta.nombre, lema: "Health & Fitness" }, puesto,
+        negocio: { nombre: S.cuenta.nombre, lema: "Health & Fitness" }, puesto, lugar: "en Ajustes, PIN y checador",
         oscuro: () => document.documentElement.dataset.tema === "oscuro", fondo: [document.querySelector(".app"), $("#tabbar")],
         escanear: window.NuvoorCheckin ? (a) => window.NuvoorCheckin.escanear({ client: API.cliente(), cuenta: S.cuenta.id, aparato: APARATO }, a) : null,
         alEntrar: (p) => entro(p),

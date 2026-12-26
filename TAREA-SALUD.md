@@ -113,11 +113,10 @@ necesidad del qr… poniendo una sola vez el pin». Health usa el PIN único com
   en Health (para cambiarlo pide el actual). Ajustes › PIN y checador: registrar este aparato como checador y el panel
   común del código (ubicación, radio y revisión de checadas). En Hoy, el dueño ve el equipo de hoy.
 - Pruebas: `node tests/health-pin-sql.mjs` (18 casos, con todos los SQL del 01 al 99 más 100 a 103 y los negocios de
-  Restaurant, Store e Imprenta, que no cambian) y `tests/health-pin-ui.mjs` (38, celular, tableta y laptop, de día y de noche).
+  Restaurant, Store e Imprenta, que no cambian) y `tests/health-pin-ui.mjs` (39, celular, tableta y laptop, de día y de noche).
   También pasa la prueba completa del PIN único con el 103 puesto (35 de 35).
-- Pendiente de la pieza común (avisado): la revisión de checadas de la base (`nuvoor_seguro_nombre`, SQL 64) sólo lee
-  nombres de Personal, así que para Health dice «Sin nombre». La demo muestra el nombre como debe quedar. Y dos textos
-  comunes mencionan «Personal», que en Health se llama Ajustes › PIN y checador.
+- La revisión de checadas ya muestra el nombre del equipo de Health, y los textos comunes dicen «en Ajustes, PIN y checador»
+  (pin-unico 04a4883, opción `lugar`).
 - Antes de publicar, pendiente con el precio y el plan (lo decide Carlos): la regla `cuentas_productos_validos` del SQL 18 sólo acepta taller, restaurant y tiendita en `productos`, así que una cuenta de Health queda con `productos = {taller}`. Es pieza compartida y define qué producto abre cada cuenta: no se toca en esta rama.
 - Antes de publicar: la rama `crm-funciones` (Nuvoor CRM, commit 3fc2e94) ya llama a `salud_crm_servicios`, `salud_crm_libres` y `salud_crm_agenda`. Se publican juntas, o primero `health-fitness`. No cambies la firma ni las respuestas de esas tres funciones sin avisar al hilo de Nuvoor CRM.
 - Antes de publicar: primero la rama `pin-unico` (SQL 100), después Health (103).
@@ -175,7 +174,7 @@ base con el usuario que entró; el PIN sólo protege la pantalla abierta.
 - Pantalla: `(cd public && python3 -m http.server 8790) & node tests/health-ui.mjs http://127.0.0.1:8790/salud/`
   (necesita puppeteer-core y Chromium; 28 revisiones en celular y laptop) y
   `node tests/health-expediente-ui.mjs http://127.0.0.1:8790/salud/` (53 revisiones del expediente),
-  `tests/health-pin-ui.mjs` (38 del PIN único), `tests/health-menus-ui.mjs` (41 de menús y PDF) y
+  `tests/health-pin-ui.mjs` (39 del PIN único), `tests/health-menus-ui.mjs` (41 de menús y PDF) y
   `tests/health-caja-ui.mjs` (85 de cobros, clases, membresías y la IA de Nuvoor CRM).
 
 ## Lo que decide Carlos

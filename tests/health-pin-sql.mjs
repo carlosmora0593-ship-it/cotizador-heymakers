@@ -90,6 +90,7 @@ caso('la dueña ve quién ya checó hoy; los demás no',()=>{
   const porU=Object.fromEntries(v.map(k=>[k.usuario_id,k]));assert.equal(porU[rec].dentro,true);assert.equal(porU[coa].dentro,true);assert.equal(porU[nut].dentro,false);
   assert.deepEqual(porU[coa].horario,{entrada:'09:00',salida:'19:00'});
   falla(()=>rpc(rec,'salud_turnos_hoy',{p_cuenta:H}),/Sólo el dueño/);
+  assert.equal(q(`select nuvoor_seguro_nombre('${H}','${coa}') n`)[0].n,'Coach Caro','la revisión de checadas dice el nombre de quien checó');
   falla(()=>rpc(ajeno,'salud_turno',{p_cuenta:H}),/No tienes acceso/);
 });
 caso('quitar un PIN: sólo gerencia, y nunca el último de gerencia',()=>{

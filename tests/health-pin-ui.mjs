@@ -35,6 +35,7 @@ const clic = (p, s) => p.evaluate((s) => { const e = [...document.querySelectorA
   ok(/Centro Raíz/.test(await txtC(p)), "celular · trae el nombre del consultorio");
   await ponPin(p, "4831", { entra: false });
   ok(/¿Aquí va a checar tu equipo\?/.test(await txtC(p)), "celular · la primera vez se le ofrece a la dueña usar este aparato para checar"); await foto(p, "cel-02-ofrece-checador");
+  ok(/en Ajustes, PIN y checador/.test(await txtC(p)) && !/en Personal/.test(await txtC(p)), "celular · dice que se cambia en Ajustes, PIN y checador");
   await clicA(p, "luego"); await espera(600);
   ok(!(await candadoVisible(p)), "celular · «Ahora no» entra a Nuvoor");
   ok(/Equipo de hoy/.test(await p.evaluate(() => document.querySelector("#main").innerText)), "celular · la dueña ve en Hoy quién ya checó"); await foto(p, "cel-03-hoy-equipo");
@@ -51,7 +52,7 @@ const clic = (p, s) => p.evaluate((s) => { const e = [...document.querySelectorA
 // 2. Tableta de recepción (la sesión de la dueña): el Dr. Raúl pone su PIN, checa con foto y no abre la cuenta de la dueña
 for (const tema of ["claro", "oscuro"]) {
   const p = await abre("checador=1", "tab", tema), pre = tema === "claro" ? "tab" : "noche-tab";
-  ok(/checas/i.test(await txtC(p)), pre + " · en el checador la pantalla dice que con el PIN se checa"); await foto(p, pre + "-01-checador");
+  ok(/Con él checas tu turno/.test(await txtC(p)), pre + " · en el checador la pantalla dice «Con él checas tu turno»"); await foto(p, pre + "-01-checador");
   await ponPin(p, "8024", { entra: false });
   const t = await txtC(p);
   ok(/Raúl/.test(t) && /Checar entrada/.test(t), pre + " · con su PIN sale el Dr. Raúl y «Checar entrada»");
