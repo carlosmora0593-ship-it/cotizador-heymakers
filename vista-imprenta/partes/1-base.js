@@ -27,6 +27,9 @@ const chip = (a, x, t, on, y) => '<button class="chip" data-a="' + a + '" data-x
 const et = (t, c) => '<span class="et ' + (c || "") + '">' + t + "</span>";
 const av = (u, g) => '<span class="av pers ' + (g ? "g" : "") + '" style="background:' + (u.color || "#b5afe5") + '">' + esc(ini(u.nombre)) + "</span>";
 function anillo(v, tope, color, dentro, t, tam) { tam = tam || 96; const r = tam / 2 - 8, c = 2 * Math.PI * r, p = Math.max(0, Math.min(1, tope ? v / tope : 0)); return '<div class="anillo-et"><div class="anillo"><svg width="' + tam + '" height="' + tam + '" viewBox="0 0 ' + tam + " " + tam + '"><circle class="f" cx="' + tam / 2 + '" cy="' + tam / 2 + '" r="' + r + '" fill="none" stroke-width="10"/><circle class="v" cx="' + tam / 2 + '" cy="' + tam / 2 + '" r="' + r + '" fill="none" stroke-width="10" stroke-dasharray="' + c + '" stroke-dashoffset="' + c * (1 - p) + '" style="stroke:' + color + ";--c:" + c + '"/></svg><div class="dentro"><span class="num" style="--t:' + (String(dentro).length > 5 ? 20 : 28) + 'px">' + dentro + "</span></div></div>" + t + "</div>"; }
+/* un aviso es de la pantalla donde salió: al tocar otra cosa o cambiar de pantalla se quita */
+function quitaAviso() { const e = $("#toast"); if (e && !e.hidden) { clearTimeout(toast.t); e.hidden = true; } }
+document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("button,[data-a]")) quitaAviso(); }, true);
 function toast(t) { const e = $("#toast"); e.textContent = t; e.hidden = false; e.style.animation = "none"; void e.offsetWidth; e.style.animation = ""; clearTimeout(toast.t); toast.t = setTimeout(() => { e.hidden = true; }, 3400); }
 function confeti() { return ""; } /* sin confeti: guía visual */
 const LISTO = '<svg class="listo-anim" viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/><path d="M38 62l15 15 30-32"/></svg>';

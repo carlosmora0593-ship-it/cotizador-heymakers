@@ -18,7 +18,7 @@ N.alGuardar.falla = (g, m) => { B.abre({ sigue: true }); pregunta("No se guardó
 addEventListener("online", () => N.reintenta());
 addEventListener("beforeunload", (e) => { if (Object.keys(N.porSubir).length) { e.preventDefault(); e.returnValue = ""; } });
 /* ---- quien la abre (puente.js) dice a dónde llegar ---- */
-function llega(q, ya) { if (q.sigue) return; tema(); huecos(); N.fotoTodo(); if (q.vista && LISTAS.includes(q.vista)) { ui.dentro = true; va(q.vista, q.p); return; }
+function llega(q, ya) { if (q.sigue) return; quitaAviso(); tema(); huecos(); N.fotoTodo(); if (q.vista && LISTAS.includes(q.vista)) { ui.dentro = true; va(q.vista, q.p); return; }
   if (q.cot) { const g = N.de(q.cot); if (g) { ui.dentro = false; $("#main").innerHTML = ""; const c = N.copia(g); if (!c.items || !c.items.length) { c.items = [M.itemDeCot(c)]; c.itemId = c.items[0].id; c.iAct = 0; } return abreCot(c, "revisa"); } }
   if (!ya || q.nueva) { ui.dentro = false; $("#main").innerHTML = ""; menu(); A.cotizar(); } }
 function huecos() { const h = B.huecos(); ["t", "r", "b", "l"].forEach((k, i) => document.documentElement.style.setProperty("--hueco-" + k, h[i])); }
