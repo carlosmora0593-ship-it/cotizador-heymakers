@@ -17,9 +17,8 @@
 --   3. Servicios por área: una cita sólo se agenda con un profesional del
 --      área del servicio. Lo revisa la base, no sólo la pantalla.
 --   4. Áreas por paciente: en qué áreas se atiende cada paciente.
---   5. PIN personal para desbloquear la pantalla. Se guarda con sal y
---      cifrado de un solo sentido en una tabla que nadie puede leer; después
---      de 5 intentos fallidos espera 5 minutos.
+--   5. El PIN para desbloquear la pantalla es el único de Nuvoor (SQL 100);
+--      Health lo conecta en el SQL 103.
 --   6. Un paciente con expediente ya no se puede borrar: se archiva.
 --      Así nada del expediente desaparece sin rastro.
 --   7. salud_yo(): lo que la pantalla necesita saber al abrir (papel, área,
@@ -204,134 +203,8 @@ create policy salud_negocio_crear on public.salud_negocio for insert
 create policy salud_negocio_cambiar on public.salud_negocio for update
   using (public.rol_en(cuenta_id) = 'admin') with check (public.rol_en(cuenta_id) = 'admin');
 
--- ---------- 5. PIN personal ----------
-create table if not exists public.salud_pines (
-  cuenta_id   uuid        not null references public.cuentas(id) on delete cascade,
-  usuario_id  uuid        not null,
-  sal         text        not null,
-  hash        text        not null,
-  cambiado    timestamptz not null default now(),
-  primary key (cuenta_id, usuario_id)
-);
-create table if not exists public.salud_pin_intentos (
-  cuenta_id   uuid        not null references public.cuentas(id) on delete cascade,
-  usuario_id  uuid        not null,
-  intentos    int         not null default 0,
-  ventana     timestamptz not null default now(),
-  hasta       timestamptz,
-  primary key (cuenta_id, usuario_id)
-);
-alter table public.salud_pines enable row level security;
-alter table public.salud_pin_intentos enable row level security;
--- Nadie lee estas tablas desde la app: sólo las funciones de abajo.
-revoke all on public.salud_pines, public.salud_pin_intentos from public, anon, authenticated;
-
-create or replace function public.salud_pin_hash(p_sal text, p_pin text)
-returns text language sql immutable strict set search_path = pg_catalog as $$
-  select encode(sha256(convert_to(p_sal || ':' || p_pin, 'UTF8')), 'hex')
-$$;
-revoke all on function public.salud_pin_hash(text, text) from public, anon, authenticated;
-
--- Cuenta un intento. Regresa false si ya está en espera.
-create or replace function public.salud_pin_cuenta_fallo(p_cuenta uuid, p_fallo boolean)
-returns boolean language plpgsql security definer set search_path = public as $$
-declare f public.salud_pin_intentos%rowtype; reloj timestamptz := clock_timestamp(); n int;
-begin
-  insert into public.salud_pin_intentos(cuenta_id, usuario_id, ventana) values (p_cuenta, auth.uid(), reloj)
-    on conflict do nothing;
-  select * into f from public.salud_pin_intentos where cuenta_id = p_cuenta and usuario_id = auth.uid() for update;
-  if f.hasta is not null and f.hasta > reloj then return false; end if;
-  if not p_fallo then
-    update public.salud_pin_intentos set intentos = 0, hasta = null, ventana = reloj
-     where cuenta_id = p_cuenta and usuario_id = auth.uid();
-    return true;
-  end if;
-  n := case when reloj - f.ventana >= interval '5 minutes' then 1 else f.intentos + 1 end;
-  update public.salud_pin_intentos
-     set intentos = n, ventana = case when n = 1 then reloj else f.ventana end,
-         hasta = case when n >= 5 then reloj + interval '5 minutes' end
-   where cuenta_id = p_cuenta and usuario_id = auth.uid();
-  return true;
-end $$;
-revoke all on function public.salud_pin_cuenta_fallo(uuid, boolean) from public, anon, authenticated;
-
-create or replace function public.salud_pin_en_espera(p_cuenta uuid)
-returns boolean language sql stable security definer set search_path = public as $$
-  select coalesce((select hasta > clock_timestamp() from public.salud_pin_intentos
-                    where cuenta_id = p_cuenta and usuario_id = auth.uid()), false)
-$$;
-revoke all on function public.salud_pin_en_espera(uuid) from public, anon, authenticated;
-
--- Poner o cambiar el PIN propio. Si ya tenía, pide el actual.
-create or replace function public.salud_pin_cambia(p_cuenta uuid, p_actual text, p_nuevo text)
-returns jsonb language plpgsql security definer set search_path = public as $$
-declare v public.salud_pines%rowtype; sal text;
-begin
-  if auth.uid() is null or not public.salud_ve_agenda(p_cuenta) then
-    raise exception 'No tienes acceso a este consultorio.' using errcode = '42501';
-  end if;
-  if coalesce(p_nuevo, '') !~ '^[0-9]{4,8}$' then
-    return jsonb_build_object('ok', false, 'error', 'El PIN lleva de 4 a 8 números.');
-  end if;
-  if p_nuevo ~ '^(\d)\1+$' or position(p_nuevo in '01234567890') > 0 or position(p_nuevo in '09876543210') > 0 then
-    return jsonb_build_object('ok', false, 'error', 'Ese PIN es muy fácil de adivinar. Usa otros números.');
-  end if;
-  select * into v from public.salud_pines where cuenta_id = p_cuenta and usuario_id = auth.uid();
-  if found then
-    if public.salud_pin_en_espera(p_cuenta) then
-      return jsonb_build_object('ok', false, 'error', 'Espera unos minutos antes de intentar otra vez.');
-    end if;
-    if public.salud_pin_hash(v.sal, coalesce(p_actual, '')) <> v.hash then
-      perform public.salud_pin_cuenta_fallo(p_cuenta, true);
-      return jsonb_build_object('ok', false, 'error', 'El PIN actual no es correcto.');
-    end if;
-  end if;
-  sal := replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
-  insert into public.salud_pines(cuenta_id, usuario_id, sal, hash, cambiado)
-    values (p_cuenta, auth.uid(), sal, public.salud_pin_hash(sal, p_nuevo), now())
-    on conflict (cuenta_id, usuario_id) do update set sal = excluded.sal, hash = excluded.hash, cambiado = now();
-  perform public.salud_pin_cuenta_fallo(p_cuenta, false);
-  return jsonb_build_object('ok', true);
-end $$;
-revoke all on function public.salud_pin_cambia(uuid, text, text) from public, anon;
-grant execute on function public.salud_pin_cambia(uuid, text, text) to authenticated;
-
--- Desbloquear la pantalla.
-create or replace function public.salud_pin_verifica(p_cuenta uuid, p_pin text)
-returns jsonb language plpgsql security definer set search_path = public as $$
-declare v public.salud_pines%rowtype;
-begin
-  if auth.uid() is null or not public.salud_ve_agenda(p_cuenta) then
-    raise exception 'No tienes acceso a este consultorio.' using errcode = '42501';
-  end if;
-  select * into v from public.salud_pines where cuenta_id = p_cuenta and usuario_id = auth.uid();
-  if not found then return jsonb_build_object('ok', false, 'sin_pin', true, 'error', 'Todavía no tienes PIN.'); end if;
-  if public.salud_pin_en_espera(p_cuenta) then
-    return jsonb_build_object('ok', false, 'espera', true, 'error', 'Espera unos minutos antes de intentar otra vez.');
-  end if;
-  if length(coalesce(p_pin, '')) not between 1 and 16 or public.salud_pin_hash(v.sal, p_pin) <> v.hash then
-    perform public.salud_pin_cuenta_fallo(p_cuenta, true);
-    return jsonb_build_object('ok', false, 'error', 'PIN incorrecto.');
-  end if;
-  perform public.salud_pin_cuenta_fallo(p_cuenta, false);
-  return jsonb_build_object('ok', true);
-end $$;
-revoke all on function public.salud_pin_verifica(uuid, text) from public, anon;
-grant execute on function public.salud_pin_verifica(uuid, text) to authenticated;
-
--- El dueño quita el PIN de alguien que lo olvidó; esa persona pone uno nuevo al entrar.
-create or replace function public.salud_pin_quita(p_cuenta uuid, p_usuario uuid)
-returns boolean language plpgsql security definer set search_path = public as $$
-begin
-  if public.rol_en(p_cuenta) is distinct from 'admin' then
-    raise exception 'Sólo el dueño puede quitar un PIN.' using errcode = '42501';
-  end if;
-  delete from public.salud_pines where cuenta_id = p_cuenta and usuario_id = p_usuario;
-  delete from public.salud_pin_intentos where cuenta_id = p_cuenta and usuario_id = p_usuario;
-  return true;
-end $$;
-revoke all on function public.salud_pin_quita(uuid, uuid) from public, anon;
-grant execute on function public.salud_pin_quita(uuid, uuid) to authenticated;
+-- ---------- 5. PIN ----------
+-- El PIN es el único de Nuvoor (SQL 100, tablas nuvoor_pines): Health lo conecta en el SQL 103.
 
 -- ---------- Personas del negocio, para ligarlas al equipo (sólo el dueño) ----------
 create or replace function public.salud_miembros(p_cuenta uuid)
@@ -343,7 +216,7 @@ begin
   end if;
   return query
     select m.usuario_id, coalesce(nullif(btrim(p.nombre), ''), 'Sin nombre'), m.rol,
-           exists (select 1 from public.salud_pines x where x.cuenta_id = p_cuenta and x.usuario_id = m.usuario_id)
+           false   -- el 103 lo llena con el PIN único
       from public.membresias m left join public.perfiles p on p.id = m.usuario_id
      where m.cuenta_id = p_cuenta
      order by 2;
@@ -377,7 +250,7 @@ begin
     'modo', coalesce(v_neg.modo, 'consultas'),
     'areas', to_jsonb(coalesce(v_neg.areas, array['nutricion']::text[])),
     'bloqueo_minutos', coalesce(v_neg.bloqueo_minutos, 5),
-    'con_pin', exists (select 1 from public.salud_pines x where x.cuenta_id = p_cuenta and x.usuario_id = auth.uid()));
+    'con_pin', false);   -- el 103 lo llena con el PIN único
 end $$;
 revoke all on function public.salud_yo(uuid) from public, anon;
 grant execute on function public.salud_yo(uuid) to authenticated;

@@ -10,7 +10,7 @@
   const D = {
     yo: { id: "u-" + quien, nombre: { dueno: "Lic. Ana Ruiz", recepcion: "Regina Vela", nutri: "Lic. Diego Paz", dental: "Dra. Lucía Méndez", psico: "Psic. Andrés Villa", medico: "Dr. Raúl Soto" }[quien] || "Lic. Ana Ruiz" },
     negocio: new URLSearchParams(location.search).get("nuevo") ? null : { modo: "ambos", areas: ["nutricion", "odontologia", "psicologia", "medicina"], bloqueo_minutos: 5 },
-    pin: new URLSearchParams(location.search).get("sinpin") ? null : "4831", intentos: 0,
+    intentos: 0,
     equipo: [
       { id: "p-ana", nombre: "Lic. Ana Ruiz", especialidad: "Nutrióloga", area: "nutricion", cargo: "profesional", color: "#FF9AD5", usuario_id: "u-dueno", activo: true, da_consultas: true, da_clases: false },
       { id: "p-diego", nombre: "Lic. Diego Paz", especialidad: "Nutrición deportiva", area: "nutricion", cargo: "profesional", color: "#79CCE0", usuario_id: "u-nutri", activo: true, da_consultas: true, da_clases: false },
@@ -82,7 +82,7 @@
   const nombreDe = (u) => (D.miembros.find((m) => m.usuario_id === u) || {}).nombre || "Usuario";
   const sinAcceso = () => { throw new Error("Este expediente sólo lo ven los profesionales de esa área."); };
 
-  /* ---------- turno (SQL 98): mismas reglas que el checador de Personal ---------- */
+  /* ---------- turno (SQL 103): las mismas reglas que el checador de Personal ---------- */
   D.checadas = [];
   [["u-nutri", 8 * 60 + 52], ["u-dental", 9 * 60 + 41], ["u-recepcion", 8 * 60 + 30]].forEach(([u, m]) => D.checadas.push({ persona: u, tipo: "entrada", momento: "entrada", instante: iso(hoy(), m) }));
   const situacion = (u) => {
@@ -93,6 +93,55 @@
     let min = 0, ab = null; delDia.forEach((c) => { if (c.tipo === "entrada") ab = ab || c.instante; else if (ab) { min += (new Date(c.instante) - new Date(ab)) / 6e4; ab = null; } }); if (ab) min += (Date.now() - new Date(ab)) / 6e4;
     return { requiere: !delDia.length && !abierta, opciones, dentro: opciones.includes("salida"), entrada_hoy: (delDia.find((c) => c.tipo === "entrada") || {}).instante || null, minutos_hoy: Math.round(min), ultima: ult ? { tipo: ult.tipo, momento: ult.momento, instante: ult.instante } : null };
   };
+
+  /* ---------- el PIN único en la demo: lo mismo que responden nuvoor_pin_* (SQL 100) con Health (SQL 103) ---------- */
+  D.pines = { "u-dueno": "4831", "u-nutri": "2468", "u-dental": null, "u-psico": "5791", "u-medico": "8024", "u-recepcion": "3690" };
+  if (new URLSearchParams(location.search).get("sinpin")) D.pines[D.yo.id] = null;
+  D.checadores = []; D.pases = {}; D.operador = null;
+  const CAR = { profesional: "mesero", recepcion: "cajero", coach: "mesero" };
+  const activos = () => D.equipo.filter((p) => p.activo && p.usuario_id).map((p) => ({ persona: p.usuario_id, nombre: p.nombre, rol: p.usuario_id === "u-dueno" ? "gerente" : CAR[p.cargo] || "mesero", rolPos: null }));
+  const modo = () => (rol() === "admin" ? "negocio" : "propio");
+  const terminalOk = (t) => !!t && D.checadores.some((c) => c.t === t && c.activo);
+  const horarioDe = (u) => { const p = D.equipo.find((x) => x.usuario_id === u); const dia = new Date(Date.now() - 6 * 36e5).getUTCDay(); const L = p ? D.horarios.filter((h) => h.profesional_id === p.id && Number(h.dia) === dia) : [];
+    return L.length ? { entrada: L.map((h) => String(h.desde).slice(0, 5)).sort()[0], salida: L.map((h) => String(h.hasta).slice(0, 5)).sort().pop() } : { libre: true }; };
+  const turnoDe = (u) => { const s = situacion(u), est = s.opciones.includes("salida") ? "dentro" : s.opciones.includes("comida_regreso") ? "comida" : s.minutos_hoy || s.entrada_hoy ? "salio" : "fuera";
+    return { estado: est, opciones: s.opciones, ultima: s.ultima, entrada: s.entrada_hoy, minutos: s.minutos_hoy, horario: horarioDe(u), ahora: new Date().toISOString(), dentro: est === "dentro", entrada_hoy: s.entrada_hoy, minutos_hoy: s.minutos_hoy }; };
+  const gerencia = (ap) => modo() === "negocio" && ((D.operador && D.operador.ap === ap && activos().some((a) => a.persona === D.operador.persona && a.rol === "gerente")) || !Object.values(D.pines).some(Boolean));
+  const debil = (p) => /^(\d)\1+$/.test(p) || "0123456789".includes(p) || "9876543210".includes(p) || ["2580", "0852", "1397", "7931"].includes(p);
+  const ficha = (u, ap, t) => { const a = activos().find((x) => x.persona === u); const pase = id("pase"); D.pases[pase] = { persona: u, ap, vence: Date.now() + 18e4 };
+    return { ok: true, pase, persona: u, nombre: a.nombre, rol: a.rol, rolPos: null, modo: modo(), terminal: modo() === "negocio" && terminalOk(t), turno: turnoDe(u), cambiar: null, largo: 4, noCheca: false }; };
+  const pase = (p, ap) => { const x = D.pases[p]; return x && x.ap === ap && x.vence > Date.now() && activos().some((a) => a.persona === x.persona) ? x : null; };
+  const PIN_RPC = {
+    nuvoor_pin_estado: (a) => { const n = activos().filter((x) => D.pines[x.persona]).length; return { ok: true, modo: modo(), largo: 4, solo: n > 0, letras: false, sinPin: n === 0, terminal: modo() === "negocio" && terminalOk(a.p_terminal), sinCamara: "revisar", qr: false, espera: 0 }; },
+    nuvoor_pin_entra: (a) => { let v = activos().filter((x) => a.p_pin && D.pines[x.persona] === a.p_pin).map((x) => x.persona); if (modo() === "propio") v = v.filter((x) => x === D.yo.id);
+      if (!v.length) { D.intentos++; return { ok: false, codigo: "pin", espera: 0, error: "Ese PIN no es correcto." }; } D.intentos = 0; return ficha(v[0], a.p_aparato, a.p_terminal); },
+    nuvoor_pin_adentro: (a) => { const u = modo() === "propio" ? D.yo.id : D.operador && D.operador.ap === a.p_aparato ? D.operador.persona : null; return u ? ficha(u, a.p_aparato, a.p_terminal) : { ok: false, codigo: "pin", error: "Pon tu PIN." }; },
+    nuvoor_pin_abre: (a) => { const x = pase(a.p_pase, a.p_aparato); if (!x) return { ok: false, codigo: "pase", error: "Pasó mucho tiempo. Pon tu PIN otra vez." }; if (modo() === "negocio") D.operador = { ap: a.p_aparato, persona: x.persona };
+      const p = activos().find((y) => y.persona === x.persona); return { ok: true, persona: p.persona, nombre: p.nombre, rol: p.rol, rolPos: null }; },
+    nuvoor_pin_checa: (a) => { const x = pase(a.p_pase, a.p_aparato); if (!x) return { ok: false, codigo: "pase", error: "Pasó mucho tiempo. Pon tu PIN otra vez." };
+      if (modo() === "negocio" && !terminalOk(a.p_terminal)) return { ok: false, codigo: "terminal", error: "Este aparato no es checador. Gerencia lo activa en Personal." };
+      const ops = situacion(x.persona).opciones; if (!ops.includes(a.p_accion)) return { ok: false, codigo: "accion", error: "Eso ya no aplica.", turno: turnoDe(x.persona) };
+      const ult = D.checadas.filter((c) => c.persona === x.persona).pop(); if (ult && Date.now() - new Date(ult.instante) < 15000) return { ok: false, codigo: "reciente", error: "Acabas de checar. Espera unos segundos." };
+      const instante = new Date().toISOString(), foto = /^data:image\/jpeg;base64,/.test(a.p_foto || "");
+      D.checadas.push({ persona: x.persona, tipo: ["entrada", "comida_regreso"].includes(a.p_accion) ? "entrada" : "salida", momento: a.p_accion, instante, origen: modo() === "negocio" ? "terminal" : "pantalla-bloqueo", foto }); x.checada = D.checadas.length - 1;
+      return { ok: true, accion: a.p_accion, instante, sinFoto: modo() === "negocio" && !foto, turno: turnoDe(x.persona) }; },
+    nuvoor_pin_deshace: (a) => { const x = pase(a.p_pase, a.p_aparato); if (!x || x.checada == null) return { ok: false, error: "Ya no se puede deshacer." }; D.checadas.splice(x.checada, 1); x.checada = null; return { ok: true }; },
+    nuvoor_pin_atrasadas: () => ({ ok: true, hechas: [], rechazadas: [] }),
+    nuvoor_pin_guarda: (a) => { const x = a.p_pase ? pase(a.p_pase, a.p_aparato) : null, propio = (x && x.persona === a.p_persona) || (!a.p_pase && modo() === "propio" && a.p_persona === D.yo.id && !D.pines[a.p_persona]);
+      if (a.p_pase && !propio) return { ok: false, codigo: "pase", error: "Pasó mucho tiempo. Pon tu PIN otra vez." };
+      if (!propio && !gerencia(a.p_aparato)) throw new Error("Esto sólo lo hace gerencia. Pon un PIN de gerencia.");
+      if (!/^[0-9]{4}$/.test(a.p_pin || "")) return { ok: false, codigo: "largo", error: "El PIN lleva 4 números." };
+      if (debil(a.p_pin)) return { ok: false, codigo: "debil", error: "Ese PIN es muy fácil de adivinar. Elige otro." };
+      if (Object.entries(D.pines).some(([u, p]) => u !== a.p_persona && p === a.p_pin)) return { ok: false, codigo: "ocupado", error: "Ese PIN no se puede usar. Elige otro." };
+      D.pines[a.p_persona] = a.p_pin; const m = D.miembros.find((y) => y.usuario_id === a.p_persona); if (m) m.con_pin = true; return { ok: true }; },
+    nuvoor_pin_quita: (a) => { if (!gerencia(a.p_aparato)) throw new Error("Esto sólo lo hace gerencia. Pon un PIN de gerencia.");
+      if (a.p_persona === "u-dueno") return { ok: false, codigo: "ultimo", error: "Es el único PIN de gerencia. Cámbialo por otro en lugar de quitarlo." };
+      D.pines[a.p_persona] = null; const m = D.miembros.find((y) => y.usuario_id === a.p_persona); if (m) m.con_pin = false; return { ok: true }; },
+    nuvoor_pin_equipo: (a) => { if (!gerencia(a.p_aparato)) throw new Error("Esto sólo lo hace gerencia."); return { ok: true, largo: 4, sinCamara: "revisar", personas: activos().map((p) => ({ ...p, noCheca: false, estado: D.pines[p.persona] ? "listo" : "sin", con: [] })), intentos: 0 }; },
+    nuvoor_pin_libre: () => { let p; do { p = String(Math.floor(1000 + Math.random() * 9000)); } while (debil(p) || Object.values(D.pines).includes(p)); return { ok: true, pin: p }; },
+    nuvoor_pin_ajustes: () => ({ ok: true }),
+  };
+  const PINDEMO = { rpc: (f, a) => new Promise((ok) => setTimeout(() => { try { ok(PIN_RPC[f] ? { data: PIN_RPC[f](a || {}), error: null } : { data: null, error: { code: "PGRST202", message: "Could not find the function " + f } }); } catch (e) { ok({ data: null, error: { code: "42501", message: e.message } }); } }, 60)) };
 
   /* ---------- menús (SQL 99): mismas reglas que la base ---------- */
   D.propios = [{ id: "a-1", dibujo: "avena", nombre: "Barra de amaranto con chocolate", grupo: "Cereales", porcion: "1 barra", gramos: 30, kcal: 128, prot: 3, carb: 22, grasa: 3.5, alergenos: [], fuente: "etiqueta", fuente_detalle: "Etiqueta del empaque", creado: hace(30) },
@@ -165,7 +214,7 @@
     async info() {
       const mios = yoProf(), prof = mios.filter((p) => p.cargo === "profesional");
       return espera({ rol: rol(), yo: mios, mis_areas: [...new Set(prof.map((p) => p.area))], ve_expediente: rol() === "admin" || prof.length > 0, configurado: !!D.negocio,
-        modo: D.negocio ? D.negocio.modo : "consultas", areas: D.negocio ? D.negocio.areas : ["nutricion"], bloqueo_minutos: D.negocio ? D.negocio.bloqueo_minutos : 5, con_pin: !!D.pin });
+        modo: D.negocio ? D.negocio.modo : "consultas", areas: D.negocio ? D.negocio.areas : ["nutricion"], bloqueo_minutos: D.negocio ? D.negocio.bloqueo_minutos : 5, con_pin: !!D.pines[D.yo.id] });
     },
     async configura(d) { if (rol() !== "admin") throw new Error("Sólo el dueño cambia los ajustes."); D.negocio = { modo: d.modo, areas: d.areas, bloqueo_minutos: d.bloqueo_minutos }; return espera(); },
     async catalogo() { return espera({ equipo: D.equipo, servicios: D.servicios, horarios: D.horarios }); },
@@ -201,21 +250,16 @@
     async borraHorario(hid) { D.horarios = D.horarios.filter((h) => h.id !== hid); return espera(); },
     async miembros() { if (rol() !== "admin") throw new Error("Sólo el dueño ve esta lista."); return espera(D.miembros); },
     async invita(correo, nombre) { D.miembros.push({ usuario_id: id("u"), nombre: nombre || correo, rol: "ventas", con_pin: false }); return espera({ ok: true, correo, temporal: "(demo)" }); },
-    async pinCambia(actual, nuevo) { if (!/^[0-9]{4,8}$/.test(nuevo)) return espera({ ok: false, error: "El PIN lleva de 4 a 8 números." }); if (D.pin && actual !== D.pin) return espera({ ok: false, error: "El PIN actual no es correcto." }); D.pin = nuevo; return espera({ ok: true }); },
-    async pinVerifica(pin) { if (!D.pin) return espera({ ok: false, sin_pin: true, error: "Todavía no tienes PIN." }); if (pin === D.pin) { D.intentos = 0; return espera({ ok: true }); } D.intentos++; return espera({ ok: false, error: "PIN incorrecto." }); },
-    async pinQuita(u) { const m = D.miembros.find((x) => x.usuario_id === u); if (m) m.con_pin = false; return espera(true); },
-    async turno() { return espera(situacion(D.yo.id)); },
-    async checar(pin, accion) {
-      if (!D.pin) return espera({ ok: false, codigo: "sin_pin", error: "Primero crea tu PIN." });
-      if (pin !== D.pin) return espera({ ok: false, codigo: "pin", error: "PIN incorrecto." });
-      const L = D.checadas.filter((c) => c.persona === D.yo.id), ult = L[L.length - 1];
-      if (ult && Date.now() - new Date(ult.instante) < 15000) return espera({ ok: false, codigo: "reciente", error: "Tu registro acaba de quedar. Espera un momento." });
-      const ops = situacion(D.yo.id).opciones; if (!accion && ops.length > 1) return espera({ ok: false, codigo: "elegir", elegir: ops });
-      const a = accion || ops[0]; if (!ops.includes(a)) return espera({ ok: false, codigo: "accion", error: "Ese movimiento ya no aplica. Vuelve a intentarlo." });
-      const instante = new Date().toISOString(); D.checadas.push({ persona: D.yo.id, tipo: ["entrada", "comida_regreso"].includes(a) ? "entrada" : "salida", momento: a, instante });
-      return espera({ ok: true, accion: a, instante, turno: situacion(D.yo.id) });
-    },
-    async turnosHoy() { if (rol() !== "admin") throw new Error("Sólo el dueño ve el turno de todo el equipo."); return espera(D.equipo.filter((p) => p.activo && p.usuario_id).map((p) => ({ profesional_id: p.id, usuario_id: p.usuario_id, ...situacion(p.usuario_id) }))); },
+    /* ---------- PIN único (SQL 100) y turno de Health (SQL 103): mismas respuestas que la base ---------- */
+    cliente() { return PINDEMO; },
+    async pinEntra(aparato, pin) { return espera(PIN_RPC.nuvoor_pin_entra({ p_aparato: aparato, p_pin: pin })); },
+    async pinGuarda(aparato, persona, pin, pase) { return espera(PIN_RPC.nuvoor_pin_guarda({ p_aparato: aparato, p_persona: persona, p_pin: pin, p_pase: pase || null })); },
+    async pinQuita(aparato, persona) { return espera(PIN_RPC.nuvoor_pin_quita({ p_aparato: aparato, p_persona: persona })); },
+    async checadorRegistra(terminal, nombre) { if (rol() !== "admin") throw new Error("Sólo el dueño del consultorio registra un checador."); D.checadores = D.checadores.filter((c) => c.t !== terminal).concat([{ t: terminal, nombre, activo: true }]); return espera({ ok: true }); },
+    async checadorQuita(terminal) { if (rol() !== "admin") throw new Error("Sólo el dueño del consultorio quita un checador."); D.checadores.forEach((c) => { if (c.t === terminal) c.activo = false; }); return espera(); },
+    async checadores() { if (rol() !== "admin") throw new Error("Sólo el dueño ve los checadores."); return espera(D.checadores.map((c) => ({ nombre: c.nombre, activo: c.activo }))); },
+    async turno() { return espera(turnoDe(D.yo.id)); },
+    async turnosHoy() { if (rol() !== "admin") throw new Error("Sólo el dueño ve el turno de todo el equipo."); return espera(D.equipo.filter((p) => p.activo && p.usuario_id).map((p) => ({ profesional_id: p.id, usuario_id: p.usuario_id, ...turnoDe(p.usuario_id) }))); },
     async areasQueVeo(pid) { return espera(D.areas.filter((a) => a.paciente_id === pid && veArea(a.area)).map((a) => a.area)); },
     async expediente(pid, area) {
       if (!veArea(area)) sinAcceso();

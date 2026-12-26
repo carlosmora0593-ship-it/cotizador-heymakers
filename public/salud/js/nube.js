@@ -71,12 +71,15 @@
       if (r.error) { let m = r.error.message; try { const j = await r.error.context.json(); m = j.error || m; } catch (e) { /* sin detalle */ } throw new Error(m); }
       return r.data;
     },
-    async pinCambia(actual, nuevo) { return ok(await SB.rpc("salud_pin_cambia", { p_cuenta: CUENTA.id, p_actual: actual || null, p_nuevo: nuevo })); },
-    async pinVerifica(pin) { return ok(await SB.rpc("salud_pin_verifica", { p_cuenta: CUENTA.id, p_pin: pin })); },
-    async pinQuita(usuario) { return ok(await SB.rpc("salud_pin_quita", { p_cuenta: CUENTA.id, p_usuario: usuario })); },
-    /* ---------- turno con el checador de Personal (SQL 98) ---------- */
+    /* ---------- PIN único (SQL 100) y turno de Health (SQL 103) ---------- */
+    cliente() { return SB; },
+    async pinEntra(aparato, pin) { return ok(await SB.rpc("nuvoor_pin_entra", { p_cuenta: CUENTA.id, p_aparato: aparato, p_pin: pin, p_terminal: null })); },
+    async pinGuarda(aparato, persona, pin, pase) { return ok(await SB.rpc("nuvoor_pin_guarda", { p_cuenta: CUENTA.id, p_aparato: aparato, p_persona: persona, p_pin: pin, p_pase: pase || null })); },
+    async pinQuita(aparato, persona) { return ok(await SB.rpc("nuvoor_pin_quita", { p_cuenta: CUENTA.id, p_aparato: aparato, p_persona: persona })); },
+    async checadorRegistra(terminal, nombre) { return ok(await SB.rpc("salud_checador_registra", { p_cuenta: CUENTA.id, p_terminal: terminal, p_nombre: nombre })); },
+    async checadorQuita(terminal) { return ok(await SB.rpc("salud_checador_quita", { p_cuenta: CUENTA.id, p_terminal: terminal })); },
+    async checadores() { return ok(await SB.rpc("salud_checadores", { p_cuenta: CUENTA.id })) || []; },
     async turno() { return ok(await SB.rpc("salud_turno", { p_cuenta: CUENTA.id })); },
-    async checar(pin, accion) { return ok(await SB.rpc("salud_checar", { p_cuenta: CUENTA.id, p_pin: pin, p_accion: accion || null })); },
     async turnosHoy() { return ok(await SB.rpc("salud_turnos_hoy", { p_cuenta: CUENTA.id })) || []; },
     /* ---------- expediente (etapa 2, SQL 97) ---------- */
     async areasQueVeo(pid) { return ok(await SB.rpc("salud_areas_que_veo", { p_paciente: pid })) || []; },

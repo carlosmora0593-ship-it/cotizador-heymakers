@@ -10,6 +10,7 @@ psql(DB,['-f','sql/100-pin-unico.sql']);
 const foto=c=>JSON.stringify(q(`select persona,nombre,rol from nuvoor_pin_activos('${c}') order by persona`));
 const antes={R:foto(R),S:foto(S),I:foto(I)};
 const pinRantes=rpc(dR,'nuvoor_pin_entra',{p_cuenta:R,p_aparato:AP,p_pin:'1357',p_terminal:TR}).persona;
+x(`create table salud_pines(cuenta_id uuid,usuario_id uuid,sal text,hash text);create function salud_checar(uuid,text,text) returns jsonb language sql as 'select null::jsonb';`);   // como en una base donde se corrió la versión de antes
 for(const f of ['101-health-fitness-cobros.sql','102-health-fitness-crm-agenda.sql','103-health-fitness-pin-unico.sql','103-health-fitness-pin-unico.sql'])psql(DB,['-f','sql/'+f]);
 
 /* ===== un consultorio de Health ===== */
@@ -44,6 +45,13 @@ caso('la dueña pone su PIN (todavía no hay ninguno), entra con él y después 
   assert.equal(guarda(dH,dH,'4826').ok,true);
   const r=pina(dH,'4826');assert.equal(r.persona,dH);assert.equal(r.rol,'gerente');assert.equal(abre(dH,r.pase).ok,true);
   assert.equal(guarda(dH,rec,'1357').ok,true);
+});
+caso('la pantalla sabe quién ya tiene PIN, y el PIN propio de antes ya no existe',()=>{
+  assert.equal(rpc(dH,'salud_yo',{p_cuenta:H}).con_pin,true);assert.equal(rpc(rec,'salud_yo',{p_cuenta:H}).con_pin,true);assert.equal(rpc(nut,'salud_yo',{p_cuenta:H}).con_pin,false);
+  const m=JSON.parse(psql(DB,[],`select set_config('request.jwt.claim.sub','${dH}',false);set role authenticated;\n\\echo ===\nselect coalesce(json_agg(json_build_object('u',usuario_id,'p',con_pin)),'[]') from salud_miembros('${H}');`).split('===\n')[1].trim());
+  const P=Object.fromEntries(m.map(k=>[k.u,k.p]));assert.equal(P[dH],true);assert.equal(P[rec],true);assert.equal(P[nut],false);
+  assert.equal(q(`select count(*)::int c from pg_class where relname in ('salud_pines','salud_pin_intentos')`)[0].c,0);
+  assert.equal(q(`select count(*)::int c from pg_proc where proname in ('salud_checar','salud_pin_verifica','salud_pin_cambia','salud_pin_quita')`)[0].c,0);
 });
 caso('cada quien crea el suyo desde su celular, pero no el de otro; y no se repite',()=>{
   assert.equal(guarda(coa,coa,'4826',{ap:CELC}).codigo,'ocupado','el de la dueña no');

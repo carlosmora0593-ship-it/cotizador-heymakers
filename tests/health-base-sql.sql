@@ -85,26 +85,9 @@ select set_config('test.uid','a0000000-0000-0000-0000-00000000000c',false);
 select public.t_igual((select (public.salud_yo('b0000000-0000-0000-0000-000000000001')->>'ve_expediente')::boolean::int),1,'la nutrióloga ve expedientes');
 select public.t_igual((select count(*) from jsonb_array_elements_text(public.salud_yo('b0000000-0000-0000-0000-000000000001')->'mis_areas') a where a='nutricion'),1,'su área es nutrición');
 
--- PIN
-select public.t_igual((select (public.salud_pin_cambia('b0000000-0000-0000-0000-000000000001',null,'1234')->>'ok')::boolean::int),0,'rechaza 1234');
-select public.t_igual((select (public.salud_pin_cambia('b0000000-0000-0000-0000-000000000001',null,'7777')->>'ok')::boolean::int),0,'rechaza 7777');
-select public.t_igual((select (public.salud_pin_cambia('b0000000-0000-0000-0000-000000000001',null,'12')->>'ok')::boolean::int),0,'rechaza un PIN corto');
-select public.t_igual((select (public.salud_pin_cambia('b0000000-0000-0000-0000-000000000001',null,'4831')->>'ok')::boolean::int),1,'pone su PIN');
-select public.t_igual((select (public.salud_pin_verifica('b0000000-0000-0000-0000-000000000001','4831')->>'ok')::boolean::int),1,'desbloquea con su PIN');
-select public.t_igual((select (public.salud_pin_cambia('b0000000-0000-0000-0000-000000000001','0000','5920')->>'ok')::boolean::int),0,'para cambiarlo pide el actual');
-select public.t_falla($$select * from public.salud_pines$$,'nadie lee la tabla de PIN');
-select public.t_falla($$select * from public.salud_pin_intentos$$,'nadie lee los intentos');
-select public.t_falla($$select public.salud_pin_hash('a','b')$$,'nadie llama la función que cifra');
-do $$ begin for i in 1..4 loop perform public.salud_pin_verifica('b0000000-0000-0000-0000-000000000001','0000'); end loop; end $$;
-select public.t_igual((select (public.salud_pin_verifica('b0000000-0000-0000-0000-000000000001','4831')->>'espera')::boolean::int),1,'después de 5 fallos espera, aunque ponga el bueno');
-select public.t_falla($$select public.salud_pin_quita('b0000000-0000-0000-0000-000000000001','a0000000-0000-0000-0000-00000000000c')$$,'sólo el dueño quita un PIN');
-
--- ===== Dueña quita el PIN olvidado =====
-select set_config('test.uid','a0000000-0000-0000-0000-00000000000a',false);
-select public.t_igual((select public.salud_pin_quita('b0000000-0000-0000-0000-000000000001','a0000000-0000-0000-0000-00000000000c')::int),1,'la dueña quita el PIN');
-select set_config('test.uid','a0000000-0000-0000-0000-00000000000c',false);
-select public.t_igual((select (public.salud_pin_verifica('b0000000-0000-0000-0000-000000000001','4831')->>'sin_pin')::boolean::int),1,'sin PIN pide uno nuevo');
-select public.t_igual((select (public.salud_pin_cambia('b0000000-0000-0000-0000-000000000001',null,'5920')->>'ok')::boolean::int),1,'pone uno nuevo sin el anterior');
+-- PIN: es el único de Nuvoor (SQL 100 + 103); aquí sólo se revisa que el 96 ya no trae uno propio
+select public.t_igual((select (public.salud_yo('b0000000-0000-0000-0000-000000000001')->>'con_pin')::boolean::int),0,'el 96 solo no dice que haya PIN');
+select public.t_igual((select count(*)::int from pg_class where relname='salud_pines'),0,'el 96 ya no crea su propia tabla de PIN');
 
 -- Expediente: un paciente con notas no se borra
 update public.salud_pacientes set consentimiento_en=now(), consentimiento_medio='papel' where id='e0000000-0000-0000-0000-000000000001';
@@ -124,7 +107,6 @@ select public.t_igual((select count(*) from public.salud_profesionales),0,'otro 
 select public.t_igual((select count(*) from public.salud_negocio),0,'otro consultorio no ve los ajustes');
 select public.t_igual((select count(*) from public.salud_notas),0,'otro consultorio no ve notas');
 select public.t_falla($$select public.salud_yo('b0000000-0000-0000-0000-000000000001')$$,'otro consultorio no abre salud_yo ajeno');
-select public.t_falla($$select public.salud_pin_verifica('b0000000-0000-0000-0000-000000000001','5920')$$,'otro consultorio no prueba PIN ajenos');
 select public.t_falla($$insert into public.salud_pacientes(cuenta_id,nombre) values ('b0000000-0000-0000-0000-000000000001','Colado')$$,'otro consultorio no mete pacientes');
 
 -- ===== Sin negocio =====

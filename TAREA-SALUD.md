@@ -104,6 +104,7 @@ de Carlos.**
 - Pruebas: `tests/health-turno-sql.sql` (dentro de `tests/health-sql.sh`, 137 revisiones en total) y
   `tests/health-turno-ui.mjs` (20).
 - **Antes de publicar: confirmar en Lab que el 98 nunca se corrió** (señal `nuvoor_health_turno_disponible` en gris). Se va a retirar: lo reemplaza el PIN único (SQL 100) con el 103 de Health.
+- Antes de publicar, pendiente con el precio y el plan (lo decide Carlos): la regla `cuentas_productos_validos` del SQL 18 sólo acepta taller, restaurant y tiendita en `productos`, así que una cuenta de Health queda con `productos = {taller}`. Es pieza compartida y define qué producto abre cada cuenta: no se toca en esta rama.
 - Antes de publicar: la rama `crm-funciones` (Nuvoor CRM, commit 3fc2e94) ya llama a `salud_crm_servicios`, `salud_crm_libres` y `salud_crm_agenda`. Se publican juntas, o primero `health-fitness`. No cambies la firma ni las respuestas de esas tres funciones sin avisar al hilo de Nuvoor CRM.
 - **En pausa (26 dic, 11:00 UTC).** Carlos cambió la idea: cada empleado con un PIN único e irrepetible en el negocio,
   que sólo con ponerlo una vez lo identifica y lo deja entrar y salir; en la tableta del trabajo con foto y sin QR; el
