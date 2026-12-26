@@ -13,7 +13,7 @@ La usan Restaurant, Imprenta, Store y Health. Ningún producto hace la suya: si 
   ni claves a mano: la llave se crea sola en el cajón cifrado (Vault).
 - `public/personal/pin-unico.js` y `pin-unico.css`: la pantalla de bloqueo.
 - `public/personal/checkin.js`: sólo se agregó `NuvoorCheckin.escanear(op, accion)`.
-- Pruebas: `tests/pin-unico-sql.mjs` (34), `tests/pin-unico-ui.mjs` (15), `tests/pin-unico-lab.mjs`. Las dos primeras arman un
+- Pruebas: `tests/pin-unico-sql.mjs` (34), `tests/pin-unico-ui.mjs` (16), `tests/pin-unico-lab.mjs`. Las dos primeras arman un
   Postgres con **todos** los SQL del proyecto (01 al 93, menos el 74 que pide `pg_net`) y negocios con los PIN de hoy, y
   después corren el 100.
 

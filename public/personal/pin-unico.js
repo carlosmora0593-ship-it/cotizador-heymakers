@@ -181,6 +181,8 @@
 
     /* ---- sin internet ---- */
     async function recuerda(pin, r) { try { const v = await huella(op.cuenta, pin), G = await base.todo('gente'); for (const g of G) if (g.cuenta === op.cuenta && g.persona === r.persona && g.v !== v) await base.quita('gente', g.v); if (r.cambiar === 'repetido') return; await base.pon('gente', v, { v, cuenta: op.cuenta, persona: r.persona, nombre: r.nombre, rol: r.rol, rolPos: r.rolPos, turno: r.turno, en: Date.now() }); } catch (e) { /* navegador sin base local: sólo no habrá PIN sin internet */ } }
+    /* lo que acaba de checar queda en el aparato: si se va el internet, ya sabe que está adentro */
+    async function alDia(persona, turno) { try { for (const g of await base.todo('gente')) if (g.cuenta === op.cuenta && g.persona === persona) await base.pon('gente', g.v, { ...g, turno }); } catch (e) { /* sin base local */ } }
     async function buscaLocal(pin) {
       try { const g = await base.lee('gente', await huella(op.cuenta, pin)); if (g && g.cuenta === op.cuenta && Date.now() - g.en < 30 * DIA) return g; } catch (e) { /* sigue */ }
       try { const g = op.revisaLocal && await op.revisaLocal(pin); if (g) return { persona: g.persona || g.id, nombre: g.nombre, rol: g.rol, rolPos: g.rolPos }; } catch (e) { /* sigue */ }
@@ -218,7 +220,7 @@
         let r; try { r = await rpc('nuvoor_pin_checa', args({ p_pase: X.pase, p_accion: a, p_terminal: term(), p_foto: foto })); }
         catch (e) { if (sinRed(e)) return hazLocal(a, foto); B.modo = 'op'; B.mal = (e && e.message) || 'No se pudo registrar.'; return pinta(); }
         if (!B) return; if (!r.ok) { if (r.codigo === 'pase') return mal(r.error); if (r.turno) B.turno = r.turno; B.modo = 'op'; B.mal = r.error; pinta(); return luego(15000, otra); }
-        B.turno = r.turno; listo(a, r.instante, foto, r.sinFoto ? (est.sinCamara === 'revisar' ? 'Quedó sin foto. Gerencia la va a revisar.' : 'Quedó sin foto porque no hay cámara.') : '');
+        B.turno = r.turno; alDia(X.p.persona, r.turno); listo(a, r.instante, foto, r.sinFoto ? (est.sinCamara === 'revisar' ? 'Quedó sin foto. Gerencia la va a revisar.' : 'Quedó sin foto porque no hay cámara.') : '');
       });
     }
     async function hazLocal(a, foto) {
@@ -232,7 +234,7 @@
       B = { ...B, modo: 'listo', mal: '', m: a, foto, av, abre: dentro && !kio() && !propio(), deshace: !propio(), ms: dentro ? 5000 : 7000, t: { entrada: 'Buen turno, ', comida_salida: 'Provecho, ', comida_regreso: 'Listo, ', salida: 'Hasta mañana, ' }[a] + n, s: MOM[a] + ' a las ' + hora(t), d: a === 'salida' ? 'Hoy trabajaste ' + lapso((B.turno || {}).minutos || 0) : a === 'entrada' && H && H.salida ? 'Tu turno termina a las ' + h12(H.salida) : '' };
       pinta(); ov.scrollTop = 0; luego(B.ms, () => (B.abre ? entra() : otra())); if (op.alChecar) try { op.alChecar({ ...B.p, accion: a, instante: t }); } catch (e) { /* aviso opcional */ }
     }
-    const deshacer = () => yaVa(async () => { clearTimeout(volver); const a = B.m; if (B.colaId) { await base.quita('cola', B.colaId).catch(() => {}); red(); return otra(a === 'entrada' ? 'No se marcó nada. Pon tu PIN otra vez.' : 'Se quitó la ' + MOM[a].toLowerCase() + '.'); } let r; try { r = await rpc('nuvoor_pin_deshace', args({ p_pase: B.pase })); } catch (e) { r = { error: 'No se pudo deshacer. Avisa a gerencia.' }; } if (r.ok) return otra(a === 'entrada' ? 'No se marcó nada. Pon tu PIN otra vez.' : 'Se quitó la ' + MOM[a].toLowerCase() + '.'); B.av = r.error; B.deshace = false; pinta(); luego(5000, otra); });
+    const deshacer = () => yaVa(async () => { clearTimeout(volver); const a = B.m; if (B.colaId) { await base.quita('cola', B.colaId).catch(() => {}); red(); return otra(a === 'entrada' ? 'No se marcó nada. Pon tu PIN otra vez.' : 'Se quitó la ' + MOM[a].toLowerCase() + '.'); } let r; try { r = await rpc('nuvoor_pin_deshace', args({ p_pase: B.pase })); } catch (e) { r = { error: 'No se pudo deshacer. Avisa a gerencia.' }; } if (r.ok) await alDia(B.p.persona, r.turno || null); if (r.ok) return otra(a === 'entrada' ? 'No se marcó nada. Pon tu PIN otra vez.' : 'Se quitó la ' + MOM[a].toLowerCase() + '.'); B.av = r.error; B.deshace = false; pinta(); luego(5000, otra); });
     let mandando = false;
     async function mandaCola() {
       if (mandando || !enLinea()) return; mandando = true;
