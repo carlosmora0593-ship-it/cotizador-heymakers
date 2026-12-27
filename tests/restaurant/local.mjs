@@ -4,13 +4,13 @@
 import fs from 'node:fs';import http from 'node:http';import path from 'node:path';import {execFile} from 'node:child_process';
 export * from '../pin-unico/negocios.mjs';
 import {DB,psql,x,R,dR} from '../pin-unico/negocios.mjs';
-const L=v=>v===null||v===undefined?'null':"'"+(typeof v==='object'?JSON.stringify(v):String(v)).replace(/'/g,"''")+"'",ID=s=>{if(!/^[a-z_][a-z0-9_]*$/.test(s))throw Error('nombre '+s);return s;};
+const L=v=>v===null||v===undefined?'null':"'"+(typeof v==='object'?JSON.stringify(v):String(v)).replace(/'/g,"''")+"'",ID=s=>{const j=/^cuerpo->>(\w+)$/.exec(s);if(j)return `cuerpo->>'${j[1]}'`;if(!/^[a-z_][a-z0-9_]*$/.test(s))throw Error('nombre '+s);return s;};
 const corre=(quien,sql)=>new Promise(ok=>{const claims={sub:quien||'',role:'authenticated',email:'dueno@ejemplo.test'};const p=execFile('psql',['-X','-q','-A','-t','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-d',DB],{maxBuffer:1e8},(e,o,err)=>{
   if(e){const m=/ERROR:\s+(\w{5}): (.*)/.exec(err)||[];const h=/HINT:\s+(.*)/.exec(err);return ok({data:null,error:{code:m[1]==='42883'?'PGRST202':m[1]||'XX000',message:m[2]||err,hint:h?h[1]:null}});}
   const t=o.slice(o.indexOf('===\n')+4).trim();ok({data:t?JSON.parse(t):null,error:null});});
   p.stdin.end(`select set_config('request.jwt.claim.sub',${L(quien)},false),set_config('request.jwt.claims',${L(claims)},false);set role authenticated;\n\\echo ===\n${sql}`);});
 function sqlDe(q){
-  const w=(q.f||[]).map(([op,c,v])=>op==='in'?`${ID(c)}::text in (${v.map(L).join(',')||'null'})`:op==='is'?`${ID(c)} is ${v===null?'null':v?'true':'false'}`:op==='or'?'true':`${ID(c)} ${({eq:'=',neq:'<>',gt:'>',gte:'>=',lt:'<',lte:'<=',like:'like',ilike:'ilike'})[op]} ${L(v)}`).join(' and ')||'true';
+  const w=(q.f||[]).map(([op,c,v])=>op==='in'?`${ID(c)}::text in (${v.map(L).join(',')||'null'})`:op==='is'?`${ID(c)} is ${v===null?'null':v?'true':'false'}`:op==='or'?'true':`(${ID(c)}) ${({eq:'=',neq:'<>',gt:'>',gte:'>=',lt:'<',lte:'<=',like:'like',ilike:'ilike'})[op]} ${L(v)}`).join(' and ')||'true';
   const cols=!q.s||q.s==='*'?'*':q.s.split(',').map(c=>ID(c.trim())).join(','),T='public.'+ID(q.t);
   const sel=b=>`select coalesce(json_agg(t),'[]') from (${b}) t;`;
   if(q.op==='select')return sel(`select ${cols} from ${T} where ${w}${(q.o||[]).length?' order by '+q.o.map(([c,a])=>ID(c)+(a?'':' desc')).join(','):''}${q.l?' limit '+Math.min(+q.l,+process.env.FILAS_MAX||1e9):''}${q.desde?' offset '+(+q.desde):''}`);

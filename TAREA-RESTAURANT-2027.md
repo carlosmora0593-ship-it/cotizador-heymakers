@@ -68,3 +68,7 @@ Se conserva la forma de trabajar y lo guardado: cuentas, mesas, cortes, menús y
 ## Falta
 - Probar con impresora, tableta y teléfono de verdad.
 - Publicar (otro sí de Carlos). Después, el SQL 110 para quitar el formato viejo del PIN.
+
+## Orden para publicar
+1. `restaurant-envios` va encima de `revision-restaurant` (9b554e4, SQL 131). Esta rama ya trae los dos arreglos.
+2. Sin conexión, el tablero de Ventas avisa que sólo tiene las últimas cuentas: el aparato guarda las 200 últimas y el año completo está en la nube.
