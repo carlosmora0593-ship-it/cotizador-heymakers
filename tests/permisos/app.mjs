@@ -65,7 +65,7 @@ window.supabase={createClient:()=>({from:de,rpc:(f,a)=>{const p=manda({rpc:f,arg
  auth:{getSession:async()=>({data:{session:ses}}),getUser:async()=>({data:{user:ses.user}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:async()=>({})},
  storage:{from:()=>({upload:async(p)=>({data:{path:p},error:null}),createSignedUrl:async p=>({data:{signedUrl:'/marca/n-64.png?'+p},error:null}),createSignedUrls:async l=>({data:l.map(p=>({path:p,signedUrl:'/marca/n-64.png'})),error:null}),remove:async()=>({error:null}),download:async()=>({data:null,error:{message:'sin archivo'}})})},
  functions:{invoke:async()=>({data:null,error:{message:'sin función'}})},channel:()=>canal,removeChannel(){}})};})();`;
-export async function entra(quien,{W=1366,H=900,pag='index.html',perfil=null}={}){
+export async function entra(quien,{W=1366,H=900,pag=process.env.PAG||'index.html',perfil=null}={}){
   const b=await puppeteer.launch({args:chromium.args,executablePath:await chromium.executablePath(),headless:true,userDataDir:perfil||undefined});
   const p=await b.newPage();await p.setViewport({width:W,height:H,deviceScaleFactor:W<700?2:1,isMobile:W<700,hasTouch:W<1100});await p.emulateTimezone('America/Mexico_City');
   const er=[];p.on('pageerror',e=>er.push(e.message));

@@ -252,7 +252,7 @@ tr:hover td{background:var(--surface-2)}
 .sinSubir{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 12px;padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:12px;background:var(--surface-2);color:var(--ink);font-size:13px;line-height:1.45}
 .misVentas{margin-top:20px}.misVentas .mvtFila{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:4px 14px;align-items:center;padding:11px 0;border-top:1px solid var(--line-soft)}.misVentas .mvtFila:first-child{border-top:0;padding-top:0}
 .misVentas .mvtFila>span{color:var(--ink-3);font-size:12.5px}.misVentas .mvtFila b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.misVentas .mvtFila small{display:block;color:var(--ink-3);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.misVentas .mvtFila strong{font-variant-numeric:tabular-nums;text-align:right}
-@media(max-width:520px){.misVentas .mvtFila{grid-template-columns:minmax(0,1fr) auto}.misVentas .mvtFila>span{display:none}.misVentas .mvtFila .btn{grid-column:1/-1;justify-self:start}}
+@media(max-width:520px){.misVentas{margin-bottom:96px}.misVentas .mvtFila{grid-template-columns:minmax(0,1fr) auto}.misVentas .mvtFila>span{display:none}.misVentas .mvtFila>div{grid-row:1/3}.misVentas .mvtFila>strong{grid-column:2}.misVentas .mvtFila .btn{grid-column:2;justify-self:end}.misVentas .mvtFila small{white-space:normal}}
 .sinSubir>div{flex:1 1 220px;min-width:0}.sinSubir b{display:block;font-size:14px}.sinSubir span{color:var(--ink-2)}.sinSubir i{font-style:normal;white-space:nowrap}.sinSubir .btn{flex:none;min-height:40px}
 .note{font-size:12px;color:var(--ink-2);background:var(--surface-2);border-left:3px solid var(--cyan);padding:9px 12px;border-radius:0 8px 8px 0}
 .empty{color:var(--ink-3);font-size:13px;padding:18px;text-align:center;border:1px dashed var(--line);border-radius:10px}
@@ -6258,7 +6258,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <script src="variantes.js?v=20261104-1712"></script>
 <script src="importar-articulos.js?v=20261219-2110"></script>
 <script src="conteo.js?v=20261104-1712"></script>
-<script src="config-nube.js?v=20261205-2330"></script>
+<script src="config-nube.js?v=20261226-2230"></script>
 <script src="tablero.js?v=20261104-1712"></script>
 <script src="inicio-caminos.js?v=20261220-1955"></script>
 <script src="pliego-motor.js?v=20261214-1735"></script>
@@ -29424,10 +29424,10 @@ async function accionAyuda(e) {
 }
 </script>
 
-<script>window.BUILD="20261226-2140";</script>
+<script>window.BUILD="20261226-2230";</script>
 <script>
 (function(){
-  var mio = "20261226-2140";
+  var mio = "20261226-2230";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
@@ -29466,7 +29466,7 @@ async function accionAyuda(e) {
 <script src="personal/disputas.js?v=20261217-1019"></script><script src="personal/checkin.js?v=20261226-2020"></script><script src="personal/panel.js?v=20261219-2020"></script><script src="personal/guias.js?v=20261212-1400"></script>
 <script src="personal/pin-dueno.js?v=20261212-1400"></script><script src="personal/imprenta.js?v=20261217-1019"></script>
 <script src="personal/imprenta-permisos.js?v=20261201-1400"></script>
-<script src="cuenta.js?v=20261226-2110"></script>
+<script src="cuenta.js?v=20261226-2230"></script>
 <script src="menu-cajon.js?v=20261127-1900"></script>
 <script src="nuvoor-telefono.js?v=20261217-1019"></script>
 <script src="diagnostico.js?v=20261026-2139"></script>
