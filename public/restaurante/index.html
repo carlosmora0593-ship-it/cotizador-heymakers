@@ -3924,27 +3924,26 @@ function folioNuevo(tipo){
   }
   return prefijoFolio(tipo)+"-"+serieFolioUnica(tipo)+String(n).padStart(digitosFolio(), "0");
 }
-function folioTicketFinal(n){return letrasFolio()?"CTA-"+serieFolioUnica("cta")+String(n).padStart(digitosFolio(),"0"):"CTA-"+hoyISO().replace(/-/g,"")+"-"+String(n).padStart(2,"0");}
+function folioTicketFinal(n,fecha=hoyISO()){return letrasFolio()?"CTA-"+serieFolioUnica("cta")+String(n).padStart(digitosFolio(),"0"):"CTA-"+String(fecha).replace(/-/g,"")+"-"+String(n).padStart(2,"0");}
 /* El teléfono del personal se queda con el folio provisional (T-…): el definitivo lo pone la caja al cobrar.
    Con folios de letras el contador del día volvía a 1 y el servidor rechazaba el folio repetido; eso atoraba
    todo lo que el mesero mandaba después (5 dic 2026). */
 /* Con letras el folio sigue de un día a otro (CTA-A00341), pero el contador de la nube empieza cada día: se suma a lo
-   que ya se llevaba. Si aun así alguien más lo usó, se pide otro número. */
+   que ya se llevaba. Si aun así alguien más ya lo usó, sigue del más alto (27 dic 2026). */
 async function folioTicketNube(c,fecha){
-  const serie=serieFolio();let base=0;
-  if(letrasFolio()){
-    const pre=["CTA-"+serie,"CTA-"+serieFolioUnica("cta")];
-    base=Math.max(0,num((P.folios.desde||{}).cta,1)-1);
-    COMANDAS.forEach(x=>{const f=String(x.folio||""),p=pre.find(y=>f.indexOf(y)===0),resto=p?f.slice(p.length):"";if((x.fecha||"")<fecha&&/^\d+$/.test(resto))base=Math.max(base,parseInt(resto,10));});
-  }
+  const serie=serieFolio(),pre=["CTA-"+serie,"CTA-"+serieFolioUnica("cta")];
+  const alto=si=>COMANDAS.reduce((m,x)=>{const f=String(x.folio||""),p=pre.find(y=>f.indexOf(y)===0),resto=p&&x.id!==c.id&&si(x)?f.slice(p.length):"";return /^\d+$/.test(resto)?Math.max(m,parseInt(resto,10)):m;},0);
+  let base=letrasFolio()?Math.max(num((P.folios.desde||{}).cta,1)-1,alto(x=>(x.fecha||"")<fecha)):0;
   for(let i=0;i<25;i++){
     const n=await asignaFolioNube("cta","ticket:"+fecha+":"+serie);if(n==null)return null;
-    const f=folioTicketFinal(base+Number(n));
+    const f=folioTicketFinal(base+Number(n),fecha);
     if(!COMANDAS.some(x=>x.id!==c.id&&x.folio===f))return f;
+    if(letrasFolio())base=Math.max(base,alto(()=>true));
   }
   return null;
 }
-async function reservaFolioNube(c,esApp){if(!c||!REST_NUBE.enabled||!navigator.onLine||RESTAURANT_ACCOUNT.personal)return false;const fecha=c.fecha||hoyISO();if(c.folioPendiente){const f=await folioTicketNube(c,fecha);if(f){c.folio=f;c.folioPendiente=false;}}if(esApp&&c.appFolioPendiente){const n=await asignaFolioNube("cta","app:"+fecha+":"+String(c.appId||"app"));if(n!=null){c.appOrderNo=Number(n);c.mesaNombre=(c.appNombre||"Pedido")+" "+n;c.appFolioPendiente=false;}}if(c.folioPendiente===false||c.appFolioPendiente===false){persist();return true;}return false;}
+async function reservaFolioNube(c,esApp){if(!c||!REST_NUBE.enabled||!navigator.onLine||RESTAURANT_ACCOUNT.personal)return false;const fecha=c.fecha||hoyISO();if(c.folioPendiente){const f=await folioTicketNube(c,fecha);const viva=COMANDAS.find(x=>x.id===c.id)||c;   /* mientras se pedía el folio, la nube pudo cambiar la cuenta por otra copia */
+  if(f&&c.folioPendiente&&viva.estado!=="cerrada")[c,viva].forEach(x=>{x.folio=f;x.folioPendiente=false;});}if(esApp&&c.appFolioPendiente){const n=await asignaFolioNube("cta","app:"+fecha+":"+String(c.appId||"app"));if(n!=null){c.appOrderNo=Number(n);c.mesaNombre=(c.appNombre||"Pedido")+" "+n;c.appFolioPendiente=false;}}if(c.folioPendiente===false||c.appFolioPendiente===false){persist();return true;}return false;}
 
 /* ===================================================================
    MESAS
@@ -5899,7 +5898,10 @@ function abreCobroApp(c){
   $("#modalApp").hidden=false;
 }
 $("#apAppCerrar").addEventListener("click",()=>{$("#modalApp").hidden=true;});
-$("#apAppOk").addEventListener("click",async()=>{
+/* Un toque, un cobro: el segundo no hace nada mientras el primero termina (pedía otro folio y cambiaba el que ya se había impreso). */
+let cobrandoCuenta = false;
+const unSoloCobro = fn => async()=>{ if(cobrandoCuenta) return; cobrandoCuenta = true; try{ await fn(); }finally{ cobrandoCuenta = false; } };
+$("#apAppOk").addEventListener("click",unSoloCobro(async()=>{
   if(!soyAutoridad()){toast("Sólo un gerente o cajero puede cerrar un pedido por app.");return;}
   let c=comandaActual(); if(!c||!c.appId) return;
   const id=c.id, turnoId=turnoAbierto()?.id;
@@ -5918,7 +5920,7 @@ $("#apAppOk").addEventListener("click",async()=>{
   if(IMPRESORAS.some(p=>p.cuenta&&p.cuentaAuto)) imprimeCuenta(c,c.pagos,0,true);
   $("#modalApp").hidden=true; comandaId=null; vaA("mesas");
   toast((c.appNombre||"Pedido por app")+" · te depositan "+mx(c.neto)+" · "+c.folio);
-});
+}));
 
 $("#comCobrar").addEventListener("click", ()=>{
   if(!soyAutoridad()){
@@ -7450,7 +7452,7 @@ function renderVentas(){
 
 /* Captura manual de datos fiscales ligados a cada venta. El PAC realiza el
    timbrado; Nuvoor conserva el estado y prepara la hoja para compartir. */
-let facFiltro="pend",facFolio=null,facPaqueteFolio="";
+let facFiltro="pend",facVenta=null,facPaqueteFolio="";
 const facturaDeTicket=c=>c&&c.factura&&c.factura.requiere?c.factura:null;
 const vendidas=()=>cerradasTodas().filter(c=>!c.cancelada);
 const facturadas=()=>vendidas().filter(c=>{const f=facturaDeTicket(c);return f&&f.estado==="facturada";});
@@ -7470,10 +7472,11 @@ function renderFacturas(){
   table.innerHTML='<thead><tr><th>Folio</th><th>Fecha</th><th>Mesa / pedido</th><th>Canal</th><th>RFC</th><th>Razón social</th><th class="der">Total</th><th>Estado</th><th></th></tr></thead><tbody>'+
     (lista.length?lista.slice(0,200).map(c=>{
       const f=c.factura||{},pill=!f.requiere?'<span class="pill">sin solicitar</span>':f.estado==="facturada"?'<span class="pill good">timbrada</span>':'<span class="pill tarde">pendiente</span>';
-      return '<tr><td class="mono">'+esc(c.folio)+'</td><td class="mono">'+esc(c.fecha)+'</td><td>'+esc(c.mesaNombre||"")+'</td><td>'+(c.appId?'<span class="appPill"><i style="background:'+esc(c.appColor||"#7A8A99")+'"></i>'+esc(c.appNombre||"App")+'</span>':'Propia')+'</td><td class="mono">'+esc(f.rfc||"—")+'</td><td>'+esc(f.razon||"—")+'</td><td class="der mono">'+mx(c.total)+'</td><td>'+pill+'</td><td><button class="btn sm" data-facticket="'+esc(c.folio)+'">'+(f.requiere?"Editar":"Preparar")+'</button>'+(f.requiere?' <button class="btn sm ghost" data-facver="'+esc(c.folio)+'">Ver datos</button>':'')+'</td></tr>';
+      return '<tr><td class="mono">'+esc(c.folio)+'</td><td class="mono">'+esc(c.fecha)+'</td><td>'+esc(c.mesaNombre||"")+'</td><td>'+(c.appId?'<span class="appPill"><i style="background:'+esc(c.appColor||"#7A8A99")+'"></i>'+esc(c.appNombre||"App")+'</span>':'Propia')+'</td><td class="mono">'+esc(f.rfc||"—")+'</td><td>'+esc(f.razon||"—")+'</td><td class="der mono">'+mx(c.total)+'</td><td>'+pill+'</td><td><button class="btn sm" data-facticket="'+esc(c.id)+'">'+(f.requiere?"Editar":"Preparar")+'</button>'+(f.requiere?' <button class="btn sm ghost" data-facver="'+esc(c.id)+'">Ver datos</button>':'')+'</td></tr>';
     }).join(""):'<tr><td colspan="9"><div class="empty">'+(facFiltro==="pend"?"No hay solicitudes por preparar.":"No hay ventas en este filtro.")+'</div></td></tr>')+'</tbody>';
 }
-function ticketDeFolio(folio){return vendidas().find(c=>c.folio===folio)||null;}
+/* La venta se busca por su identificador y no por su folio: si dos cuentas tienen el mismo folio, se factura la que se tocó. */
+function ventaParaFactura(id){return vendidas().find(c=>c.id===id)||null;}
 
 /* BEGIN FACTURACION POS · dentro de Facturación y Ajustes actuales */
 function nvFiscalRestSnapshot(c){
@@ -7486,17 +7489,17 @@ function nvFiscalRestSnapshot(c){
  }catch(_){return null;}
 }
 function nvFiscalRestAbre(){if(RESTAURANT_ACCOUNT.personal){toast("La facturación la gestiona el titular de la cuenta.");return;}if(!window.NuvoorFiscal)return;NuvoorFiscal.montar($('#modalFacRest .body'),{
- context:()=>({cliente:RESTAURANT_SB,cuenta:RESTAURANT_ACCOUNT.accountId,sistema:'restaurant',documento:facFolio&&ticketDeFolio(facFolio)?nubeId('ticket',ticketDeFolio(facFolio).id):''}),
+ context:()=>({cliente:RESTAURANT_SB,cuenta:RESTAURANT_ACCOUNT.accountId,sistema:'restaurant',documento:facVenta&&ventaParaFactura(facVenta)?nubeId('ticket',ventaParaFactura(facVenta).id):''}),
  receptor:()=>({rfc:$('#fr_rfc').value,razon:$('#fr_razon').value,cp:$('#fr_cp').value,regimen:$('#fr_regimen').value,uso:$('#fr_uso').value,metodo:$('#fr_metodo').value,forma:$('#fr_forma').value}),
- preparar:async()=>{const c=ticketDeFolio(facFolio);if(!c?.cfdi)throw Error('Esta cuenta no conserva su desglose fiscal. Puedes preparar los datos para tu PAC; las cuentas nuevas guardarán el desglose');if($('#fr_uuid').value.trim())throw Error('Conserva el UUID externo registrado; no generes otro comprobante');if(!navigator.onLine)throw Error('Conéctate a internet para facturar');await sincronizaNubeEnSerie(true);}
+ preparar:async()=>{const c=ventaParaFactura(facVenta);if(!c?.cfdi)throw Error('Esta cuenta no conserva su desglose fiscal. Puedes preparar los datos para tu PAC; las cuentas nuevas guardarán el desglose');if($('#fr_uuid').value.trim())throw Error('Conserva el UUID externo registrado; no generes otro comprobante');if(!navigator.onLine)throw Error('Conéctate a internet para facturar');await sincronizaNubeEnSerie(true);}
  });}
 if(!RESTAURANT_ACCOUNT.personal&&window.NuvoorFiscal)NuvoorFiscal.emisor($('#restaurantFiscalSettings .body'),()=>({cliente:RESTAURANT_SB,cuenta:RESTAURANT_ACCOUNT.accountId,sistema:'restaurant'}));
 /* END FACTURACION POS */
 
-function abreFacturaRest(folio){
+function abreFacturaRest(id){
   if(RESTAURANT_ACCOUNT.personal){toast("La facturación la gestiona el titular de la cuenta.");return;}
-  const c=ticketDeFolio(folio);if(!c){toast("No encuentro esa venta");return;}
-  facFolio=folio;const f=c.factura||{},tipo=((c.pagos||[])[0]||{}).tipo||"efectivo";
+  const c=ventaParaFactura(id);if(!c){toast("No encuentro esa venta");return;}
+  facVenta=id;const f=c.factura||{},tipo=((c.pagos||[])[0]||{}).tipo||"efectivo";
   $("#fr_resumen").innerHTML='<b>'+esc(c.folio)+'</b> · '+esc(c.mesaNombre||"")+' · '+esc(c.fecha)+'<br>'+((c.lineas||[]).length)+" platillo(s) · Total <b>"+mx(c.total)+"</b>"+(num(c.propina)?'<br><span style="color:var(--ink-3)">La propina de '+mx(c.propina)+' no se factura.</span>':'');
   $("#fr_regimen").innerHTML=opcSAT(REGIMENES,f.regimen||"612");$("#fr_uso").innerHTML=opcSAT(USOS_CFDI,f.uso||"G03");
   $("#fr_forma").innerHTML=opcSAT(FORMAS_SAT,f.formaSAT||FORMA_DE_PAGO[tipo]||"99");
@@ -7504,19 +7507,19 @@ function abreFacturaRest(folio){
   $("#fr_metodo").value=f.metodoPago||"PUE";$("#fr_fecha").value=f.fecha||c.fecha||hoyISO();$("#fr_uuid").value=f.folioFiscal||"";
   $("#fr_quita").hidden=!f.requiere;$("#modalFacRest").hidden=false;nvFiscalRestAbre();
 }
-$("#fr_cancel").addEventListener("click",()=>{$("#modalFacRest").hidden=true;facFolio=null;});
+$("#fr_cancel").addEventListener("click",()=>{$("#modalFacRest").hidden=true;facVenta=null;});
 $("#fr_quita").addEventListener("click",()=>{
-  const c=ticketDeFolio(facFolio);if(!c)return;delete c.factura;persist();$("#modalFacRest").hidden=true;facFolio=null;renderFacturas();toast("Se quitó la solicitud de factura");
+  const c=ventaParaFactura(facVenta);if(!c)return;delete c.factura;persist();$("#modalFacRest").hidden=true;facVenta=null;renderFacturas();toast("Se quitó la solicitud de factura");
 });
 $("#fr_ok").addEventListener("click",()=>{
-  const c=ticketDeFolio(facFolio);if(!c)return;
+  const c=ventaParaFactura(facVenta);if(!c)return;
   const rfc=($("#fr_rfc").value||"").toUpperCase().trim();if(rfc.length<12){toast("Escribe un RFC válido");return;}
   const uuid=($("#fr_uuid").value||"").trim(),antes=c.factura||{};
   c.factura={requiere:true,estado:uuid?"facturada":"pendiente",rfc,razon:($("#fr_razon").value||"").trim(),cp:($("#fr_cp").value||"").trim(),regimen:$("#fr_regimen").value,uso:$("#fr_uso").value,formaSAT:$("#fr_forma").value,metodoPago:$("#fr_metodo").value,folioFiscal:uuid,fecha:$("#fr_fecha").value||c.fecha,serie:antes.serie||"",quien:usuarioActual().nombre||""};
   if(uuid&&!c.factura.serie){const E=fiscalRest();c.factura.serie=folioFacturaRest();E.folioFactura=num(E.folioFactura,1)+1;}
   persist();$("#modalFacRest").hidden=true;renderFacturas();
   toast(uuid?"Datos guardados · folio fiscal registrado":"Datos guardados · solicitud pendiente");
-  imprimeDatosFactura(c);facFolio=null;
+  imprimeDatosFactura(c);facVenta=null;
 });
 function imprimeDatosFactura(c){
   const f=c.factura||{},E=fiscalRest(),reg=(REGIMENES.find(r=>r[0]===f.regimen)||["",""])[1],regE=(REGIMENES.find(r=>r[0]===E.regimen)||["",""])[1];
@@ -7535,7 +7538,7 @@ $("#facPaqueteImprimir").addEventListener("click",()=>{
 });
 document.addEventListener("click",e=>{
   const factura=e.target.closest("[data-facticket]");if(factura){abreFacturaRest(factura.dataset.facticket);return;}
-  const ver=e.target.closest("[data-facver]");if(ver){const c=ticketDeFolio(ver.dataset.facver);if(c)imprimeDatosFactura(c);return;}
+  const ver=e.target.closest("[data-facver]");if(ver){const c=ventaParaFactura(ver.dataset.facver);if(c)imprimeDatosFactura(c);return;}
   const filtro=e.target.closest("[data-facfiltro]");if(filtro){facFiltro=filtro.dataset.facfiltro;renderFacturas();}
 });
 const facBusca=$("#facBusca");if(facBusca)facBusca.addEventListener("input",renderFacturas);

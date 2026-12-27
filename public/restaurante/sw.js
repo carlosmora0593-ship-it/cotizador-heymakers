@@ -1,4 +1,4 @@
-// Sello Restaurant: 20261206-0600
+// Sello Restaurant: 20261226-2045
 const CACHE_NAME = "nuvoor-restaurant-v92-cocina-2027";
 const MEDIOS_CACHE = "nuvoor-restaurant-medios-v1";
 const APP_SCOPE = new URL(self.registration.scope);
