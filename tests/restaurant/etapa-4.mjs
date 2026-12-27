@@ -1,7 +1,7 @@
 /* Etapa 4 de Restaurant 2027: cocina con pantalla táctil, impresora o las dos, y reimprimir desde cocina. La app real contra un Postgres de verdad.
    La impresora Bluetooth es de mentira: apunta lo que se le mandó. node tests/restaurant/etapa-4.mjs llega|reimprime|equipo|tele|fondo [carpeta] */
 import assert from 'node:assert/strict';
-const grupo=process.argv[2]||'llega',CAP=process.argv[3];process.env.PIN_DB='rest_e4_'+grupo;
+const grupo=process.argv[2]||'llega',CAP=process.argv[3];process.env.PIN_DB='rest_e4_'+grupo+(process.env.REP||'');
 const M=await import('./local.mjs'),{q,x,R,TR,ana}=M;let n=0;const vivas=[],espera=(p,ms)=>p.waitForTimeout(ms);
 const caso=async(t,f)=>{try{await f();n++;console.log('  ok '+t);}catch(e){console.log('  MAL '+t+'\n'+String(e.stack||e).replace(/\x1b\[\d+m/g,'').slice(0,900));process.exitCode=1;for(const p of vivas)await p.screenshot({path:'/tmp/etapa4-'+grupo+'-'+p.t+'.png'}).catch(()=>{});}};
 const docs=c=>q(`select doc_id,cuerpo from documentos where cuenta_id='${R}' and coleccion='${c}'`).map(d=>d.cuerpo),K=`makersrest_v1_c_${R}`,terminal=`localStorage.setItem('${K}_terminal39','${TR}');`;

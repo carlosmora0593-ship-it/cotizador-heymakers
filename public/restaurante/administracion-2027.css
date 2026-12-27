@@ -1,0 +1,125 @@
+/* Restaurant 2027, etapa 5: ventas, costos, menú, personal, eventos y ajustes (27 dic 2026). Sólo presentación. */
+@layer r27{
+/* las tarjetas no crecen ni se levantan al pasar el mouse */
+body.lp section[id^="tab-"] :is(.card,.tile,.eventBanner,.plat,.llevarCard):hover{transform:none!important}
+/* piezas compartidas */
+.admRk{display:block;height:3px;border-radius:2px;background:var(--line-soft);overflow:hidden}.admRk i{display:block;height:100%;background:var(--accent)}.admRk.g{height:6px;border-radius:3px}
+.admDib{display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid var(--line-soft);border-radius:8px;background:var(--surface-2);overflow:hidden}.admDib svg{width:38px;height:38px}.admDib img{width:100%;height:100%;object-fit:cover}
+.admAv{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:8px;background:color-mix(in srgb,var(--accent) 13%,transparent);color:var(--accent-text);font-size:13px;font-weight:650;font-style:normal}
+.admEst{display:inline-flex;align-items:center;gap:7px;font-style:normal;font-size:13.5px;font-weight:600;white-space:nowrap;color:var(--ink-2)}.admEst::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.admEst.bien,.bien{color:var(--good)}.admEst.ojo,.ojo{color:var(--warn)}.admEst.mal,.mal{color:var(--mal)}.admGris{color:var(--ink-3);font-size:13px}
+.admLey{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--ink-2)}.admLey span{display:inline-flex;align-items:center;gap:7px}.admLey i{width:10px;height:10px;border-radius:3px;background:var(--accent)}
+:is(.admLey,.admPartes) i.b1{background:color-mix(in srgb,var(--accent) 38%,var(--surface))}.admLey i.b2{background:color-mix(in srgb,var(--ink-3) 34%,var(--surface))}.admLey i.m{height:2px;width:14px;background:#c98a2b}:is(.admLey,.admPartes) i.v{background:var(--good)}.admLey i.mal{background:var(--mal)}
+.admG svg{display:block;width:100%;height:auto;overflow:visible}.admG text,.admMed text{font:500 11.5px Inter,system-ui,sans-serif;fill:var(--ink-3)}.admG text.hoy{font-weight:700;fill:var(--ink)}
+.admG .r{stroke:var(--line-soft);fill:none}.admG .b{fill:var(--accent)}.admG .b1{fill:color-mix(in srgb,var(--accent) 38%,var(--surface))}.admG .b2{fill:color-mix(in srgb,var(--ink-3) 34%,var(--surface))}.admG .m{stroke:#c98a2b;stroke-width:2;fill:none}
+.admMed{display:block;width:min(100%,280px);margin:0 auto}.admMed path{fill:none;stroke-width:16}.admMed .f{stroke:var(--line-soft)}.admMed .v{stroke:var(--accent)}.admMed .h{stroke:var(--ink);stroke-width:2.5}.admMed .n{font-size:34px;font-weight:700;letter-spacing:-1px;fill:var(--ink)}
+.admEsp{margin:8px 0 14px;text-align:center;font-size:14.5px;color:var(--ink-2)}
+.admDl{margin:0}.admDl div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line-soft);font-size:14px}.admDl dt{color:var(--ink-2)}.admDl dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+body.lp .admSw{display:inline-flex!important;align-items:center;gap:9px;margin-top:12px;font-size:14px;cursor:pointer}.admSw input{width:18px!important;height:18px!important;accent-color:var(--accent)}
+.admAncho{width:100%}
+.admBH{display:grid;gap:12px}.admBH>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;font-size:14px}.admBH .admRk{grid-column:1/-1;height:6px;border-radius:3px}
+.admDos,.admPar{display:grid;gap:16px;align-items:start}.admDos>div{display:grid;gap:16px;min-width:0}
+@media (min-width:1000px){.admDos{grid-template-columns:minmax(0,1.55fr) minmax(290px,1fr)}.admDos.admCostos{grid-template-columns:minmax(300px,1fr) minmax(0,1.6fr)}.admPar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+body.lp :is(#tab-ventas,#tab-costos,#tab-eventos,#tab-menu)>*{margin-top:0!important}
+body.lp :is(#tab-ventas,#costSimple,#costPro) .card,body.lp :is(#tab-ventas,#costSimple) .tiles{margin:0 0 16px!important}body.lp :is(#tab-ventas,#tab-costos) :is(.admDos,.admPar) .card{margin:0!important}body.lp :is(.admDos,.admPar){margin:0 0 16px!important}
+body.lp .admDos.lpFuera,body.lp .admPar.lpFuera,body.lp #tab-ventas .lpFuera,body.lp #tab-costos .lpFuera{display:none!important}
+body.lp .tiles .tile .admRk{margin:2px 0}body.lp .tiles .tile .sub b{font-weight:650}
+body.lp .lpSubnav{overflow-x:auto;scrollbar-width:none}body.lp .lpSubnav::-webkit-scrollbar{display:none}body.lp .lpSubnav button[hidden]{display:none!important}body.lp .lpSubnav button em{font-style:normal;margin-left:4px;padding:1px 6px;border-radius:6px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent-text);font-size:12px}
+body.lp .pageHeading{display:none!important}
+.lpBar .btn[data-lp-en]{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}.lpBar .btn[data-lp-en] svg{width:18px;height:18px}.lpBar .btn[hidden],.lpBar .btn.lpFuera{display:none!important}
+/* ventas */
+body.lp .venPeriodoBar{border:0!important;background:none!important;margin:0 0 14px!important}body.lp .venPeriodoBar>.body{padding:0!important;display:flex!important;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:flex-start!important}
+body.lp .venPeriodoBar .seg button{min-height:36px!important;padding:0 14px!important}body.lp .venFechas{display:flex!important;gap:10px!important}body.lp .venFechas label{display:flex!important;align-items:center;gap:7px;font-size:13.5px!important;color:var(--ink-2)}body.lp .venFechas input{height:42px!important;font-size:14px!important}
+.admGente{display:grid;gap:18px}.admGente>div{display:flex;gap:12px;align-items:center}.admGente>div>div{flex:1;min-width:0;display:grid;gap:6px}.admGente span:first-child{display:flex;justify-content:space-between;gap:12px;font-size:14.5px}.admGente b{font-weight:600}.admGente small{font-size:13px;color:var(--ink-2)}
+.admCal{overflow-x:auto}body.lp .admCal table{border-collapse:separate!important;border-spacing:3px!important;width:100%;min-width:320px;table-layout:fixed}body.lp .admCal th{border:0!important;padding:0!important;font-size:11.5px!important;font-weight:500!important;text-align:center!important;white-space:nowrap}body.lp .admCal tbody th{text-align:left!important;color:var(--ink-2)!important}.admCal th:first-child{width:32px}
+body.lp .admCal td{height:25px;border:0!important;padding:0!important;border-radius:4px;background:color-mix(in srgb,var(--accent) var(--v),var(--surface))!important}.admCal+.hint{margin:10px 0 0;font-size:13px}
+.admArt{display:flex;align-items:center;gap:12px;min-width:0}.admArt>span{display:grid;gap:5px;flex:1;min-width:0}.admArt b{font-weight:600}.admArt .admRk{max-width:240px}.admArt small{font-size:12.5px;color:var(--ink-2)}
+body.lp .appRen{border:0!important;border-top:1px solid var(--line-soft)!important;border-radius:0!important;background:none!important;padding:12px 0!important}body.lp .appRen:first-child{border-top:0!important;padding-top:0!important}body.lp .appRen :is(.nom,.ci) small{font-size:12.5px!important;letter-spacing:0!important;text-transform:none!important}body.lp .appRen .nom{font-size:14.5px!important}
+body.lp #venProductos td{vertical-align:middle}body.lp .salesInsightTop{display:flex!important;align-items:center;gap:10px!important;font-size:13px!important}body.lp .salesInsightCard h3{margin:10px 0 2px!important;font-size:16px!important}body.lp .salesInsightMetric strong{font-size:20px!important}
+body.lp .promoIdeas{margin-top:14px!important}body.lp .promoIdea{border:1px solid var(--line-soft)!important;border-radius:8px!important;background:none!important;box-shadow:none!important}
+/* costos */
+.admPlats{display:grid;margin:-6px 0}.admPlats button{display:flex;align-items:center;gap:12px;width:100%;padding:9px 8px;border:0;border-top:1px solid var(--line-soft);border-radius:0;background:none;color:var(--ink);text-align:left;cursor:pointer;font:inherit}.admPlats button:first-child{border-top:0}
+.admPlats button:hover{background:var(--surface-2)}.admPlats button[aria-pressed="true"]{background:var(--accent-soft);border-radius:8px;border-color:transparent}.admPlats button>span{flex:1;min-width:0;display:grid;gap:2px}.admPlats b{font-size:14.5px;font-weight:600}.admPlats small{font-size:13px;color:var(--ink-2)}
+@media (min-width:1000px){.admCostos .admPlats{max-height:calc(100vh - 250px);overflow:auto}}
+.admCostoTop{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.admCostoTop>span{flex:1;min-width:130px;display:grid;gap:2px}.admCostoTop b{font-size:17px;font-weight:650}.admCostoTop small{font-size:13.5px;color:var(--ink-2)}
+.admPartes{display:flex;gap:2px;height:26px;margin:16px 0 12px;border-radius:6px;overflow:hidden;background:var(--line-soft)}.admPartes i{display:block;height:100%;background:var(--accent)}#admCosto .body>p{margin:12px 0 0;font-size:14px;color:var(--ink-2)}
+body.lp #t_receta :is(input,select),body.lp #t_compras :is(input,select){height:40px!important;min-height:0!important;font-size:14px!important}
+body.lp #costPro .grid.g3{gap:14px!important}
+/* menú */
+body.lp .menuProductEmoji{display:grid!important;place-items:center;width:44px!important;height:44px!important;border:1px solid var(--line-soft);border-radius:8px;background:var(--surface-2)!important;font-size:0!important}.menuProductEmoji svg{width:38px;height:38px}
+body.lp .menuProductVisual{width:44px!important;height:44px!important;border-radius:8px!important;background:none!important;border:0!important;box-shadow:none!important;overflow:hidden}body.lp .menuProductVisual img{border-radius:8px}
+body.lp .menuMosaicIcon{display:grid!important;place-items:center;font-size:0!important}.menuMosaicIcon svg{width:44px;height:44px}#modLista .menuMosaicIcon svg{width:24px;height:24px}
+.lpIconoActual svg{width:40px;height:40px;display:block}body.lp .lpIconoActual{font-size:0!important;background:none!important;border:0!important}body.lp .lpIconoPlat{border:1px solid var(--line-soft)!important;border-radius:8px!important;background:none!important}
+body.lp .menuIconGrid{grid-template-columns:repeat(auto-fill,minmax(58px,1fr))!important}body.lp .menuIconGrid .btn{height:58px!important;min-height:0!important;padding:3px!important;display:grid!important;place-items:center}.menuIconGrid svg{width:48px;height:48px}body.lp .menuIconGrid .btn[aria-pressed="true"]{border-color:var(--accent)!important;box-shadow:0 0 0 1px var(--accent)!important}
+body.lp .menuSearch svg{width:18px;height:18px;flex:none;color:var(--ink-3)}
+body.lp .menuSelectionBar>div>span{display:none!important}body.lp .menuSelectionBar b{font-size:17px!important;font-weight:650!important}
+body.lp .menuItemMain{grid-template-columns:88px minmax(0,1fr)!important;gap:16px!important;align-items:start}body.lp .menuItemMain>div:first-child{align-self:start!important;display:grid;gap:8px;justify-items:center}body.lp .menuPhotoPick{width:88px!important;height:88px!important;border:1px dashed var(--line)!important;border-radius:8px!important;background:var(--surface-2)!important}body.lp .menuPhotoHint{font-size:12px!important}
+body.lp .menuItemNumbers{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important;padding:0!important;border:0!important}body.lp .menuItemNumbers>label:is(:first-child,:last-child){grid-column:1/-1}
+body.lp .menuItemFields :is(input:not([type=checkbox]),select){height:42px!important;font-size:14.5px!important}
+.admFichaX,.admVelo{display:none}
+@media (min-width:1000px){body.lp #tab-menu .card:has(#menuProductGrid)>.body{grid-template-columns:minmax(300px,1fr) minmax(0,1.15fr)!important}}
+body.lp :is(.menuCategoryEdit,.menuGroupFields,.menuOptionTile) label>span{text-transform:none!important;letter-spacing:0!important;font-size:13px!important;font-weight:500!important;color:var(--ink-2)!important}body.lp :is(.menuCategorySelection>section,.menuGroupSelection){border:1px solid var(--line-soft)!important;border-radius:8px!important;background:none!important;box-shadow:none!important}
+body.lp .menuMosaicIcon{background:var(--surface-2)!important;border-radius:8px!important}body.lp .menuMosaicChoice{border-radius:8px!important;box-shadow:none!important}body.lp #menuGruposAdvanced>summary{display:none!important}body.lp #menuGruposAdvanced .menuGroupToolbar b{font-size:16px!important;font-weight:650!important}
+/* personal */
+.admLin{display:grid}.admLin>div{display:grid;grid-template-columns:200px minmax(0,1fr) 128px;gap:14px;align-items:center;min-height:52px;border-top:1px solid var(--line-soft)}.admLin>.cab{min-height:24px;border:0}.admLin>div>span{display:flex;align-items:center;gap:10px;min-width:0}.admLin span span{display:grid;min-width:0}.admLin b{font-size:14.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.admLin small{font-size:12.5px;color:var(--ink-2)}
+.admLin>div>div{position:relative;height:18px}.admLin .cab small{position:absolute;transform:translateX(-50%);white-space:nowrap;color:var(--ink-3)}.admLin .cab small:first-child{transform:none}
+.admLin>div>div>i{position:absolute;display:block}.admLin i.p{top:2px;height:14px;border-radius:4px;background:color-mix(in srgb,var(--accent) 20%,var(--surface))}.admLin i.t{top:6px;height:6px;border-radius:3px;background:var(--accent)}.admLin i.ya{top:-17px;height:52px;width:2px;margin-left:-1px;background:var(--mal)}.admLin em{justify-self:end}
+body.lp #admHoyCard>header{display:flex!important;align-items:center;gap:10px 18px!important}#admHoyCard .seg{margin-left:auto}body.lp #personalPanel_resumen{display:flex;flex-direction:column}body.lp #personalPanel_resumen[hidden]{display:none}body.lp #personalPanel_resumen .pgGuia{order:9}
+#admHoyCard .hint{margin:12px 0 0;font-size:13.5px}body.lp #admHoyCard .seg button{min-height:32px!important;padding:0 11px!important;font-size:13px!important;white-space:nowrap}body.lp #admHoyCard .seg button:disabled{opacity:.55}
+body.lp .personalHubPanel>.card{margin:0 0 16px!important}
+body.lp .personalHubMetric small{text-transform:none!important;letter-spacing:0!important;font-size:12.5px!important;font-weight:500!important;color:var(--ink-2)!important}body.lp .personalHubMetric strong{font-size:23px!important;letter-spacing:-.02em}
+/* eventos */
+body.lp .eventGrid{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:16px!important}@media (min-width:1000px){body.lp #tab-eventos.admForma .eventGrid{grid-template-columns:minmax(0,1.3fr) minmax(340px,1fr)!important}body.lp #tab-eventos.admForma #admEventoForma{order:2}}
+body.lp #admEventoForma[hidden]{display:none!important}body.lp #admEventoForma>header{display:flex!important;align-items:center;justify-content:space-between}body.lp .eventPageHead{margin:0 0 14px!important;padding:0!important;border:0!important;background:none!important}body.lp .eventPageHead p{margin:0!important;font-size:14px!important;color:var(--ink-2)!important;max-width:none!important}
+body.lp .eventCard{border:1px solid var(--line)!important;border-radius:10px!important;box-shadow:none!important;background:var(--surface)!important;padding:16px 18px!important}body.lp .eventCard::before,body.lp .eventCard::after{display:none!important}
+/* ajustes */
+.admFila{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 16px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--ink);text-align:left;font:inherit;cursor:pointer}.admFila:hover{background:var(--surface-2)}.admFila svg{width:22px;height:22px;flex:none;color:var(--accent-text)}.admFila svg:last-child{width:18px;height:18px;color:var(--ink-3)}.admFila span{flex:1;display:grid;gap:2px}.admFila b{font-size:15px;font-weight:600}.admFila small{font-size:13.5px;color:var(--ink-2)}
+body.lp .impPrinterColumn{border-radius:8px!important;box-shadow:none!important}body.lp .impPrinterGlyph{display:grid;place-items:center}.impPrinterGlyph svg{width:20px;height:20px}
+@media (min-width:1000px){body.lp #tab-set #ajustesMenu{margin-top:0!important;padding-top:0!important}}
+/* lista de filas */
+.admFilas>div{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line-soft)}.admFilas>div:first-child{border-top:0;padding-top:0}.admFilas>div:last-child{padding-bottom:0}.admFilas span{flex:1;min-width:0}.admFilas b{font-size:14.5px;font-weight:600}.admFilas strong{font-size:15px;font-variant-numeric:tabular-nums}
+/* cuándo avisa la cocina */
+.cocMin{display:grid;gap:0;border:1px solid var(--line);border-radius:8px}.cocMin>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px}.cocMin>div+div{border-top:1px solid var(--line-soft)}.cocMin span{display:flex;align-items:center;gap:9px;font-size:14.5px}.cocMin span i{width:9px;height:9px;border-radius:50%}.cocMin i.ambar{background:#c98a2b}.cocMin i.rojo{background:var(--mal)}
+.cocMin>div>div{display:flex;align-items:center;gap:4px}.cocMin b{min-width:62px;text-align:center;font-size:14.5px;font-variant-numeric:tabular-nums}.cocMin button{width:40px;height:40px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:20px;line-height:1;cursor:pointer}
+#venCobrosPeriodo,#venPeriodoTexto,#venCanalPeriodo,#salesInsightPeriod,#comprasFecha{display:none!important}body.lp #tab-costos .card>header .btn{margin-left:auto!important}
+body.lp #gastosFijos,body.lp #gastosFijos+.grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+/* hojas */
+.admCampo{display:grid;gap:6px}.admCampo>span{font-size:13px;color:var(--ink-2)}body.lp #admMetaT{height:52px!important;font-size:22px!important;font-weight:650}body.lp .admSeg{display:grid!important;grid-auto-flow:column;grid-auto-columns:1fr;margin-top:6px}body.lp .admSeg button{min-height:38px!important;padding:0 6px!important;font-size:13.5px!important}
+.admMeses{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.admMeses>div{display:grid;gap:2px}.admMeses>div span{font-size:13px;color:var(--ink-2)}.admMeses b{font-size:15px;font-weight:600}
+/* hoy */
+@media (min-width:1000px){
+  body.lp #tab-inicio .nvCharts>.card:last-child{grid-row:auto!important}
+  body.lp #tab-inicio .nvCharts>#admHoraCard{grid-column:1!important;grid-row:22!important;margin:0 0 16px!important;align-self:start!important}
+  body.lp #tab-inicio .nvCharts>#admPedido{grid-column:2!important;grid-row:22/span 2!important;margin:0 0 16px!important}
+  body.lp #tab-inicio .nvCharts>.card:has(#inCat){grid-column:2!important;grid-row:24!important;margin:0 0 16px!important}
+  body.lp #tab-inicio .lpInicioMas:not([hidden]){grid-row:23/span 2!important}
+}
+/* celular: cada renglón es una tarjeta y cada dato lleva su nombre */
+@media (max-width:759px){
+  body.lp .tbl-wrap:has(>.admT){border:0!important;overflow:visible!important}
+  body.lp .admT,body.lp .admT tbody{display:block!important;width:100%!important;min-width:0!important}body.lp .admT thead{display:none!important}
+  body.lp .admT tbody tr{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 12px;padding:12px 0!important;border-top:1px solid var(--line-soft)}body.lp .admT tbody tr:first-child{border-top:0;padding-top:0!important}
+  body.lp .admT td{display:block!important;width:auto!important;min-width:0;padding:0!important;border:0!important;text-align:left!important;font-size:14px!important;overflow-wrap:anywhere}body.lp .admT td::before{content:attr(data-l);display:block;margin-bottom:3px;font:500 12px/1.3 Inter,system-ui,sans-serif;color:var(--ink-3)}body.lp .admT td:is([data-l=""],:not([data-l]))::before{display:none}
+  body.lp .admT td:first-child,body.lp .admT td[colspan]{grid-column:1/-1}body.lp .admT td:first-child::before{display:none}body.lp .admT td :is(input:not([type=checkbox]),select){width:100%!important}
+  body.lp :is(#t_mesas,#t_compras,#t_receta) td:last-child{align-self:end}body.lp .admT td:empty{display:none!important}
+  body.lp #t_mesas tbody tr{grid-template-columns:minmax(0,1.3fr) minmax(0,.8fr) minmax(0,1.3fr) 44px}body.lp #t_mesas td:first-child{grid-column:1/4}body.lp #t_mesas td:last-child{grid-column:4;grid-row:1;align-self:center;text-align:right!important}body.lp #t_mesas td :is(input:not([type=checkbox]),select){padding:0 8px!important}
+  /* tickets, facturas y cortes: lo que se busca primero, arriba y grande */
+  body.lp #t_ventas tbody tr[data-tk]{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;cursor:pointer}body.lp #t_ventas tr[data-tk] td::before{display:none!important}
+  body.lp #t_ventas tr[data-tk] td{grid-column:1;font-size:13px!important;color:var(--ink-2);font-family:inherit!important}body.lp #t_ventas tr[data-tk] td:nth-child(2){grid-row:1;font-size:15px!important;font-weight:600;color:var(--ink)}
+  body.lp #t_ventas tr[data-tk] td:nth-child(9){grid-column:2;grid-row:1;font-size:15px!important;font-weight:650;color:var(--ink);text-align:right!important}body.lp #t_ventas tr[data-tk] td:nth-child(1){grid-row:2}body.lp #t_ventas tr[data-tk] td:nth-child(5){grid-column:2;grid-row:2;text-align:right!important}
+  body.lp #t_ventas tr[data-tk] td:is(:nth-child(4),:nth-child(7),:nth-child(8)){display:none!important}body.lp #t_ventas tr[data-tk] td:nth-child(6){grid-row:3}body.lp #t_ventas tr[data-tk] td:nth-child(3){grid-column:2;grid-row:3;text-align:right!important}
+  body.lp #venProductos tbody tr{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .admLin>div{grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:10px 0}.admLin>.cab{padding:0 0 4px}.admLin>.cab span{display:none}.admLin>div>div{grid-column:1/-1;grid-row:2}.admLin i.ya{top:-3px;height:24px}
+  body.lp #admHoyCard>header{flex-wrap:wrap!important;gap:10px!important}body.lp #admHoyCard .seg{width:100%;display:grid!important;grid-template-columns:repeat(3,1fr)}body.lp #admHoyCard .seg button{padding:0 4px!important}
+  .lpBar .btn[data-lp-en]{min-height:44px!important;padding:0 14px!important}.lpBar #admMetaBtn span{display:none}.lpBar #admMetaBtn{flex:none;width:44px!important;min-width:44px;margin-right:14px;padding:0!important;justify-content:center}.lpBar #admEvento{margin-right:14px}
+  body.lp .venPeriodoBar .seg{width:100%;display:grid!important;grid-template-columns:repeat(4,1fr)}body.lp .venPeriodoBar .seg button{padding:0!important}body.lp .venFechas{width:100%;display:grid!important;grid-template-columns:1fr 1fr}body.lp .venFechas label{min-width:0;gap:5px}body.lp .venFechas input{flex:1;min-width:0;width:100%;padding:0 6px!important;font-size:13px!important}
+  body.lp #modalAdm{align-items:end!important;place-items:end stretch!important;padding:0!important}body.lp #modalAdm .cocHoja{width:100%!important;max-width:none!important;max-height:calc(100dvh - 34px)!important;border-radius:14px 14px 0 0!important}
+  body.lp #gastosFijos,body.lp #gastosFijos+.grid{grid-template-columns:1fr 1fr!important}
+  body.lp #tab-menu .lpFichaCaja{display:none!important}
+  body.lp.admFicha .admVelo{display:block;position:fixed;inset:0;z-index:9000;background:rgba(12,17,32,.5)}
+  body.lp.admFicha #tab-menu .lpFichaCaja{display:block!important;position:fixed;inset:auto 0 0;z-index:9001;max-height:calc(100dvh - 34px);overflow:auto;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px))!important;border-radius:14px 14px 0 0;background:var(--surface)!important}
+  body.lp.admFicha .admFichaX{display:grid;position:sticky;top:0;float:right;z-index:2}body.lp .menuItemCard{border:0!important;padding:0!important}body.lp .menuSelectionBar{padding:4px 48px 14px 0!important}
+  body.lp .menuItemMain{grid-template-columns:64px minmax(0,1fr)!important;gap:12px!important}body.lp .menuPhotoPick{width:64px!important;height:64px!important}
+  .admG svg{margin:0 -4px;width:calc(100% + 8px)}
+}
+}

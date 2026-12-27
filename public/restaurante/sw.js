@@ -1,5 +1,5 @@
 // Sello Restaurant: 20261226-2045
-const CACHE_NAME = "nuvoor-restaurant-v93-factura-en-linea";
+const CACHE_NAME = "nuvoor-restaurant-v94-factura-en-linea";
 const MEDIOS_CACHE = "nuvoor-restaurant-medios-v1";
 const APP_SCOPE = new URL(self.registration.scope);
 const APP_ASSETS = [
@@ -27,8 +27,9 @@ const APP_ASSETS = [
   new URL("estilo-2027.js?v=20261227-0230", APP_SCOPE).href,
   new URL("servicio-2027.css?v=20261227-0230", APP_SCOPE).href,
   new URL("cocina-2027.css?v=20261227-0600", APP_SCOPE).href,
-  new URL("factura-en-linea.js?v=20261227-0500", APP_SCOPE).href,
-  new URL("factura-en-linea.css?v=20261227-0500", APP_SCOPE).href,
+  new URL("administracion-2027.css?v=20261227-0900", APP_SCOPE).href,
+  new URL("factura-en-linea.js?v=20261227-0930", APP_SCOPE).href,
+  new URL("factura-en-linea.css?v=20261227-0930", APP_SCOPE).href,
   new URL("../vendor/qrcode-generator-1.4.4.js", APP_SCOPE).href,
   new URL("dibujos-platillos.js?v=20261227-0230", APP_SCOPE).href,
   new URL("candado.css?v=20261226-1700", APP_SCOPE).href,
@@ -41,7 +42,7 @@ const APP_ASSETS = [
   new URL("personal-api.js?v=1", APP_SCOPE).href,
   new URL("personal-api.js?v=20261125-1552", APP_SCOPE).href,
   new URL("personal-admin.js?v=1", APP_SCOPE).href,
-  new URL("personal-panel.js?v=20261226-1800", APP_SCOPE).href,
+  new URL("personal-panel.js?v=20261227-0900", APP_SCOPE).href,
   new URL("personal-panel.css?v=20261116-1726", APP_SCOPE).href,
   new URL("personal-semana.js", APP_SCOPE).href,
   new URL("personal-semana-ui.js", APP_SCOPE).href,

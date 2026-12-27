@@ -18,8 +18,8 @@
     function manager(){return !!api.gerente()}
     function elegir(tab,focus=false){
       if(!TABS.includes(tab))return;
-      if(!manager()&&tab!=='asistencias')tab='asistencias';
-      selected=tab;
+      /* con la pantalla bloqueada nadie es gerencia: se enseña Asistencias, pero al entrar vuelve la pestaña que estaba */
+      if(!manager()&&tab!=='asistencias')tab='asistencias';else selected=tab;
       $$('[data-personal-tab]').forEach(b=>{const active=b.dataset.personalTab===tab;b.setAttribute('aria-selected',String(active));b.tabIndex=active?0:-1});
       TABS.forEach(k=>$('#personalPanel_'+k).hidden=k!==tab);
       if(focus)$('#personalTab_'+tab).focus();
@@ -38,7 +38,7 @@
       const admin=manager(),u=api.usuario(),key=String(u.id)+'/'+u.rol+'/'+api.contexto();
       $$('[data-personal-admin]').forEach(b=>b.hidden=!admin);
       document.querySelectorAll('[data-save-config="personal"],#userNuevo').forEach(b=>b.hidden=!admin);
-      if(key!==roleKey){roleKey=key;selected=admin?'resumen':'asistencias';cancelTouch();dragging=null}
+      if(key!==roleKey){roleKey=key;selected='resumen';cancelTouch();dragging=null}
       if(!admin){['#personalResumenStats','#personalCostoComparado','#personalEquipoHoy','#personalPrenomina','#personalSucursalActual','#personalSemana','#expLista','#t_equipo','#recResumen','#recQuien','#t_retardos'].forEach(s=>$(s).replaceChildren());if(expediente){expediente.hidden=true;document.getElementById('expCuerpo').replaceChildren();}}
       elegir(selected);
     }

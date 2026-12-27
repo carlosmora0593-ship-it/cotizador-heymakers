@@ -53,3 +53,22 @@ Se conserva la forma de trabajar y lo guardado: cuentas, mesas, cortes, menús y
 - `reservaFolioNube` pone el folio también en la copia nueva de la cuenta si la nube la cambió mientras tanto.
 - Prueba: `tests/restaurant/etapa-4.mjs llega|reimprime|equipo|tele|fondo` (18). La impresora es de mentira.
 - Falta: impresora, tableta y tele de verdad. La nota «reimpreso 8:40» sólo se ve en el equipo que reimprimió.
+
+## Etapa 5: ventas, costos, menú, personal, eventos y ajustes (27 dic 2026, hecha, sin SQL)
+- Todo vive en el bloque «ADMINISTRACION 2027» de `index.html` y en `administracion-2027.css`. Acomoda lo que ya había en pestañas; las cuentas de dinero son las de siempre.
+- **Ventas:** Tablero, Resumen, Artículos, Tickets, Facturas, Cancelaciones y Cortes. El tablero sale de las cuentas cobradas, sin propinas. La comparación con el año pasado sólo sale si hay ventas desde enero de ese año.
+- **Meta:** `P.metaVentas[año] = {total, modo, meses}`, se comparte en `rest_config/config_general`. Sólo se guarda cuando gerencia la pone.
+- **Hoy:** «Vendido hoy» ya no cuenta las propinas, para que diga lo mismo que Ventas.
+- **Costos:** la lista va del que menos deja al que más. Sin receta usa el costo de Menú. El margen se saca del precio con IVA, igual que antes.
+- **Cocina:** `P.cocina.tiempos = {ambar, rojo}`; antes esos minutos no se compartían ni tenían dónde cambiarse.
+- **Al abrir:** baja el historial de mil en mil hasta el final y ya no espera a que suba lo pendiente.
+- **Arreglo importante:** `guardaYa()` ahora marca que hay algo por subir. Sin eso, con mala señal, lo mandado a cocina regresaba a «sin mandar» y la cuenta cancelada se volvía a abrir. El mismo arreglo para la app en línea está en la rama `restaurant-envios`.
+- Pruebas: `etapa-5.mjs ventas|costos|menu|personal|ajustes|abre|vista`, `envio.mjs manda|cancela|corrige`.
+
+## Falta
+- Probar con impresora, tableta y teléfono de verdad.
+- Publicar (otro sí de Carlos). Después, el SQL 110 para quitar el formato viejo del PIN.
+
+## Orden para publicar
+1. `restaurant-envios` va encima de `revision-restaurant` (9b554e4, SQL 131). Esta rama ya trae los dos arreglos.
+2. Sin conexión, el tablero de Ventas avisa que sólo tiene las últimas cuentas: el aparato guarda las 200 últimas y el año completo está en la nube.
