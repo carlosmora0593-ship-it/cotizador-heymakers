@@ -6835,6 +6835,7 @@ async function apartaFolio(col, campo, doc, cuerpo, enUso, sigue){
     if(!enUso(doc.folio) && (!DB || await creaEnNube(col, campo, doc, cuerpo))) return;
     foliosOcupados.add(doc.folio);
     doc.folio = sigue();
+    if(doc.op) doc.op.cotizacion = doc.folio;
   }
   throw new Error("No se encontró un folio libre. Actualiza la página y vuelve a intentarlo.");
 }
@@ -20661,11 +20662,9 @@ $("#btnConfirmar").addEventListener("click", async ()=>{
   if(typeof pgAbre === "function" && !cot._pagoListo){ pgAbre(); return; }
   if(cot.pago&&!cot.pago.registrado&&num(cot.pago.monto)>0&&!crPuedeCobrar(cot.pago.fecha||hoyISO()))return;
   delete cot._pagoListo;
-  /* Una cotización que nunca se ha guardado aparta primero su folio: la orden, el material y el pago van a su nombre. */
   if(confirmando) return;
   confirmando = true;
-  try{ if(cotNueva(cot) && await guardaCot() === false) return; await foliosOPAlDia(); }
-  finally{ confirmando = false; }
+  try{ await foliosOPAlDia(); } finally{ confirmando = false; }
   if(cot.estado === "confirmada") return;
   cot.estado = "confirmada";
   cot.op = {folio: folioOP(), fecha: hoyISO(), cotizacion: cot.folio, estatus:"Pendiente",
