@@ -2013,7 +2013,7 @@ const REVISA_RPC_MIG = {
   "91-nuvoor-ia-fotos-perfil.sql": "nuvoor_ia_fotos_perfil_disponible",
   "92-nuvoor-ia-envios.sql": "nuvoor_ia_envios_disponible",
   "93-visitas-origen.sql": "nuvoor_visitas_origen_disponible",
-  "95-nuvoor-crm-ventas.sql": "nuvoor_crm_ventas_disponible"
+  "95-nuvoor-crm-ventas.sql": "nuvoor_crm_ventas_disponible",
   "100-pin-unico.sql": "nuvoor_pin_disponible"
 };
 let estadoMig = {};          /* archivo -> true | false | undefined */
@@ -4160,10 +4160,10 @@ function vDiagnosticos() {
 
 </script>
 
-<script>window.BUILD="20261226-2012";</script>
+<script>window.BUILD="20261226-2020";</script>
 <script>
 (function(){
-  var mio = "20261226-2012";
+  var mio = "20261226-2020";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
