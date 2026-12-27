@@ -101,23 +101,142 @@ function cierra(tab){
   try{ renderSaved(); }catch(e){}
 }
 let clasico = false;
-/* «Cotizar» abre la vista nueva; una orden ya confirmada se sigue abriendo en su pantalla de siempre. */
+/* «Cotizar» abre la vista nueva; una orden ya confirmada se abre en su pedido. */
 document.addEventListener("click", e=>{
+  const o = !clasico && activa() && e.target.closest && e.target.closest('#tabs [data-tab="sav"],#tabs [data-tab="pro"],#tabs [data-tab="dis"]');
+  if(o){ e.preventDefault(); e.stopImmediatePropagation(); abre({vista:{sav:"pedidos", pro:"taller", dis:"diseno"}[o.dataset.tab]}); return; }
   const t = !clasico && activa() && e.target.closest && e.target.closest('#tabs [data-tab="cot"]'); if(!t || !puedeCotizar()) return;
   const q = cot && cot.folio && guardadas.find(g=>g.folio === cot.folio);      /* lo que se acaba de abrir desde Pedidos */
-  if(q && !e.isTrusted && q.estado === "confirmada") return;
+  if(q && !e.isTrusted && q.estado === "confirmada"){ e.preventDefault(); e.stopImmediatePropagation(); abre({vista:"pedido", p:{f:q.folio}}); return; }
   e.preventDefault(); e.stopImmediatePropagation();
   abre(q && !e.isTrusted ? {cot:q.folio} : {nueva:true});
 }, true);
 
+let oidos = null;                       /* mientras un paso del pedido corre, sus avisos se leen aquí para saber qué pasó */
 /* Los avisos del cotizador se ven en la vista que está al frente. */
 const toast0 = window.toast;
-window.toast = function(t){ if(abierta() && dentro) dentro.toast(t); else return toast0.apply(this, arguments); };
+window.toast = function(t){ if(oidos){ oidos.push(String(t)); return; } if(abierta() && dentro) dentro.toast(t); else return toast0.apply(this, arguments); };
 /* Lo que cambió en otro aparato también se pinta en la vista nueva. */
 const repinta0 = window.cfgRepinta;
 if(typeof repinta0 === "function") window.cfgRepinta = function(){ const r = repinta0.apply(this, arguments); if(abierta() && dentro) dentro.cambio(); return r; };
 
+/* ---------- el pedido: cada paso lo hace la función de siempre ----------
+   Aquí sólo se le ponen los datos que la vista nueva ya pidió y se devuelve qué pasó. Va de uno en uno:
+   dos toques seguidos no cobran ni confirman dos veces. */
+let turno = Promise.resolve();
+const enFila = fn => { const r = turno.then(fn, fn); turno = r.catch(()=>{}); return r; };
+async function oye(fn){ const antes = oidos, dicho = oidos = []; try{ await fn(); return {dicho}; }catch(e){ return {dicho, error:(e && e.message) || "No se pudo. Vuelve a intentarlo."}; } finally{ oidos = antes; } }
+const ultimo = (r, si) => r.error || r.dicho[r.dicho.length-1] || si;
+const orden = folio => guardadas.find(g=>g.folio === folio) || null, venta = folio => ventas.find(v=>v.folio === folio) || null, copiaDe = x => JSON.parse(JSON.stringify(x));
+const pendiente = folio => !!(dentro && dentro.pendiente && dentro.pendiente(folio));
+/* Antes de tocar algo se mira cómo está en la nube: otro aparato pudo moverlo hace un momento. */
+async function ordenAlDia(folio){
+  if(!DB || pendiente(folio)) return orden(folio);
+  try{ const d = await DB.collection("cotizaciones").doc(folio).get(), q = !d.error && d.exists ? (d.data()||{}).cot : null; if(q) ponOrden(copiaDe(q)); }catch(e){}
+  return orden(folio);
+}
+function ponOrden(q){ const i = guardadas.findIndex(g=>g.folio === q.folio); if(i < 0){ guardadas.push(q); return true; } if(JSON.stringify(guardadas[i]) === JSON.stringify(q)) return false; guardadas[i] = q; return true; }
+async function ventaAlDia(folio){
+  if(!DB || colaVentas().some(x=>x.venta.folio === folio)) return venta(folio);
+  try{ const d = await DB.collection("ventas").doc(folio).get(), v = !d.error && d.exists ? (d.data()||{}).venta : null; if(v) ponVenta(copiaDe(v)); }catch(e){}
+  return venta(folio);
+}
+function ponVenta(v){ const i = ventas.findIndex(k=>k.folio === v.folio); if(i < 0){ ventas.push(v); return true; } if(JSON.stringify(ventas[i]) === JSON.stringify(v)) return false; ventas[i] = v; return true; }
+/* Lo que hicieron los otros aparatos, sin encimar lo que aquí falta por subir. */
+let trayendo = false;
+async function traeCambios(){
+  if(!DB || trayendo || window.__cargaLista === false) return false; trayendo = true; let algo = false;
+  try{
+    const [q, v] = await Promise.all(["cotizaciones","ventas"].map(c=>DB.collection(c).orderBy("actualizado","desc").limit(60).get()));
+    if(!q.error) q.docs.forEach(d=>{ const g = (d.data()||{}).cot; if(g && g.folio && !pendiente(g.folio) && ponOrden(copiaDe(g))) algo = true; });
+    if(!v.error){ const cola = new Set(colaVentas().map(x=>x.venta.folio)); v.docs.forEach(d=>{ const x = (d.data()||{}).venta; if(x && x.folio && !cola.has(x.folio) && ponVenta(copiaDe(x))) algo = true; }); }
+  }catch(e){}
+  trayendo = false; if(algo && abierta() && dentro) dentro.cambio(); return algo;
+}
+setInterval(()=>{ if(abierta() && !document.hidden) traeCambios(); }, 25000);
+document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && abierta()) traeCambios(); });
+/* Hace algo con una cotización puesta en la pantalla de siempre y deja la que estaba, con su borrador. */
+async function enPantalla(g, fn){
+  const antes = cot, borr = lsGet("borrador", null);
+  try{ cot = copiaDe(g); normalizaItems(cot); renderCot(); return await fn(); }
+  finally{
+    const u = antes && orden(antes.folio); cot = antes && antes.folio === g.folio && u ? normalizaItems(copiaDe(u)) : antes;
+    try{ renderCot(); }catch(e){} try{ clearTimeout(borradorReloj); if(borr) lsSet("borrador", borr); else localStorage.removeItem(LS+"_borrador"); }catch(e){}
+  }
+}
+const pedido = {
+  confirma: (folio, pago) => enFila(async ()=>{
+    const g = await ordenAlDia(folio); if(!g) return {error:"No encuentro esa cotización"};
+    if(g.estado === "confirmada") return {error:"Este pedido ya se confirmó desde otro equipo", cambio:true};
+    const r = await enPantalla(g, ()=>{
+      cot.pago = {tipo:pago.tipo, monto:pago.tipo === "credito" ? 0 : Math.round(num(pago.monto)*100)/100, forma:pago.tipo === "credito" ? "Crédito" : pago.forma,
+                  factura:pago.factura ? copiaDe(pago.factura) : null, fecha:hoyISO(), hora:horaAhora(), registrado:false};
+      cot._pagoListo = true; return oye(()=>confirmaPedido(true));
+    });
+    const h = orden(folio), v = venta(folio); if(!h || h.estado !== "confirmada" || !h.op) return {error:ultimo(r, "No se pudo confirmar")};
+    const m = r.dicho.join(" ").match(/sin material: ([^·]+)$/), bajo = ((h.op.salidas||{}).arts||[]).map(x=>(cat.articulos||[]).find(a=>a.id === x.id)).filter(a=>a && num(a.existencia) < 0).map(a=>a.nombre);
+    return {ok:true, g:h, v, cortos:[...new Set(bajo.concat(m ? m[1].split(", ") : []))]};
+  }),
+  cancela: folio => enFila(async ()=>{ const g = await ordenAlDia(folio); if(!g || !g.op) return {error:"Este pedido cambió en otro equipo", cambio:true}; const r = await enPantalla(g, ()=>oye(()=>confirmaPedido(true))), h = orden(folio); return h && h.op ? {error:ultimo(r, "No se pudo cancelar")} : {ok:true, regreso:/regresó/.test(r.dicho.join(" "))}; }),
+  cobra: (folio, monto, forma) => enFila(async ()=>{
+    const v0 = await ventaAlDia(folio); if(!v0) return {error:"Todavía no hay venta de este pedido"}; if(num(monto) > saldoDe(v0) + 0.004) return {error:"Es más de lo que debe: faltan " + mx(saldoDe(v0)), cambio:true};
+    const antes = num(v0.recibido); abonando = folio; $("#ab_monto").value = monto; $("#ab_fecha").value = hoyISO(); $("#ab_pago").value = forma;
+    const r = await oye(registraAbono), v = venta(folio); abonando = null; $("#modalAbono").hidden = true;
+    return v && num(v.recibido) > antes ? {ok:true, queda:saldoDe(v), sinSubir:colaVentas().some(x=>x.venta.folio === folio)} : {error:ultimo(r, "No se pudo registrar el pago")};
+  }),
+  entrega: (folio, quien, nota, fotos) => enFila(async ()=>{
+    const g = await ordenAlDia(folio); await ventaAlDia(folio); if(!puedeEntregar()) return {error:"La entrega la confirma Ventas"}; if(!listaParaEntregar(g)) return {error:"Todavía no está lista para entregar", cambio:true};
+    entregando = folio; entFotos = fotos.slice(); $("#enQuien").value = quien; $("#enNota").value = nota||""; $("#enFecha").value = hoyISO();
+    const r = await oye(cierraEntrega), h = orden(folio); entregando = null; entFotos = []; $("#modalEntrega").hidden = true;
+    return h.op.estatus === "Entregada" ? fin(folio, r) : {error:ultimo(r, "No se pudo registrar la entrega")};
+  }),
+  estatus: (folio, est, motivo) => enFila(async ()=>{ const g = await ordenAlDia(folio); if(!g || !g.op) return {error:"Este pedido cambió en otro equipo", cambio:true}; const r = await oye(async ()=>{ await cambiaEstatus(folio, est, true); if(motivo){ await agregaNota(folio, "Se detuvo: " + motivo + "."); if(rolActual() === "admin") await guardaAdmin(folio, {alerta:motivo, alertaFecha:hoyISO()+" "+horaAhora(), alertaPor:usuarioActual().nombre||"Administración"}); } }); return fin(folio, r); }),
+  arte: (folio, appId, file) => enFila(async ()=>{ await ordenAlDia(folio); if(!ASSETS) return {error:"La carga de archivos necesita permiso de edición"}; const a = appsDelPedido(orden(folio)).find(x=>x.id === appId), v = a && a.art && a.art.id; const r = await oye(()=>reemplazaDiseno(folio, appId, file)), b = appsDelPedido(orden(folio)).find(x=>x.id === appId); return b && b.art && b.art.id !== v ? fin(folio, r) : {error:ultimo(r, "No se pudo subir el archivo")}; }),
+  revisado: (folio, appId, ok) => enFila(async ()=>{ await ordenAlDia(folio); return fin(folio, await oye(()=>marcaRevisado(folio, appId, ok))); }),
+  libera: folio => enFila(async ()=>{ const g = await ordenAlDia(folio), era = estadoDiseno(g) === "liberado", r = await oye(()=>liberaDiseno(folio, true)), es = estadoDiseno(orden(folio)) === "liberado"; return es === era ? {error:ultimo(r, "No se pudo liberar"), cambio:true} : Object.assign(await fin(folio, r), {quito:era}); }),
+  nota: (folio, t) => enFila(async ()=>{ await ordenAlDia(folio); return fin(folio, await oye(()=>agregaNota(folio, t))); }),
+  admin: (folio, c) => enFila(async ()=>{ await ordenAlDia(folio); return fin(folio, await oye(()=>guardaAdmin(folio, c))); }),
+  revisa: (folio, i, si) => enFila(async ()=>{ const g = await ordenAlDia(folio); (g.checklist = g.checklist||{})[i] = !!si; return fin(folio, await oye(()=>guardaOrden(folio))); }),
+  papel: (folio, clase, file) => enFila(async ()=>{ await ordenAlDia(folio); const k = ((orden(folio).op||{}).docs||[]).length; claseSubiendo = clase; const r = await oye(()=>subeDocPedido(folio, file)); return ((orden(folio).op||{}).docs||[]).length > k ? fin(folio, r) : {error:ultimo(r, "No se pudo subir el documento")}; }),
+  quitaPapel: (folio, id) => enFila(async ()=>{ const g = await ordenAlDia(folio); g.op.docs = (g.op.docs||[]).filter(d=>d.id !== id); return fin(folio, await oye(()=>guardaOrden(folio))); }),
+  /* el mensaje y a dónde va, con las mismas reglas de «Avisar al cliente» */
+  aviso(folio){ const g = orden(folio), c = clientes.find(x=>x.id === g.clienteId), tel = c ? c.tel : (/@/.test(g.contacto||"") ? "" : g.contacto), mail = (c && c.mail) || (/@/.test(g.contacto||"") ? g.contacto : ""); return {texto:mensajeListo(g, "entrega"), tel:tel||"", wa:telWhats(tel), mail:mail||""}; },
+  /* abre WhatsApp o el correo con el mensaje escrito (va antes que nada: el navegador sólo lo deja en el toque) y lo anota */
+  avisa(folio, medio, texto){
+    const g = orden(folio), d = pedido.aviso(folio), url = medio === "WhatsApp" ? "https://wa.me/" + d.wa + "?text=" + encodeURIComponent(texto) : "mailto:" + encodeURIComponent(d.mail) + "?subject=" + encodeURIComponent("Su pedido " + g.op.folio + " de " + (P.empresa.nombre||"")) + "&body=" + encodeURIComponent(texto);
+    const abrio = abreLink(url); if(!abrio && navigator.clipboard) navigator.clipboard.writeText(texto).catch(()=>{});
+    return enFila(async ()=>{ await ordenAlDia(folio); return Object.assign(await fin(folio, await oye(()=>notaAviso(folio, medio))), {abrio}); });
+  },
+  avisado: (folio, medio) => enFila(async ()=>{ await ordenAlDia(folio); return fin(folio, await oye(()=>notaAviso(folio, medio))); }),
+  pliego: {
+    aplica: g => !!(window.NuvoorPliegoDis && NuvoorPliegoDis.aplica(g)), estado: g => NuvoorPliegoDis.estadoPliego(g), fila: g => NuvoorPliegoDis._x.filaDe(g), cotizadoCm: g => NuvoorPliegoDis._x.cotizadoCm(g),
+    async calcula(folio, modo, giro){ const g = orden(folio), X = NuvoorPliegoDis._x, c = X.copia(g, X.filaDe(g)); if(modo){ c.pliegoModo = modo; c.giro = giro; if(!(g.op.pliego && g.op.pliego.modo === modo && (g.op.pliego.giro||"auto") === giro)) c.pliegoPins = {}; } const h = await NuvoorPliego._calcula(c); return {c, h}; },
+    guarda: (folio, c, h) => enFila(async ()=>{ const g = await ordenAlDia(folio); c._g = g; const r = await oye(()=>NuvoorPliegoDis._guardaClon(g, c, h)); return NuvoorPliegoDis.estadoPliego(orden(folio)) === "ok" ? fin(folio, r) : {error:ultimo(r, "No se pudo guardar el pliego")}; }),
+    prepress(folio){ NuvoorPliegoDis.abrePliego(orden(folio)); }, abreProduccion(folio){ cierra("pro"); }
+  }
+};
+const fallo = r => /No se pudo|No se guardó/.test(r.dicho.join(" ")) || !!r.error;
+/* No llegó a la nube. Si la nube contesta, no la dejó guardar (permisos del puesto): se regresa a como estaba.
+   Si no contesta, es el internet: la orden queda marcada y sube sola al volver la conexión. */
+async function fin(folio, r){
+  if(!fallo(r)) return {ok:true};
+  let q = null, hay = false;
+  try{ const d = await DB.collection("cotizaciones").doc(folio).get(); if(!d.error){ hay = true; q = d.exists ? (d.data()||{}).cot : null; } }catch(e){}
+  if(hay && q){ ponOrden(copiaDe(q)); return {error:"La nube no dejó guardar este cambio con el puesto de " + (ROLES[rolActual()]||{}).nombre + ". Pídeselo a Administración.", cambio:true}; }
+  if(dentro && dentro.porSubir) dentro.porSubir(folio);
+  return {ok:true, sinSubir:true};
+}
+/* Cuando se cierra una ventana de siempre que se abrió desde aquí, la vista se vuelve a pintar. */
+{ const ojo = new MutationObserver(L=>{ if(abierta() && dentro && L.some(m=>m.target.hidden)) setTimeout(()=>dentro.cambio(), 60); });
+  ["modalFactura","modalAbono","modalCobro","modalAProd","docview","visor"].forEach(id=>{ const e = document.getElementById(id); if(e) ojo.observe(e, {attributes:true, attributeFilter:["hidden"]}); }); }
+
 window.NuvoorVista = {
+  pedido, notasRapidas: NOTAS_RAPIDAS, traeCambios, estadoDiseno: g => estadoDiseno(g), cajaCerrada: () => crCajaPlan41() && !!cajaDe(hoyISO()).cierre, planFactura: () => planFactura(),
+  puedeDiseno: () => !!ASSETS, archivos: g => archivosDe(g), visor(L, i){ abreVisor(L, i); }, artes(folio){ return zipDisenos(folio); }, expediente(folio){ abreExpPedido(folio); }, baja: (url, n) => descarga(url, n),
+  orden(folio){ verOrdenDe(folio); }, notaPdf: folio => NuvoorEnviar.bajaNota(folio), manda(folio, doc){ abreEnviar(folio); if(doc && doc !== "cot") NuvoorEnviar.elige(doc); }, factura(folio){ return abreGeneraFactura(folio); },
+  cobroDeSiempre(folio){ const g = orden(folio); if(g) abrirCobro(g); }, evidencia(folio, i){ const g = orden(folio); abreVisor((g.entregaReal.fotos||[]).map(f=>Object.assign({}, f, {ubic:"Evidencia de entrega", folio:(g.op||{}).folio||g.folio})), i||0); },
+  png: async folio => { const g = await ordenAlDia(folio), r = await NuvoorPliegoProd._descarga(g); return r || {error:"No se pudo armar el PNG"}; }, avancePng: folio => (NuvoorPliegoProd._trabajos[folio]||{}).texto || "", paraPng: g => !!(window.NuvoorPliegoProd && NuvoorPliegoProd.aplica(g)),
+  borra: folio => enFila(async ()=>{ const b = document.createElement("button"); b.dataset.delcot = folio; b.hidden = true; $("#tab-sav").appendChild(b); const g = orden(folio); if(g && g.op){ b.remove(); return {error:"Primero cancela la confirmación"}; } const r = await oye(async ()=>{ b.click(); }); b.remove(); return orden(folio) ? {error:ultimo(r, "No se pudo borrar")} : {ok:true}; }),
   NIM, V: window.NuvoorVariantes, abre, cierra, abierta, activa, temaClaro, huecos, subeImagen, guardaCotizacion, fichaPara, guardaCliente, guardaOrden,
   usaClasica(si){ try{ if(si) localStorage.setItem(LS_VISTA, "clasica"); else localStorage.removeItem(LS_VISTA); }catch(e){} if(si) cierra("cot"); },
   /* la vista avisa cuando ya cargó */

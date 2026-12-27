@@ -273,6 +273,7 @@ async function bajaNota(folio, boton){
 }
 /* El aviso de abajo al terminar de cobrar: la nota ya está lista para bajar o mandar. */
 function ofreceNota(folio){
+  if(window.NuvoorVista && NuvoorVista.abierta()) return;      // la vista nueva ya la ofrece en su pantalla
   if(esProduccion()) return;
   const v = ventaDe(folio); if(!v || !v.nota || !v.nota.folio) return;
   let bar = document.getElementById('nvNotaLista');

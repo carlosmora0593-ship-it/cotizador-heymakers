@@ -8,7 +8,7 @@ const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&":
 const n = M.num, mx = M.mx, mx0 = (v) => "$" + Math.round(v).toLocaleString("es-MX"), nf = (v, d) => (Math.round(n(v) * Math.pow(10, d == null ? 2 : d)) / Math.pow(10, d == null ? 2 : d)).toLocaleString("es-MX");
 let S = N.S;
 const A = {}, VISTAS = {}, CAMBIA = {};            /* acciones por data-a, pantallas por id, campos por data-c */
-const LISTAS0 = "catalogo", ui = { vista: LISTAS0, p: {}, filtro: "todos", q: "", hist: [] };
+const LISTAS0 = N.ve("sav") ? "pedidos" : N.ve("dis") && !N.ve("pro") ? "diseno" : N.ve("pro") ? "taller" : "catalogo", ui = { vista: LISTAS0, p: {}, filtro: "todos", q: "", hist: [] };
 const suave = () => !matchMedia("(prefers-reduced-motion:reduce)").matches;
 const espera = (ms) => new Promise((r) => setTimeout(r, suave() ? ms : Math.min(ms, 60)));
 const DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"], MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"], MESL = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -54,11 +54,11 @@ const guarda = () => N.guardaTodo();
 const NAV = [["hoy", "Hoy", ["inicio"]], ["pedidos", "Pedidos", ["sav"]], ["taller", "Taller", ["pro"]], ["diseno", "Diseño", ["dis"]], ["vender", "Vender", ["mos"]], ["clientes", "Clientes", ["cli"]], ["crm", "Nuvoor CRM", ["cli"]],
   ["dinero", "Dinero", ["caj", "ven"]], ["materiales", "Materiales", ["inv", "com", "val"]], ["equipo", "Equipo", ["asi", "nom"]], ["catalogo", "Catálogo", ["cat"]], ["archivo", "Archivo", ["arc"]], ["ajustes", "Ajustes", ["set"]]];
 /* lo que ya está programado aquí; lo demás abre su pantalla de siempre */
-const LISTAS = ["catalogo"], CLASICA = { hoy: "inicio", pedidos: "sav", pedido: "sav", taller: "pro", diseno: "dis", vender: "mos", clientes: "cli", crm: "cli", dinero: "caj", materiales: "inv", equipo: "asi", catalogo: "cat", archivo: "arc", ajustes: "set", ayuda: "inicio" };
+const LISTAS = ["catalogo", "pedidos", "pedido", "taller", "diseno"], CLASICA = { hoy: "inicio", pedidos: "sav", pedido: "sav", taller: "pro", diseno: "dis", vender: "mos", clientes: "cli", crm: "cli", dinero: "caj", materiales: "inv", equipo: "asi", catalogo: "cat", archivo: "arc", ajustes: "set", ayuda: "inicio" };
 const puedo = (id) => { const x = NAV.find((k) => k[0] === id); return !!x && x[2].some((s) => N.ve(s)); };
 const deCelular = () => ({ diseno: ["hoy", "diseno", "taller", "mas"], produccion: ["hoy", "taller", "materiales", "mas"] }[N.rol()] || ["hoy", "pedidos", "cot", "taller", "mas"]);
 const cuantos = (id) => id === "taller" ? activos().filter((g) => N.sigue(g).de === "produccion").length : id === "diseno" ? activos().filter((g) => N.sigue(g).de === "diseno").length : id === "materiales" && N.ve("inv") ? N.bajoMinimo().length : 0;
-const activos = () => S.guardadas.filter((g) => g.op && g.op.estatus !== "Entregada");
+const activos = () => S.guardadas.filter((g) => g.estado === "confirmada" && g.op && g.op.estatus !== "Entregada");
 function menu() {
   const act = ui.vista === "pedido" ? "pedidos" : ui.vista;
   const b = (id, t) => { const c = cuantos(id); return '<button class="nav" data-a="ir" data-x="' + id + '"' + (act === id ? ' aria-current="page"' : "") + ">" + ic(id) + "<span>" + t + "</span>" + (c ? '<span class="n">' + c + "</span>" : "") + "</button>"; };
@@ -72,10 +72,10 @@ function menu() {
 }
 A.mas = () => { const T = deCelular(); hoja('<h2>Todo lo demás</h2><div class="herr">' + NAV.filter((x) => puedo(x[0]) && !T.includes(x[0])).map((x) => '<button data-a="ir" data-x="' + x[0] + '">' + ic(x[0]) + "<span>" + x[1] + "</span></button>").join("") + '</div><button class="yo" data-a="elige-yo">' + av(N.yo()) + '<span class="crece"><b>' + esc(N.yo().nombre) + "</b><small>" + M.ROLES[N.rol()].nombre + " · cambiar de persona</small></span>" + ic("ve") + '</button><div class="fila">' + btn("bloquea", "Bloquear pantalla", { i: "candado" }) + btn("tema", S.tema === "claro" ? "Modo noche" : "Modo día", { i: S.tema === "claro" ? "luna" : "sol" }) + '</div>', { t: "Más" }); };
 A.ir = (x) => { cierraHoja(); va(x); };
-function va(v, p) { if (!LISTAS.includes(v)) { cierraHoja(); cierraFlujo(); return B.cierra(CLASICA[v] || "inicio"); } if (!$("#flujo").hidden) cierraFlujo(); ui.hist.push([ui.vista, ui.p, scrollY]); if (ui.hist.length > 20) ui.hist.shift(); ui.vista = v; ui.p = p || {}; ui.q = ""; scrollTo(0, 0); pinta(true); }
-A.atras = () => { const h = ui.hist.pop(); if (!h) return va("hoy"); ui.vista = h[0]; ui.p = h[1]; pinta(true); scrollTo(0, h[2]); };
+function va(v, p) { if (!LISTAS.includes(v)) { cierraHoja(); cierraFlujo(); return B.cierra(CLASICA[v] || "inicio"); } if (!$("#flujo").hidden) cierraFlujo(); if (ui.dentro) { ui.hist.push([ui.vista, ui.p, scrollY]); if (ui.hist.length > 20) ui.hist.shift(); } ui.dentro = true; ui.vista = v; ui.p = p || {}; ui.q = ""; scrollTo(0, 0); pinta(true); }
+A.atras = () => { const h = ui.hist.pop(); if (!h) { ui.vista = LISTAS0; ui.p = {}; return pinta(true); } ui.vista = h[0]; ui.p = h[1]; pinta(true); scrollTo(0, h[2]); };
 function pinta(cambio) {
-  N.fotoTodo(); if (ui.vista !== "pedido" && !puedo(ui.vista)) ui.vista = LISTAS[0];
+  N.fotoTodo(); if (ui.vista !== "pedido" && !puedo(ui.vista)) ui.vista = LISTAS0;
   const m = $("#main"); document.body.classList.toggle("en-crm", ui.vista === "crm");
   if (ui.vista === "crm" && $("#crmMarco")) { menu(); return; }
   m.innerHTML = VISTAS[ui.vista](ui.p); if (cambio) { m.classList.remove("cambio"); void m.offsetWidth; m.classList.add("cambio"); }
@@ -95,7 +95,7 @@ const secIc = (id) => '<svg class="sec-ic" viewBox="0 0 24 24" fill="none" strok
 function muestraSv(svc) { const pr = svc && M.svProd(svc.pid), st = svc && svc.st; if (!pr || !pr.medida || !(st.w > 0 && st.h > 0)) return svc && pr ? NIS.mini(svc.pid) : NIS.seccion("gran"); const k = Math.min(48 / st.w, 34 / st.h), w = Math.max(5, st.w * k), h = Math.max(5, st.h * k), x = 32 - w / 2, y = 26 - h / 2; return '<svg class="mues" viewBox="0 0 64 64" aria-hidden="true"><rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" class="m1"/><path class="m2" d="M' + x + " " + (y + h * .72) + "L" + (x + w * .4) + " " + (y + h * .42) + "L" + (x + w * .66) + " " + (y + h * .66) + "L" + (x + w) + " " + (y + h * .34) + "V" + (y + h) + "H" + x + 'Z"/><text x="32" y="58" text-anchor="middle">' + nf(st.w) + "×" + nf(st.h) + (pr.medida === "m" ? " m" : "") + "</text></svg>"; }
 function dibujoItem(it, o) { o = o || {}; if (it.modo === "impresion") return muestraSv(it.svc); const a = S.cat.articulos.find((x) => x.id === it.articuloId) || { nombre: it.desc }, col = o.color || ((it.tallas || []).find((t) => t.color) || {}).color || ""; const c = D.clase(a), ap = apps2(it), soloAtras = ap.length && ap.every((x) => x.ubic === "Espalda"); return D.articulo(c, col || colorBase(a), { apps: ap.filter((x) => (o.vista || (soloAtras ? "espalda" : "frente")) === "espalda" ? x.ubic === "Espalda" || /Manga|Nuca/.test(x.ubic) : x.ubic !== "Espalda" && x.ubic !== "Nuca"), vista: o.vista || (soloAtras ? "espalda" : "frente"), cls: o.cls, cerca: o.cerca !== false, cotas: o.cotas }); }
 const colorBase = (a) => /blanca/i.test(a.nombre) ? "Blanca" : /premium/i.test(a.nombre) ? "Gris jaspe" : /polo/i.test(a.nombre) ? "Marino" : "";
-const dibujo = (g, o) => dibujoItem(N.itemsDe(g)[0], o);
+const dibujo = (g, o) => { try { return dibujoItem(N.itemsDe(g)[0], o); } catch (e) { return NIS.seccion("gran"); } };
 const mini = (g) => '<span class="mini-art">' + dibujo(g) + "</span>";
 const titulo = (g) => esc(g.ref || N.itemsDe(g).map((it) => it.modo === "impresion" && it.svc ? M.svNom(it.svc.pid, it.svc.st) : it.desc).join(" y "));
 const piezasT = (g) => { const its = N.itemsDe(g); return its.length > 1 ? its.length + " conceptos" : M.cantConUnidad(M.calcDe(g)).replace(" pza(s)", " piezas"); };
@@ -103,5 +103,5 @@ const entregaT = (g) => dia(g.entrega) + (g.entregaHora ? ", " + h12(g.entregaHo
 const atrasado = (g) => g.op && g.op.estatus !== "Entregada" && g.entrega && g.entrega < N.hoy();
 const mcam = (g) => { const c = N.camino(g), k = c.indexOf(false); return '<div class="mcam">' + c.map((x, i) => '<i class="' + (x ? "si" : i === k ? "ya" : "") + '"></i>').join("") + "</div>"; };
 /* lo que sigue, por urgencia y fecha */
-const peso = (g) => (g.op && g.op.estatus === "Entregada" ? 40 : 0) + (g.op && g.op.admin && g.op.admin.prioridad === "urgente" ? -3 : 0) + (g.op ? 0 : 6) + Math.min(20, Math.round((new Date(g.entrega || "2099-01-01") - new Date(N.hoy())) / 864e5));
+const peso = (g) => (g.op && g.op.estatus === "Entregada" ? 40 : 0) + (N.adm(g).prioridad === "urgente" ? -3 : 0) + (g.op ? 0 : 6) + Math.min(20, Math.round((new Date(g.entrega || "2099-01-01") - new Date(N.hoy())) / 864e5));
 const pendientes = () => S.guardadas.map((g) => ({ g, s: N.sigue(g) })).filter((x) => x.s.k && !x.s.suave && N.meToca(x.s)).sort((a, b) => peso(a.g) - peso(b.g));

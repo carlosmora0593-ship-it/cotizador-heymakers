@@ -1,5 +1,5 @@
 /* ================= EVENTOS Y ARRANQUE ================= */
-const ENVIA = { nota: (f) => { const t = f.t.value.trim(); if (!t) return; N.nota(N.de(f.dataset.x), t); guarda(); pinta(); toast("Nota guardada"); }, alerta: (f) => { N.de(f.dataset.x).op.admin.alerta = f.t.value.trim(); guarda(); pinta(); toast("El taller ya lo ve"); },
+const ENVIA = { nota: (f) => { const t = f.t.value.trim(); if (t) anota(f.dataset.x, t); }, alerta: (f) => { const t = f.t.value.trim(); if (!t) return toast("Escribe el aviso"); adm1(f.dataset.x, { alerta: t, alertaFecha: N.hoy() + " " + N.hora(), alertaPor: N.yo().nombre || "Administración" }, "El taller ya lo ve"); },
   mov: (f) => { if (!(n(f.m.value) > 0)) return toast("Escribe la cantidad"); if (f.dataset.x === "salida" && n(f.m.value) > N.enCaja()) return toast("En caja sólo hay " + mx(N.enCaja())); N.mov(f.dataset.x, f.c.value, n(f.m.value)); guarda(); cierraHoja(); pinta(); },
   ajuste: (f) => { const o = (PG.x === "art" ? S.cat.articulos : S.cat.insumos).find((k) => k.id === PG.y), t = f.t.value, q = n(f.q.value); try { if (PG.x === "art") V.mueve(o, t, q, V.usa(o) ? { talla: f.ta ? f.ta.value : "", color: f.co ? f.co.value : "" } : null); else o.existencia = N.r2(t === "entrada" ? n(o.existencia) + q : t === "salida" ? n(o.existencia) - q : q); } catch (e) { return toast(e.message); } guarda(); cierraHoja(); pinta(); toast("Inventario al día"); } };
 Object.assign(ENVIA, ENV2);
@@ -19,12 +19,12 @@ N.alGuardar.falla = (g, m) => { B.abre({ sigue: true }); pregunta("No se guardó
 addEventListener("online", () => N.reintenta());
 addEventListener("beforeunload", (e) => { if (Object.keys(N.porSubir).length) { e.preventDefault(); e.returnValue = ""; } });
 /* ---- quien la abre (puente.js) dice a dónde llegar ---- */
-function llega(q, ya) { if (q.sigue) return; quitaAviso(); tema(); huecos(); N.fotoTodo(); if (q.vista && LISTAS.includes(q.vista)) { ui.dentro = true; va(q.vista, q.p); return; }
+function llega(q, ya) { if (q.sigue) return; quitaAviso(); tema(); huecos(); N.fotoTodo(); if (q.vista && LISTAS.includes(q.vista)) { if (!$("#flujo").hidden && C) { return; } ui.dentro = false; ui.hist = []; va(q.vista, q.p); B.traeCambios(); return; }
   if (q.cot) { const g = N.de(q.cot); if (g) { ui.dentro = false; $("#main").innerHTML = ""; const c = N.copia(g); if (!c.items || !c.items.length) { c.items = [M.itemDeCot(c)]; c.itemId = c.items[0].id; c.iAct = 0; } return abreCot(c, "revisa"); } }
   if (!ya || q.nueva) { ui.dentro = false; $("#main").innerHTML = ""; menu(); A.cotizar(); } }
 function huecos() { const h = B.huecos(); ["t", "r", "b", "l"].forEach((k, i) => document.documentElement.style.setProperty("--hueco-" + k, h[i])); }
 addEventListener("resize", huecos);
 M.svDefs(); N.carga(); tema(); huecos();
 window.IM = { N, A, ui, pinta, va, ojillosEn, anunciosDe };
-llega(B.lista({ llega, toast, cambio: () => { N.fotoTodo(); if (ui.dentro && $("#flujo").hidden && $("#velo").hidden) pinta(); } }));
+llega(B.lista({ llega, toast, pendiente: (f) => !!N.porSubir[f], porSubir: (f) => { N.porSubir[f] = 2; }, cambio: () => { N.fotoTodo(); const f = document.activeElement; if (ui.dentro && !haciendo && $("#flujo").hidden && $("#velo").hidden && !(f && /^(INPUT|TEXTAREA)$/.test(f.tagName) && f.type !== "checkbox" && f.value)) pinta(); } }));
 })();

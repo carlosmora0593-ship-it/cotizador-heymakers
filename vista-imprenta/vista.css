@@ -1333,3 +1333,15 @@ h2,.hoja h2{font:700 17px/1.3 var(--texto);text-transform:none;letter-spacing:-.
 @media (max-width:359px){.ck-x .btn{padding:0 8px;font-size:14px}.ck-h b{font-size:40px}.ck-d dd{font-size:12.5px}.ck-d>div{padding:8px}.ck-marca .ng{display:none}}
 
 .artc.en-pausa{opacity:.62;border-style:dashed}.artc.en-pausa svg{filter:grayscale(.8)}
+
+/* ---------- etapa 2: el pedido ---------- */
+.btn.va,.avanza.va,.chip.va,.etapa.va{pointer-events:none;opacity:.72;position:relative}
+.btn.va::after,.avanza.va::after{content:"";width:14px;height:14px;flex:none;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:gira1 .8s linear infinite}
+@keyframes gira1{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.btn.va::after,.avanza.va::after{animation:none}}
+body.espera{cursor:progress}
+button.arte-v{border:0;padding:0;cursor:zoom-in}
+.lnk{border:0;background:none;color:var(--marca);font-weight:600;padding:12px;margin:0 auto;display:block;min-height:44px}
+.ev-pdf{display:grid;gap:10px;place-items:center;overflow-wrap:anywhere;padding:16px}.ev-pdf .ic{width:46px;height:46px;color:var(--marca)}
+.foto-e.va{opacity:.7}
+[data-ppp]:empty{display:none}

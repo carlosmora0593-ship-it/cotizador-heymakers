@@ -6841,6 +6841,66 @@ async function apartaFolio(col, campo, doc, cuerpo, enUso, sigue){
   }
   throw new Error("No se encontró un folio libre. Actualiza la página y vuelve a intentarlo.");
 }
+/* ---------- lo cobrado que no alcanzó a subir (26 dic 2026) ----------
+   Una venta cobrada sin internet se quedaba sólo en la memoria del aparato y se perdía al recargar.
+   Ahora se guarda en el aparato, aparte por cuenta, y sube sola al volver la conexión. Si otro aparato
+   abonó mientras tanto, se juntan los abonos; nunca se encima el suyo. */
+const AVISO_SIN_SUBIR = "Sin internet: el cobro quedó guardado en este aparato y sube solo al volver la conexión.";
+const vistaAlFrente = () => !!(window.NuvoorVista && NuvoorVista.abierta());
+let subiendoCola = false;
+const colaVentas = () => crLee41(crContexto41(), "ventasPorSubir", []);
+const ponCola = c => crGuarda41(crContexto41(), "ventasPorSubir", c);
+const señaVenta = v => v.nid || v.folio;
+function encolaVenta(v, nueva){ ponCola(colaVentas().filter(x=>señaVenta(x.venta) !== señaVenta(v)).concat([{venta:JSON.parse(JSON.stringify(v)), nueva:!!nueva}])); }
+async function subeVenta(v){
+  if(!DB){ lsSet("ventas", ventas); return true; }
+  const enCola = colaVentas().find(x=>señaVenta(x.venta) === señaVenta(v));
+  if(enCola){ encolaVenta(v, enCola.nueva); vaciaCola(); return false; }
+  try{ await DB.collection("ventas").doc(v.folio).set({venta:v, fecha:v.fecha, total:v.total}); return true; }
+  catch(e){ encolaVenta(v, false); return false; }
+}
+function mezclaVenta(nube, mia){
+  const llave = a => a.id || [a.fecha, num(a.monto), a.pago, a.nota||""].join("|");
+  const hay = new Set((nube.abonos||[]).map(llave)), faltan = (mia.abonos||[]).filter(a=>!hay.has(llave(a)));
+  const v = Object.assign({}, mia, nube);
+  if(mia.nota && !v.nota) v.nota = mia.nota;
+  if(faltan.length){
+    v.abonos = (nube.abonos||[]).concat(faltan);
+    v.recibido = Math.round((num(nube.recibido) + faltan.reduce((s,a)=>s+num(a.monto),0))*100)/100;
+    v.estado = saldoDe(v) <= 0 ? "pagado" : "anticipo";
+  } else if(!(nube.abonos||[]).length && num(mia.recibido) > num(nube.recibido)){ v.recibido = mia.recibido; v.estado = mia.estado; }
+  return v;
+}
+async function vaciaCola(){
+  if(!DB || subiendoCola || !colaVentas().length) return 0;
+  subiendoCola = true; let n = 0;
+  try{
+    for(const x of colaVentas()){
+      let v = ventas.find(k=>señaVenta(k) === señaVenta(x.venta)) || x.venta;
+      const antes = v.folio;
+      if(x.nueva) await apartaFolio("ventas", "venta", v, ()=>({venta:v, fecha:v.fecha, total:v.total}), f=>ventas.some(k=>k !== v && k.folio === f && !mismoDoc(k, v)), folioMostrador);
+      else{
+        const ref = DB.collection("ventas").doc(v.folio), d = await ref.get();
+        if(d.error) throw d.error;
+        const nube = d.exists ? (d.data()||{}).venta : null;
+        if(nube) v = mezclaVenta(nube, v);
+        await ref.set({venta:v, fecha:v.fecha, total:v.total});
+      }
+      const i = ventas.findIndex(k=>señaVenta(k) === señaVenta(v)); if(i >= 0) ventas[i] = v; else ventas.push(v);
+      if(v.folio !== antes) try{      /* otro aparato usó ese folio: el movimiento de caja sigue al nuevo */
+        const c = cajaDe(v.fecha); let tocada = false;
+        (c.movs||[]).concat(c.cobros||[]).forEach(m=>{ if(m.folio === antes && num(m.monto != null ? m.monto : m.total) === num(v.recibido)){ m.folio = v.folio; tocada = true; } });
+        if(tocada) guardaCaja(c);
+      }catch(e){}
+      ponCola(colaVentas().filter(k=>señaVenta(k.venta) !== señaVenta(v))); n++;
+    }
+  }catch(e){ console.warn("ventas por subir", e); }
+  subiendoCola = false;
+  if(n){ toast(n === 1 ? "Ya subió el cobro que faltaba" : "Ya subieron los " + n + " cobros que faltaban"); try{ renderVentas(); renderCobranza(); }catch(e){} }
+  return n;
+}
+window.addEventListener("online", ()=>setTimeout(vaciaCola, 1500));
+document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) vaciaCola(); });
 /* La cotización abierta y sin guardar toma otro folio si el suyo ya es de otra. */
 function revisaFolioAbierto(){
   if(!cotNueva(cot) || !guardadas.some(g=>g.folio === cot.folio)) return;
@@ -6956,6 +7016,10 @@ async function initStore(){
       guardadas = q.docs.map(d=>d.data().cot).filter(Boolean);
       const v = lee("ventas", await DB.collection("ventas").orderBy("fecha","desc").limit(1000).get());
       ventas = v.docs.map(d=>d.data().venta).filter(Boolean);
+      if(!v.error){   /* lo que este aparato cobró y todavía no sube se ve de una vez y se manda */
+        colaVentas().forEach(x=>{ const i = ventas.findIndex(k=>señaVenta(k) === señaVenta(x.venta)); if(i < 0) ventas.push(x.venta); else ventas[i] = mezclaVenta(ventas[i], x.venta); });
+        setTimeout(vaciaCola, 3000);
+      }
       const cl = lee("clientes", await DB.collection("clientes").limit(500).get());
       clientes = cl.docs.map(d=>d.data().cliente).filter(Boolean);
       basicosListos = true;
@@ -12690,7 +12754,8 @@ $("#modalAbono").addEventListener("click", e=>{
   }
 });
 $("#ab_cancel").addEventListener("click", ()=>{ $("#modalAbono").hidden = true; abonando = null; });
-$("#ab_ok").addEventListener("click", async ()=>{
+$("#ab_ok").addEventListener("click", ()=>registraAbono());
+async function registraAbono(){
   const v = ventas.find(v=>v.folio===abonando); if(!v) return;
   const monto = Math.min(num($("#ab_monto").value), saldoDe(v));
   if(monto <= 0){ toast("Escribe cuánto recibes"); return; }
@@ -12700,10 +12765,8 @@ $("#ab_ok").addEventListener("click", async ()=>{
   crRegistraCobro(v,fecha,monto,forma,uid());
   v.recibido = Math.round((num(v.recibido) + monto)*100)/100;
   v.estado = saldoDe(v) <= 0 ? "pagado" : "anticipo";
-  v.abonos = (v.abonos||[]).concat([{fecha, monto, pago:forma}]);
-  if(DB){ try{ await DB.collection("ventas").doc(v.folio).set({venta:v, fecha:v.fecha, total:v.total}); }
-          catch(e){ toast("No se pudo guardar el abono en la nube"); } }
-  else lsSet("ventas", ventas);
+  v.abonos = (v.abonos||[]).concat([{id:uid(), fecha, monto, pago:forma}]);
+  const arriba = await subeVenta(v);
   // si entró en efectivo y la caja de ese día está abierta, se registra sola
   if(crCajaPlan41() && forma === "Efectivo"){
     await efectivoACaja(cajaDe(fecha), {id:uid(), hora:horaAhora(), tipo:"venta",
@@ -12711,10 +12774,11 @@ $("#ab_ok").addEventListener("click", async ()=>{
   }
   $("#modalAbono").hidden = true; abonando = null;
   renderCobranza(); renderVentas();
-  if(window.NuvoorEnviar && v.nota && v.nota.folio) setTimeout(()=> NuvoorEnviar.ofreceNota(v.folio), 700);   // la nota con el abono, lista para bajar
-  toast(saldoDe(v) <= 0 ? "Saldada: "+(v.cliente||"el cliente")+" ya no debe nada"
+  if(window.NuvoorEnviar && v.nota && v.nota.folio && !vistaAlFrente()) setTimeout(()=> NuvoorEnviar.ofreceNota(v.folio), 700);   // la nota con el abono, lista para bajar
+  if(!arriba) toast(AVISO_SIN_SUBIR);
+  else toast(saldoDe(v) <= 0 ? "Saldada: "+(v.cliente||"el cliente")+" ya no debe nada"
                         : "Abono de "+mx(monto)+" · quedan "+mx(saldoDe(v)));
-});
+}
 
 $("#clearHist").addEventListener("click", ()=>{ cat.historial=[]; persist(); renderHist(); toast("Historial vaciado"); });
 $("#btnLlenarPrecios").addEventListener("click", ()=>{
@@ -13275,12 +13339,12 @@ function notaPac(){
    que sí a todo; la versión con suscripción le cuelga su respuesta en
    window.__enElPlan. Los datos NO se borran ni se ocultan de la base: se
    deja de mostrar el formulario, y si mañana sube de plan, todo sigue ahí. */
-function puedeFacturar(){
+function planFactura(){
   return !(window.__enElPlan && !window.__enElPlan("fac"));
 }
 window.__candadoFiscal = function(){ candadoFiscal(); };
 function candadoFiscal(){
-  const abierto = puedeFacturar();
+  const abierto = planFactura();
   const recado = "Los datos fiscales y la facturación vienen en el plan <b>Maker</b>. " +
     "Lo que ya hayas escrito aquí no se borra: si cambias de plan vuelve a aparecer tal cual.";
   [["fiscalCampos","fiscalCandado"], ["timbradoCampos","timbradoCandado"]].forEach(par=>{
@@ -15354,7 +15418,7 @@ async function cierraEntrega(){
   if(typeof renderTablero === "function" && !$("#tab-inicio").hidden) renderTablero();
   toast("Entrega confirmada · " + g.op.folio);
   const vEnt = ventas.find(v=>v.folio===g.folio);
-  if(vEnt && saldoDe(vEnt) > 0 && typeof abreAbono === "function") setTimeout(()=>abreAbono(g.folio), 500);
+  if(vEnt && saldoDe(vEnt) > 0 && typeof abreAbono === "function" && !vistaAlFrente()) setTimeout(()=>abreAbono(g.folio), 500);
 }
 
 /* ---------- eventos del cierre del pedido ---------- */
@@ -15462,6 +15526,9 @@ function normalizaItems(q){
   q.iAct = Math.min(Math.max(0, Math.round(num(q.iAct))), q.items.length - 1);
   const it = q.items[q.iAct];
   if(!it.id) it.id = uid();
+  /* En una orden confirmada Diseño sube y revisa los artes arriba (q.apps): el renglón toma el más nuevo antes de cargarse. */
+  if(q.op && q.itemId === it.id && Array.isArray(q.apps) && it.apps !== q.apps)
+    (it.apps||[]).forEach(a=>{ const b = q.apps.find(x=>x.id === a.id); if(b && b.art) a.art = b.art; });
   const base = itemEnBlanco();
   CAMPOS_ITEM.forEach(k=>{ q[k] = (it[k] !== undefined ? it[k] : base[k]); });
   q.itemId = it.id;
@@ -16415,8 +16482,9 @@ async function cobraMostradorYa(conTicket){
   if(!crPuedeCobrar(venta.fecha))return;
   /* Primero se crea en la nube con un folio que nadie más tenga; con ése salen el ticket, la caja y el inventario. */
   if(!venta.cobroId41) venta.cobroId41 = uid();
+  let sinSubir = false;
   try{ await apartaFolio("ventas", "venta", venta, ()=>({venta, fecha:venta.fecha, total:venta.total}), f=>(ventas||[]).some(v=>v.folio === f), folioMostrador); }
-  catch(e){ toast("No se pudo guardar la venta en la nube"); }
+  catch(e){ sinSubir = true; encolaVenta(venta, true); }
   folio = venta.folio;
   crRegistraCobro(venta,venta.fecha,num(venta.recibido??venta.total),venta.pago,venta.cobroId41);
   ventas.push(venta);
@@ -16458,7 +16526,8 @@ async function cobraMostradorYa(conTicket){
   persist();
   $("#modalMos").hidden = true;
   if(conTicket) imprimeTicket(venta);
-  else toast("Venta " + folio + " · " + mx(venta.total));
+  if(sinSubir) toast(AVISO_SIN_SUBIR);
+  else if(!conTicket) toast("Venta " + folio + " · " + mx(venta.total));
   mosTicket = {lineas:[], clienteId: mosTicket.clienteId};
   renderMostrador();
   if(typeof renderVentas === "function" && !$("#tab-ven").hidden) renderVentas();
@@ -19258,8 +19327,18 @@ const EST_DIS = {
 };
 /* El estado se calcula, no se guarda: así nunca puede quedar un sello de
    «liberado» encima de una orden a la que le falta un archivo. */
+/* Las ubicaciones de todos los conceptos del pedido. Las del concepto activo viven arriba (g.apps);
+   las de los demás, en su renglón. Antes sólo se veían las del activo y las otras se imprimían sin revisar. */
+function appsDelPedido(g){
+  const its = (g && g.items) || [];
+  if(its.length < 2) return (g && g.apps) || [];
+  const i = its.findIndex(x=>x.id === g.itemId), act = i >= 0 ? i : Math.min(Math.max(0, Math.round(num(g.iAct))), its.length - 1);
+  return its.reduce((l, it, k)=> l.concat((k === act ? g.apps : it.apps) || []), []);
+}
 function estadoDiseno(g){
-  const apps = (g.apps||[]);
+  const todas = appsDelPedido(g), lib0 = (g.op && g.op.diseno && g.op.diseno.liberado) || "";
+  /* una orden que ya estaba liberada antes de este cambio se queda liberada */
+  const apps = todas.length > (g.apps||[]).length && lib0 && !(g.apps||[]).some(a=>!a.art) ? (g.apps||[]) : todas;
   if(!apps.length) return "sin";
   if(apps.some(a=>!a.art)) return "sin";
   const lib = (g.op && g.op.diseno && g.op.diseno.liberado) || "";
@@ -19274,7 +19353,7 @@ function chipDiseno(g){
 }
 async function marcaRevisado(folio, appId, ok){
   const g = guardadas.find(x=>x.folio===folio); if(!g) return;
-  const a = (g.apps||[]).find(x=>x.id===appId); if(!a || !a.art) return;
+  const a = appsDelPedido(g).find(x=>x.id===appId); if(!a || !a.art) return;
   a.art.ok = !!ok;
   a.art.revisoQuien = ok ? (usuarioActual().nombre||"") : "";
   if(!ok) quitaLiberacion(g, "se quitó el visto bueno de "+(a.ubic||"una ubicación"));
@@ -19288,18 +19367,18 @@ function quitaLiberacion(g, porque){
   g.op.bitacora.push({texto:"Diseño ya no está liberado: "+porque+".",
     autor: usuarioActual().nombre||"", rol: rolActual(), fecha: hoyISO(), hora: horaAhora()});
 }
-async function liberaDiseno(folio){
+async function liberaDiseno(folio, seguro){
   const g = guardadas.find(x=>x.folio===folio); if(!g || !g.op) return;
   const est = estadoDiseno(g);
   if(est === "sin"){ toast("Faltan archivos: no se puede liberar a medias"); return; }
   if(est === "revision"){ toast("Palomea «revisado» en cada ubicación antes de liberar"); return; }
   if(est === "liberado"){
-    if(!await nConfirma("Esta orden ya está liberada. ¿Quitarle la liberación?")) return;
+    if(!seguro && !await nConfirma("Esta orden ya está liberada. ¿Quitarle la liberación?")) return;
     quitaLiberacion(g, "lo quitó "+(usuarioActual().nombre||"diseño"));
     await guardaOrden(folio); renderDiseno(); toast("Liberación retirada");
     return;
   }
-  if(window.NuvoorPliegoDis && !(await NuvoorPliegoDis.puedeLiberar(g))) return;   /* sin pliego vigente pregunta antes de liberar */
+  if(!seguro && window.NuvoorPliegoDis && !(await NuvoorPliegoDis.puedeLiberar(g))) return;   /* sin pliego vigente pregunta antes de liberar */
   if(estadoDiseno(g) === "liberado") return;   /* un doble clic (o dos llamadas) no libera ni anota dos veces */
   g.op.diseno = {liberado: hoyISO(), hora: horaAhora(), por: usuarioActual().nombre||""};
   g.op.bitacora = g.op.bitacora || [];
@@ -19314,7 +19393,7 @@ async function liberaDiseno(folio){
 async function zipDisenos(folio, boton){
   if(typeof JSZip === "undefined"){ toast("La herramienta de carpetas no cargó. Recarga la página."); return; }
   const g = guardadas.find(x=>x.folio===folio); if(!g) return;
-  const artes = (g.apps||[]).filter(a=>a.art);
+  const artes = appsDelPedido(g).filter(a=>a.art);
   if(!artes.length){ toast("Esta orden todavía no tiene archivos"); return; }
   const txt = boton ? boton.textContent : "";
   if(boton){ boton.disabled = true; boton.textContent = "Armando…"; }
@@ -20665,7 +20744,9 @@ function renderEstado(){
   if(typeof pintaSB === "function") pintaSB();
 }
 let confirmando = false;
-$("#btnConfirmar").addEventListener("click", async ()=>{
+$("#btnConfirmar").addEventListener("click", ()=>confirmaPedido());
+/* 26 dic 2026 · Con nombre para que también la use la vista nueva. `seguro` = la vista ya preguntó. */
+async function confirmaPedido(seguro){
   if(cot.estado === "confirmada"){
     const al = cot.op ? await opAlDia(cot.folio, cot.op, cot.checklist) : {op:null};
     if(al.cambio){ toast("Esta orden cambió en otro equipo. Ábrela de nuevo desde Cotizaciones y pedidos antes de cancelarla."); return; }
@@ -20677,7 +20758,7 @@ $("#btnConfirmar").addEventListener("click", async ()=>{
       return;
     }
     const sal = op ? (op.salidas || salidasDeBitacora(op)) : {arts:[], ins:[]};
-    if(op && !await nConfirma("¿Cancelar la confirmación? La orden " + op.folio + " deja de ser válida." + avisoRegreso(op, sal))) return;
+    if(op && !seguro && !await nConfirma("¿Cancelar la confirmación? La orden " + op.folio + " deja de ser válida." + avisoRegreso(op, sal))) return;
     const antes = {estado:cot.estado, op:cot.op};
     cot.estado = "borrador"; cot.op = null;
     renderEstado();
@@ -20704,12 +20785,20 @@ $("#btnConfirmar").addEventListener("click", async ()=>{
   guardaItemActivo(cot);
   const {cons} = await salidasDeOrden(cot, "Salida por pedido confirmado");
   const art = cat.articulos.find(a=>a.id===cot.articuloId);
-  renderEstado(); if(await guardaCot() === false) return; renderSaved();
+  renderEstado();
+  if(await guardaCot() === false){
+    /* No llegó a la nube: el pedido sigue sin confirmar y el material regresa, para poder reintentar limpio. */
+    const op = cot.op, sal = op.salidas || {arts:[], ins:[]};
+    cot.estado = "borrador"; cot.op = null;
+    await regresaSalidas(op, sal); renderEstado(); guardaBorrador();
+    return;
+  }
+  renderSaved();
   if(cot.pago && !cot.pago.registrado && typeof cv2RegistraPago === "function"){ await cv2RegistraPago(cot); if(await guardaCot() === false) return; renderEstado(); }
   toast("Pedido confirmado · orden "+cot.op.folio +
     (art && num(art.existencia)<0 ? " · ojo: existencia en negativo" : "") +
     (cons.cortos.length && (cat.insumos||[]).some(i=>num(i.existencia) > 0) ? " · sin material: " + cons.cortos.join(", ") : ""));
-});
+}
 async function guardaCot(){
   if(window.__exigeVigenciaNuvoor && !window.__exigeVigenciaNuvoor()) throw new Error("Tu plan está suspendido. Actualiza tu pago para guardar cambios.");
   if(typeof guardaItemActivo==="function") guardaItemActivo(cot);
@@ -21497,7 +21586,7 @@ document.addEventListener("keydown", e=>{
 
 /* Arma la lista de diseños de una orden, con su contexto de producción */
 function archivosDe(g){
-  return (g.apps||[]).filter(a=>a.art).map(a=>{
+  return appsDelPedido(g).filter(a=>a.art).map(a=>{
     const t = cat.tecnicas.find(t=>t.id===a.tecnicaId);
     const medida = t && t.modo==="area" ? num(a.ancho)+" × "+num(a.alto)+" cm"
                  : t && t.modo==="tintas" ? (a.tintas||1)+" tinta(s)"
@@ -21710,7 +21799,7 @@ $("#tab-dis").addEventListener("click", async e=>{
   if(bj){
     const [folio, appId] = bj.dataset.disbaja.split("|");
     const g = guardadas.find(g=>g.folio===folio); if(!g) return;
-    const a = (g.apps||[]).find(a=>a.id===appId);
+    const a = appsDelPedido(g).find(a=>a.id===appId);
     if(a && a.art) descarga(a.art.url, a.art.nombre);
     return;
   }
@@ -21724,7 +21813,7 @@ $("#tab-dis").addEventListener("change", async e=>{
 });
 async function reemplazaDiseno(folio, appId, file){
   const g = guardadas.find(g=>g.folio===folio); if(!g) return;
-  const a = (g.apps||[]).find(a=>a.id===appId); if(!a) return;
+  const a = appsDelPedido(g).find(a=>a.id===appId); if(!a) return;
   if(!revisaArchivo(file, "diseno")) return;
   const previo = a.art ? a.art.nombre : null;
   toast("Subiendo "+file.name+"…");
@@ -22481,9 +22570,11 @@ async function agregaNota(folio, texto){
 async function guardaOrden(folio){
   if(window.__exigeVigenciaNuvoor && !window.__exigeVigenciaNuvoor()) throw new Error("Tu plan está suspendido. Actualiza tu pago para guardar cambios.");
   const g = guardadas.find(g=>g.folio===folio); if(!g) return;
-  if(DB){ try{ await DB.collection("cotizaciones").doc(folio).set({cot:g,fecha:g.fecha,cliente:g.cliente||"",total:g._total||0}); }catch(e){ toast("No se pudo guardar el cambio"); } }
+  let ok = true;
+  if(DB){ try{ await DB.collection("cotizaciones").doc(folio).set({cot:g,fecha:g.fecha,cliente:g.cliente||"",total:g._total||0}); }catch(e){ ok = false; toast("No se pudo guardar el cambio"); } }
   else lsSet("cots",guardadas);
   if(cot && cot.folio===folio){ cot.op = g.op; cot.checklist = g.checklist; renderEstado(); renderProd(); }
+  return ok;
 }
 $("#tab-pro").addEventListener("change", async e=>{
   const fi = e.target.closest('input[type="file"]');
@@ -22494,26 +22585,7 @@ $("#tab-pro").addEventListener("change", async e=>{
     }
   }
   const se = e.target.closest("[data-est]");
-  if(se){
-    const g = guardadas.find(g=>g.folio===se.dataset.est); if(!g) return;
-    /* 1 dic 2026 · La orden dice que producción no empieza sin el arte, pero el estatus se movía igual.
-       Ahora pregunta, y si sigue, queda la nota en la bitácora. */
-    const DESPUES_DE_DISENO = ["En impresión","En aplicación","Control de calidad","Empacada","Lista para entregar"];
-    const llevaArte = (g.apps||[]).length > 0, liberada = !!(g.op.diseno && g.op.diseno.liberado);
-    if(DESPUES_DE_DISENO.includes(se.value) && llevaArte && !liberada){
-      if(!await nConfirma("Diseño todavía no libera los archivos de "+g.op.folio+".\n\n¿Pasarla a «"+se.value+"» de todos modos?")){ renderProduccion(); return; }
-      g.op.bitacora = g.op.bitacora || [];
-      g.op.bitacora.push({id:uid(), rol: rolActual(), autor: usuarioActual().nombre||"", fecha: hoyISO(), hora: horaAhora(),
-        texto:"Se pasó a «"+se.value+"» sin diseño liberado."});
-    }
-    g.op.estatus = se.value;
-    g.op.historial = g.op.historial || [];
-    g.op.historial.push({estatus:se.value, fecha:hoyISO(), hora:horaAhora()});
-    if(g.op.historial.length>40) g.op.historial = g.op.historial.slice(-40);
-    await guardaOrden(g.folio); renderProduccion();
-    toast(g.op.folio+" → "+se.value);
-    return;
-  }
+  if(se){ await cambiaEstatus(se.dataset.est, se.value); return; }
   const ck = e.target.closest("[data-opchk]");
   if(ck){
     const [folio,i] = ck.dataset.opchk.split("|");
@@ -22523,6 +22595,26 @@ $("#tab-pro").addEventListener("change", async e=>{
     return;
   }
 });
+/* Pasar una orden de etapa. `seguro` = la vista nueva ya preguntó si pasa sin diseño liberado. */
+async function cambiaEstatus(folio, est, seguro){
+    const g = guardadas.find(g=>g.folio===folio); if(!g || !g.op) return;
+    /* 1 dic 2026 · La orden dice que producción no empieza sin el arte, pero el estatus se movía igual.
+       Ahora pregunta, y si sigue, queda la nota en la bitácora. */
+    const DESPUES_DE_DISENO = ["En impresión","En aplicación","Control de calidad","Empacada","Lista para entregar"];
+    const llevaArte = appsDelPedido(g).length > 0, liberada = !!(g.op.diseno && g.op.diseno.liberado);
+    if(DESPUES_DE_DISENO.includes(est) && llevaArte && !liberada){
+      if(!seguro && !await nConfirma("Diseño todavía no libera los archivos de "+g.op.folio+".\n\n¿Pasarla a «"+est+"» de todos modos?")){ renderProduccion(); return; }
+      g.op.bitacora = g.op.bitacora || [];
+      g.op.bitacora.push({id:uid(), rol: rolActual(), autor: usuarioActual().nombre||"", fecha: hoyISO(), hora: horaAhora(),
+        texto:"Se pasó a «"+est+"» sin diseño liberado."});
+    }
+    g.op.estatus = est;
+    g.op.historial = g.op.historial || [];
+    g.op.historial.push({estatus:est, fecha:hoyISO(), hora:horaAhora()});
+    if(g.op.historial.length>40) g.op.historial = g.op.historial.slice(-40);
+    await guardaOrden(g.folio); renderProduccion();
+    toast(g.op.folio+" → "+est);
+}
 $("#tab-pro").addEventListener("click", async e=>{
   const an = e.target.closest("[data-addnota]");
   if(an){
@@ -23920,8 +24012,7 @@ $("#cb_ok").addEventListener("click", async ()=>{
   if(!crPuedeCobrar(venta.fecha))return;crRegistraCobro(venta,venta.fecha,num(venta.recibido),venta.pago,venta.cobroId41||(venta.cobroId41=uid()));
   const i = ventas.findIndex(v=>v.folio===venta.folio);
   if(i>=0){ if(ventas[i].nota && !venta.nota) venta.nota = ventas[i].nota; ventas[i]=venta; } else ventas.push(venta);
-  if(DB){ try{ await DB.collection("ventas").doc(venta.folio).set({venta,fecha:venta.fecha,total:venta.total}); }catch(e){ toast("No se pudo guardar la venta en la nube"); } }
-  else lsSet("ventas",ventas);
+  const arriba = await subeVenta(venta);
   if(window.nvEmiteNota && num(venta.recibido) > 0) try{ await window.nvEmiteNota(venta, q); }catch(e){ console.warn("nota de venta", e); }
   const j = guardadas.findIndex(g=>g.folio===q.folio);
   if(j<0){ const rec = JSON.parse(JSON.stringify(q)); rec._total = r.total; guardadas.push(rec); if(!DB) lsSet("cots",guardadas);
@@ -23932,7 +24023,7 @@ $("#cb_ok").addEventListener("click", async ()=>{
   }
   $("#modalCobro").hidden = true; cobrando = null;
   if(typeof renderCobranza === "function") renderCobranza();
-  toast("Venta registrada: "+mx(venta.total) + (venta.factura && venta.factura.requiere ? " · queda por facturar" : ""));
+  toast(!arriba ? AVISO_SIN_SUBIR : "Venta registrada: "+mx(venta.total) + (venta.factura && venta.factura.requiere ? " · queda por facturar" : ""));
   renderVentas();
   if(typeof ofreceProduccion === "function") ofreceProduccion(q);
 });
@@ -27826,8 +27917,7 @@ async function cv2RegistraPago(q){
     try{ v.partidas = partidasDeCot(q, v.total, v.costo); }catch(e){}
     ventas.push(v);
   }
-  if(DB){ try{ await DB.collection("ventas").doc(v.folio).set({venta:v, fecha:v.fecha, total:v.total}); }catch(e){ toast("No se pudo guardar el pago en la nube"); } }
-  else lsSet("ventas", ventas);
+  if(!await subeVenta(v)) setTimeout(()=>toast(AVISO_SIN_SUBIR), 1200);
   /* La nota de venta sale aquí, al registrar el anticipo, el pago o el crédito (nota-venta.js). */
   if(window.nvEmiteNota) try{ await window.nvEmiteNota(v, q); }catch(e){ console.warn("nota de venta", e); }
   if(crCajaPlan41() && pg.forma === "Efectivo" && monto > 0 && typeof cajaDe === "function"){
@@ -29142,10 +29232,10 @@ async function accionAyuda(e) {
 }
 </script>
 
-<script>window.BUILD="20261226-1900";</script>
+<script>window.BUILD="20261227-0300";</script>
 <script>
 (function(){
-  var mio = "20261226-1900";
+  var mio = "20261227-0300";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
@@ -29175,7 +29265,7 @@ async function accionAyuda(e) {
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
 <script src="suspension.js?v=20261104-1712"></script>
 <script src="nota-venta.js?v=20261225-1800"></script>
-<script src="enviar-pdf.js?v=20261225-1800"></script>
+<script src="enviar-pdf.js?v=20261227-0300"></script>
 <script src="reportes-excel.js?v=20261225-2343"></script>
 <script src="personal/semana.js?v=20261212-1400"></script>
 <script src="personal/semana-ui.js?v=20261217-1019"></script>
@@ -29184,8 +29274,8 @@ async function accionAyuda(e) {
 <script src="personal/disputas.js?v=20261217-1019"></script><script src="personal/checkin.js?v=20261217-1019"></script><script src="personal/panel.js?v=20261219-2020"></script><script src="personal/guias.js?v=20261212-1400"></script>
 <script src="personal/pin-dueno.js?v=20261212-1400"></script><script src="personal/imprenta.js?v=20261217-1019"></script>
 <script src="personal/imprenta-permisos.js?v=20261201-1400"></script>
-<script src="imprenta/puente.js?v=20261226-1900"></script>
-<script src="cuenta.js?v=20261226-1900"></script>
+<script src="imprenta/puente.js?v=20261227-0300"></script>
+<script src="cuenta.js?v=20261227-0300"></script>
 <script src="menu-cajon.js?v=20261127-1900"></script>
 <script src="nuvoor-telefono.js?v=20261217-1019"></script>
 <script src="diagnostico.js?v=20261026-2139"></script>

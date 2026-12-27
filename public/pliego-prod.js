@@ -139,7 +139,7 @@
   }
 
   async function descarga(g) {
-    const folio = g.folio; if (trabajos[folio]) return;
+    const folio = g.folio; if (trabajos[folio]) return { error: 'Ya se está armando' };
     delete resultados[folio]; delete mensajes[folio];
     const t = trabajos[folio] = { cancel: false, texto: 'Preparando diseños…', pct: 1 };
     C().renderProduccion();
@@ -147,7 +147,7 @@
     try {
       const r = await genera(g, { alProgreso, cancelado: () => t.cancel });
       delete trabajos[folio];
-      if (!r) { delete resultados[folio]; mensaje(g, 'Descarga cancelada. No se guardó nada.'); return; }
+      if (!r) { delete resultados[folio]; mensaje(g, 'Descarga cancelada. No se guardó nada.'); return { error: 'Descarga cancelada' }; }
       const nombre = 'pliego-' + String(g.op.folio || folio).replace(/[^\w-]+/g, '-') + '-' + Math.round(r.ancho) + 'cmx' + Math.round(r.buyCm) + 'cm.png', url = URL.createObjectURL(r.blob), a = document.createElement('a');
       a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
       const mb = r.bytes / 1e6;
@@ -156,7 +156,8 @@
       g.op.bitacora.push({ id: C().uid(), rol: C().rol(), autor: C().usuario() || 'Producción', fecha: C().hoyISO(), hora: C().horaAhora(), texto: 'Se descargó el PNG del pliego (' + r.W + ' × ' + r.H + ' px a 300 dpi, ' + fmt(r.buyCm / 100, 2) + ' m).' });
       try { await C().guardaOrden(folio); } catch (e) { /* la descarga ya se hizo */ }
       C().renderProduccion();
-    } catch (e) { delete trabajos[folio]; delete resultados[folio]; mensaje(g, e && e.message ? e.message : 'No se pudo armar el PNG.'); }
+      return { ok: true, nombre, W: r.W, H: r.H, mb };
+    } catch (e) { delete trabajos[folio]; delete resultados[folio]; const t = e && e.message ? e.message : 'No se pudo armar el PNG.'; mensaje(g, t); return { error: t }; }
   }
 
   /* ---------- eventos ---------- */
@@ -178,5 +179,5 @@
     });
   }
 
-  root.NuvoorPliegoProd = { aplica, bloque, despues, _genera: genera, _numeros: numeros, _trabajos: trabajos, _limpia: () => { Object.keys(mensajes).forEach((k) => delete mensajes[k]); } };
+  root.NuvoorPliegoProd = { aplica, bloque, despues, _genera: genera, _numeros: numeros, _trabajos: trabajos, _descarga: descarga, _limpia: () => { Object.keys(mensajes).forEach((k) => delete mensajes[k]); } };
 })(typeof self !== 'undefined' ? self : this);
