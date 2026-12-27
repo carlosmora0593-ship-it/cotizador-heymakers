@@ -249,6 +249,8 @@ tr:hover td{background:var(--surface-2)}
 .saved-item .meta small{color:var(--ink-3)}
 .saved-item .amt{margin-left:auto;font-family:"IBM Plex Mono";font-weight:600;white-space:nowrap}
 
+.sinSubir{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 12px;padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:12px;background:var(--surface-2);color:var(--ink);font-size:13px;line-height:1.45}
+.sinSubir>div{flex:1 1 220px;min-width:0}.sinSubir b{display:block;font-size:14px}.sinSubir span{color:var(--ink-2)}.sinSubir i{font-style:normal;white-space:nowrap}.sinSubir .btn{flex:none;min-height:40px}
 .note{font-size:12px;color:var(--ink-2);background:var(--surface-2);border-left:3px solid var(--cyan);padding:9px 12px;border-radius:0 8px 8px 0}
 .empty{color:var(--ink-3);font-size:13px;padding:18px;text-align:center;border:1px dashed var(--line);border-radius:10px}
 .toast{position:fixed;left:50%;bottom:24px;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:700;font-size:13px;z-index:80;box-shadow:var(--shadow);animation:toastIn .28s cubic-bezier(.2,.8,.3,1);transform:translateX(-50%)}
@@ -4375,6 +4377,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 
 <!-- ============ MOSTRADOR ============ -->
 <section id="tab-mos" hidden>
+  <div data-sinsubir role="status" hidden></div>
   <div class="mosWrap">
     <div class="mosIzq">
       <div class="card">
@@ -4871,6 +4874,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 
 <!-- ============ VENTAS ============ -->
 <section id="tab-ven" hidden>
+  <div data-sinsubir role="status" hidden></div>
   <div class="secBarra" id="bar_ven" hidden><button class="secVolver" data-secvolver="ven"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Volver</button><span class="secMigas">Ventas</span></div>
   <div class="lanzador secLz" id="lz_ven"></div>
   <div class="invHoy secHoy" id="hoy_ven"></div>
@@ -6872,6 +6876,200 @@ async function foliosOPAlDia(){
   }catch(e){}
 }
 
+/* ---------- lo cobrado sin internet (26 dic 2026) ----------
+   Una venta cobrada sin conexión se quedaba sólo en la memoria del aparato: no subía al volver el
+   internet y se perdía al recargar. Ahora se guarda primero en el aparato, aparte por cuenta, y sale
+   de ahí hasta que la nube contesta que ya la tiene. Sube sola al volver la conexión.
+   · No se duplica: cada venta lleva su seña (nid) y cada cobro, movimiento de caja y salida de
+     inventario su propio id; volver a mandarlos no los suma otra vez.
+   · No se encima: si otro aparato usó ese folio, ésta toma el siguiente y se avisa; si otro aparato
+     abonó mientras tanto, se juntan los abonos. */
+const AVISO_SIN_SUBIR = "Sin internet: el cobro quedó guardado en este aparato y sube solo al volver la conexión.";
+const AVISO_NO_SUBIO = "La nube no contestó: el cobro quedó guardado en este aparato y se vuelve a mandar solo.";
+const AVISO_SIN_GUARDAR = "Sin internet, y este aparato no tiene espacio para guardar el cobro. No cierres la app hasta que vuelva la conexión.";
+const ESPERA_NUBE = 8000;
+let colaMem = [], colaTarea = null;
+const señaVenta = v => v.nid || v.folio;
+const cuerpoVenta = v => ({venta:v, fecha:v.fecha, total:v.total});
+const conLimite = p => Promise.race([p, new Promise((_, no)=>setTimeout(()=>no(new Error("La nube no contestó")), ESPERA_NUBE))]);
+const hayRed = () => navigator.onLine !== false;
+function colaVentas(ctx){
+  const l = crLee41(ctx || crContexto41(), "ventasPorSubir", []);
+  return (Array.isArray(l) ? l : []).concat(colaMem.filter(x=>x.db === DB));
+}
+/* Regresa si de verdad quedó escrito en el aparato. */
+function ponCola(l, ctx){
+  ctx = ctx || crContexto41();
+  const fijos = l.map(x=>({venta:x.venta, nueva:!!x.nueva}));
+  crGuarda41(ctx, "ventasPorSubir", fijos);
+  const ok = JSON.stringify(crLee41(ctx, "ventasPorSubir", [])) === JSON.stringify(fijos);
+  colaMem = ok ? [] : l.map(x=>Object.assign({db:DB}, x));
+  pintaSinSubir();
+  return ok;
+}
+function encolaVenta(v, nueva){
+  return ponCola(colaVentas().filter(x=>señaVenta(x.venta) !== señaVenta(v)).concat([{venta:JSON.parse(JSON.stringify(v)), nueva:!!nueva}]));
+}
+function sacaDeCola(v){ const l = colaVentas(), q = l.filter(x=>señaVenta(x.venta) !== señaVenta(v)); if(q.length !== l.length) ponCola(q); }
+const avisoSinSubir = () => colaMem.length ? AVISO_SIN_GUARDAR : hayRed() ? AVISO_NO_SUBIO : AVISO_SIN_SUBIR;
+const enVuelo = new Set();      /* lo que se está mandando en este momento no se manda por otro lado */
+
+/* Guarda una venta que ya tiene su folio. Regresa si la nube ya la tiene. */
+async function subeVenta(v){
+  if(!DB){ lsSet("ventas", ventas); return true; }
+  const antes = colaVentas().find(x=>señaVenta(x.venta) === señaVenta(v));
+  encolaVenta(v, !!(antes && antes.nueva));
+  const falta = () => colaVentas().some(x=>señaVenta(x.venta) === señaVenta(v));
+  if(antes){ await vaciaCola(); if(falta() && hayRed()) await vaciaCola(); return !falta(); }
+  enVuelo.add(señaVenta(v));
+  try{
+    if(!hayRed()) throw new Error("Sin internet");
+    await conLimite(DB.collection("ventas").doc(v.folio).set(cuerpoVenta(v)));
+    sacaDeCola(v); return true;
+  }catch(e){ console.warn("venta por subir", e); return false; }
+  finally{ enVuelo.delete(señaVenta(v)); }
+}
+/* Crea una venta de mostrador con un folio que nadie más tenga. Se trabaja sobre una copia: si la
+   nube no contesta a tiempo, lo que llegue tarde ya no le cambia el folio al ticket que se imprimió. */
+async function creaVenta(v){
+  let vivo = true;
+  const c = {nid:v.nid, folio:v.folio};
+  try{
+    await conLimite(apartaFolio("ventas", "venta", c, ()=>cuerpoVenta(Object.assign({}, v, {folio:c.folio})),
+      f=>{ if(!vivo) throw new Error("tarde"); return (ventas||[]).some(k=>k !== v && k.folio === f && !mismoDoc(k, v)); }, folioMostrador));
+    v.folio = c.folio;
+  }finally{ vivo = false; }
+}
+/* La nube manda; de este aparato se agrega lo que le falta: abonos, nota, factura hecha y comisión. */
+function mezclaVenta(nube, mia){
+  const llave = a => a.id || [a.fecha, num(a.monto), a.pago, a.nota||""].join("|");
+  const hay = new Set((nube.abonos||[]).map(llave)), faltan = (mia.abonos||[]).filter(a=>!hay.has(llave(a)));
+  const v = Object.assign({}, mia, nube);
+  if(mia.nota && !(nube.nota && nube.nota.folio)) v.nota = mia.nota;
+  if(mia.factura && mia.factura.estado === "facturada" && (nube.factura||{}).estado !== "facturada") v.factura = Object.assign({}, nube.factura||{}, mia.factura);
+  if(!num(nube.comisionPct) && num(mia.comisionPct)) v.comisionPct = mia.comisionPct;
+  if(faltan.length){
+    v.abonos = (nube.abonos||[]).concat(faltan);
+    v.recibido = Math.round((num(nube.recibido) + faltan.reduce((s,a)=>s+num(a.monto),0))*100)/100;
+    v.estado = saldoDe(v) <= 0 ? "pagado" : "anticipo";
+  } else if(!(nube.abonos||[]).length && num(mia.recibido) > num(nube.recibido)){ v.recibido = mia.recibido; v.estado = mia.estado; }
+  return v;
+}
+/* Lo que está en el aparato se ve en Ventas aunque no haya subido. */
+function juntaCola(){
+  colaVentas().forEach(x=>{
+    const i = ventas.findIndex(k=>señaVenta(k) === señaVenta(x.venta));
+    if(i < 0) ventas.push(x.venta); else ventas[i] = mezclaVenta(ventas[i], x.venta);
+  });
+}
+/* Dos ventanas de la misma cuenta no suben a la vez. */
+function vaciaCola(){
+  if(colaTarea) return colaTarea;
+  if(!DB || !hayRed()) return Promise.resolve(0);
+  if(!colaVentas().length && !invPorSubir().length) return Promise.resolve(0);
+  const trabaja = () => vaciaColaYa().catch(e=>{ console.warn("ventas por subir", e); return 0; });
+  colaTarea = (navigator.locks && navigator.locks.request
+    ? navigator.locks.request("nuvoor-ventas-por-subir", {ifAvailable:true}, l=> l ? trabaja() : 0) : trabaja())
+    .finally(()=>{ colaTarea = null; pintaSinSubir(); });
+  return colaTarea;
+}
+async function vaciaColaYa(){
+  const ctx = crContexto41(); let n = 0;
+  try{
+    for(const x of colaVentas(ctx)){
+      if(!crActual41(ctx)) return n;      /* cambió de cuenta: lo de la otra se queda guardado en la suya */
+      if(enVuelo.has(señaVenta(x.venta))) continue;
+      const v = ventas.find(k=>señaVenta(k) === señaVenta(x.venta)) || x.venta, antes = v.folio;
+      if(x.nueva) await creaVenta(v);
+      else{
+        const ref = DB.collection("ventas").doc(v.folio), d = await conLimite(ref.get());
+        if(d.error) throw d.error;
+        const nube = d.exists ? (d.data()||{}).venta : null;
+        if(nube) Object.assign(v, mezclaVenta(nube, v));
+        await conLimite(ref.set(cuerpoVenta(v)));
+      }
+      if(!crActual41(ctx)) return n;
+      if(!ventas.some(k=>señaVenta(k) === señaVenta(v))) ventas.push(v);
+      if(v.folio !== antes) cambiaFolioVenta(v, antes);
+      /* si mientras subía le abonaron o le pusieron nota, se queda en la fila para otra vuelta */
+      const q = colaVentas(ctx).find(k=>señaVenta(k.venta) === señaVenta(v));
+      if(q && JSON.stringify(q.venta) !== JSON.stringify(x.venta)) encolaVenta(v, false);
+      else sacaDeCola(v);
+      n++;
+    }
+  }catch(e){ console.warn("ventas por subir", e); }
+  if(!crActual41(ctx)) return n;
+  await revisaInvPorSubir(ctx);
+  /* la caja de esos días también, sin esperar a otro cobro */
+  crLee41(ctx, "cajasPendientes41", []).forEach(f=>{ if(cajas[f]) crEnvia41(ctx, f); });
+  if(n){
+    toast(n === 1 ? "Ya subió el cobro que faltaba" : "Ya subieron los " + n + " cobros que faltaban");
+    try{ if(!$("#tab-ven").hidden) renderVentas(); renderCobranza(); }catch(e){}
+  }
+  return n;
+}
+/* Otro aparato ya había usado ese folio: caja, inventario y pantalla siguen al nuevo, y se avisa. */
+function cambiaFolioVenta(v, antes){
+  try{
+    const c = cajas[v.fecha]; let toca = false;
+    if(c){
+      (c.cobros||[]).forEach(m=>{ if(m.id === v.cobroId41){ m.folio = v.folio; toca = true; } });
+      (c.movs||[]).forEach(m=>{ if(v.movCaja && m.id === v.movCaja){ m.folio = v.folio; toca = true; } });
+      if(toca) guardaCaja(c);
+    }
+    let inv = false; const ids = new Set(v.movsInv||[]);
+    (cat.invMovs||[]).forEach(m=>{ if(ids.has(m.id)){ m.nota = "Venta de mostrador " + v.folio; inv = true; } });
+    if(ids.size) ponInv(invPorSubir().map(m=>ids.has(m.id) ? Object.assign(m, {nota:"Venta de mostrador " + v.folio}) : m));
+    if(inv) persist();
+  }catch(e){ console.warn(e); }
+  const ctx = crContexto41();
+  crGuarda41(ctx, "ventasOtroFolio", crLee41(ctx, "ventasOtroFolio", []).concat([{antes, ahora:v.folio, total:v.total}]).slice(-20));
+}
+/* Las salidas de inventario de esas ventas: si la app se cierra antes de que el catálogo suba, al
+   abrir se vuelven a aplicar. El id de cada movimiento dice si la nube ya lo tiene. */
+const invPorSubir = ctx => crLee41(ctx || crContexto41(), "inventarioPorSubir", []);
+const ponInv = (l, ctx) => crGuarda41(ctx || crContexto41(), "inventarioPorSubir", l);
+const guardaCatalogo = () => { try{ const s = window.__personalSesionImprenta && window.__personalSesionImprenta(); return !s || !!s.admin; }catch(e){ return true; } };
+async function revisaInvPorSubir(ctx){
+  const l = invPorSubir(ctx); if(!l.length) return;
+  if(window.__cargaIncompleta || window.__cargaLista === false) return;
+  try{
+    const d = await conLimite(DB.doc("config/catalogo").get());
+    if(d.error || !crActual41(ctx)) return;
+    const movs = (((d.data && d.data()) || {}).cat || {}).invMovs || [], hay = new Set(movs.map(m=>m.id));
+    /* El historial guarda 400 movimientos. Si ya no alcanza hasta ese día no se puede saber: no se repite. */
+    const desde = movs.length >= 400 ? movs[0].fecha : "";
+    const faltan = l.filter(m=>!hay.has(m.id) && m.fecha >= desde);
+    if(faltan.length !== l.length) ponInv(faltan, ctx);
+    if(!faltan.length) return;
+    const aqui = new Set((cat.invMovs||[]).map(m=>m.id));
+    for(const m of faltan) if(!aqui.has(m.id)) await moverInventario(m.artId, "salida", m.cant, m.nota, true, undefined, m.variante, m.id);
+    persist();
+  }catch(e){ console.warn("inventario por subir", e); }
+}
+/* El aviso, en Mostrador y en Ventas: cuánto falta por subir y qué folios cambiaron. */
+function pintaSinSubir(){
+  const cajas_ = document.querySelectorAll("[data-sinsubir]"); if(!cajas_.length) return;
+  let l = [], otros = [];
+  try{ l = DB ? colaVentas() : []; otros = DB ? crLee41(crContexto41(), "ventasOtroFolio", []) : []; }catch(e){}
+  const total = l.reduce((s,x)=>s + num(x.venta.total), 0), red = hayRed();
+  const html = (l.length ? '<div class="sinSubir"><div><b>' + (l.length === 1 ? "1 cobro guardado en este aparato" : l.length + " cobros guardados en este aparato") + " · " + mx(total) + "</b><span>" +
+      (colaMem.length ? AVISO_SIN_GUARDAR : red ? "Falta subirlo a la nube. Se manda solo; también puedes mandarlo ahora." : "No hay internet. Puedes seguir cobrando: sube solo al volver la conexión.") + "</span></div>" +
+      (red ? '<button type="button" class="btn sm" data-subeya>' + (colaTarea ? "Subiendo…" : "Subir ahora") + "</button>" : "") + "</div>" : "") +
+    (otros.length ? '<div class="sinSubir"><div><b>' + (otros.length === 1 ? "Un folio cambió al subir" : otros.length + " folios cambiaron al subir") + "</b><span>" + (otros.length === 1 ? "Otro aparato ya lo había usado: " : "Otro aparato ya los había usado: ") +
+      otros.map(o=>"<i>" + esc(o.antes) + "</i> ahora es <i>" + esc(o.ahora) + "</i> (" + mx(o.total) + ")").join(", ") + '.</span></div><button type="button" class="btn sm" data-folioOK>Entendido</button></div>' : "");
+  cajas_.forEach(c=>{ c.hidden = !html; if(c.innerHTML !== html) c.innerHTML = html; });
+}
+document.addEventListener("click", e=>{
+  if(!e.target.closest) return;
+  if(e.target.closest("[data-subeya]")){ vaciaCola(); pintaSinSubir(); }
+  else if(e.target.closest("[data-folioOK]")){ crGuarda41(crContexto41(), "ventasOtroFolio", []); pintaSinSubir(); }
+});
+window.addEventListener("online", ()=>{ pintaSinSubir(); setTimeout(vaciaCola, 1500); });
+window.addEventListener("offline", ()=>pintaSinSubir());
+document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) vaciaCola(); });
+setInterval(()=>{ if(!document.hidden) vaciaCola(); }, 20000);
+
 /* ---------- almacenamiento ---------- */
 let DB=null, ASSETS=null, storeMode="local";
 const LS="cotizador_v1";
@@ -6968,6 +7166,7 @@ async function initStore(){
       guardadas = q.docs.map(d=>d.data().cot).filter(Boolean);
       const v = lee("ventas", await DB.collection("ventas").orderBy("fecha","desc").limit(1000).get());
       ventas = v.docs.map(d=>d.data().venta).filter(Boolean);
+      juntaCola(); setTimeout(()=>{ pintaSinSubir(); vaciaCola(); }, 3000);
       const cl = lee("clientes", await DB.collection("clientes").limit(500).get());
       clientes = cl.docs.map(d=>d.data().cliente).filter(Boolean);
       basicosListos = true;
@@ -12687,13 +12886,12 @@ $("#ab_ok").addEventListener("click", async ()=>{
   const fecha = $("#ab_fecha").value || hoyISO();
   const forma = $("#ab_pago").value;
   if(!crPuedeCobrar(fecha))return;
-  crRegistraCobro(v,fecha,monto,forma,uid());
+  const idAbono = uid();
+  crRegistraCobro(v,fecha,monto,forma,idAbono);
   v.recibido = Math.round((num(v.recibido) + monto)*100)/100;
   v.estado = saldoDe(v) <= 0 ? "pagado" : "anticipo";
-  v.abonos = (v.abonos||[]).concat([{fecha, monto, pago:forma}]);
-  if(DB){ try{ await DB.collection("ventas").doc(v.folio).set({venta:v, fecha:v.fecha, total:v.total}); }
-          catch(e){ toast("No se pudo guardar el abono en la nube"); } }
-  else lsSet("ventas", ventas);
+  v.abonos = (v.abonos||[]).concat([{id:idAbono, fecha, monto, pago:forma}]);
+  const arriba = await subeVenta(v);
   // si entró en efectivo y la caja de ese día está abierta, se registra sola
   if(crCajaPlan41() && forma === "Efectivo"){
     await efectivoACaja(cajaDe(fecha), {id:uid(), hora:horaAhora(), tipo:"venta",
@@ -12702,7 +12900,7 @@ $("#ab_ok").addEventListener("click", async ()=>{
   $("#modalAbono").hidden = true; abonando = null;
   renderCobranza(); renderVentas();
   if(window.NuvoorEnviar && v.nota && v.nota.folio) setTimeout(()=> NuvoorEnviar.ofreceNota(v.folio), 700);   // la nota con el abono, lista para bajar
-  toast(saldoDe(v) <= 0 ? "Saldada: "+(v.cliente||"el cliente")+" ya no debe nada"
+  toast(!arriba ? avisoSinSubir() : saldoDe(v) <= 0 ? "Saldada: "+(v.cliente||"el cliente")+" ya no debe nada"
                         : "Abono de "+mx(monto)+" · quedan "+mx(saldoDe(v)));
 });
 
@@ -16408,8 +16606,13 @@ async function cobraMostradorYa(conTicket){
   if(!crPuedeCobrar(venta.fecha))return;
   /* Primero se crea en la nube con un folio que nadie más tenga; con ése salen el ticket, la caja y el inventario. */
   if(!venta.cobroId41) venta.cobroId41 = uid();
-  try{ await apartaFolio("ventas", "venta", venta, ()=>({venta, fecha:venta.fecha, total:venta.total}), f=>(ventas||[]).some(v=>v.folio === f), folioMostrador); }
-  catch(e){ toast("No se pudo guardar la venta en la nube"); }
+  venta.movCaja = uid();
+  let sinSubir = false;
+  if(DB){
+    enVuelo.add(venta.nid); encolaVenta(venta, true);       /* primero en el aparato: si la app se cierra a media venta, no se pierde */
+    try{ if(!hayRed()) throw new Error("Sin internet"); await creaVenta(venta); sacaDeCola(venta); }
+    catch(e){ console.warn("venta por subir", e); sinSubir = true; }
+  } else await creaVenta(venta);
   folio = venta.folio;
   crRegistraCobro(venta,venta.fecha,num(venta.recibido??venta.total),venta.pago,venta.cobroId41);
   ventas.push(venta);
@@ -16419,8 +16622,13 @@ async function cobraMostradorYa(conTicket){
      números en rojo a un catálogo que nadie inventaría es ruido. */
   for(const ln of mosTicket.lineas){
     const a = (cat.articulos||[]).find(x=>x.id===ln.artId);
-    if(a && seVigila(a)) await moverInventario(a.id, "salida", num(ln.cant),
-      "Venta de mostrador " + folio, true,undefined,ln.variante);
+    if(a && seVigila(a)){
+      const id = uid(), nota = "Venta de mostrador " + folio;
+      if(await moverInventario(a.id, "salida", num(ln.cant), nota, true,undefined,ln.variante,id) && sinSubir && guardaCatalogo()){
+        (venta.movsInv = venta.movsInv || []).push(id);
+        ponInv(invPorSubir().concat([{id, artId:a.id, cant:num(ln.cant), nota, variante:ln.variante, fecha:hoyISO()+" "+horaAhora()}]));
+      }
+    }
   }
 
   /* Y si cobró en efectivo con la caja abierta, el movimiento entra solo:
@@ -16434,7 +16642,7 @@ async function cobraMostradorYa(conTicket){
        más deja el corte del día corto sin que nadie sepa por qué. Lo que
        cambia es que queda sin dueño, y el corte lo dice. */
     if(caja.abierta || tAb || usaTurnos() || !caja.cierre){
-      caja.movs.push({id:uid(), hora:venta.hora, tipo:"venta",
+      caja.movs.push({id:venta.movCaja, hora:venta.hora, tipo:"venta",
         concepto:"Mostrador · "+venta.cliente, folio, monto:venta.total,
         /* El efectivo cae en el cajón de quien lo recibió. Sin esto, el
            faltante del turno de la tarde se le carga al de la mañana. */
@@ -16448,10 +16656,13 @@ async function cobraMostradorYa(conTicket){
     }
   }
 
+  if(sinSubir) encolaVenta(venta, true);       /* ya con su turno y sus movimientos */
+  enVuelo.delete(venta.nid);
   persist();
   $("#modalMos").hidden = true;
   if(conTicket) imprimeTicket(venta);
-  else toast("Venta " + folio + " · " + mx(venta.total));
+  if(sinSubir) toast(avisoSinSubir());
+  else if(!conTicket) toast("Venta " + folio + " · " + mx(venta.total));
   mosTicket = {lineas:[], clienteId: mosTicket.clienteId};
   renderMostrador();
   if(typeof renderVentas === "function" && !$("#tab-ven").hidden) renderVentas();
@@ -17272,8 +17483,7 @@ async function aplicaComisionAlPeriodo(){
   toca.forEach(t=>{ t.venta.comisionPct = t.pct; });
   if(DB){
     for(const t of toca){
-      try{ await DB.collection("ventas").doc(t.venta.folio).set({venta:t.venta, fecha:t.venta.fecha, total:t.venta.total}); }
-      catch(e){ toast("No se pudo guardar "+t.venta.folio+" en la nube"); }
+      if(!await subeVenta(t.venta)) toast("Sin internet: "+t.venta.folio+" queda guardada en este aparato y sube sola.");
     }
   }else lsSet("ventas", ventas);
   toast(toca.length+" venta(s) actualizada(s)");
@@ -20816,13 +21026,13 @@ function renderInventario(){
       : '<tbody><tr><td style="color:var(--ink-3);padding:14px">Sin movimientos de inventario todavía.</td></tr></tbody>';
   }
 }
-async function moverInventario(artId, tipo, cantidad, nota, silencioso, req, variante){
+async function moverInventario(artId, tipo, cantidad, nota, silencioso, req, variante, movId){
   if(window.__exigeVigenciaNuvoor && !window.__exigeVigenciaNuvoor()) return;
   const a = cat.articulos.find(a=>a.id===artId); if(!a) return;
   let mov;try{mov=NuvoorVariantes.mueve(a,tipo,cantidad,variante);}catch(e){toast(e.message);return false;}
   const {delta,queda}=mov;
   cat.invMovs = cat.invMovs || [];
-  cat.invMovs.push({id:uid(), fecha:hoyISO()+" "+horaAhora(), articulo:a.nombre, artId,
+  cat.invMovs.push({id:movId||uid(), fecha:hoyISO()+" "+horaAhora(), articulo:a.nombre, artId,
                     tipo: tipo==="entrada"?"Entrada":tipo==="salida"?"Salida":tipo==="clasificar"?"Clasificación":"Ajuste",
                     variante:mov.variante,quedaVariante:mov.quedaVariante,cantidad:mov.cantidad,
                     delta, queda, nota:nota||"", quien: usuarioActual().nombre||"",
@@ -22446,8 +22656,7 @@ async function subeDocPedido(folio, file){
       const v = ventas.find(v=>v.folio===folio);
       if(v && v.factura && v.factura.requiere && v.factura.estado!=="facturada"){
         v.factura.estado = "facturada";
-        if(DB){ try{ await DB.collection("ventas").doc(v.folio).set({venta:v,fecha:v.fecha,total:v.total}); }catch(e){} }
-        else lsSet("ventas",ventas);
+        await subeVenta(v);
       }
     }
     renderProduccion(); if(!$("#tab-arc").hidden) renderArchivo();
@@ -23520,7 +23729,7 @@ function crInfoCorte(c,t){const cut=t?.cierre||c.cierre;return cut?'<p>Cerrado d
 function crPermanente41(e){const code=String(e?.code||'').toUpperCase(),txt=String(e?.message||e||'').toUpperCase();if(code==='PRO'||/FUNCION_PRO|PLAN PRO|PLAN.*NO INCLUYE/.test(txt))return {code:'plan',texto:'Tu plan no incluye Caja en la nube. Los cambios quedan guardados en este aparato.'};if(code==='VENCIDA'||/SUSCRIPCION_VENCIDA|SUSCRIPCIÓN VENCI|SUSCRIPCION VENCI/.test(txt))return {code:'vencida',texto:'La suscripción venció. Los cambios de caja quedan guardados en este aparato.'};if(/42501|403|PERMISO|DENIED|NOT AUTHORIZED|NO TIENES ACCESO/.test(code+' '+txt))return {code:'permiso',texto:'Tu sesión no tiene permiso para subir la caja. Los cambios quedan guardados en este aparato.'};return null;}
 function crAparta41(ctx,fecha,error){const r=crPermanente41(error);if(!r)return false;const aside=crLee41(ctx,'cajasApartadas41',{});aside[fecha]={codigo:r.code,texto:r.texto};crGuarda41(ctx,'cajasApartadas41',aside);crGuarda41(ctx,'cajasPendientes41',crLee41(ctx,'cajasPendientes41',[]).filter(f=>f!==fecha));const avisos=crLee41(ctx,'cajasAvisos41',[]);if(!avisos.includes(r.code)&&crActual41(ctx)){crGuarda41(ctx,'cajasAvisos41',[...avisos,r.code]);toast(r.texto);}return true;}
 function crFusiona41(ctx,fecha,remota){if(!crActual41(ctx))return;const old=cajas[fecha],merged=NuvoorCortes.dia(old||{},remota);crOrigen.set(merged,ctx.ambito);cajas[fecha]=merged;if(old?.abierta&&!merged.abierta){const id=fecha+':'+NuvoorCortes.cierreId(merged),seen=crLee41(ctx,'cajasCierresVistos41',[]);if(!seen.includes(id)){crGuarda41(ctx,'cajasCierresVistos41',[...seen,id]);toast('La caja se cerró desde '+(merged.cierre?.cerradoDesde||'otro aparato')+'. Abre caja para seguir cobrando.');}}return JSON.stringify(old)!==JSON.stringify(merged);}
-function crEnvia41(ctx,fecha){if(!ctx.db||!ctx.cuenta||!crActual41(ctx)||!navigator.onLine||!crCajaPlan41()||crLee41(ctx,'cajasApartadas41',{})[fecha])return Promise.resolve();const key=ctx.ambito+':'+fecha;if(crEnvios.has(key))return crEnvios.get(key);let enviada=-1,exito=false;const work=(async()=>{try{const ref=ctx.db.collection('caja').doc(fecha),remote=await ref.get();if(!crActual41(ctx))return;crFusiona41(ctx,fecha,remote.exists?remote.data().caja:{});const snapshot=JSON.parse(JSON.stringify(cajas[fecha]));enviada=crRevisiones.get(key)||0;crGuarda41(ctx,'cajas',cajas);await ref.set({caja:snapshot,fecha});if(!crActual41(ctx))return;exito=true;if((crRevisiones.get(key)||0)===enviada)crGuarda41(ctx,'cajasPendientes41',crLee41(ctx,'cajasPendientes41',[]).filter(f=>f!==fecha));}catch(e){crAparta41(ctx,fecha,e);}finally{crEnvios.delete(key);if(crActual41(ctx)){cortes=Object.values(cajas).filter(c=>c.cierre);crPintaPendientes41();if(exito&&(crRevisiones.get(key)||0)>enviada)crEnvia41(ctx,fecha);}}})();crEnvios.set(key,work);return work;}
+function crEnvia41(ctx,fecha){if(!ctx.db||!ctx.cuenta||!crActual41(ctx)||!navigator.onLine||!crCajaPlan41()||crLee41(ctx,'cajasApartadas41',{})[fecha])return Promise.resolve();const key=ctx.ambito+':'+fecha;if(crEnvios.has(key))return crEnvios.get(key);let enviada=-1,exito=false;const work=(async()=>{try{if(colaVentas(ctx).some(x=>x.nueva))await vaciaCola();const ref=ctx.db.collection('caja').doc(fecha),remote=await ref.get();if(!crActual41(ctx))return;crFusiona41(ctx,fecha,remote.exists?remote.data().caja:{});const snapshot=JSON.parse(JSON.stringify(cajas[fecha]));enviada=crRevisiones.get(key)||0;crGuarda41(ctx,'cajas',cajas);await ref.set({caja:snapshot,fecha});if(!crActual41(ctx))return;exito=true;if((crRevisiones.get(key)||0)===enviada)crGuarda41(ctx,'cajasPendientes41',crLee41(ctx,'cajasPendientes41',[]).filter(f=>f!==fecha));}catch(e){crAparta41(ctx,fecha,e);}finally{crEnvios.delete(key);if(crActual41(ctx)){cortes=Object.values(cajas).filter(c=>c.cierre);crPintaPendientes41();if(exito&&(crRevisiones.get(key)||0)>enviada)crEnvia41(ctx,fecha);}}})();crEnvios.set(key,work);return work;}
 function crPintaPendientes41(){const host=$('#cajaCuerpo');if(!host)return;$('#crEstado41')?.remove();const ctx=crContexto41(),apartadas=crLee41(ctx,'cajasApartadas41',{}),pendientes=crLee41(ctx,'cajasPendientes41',[]);if(!Object.keys(apartadas).length&&!pendientes.length)return;const box=document.createElement('div');box.id='crEstado41';box.className='nvCorteTardios';box.innerHTML='<b>Cambios de caja guardados en este aparato</b><p>'+esc(Object.values(apartadas)[0]?.texto||'Se subirán cuando haya conexión.')+'</p>'+(Object.keys(apartadas).length&&crCajaPlan41()?'<button class="btn" id="crReintenta41">Reintentar sincronización</button>':'');host.append(box);box.querySelector('button')?.addEventListener('click',()=>{if(!crActual41(ctx))return;crGuarda41(ctx,'cajasApartadas41',{});const fechas=[...new Set([...pendientes,...Object.keys(apartadas)])];crGuarda41(ctx,'cajasPendientes41',fechas);fechas.forEach(f=>crEnvia41(ctx,f));crPintaPendientes41();});}
 function crDiasRecientes41(){const fechas=new Set();for(let n=0;n<3;n++){const d=new Date(hoyISO()+'T12:00:00');d.setDate(d.getDate()-n);fechas.add(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'));}for(const c of Object.values(cajas))if(c.abierta)fechas.add(c.fecha);return [...fechas];}
 async function crRecargaCajas(){if(!DB||crLeyendo||rolActual()!=='admin'||!navigator.onLine||document.hidden)return;const ctx=crContexto41();if(!ctx.cuenta||!crCajaPlan41())return;crLeyendo=true;try{for(const f of crLee41(ctx,'cajasPendientes41',[])){if(!crActual41(ctx))return;if(cajas[f])await crEnvia41(ctx,f);}let changed=false;for(const f of crDiasRecientes41()){if(!crActual41(ctx))return;const r=await ctx.db.collection('caja').doc(f).get();if(!crActual41(ctx))return;if(r.exists&&r.data().caja)changed=crFusiona41(ctx,f,r.data().caja)||changed;}if(!crActual41(ctx))return;cortes=Object.values(cajas).filter(c=>c.cierre);crGuarda41(ctx,'cajas',cajas);if(changed&&!$('#tab-caj').hidden){renderCaja();renderCortes();}}catch(_){}finally{crLeyendo=false;}}
@@ -23933,8 +24142,7 @@ $("#cb_ok").addEventListener("click", async ()=>{
   if(!crPuedeCobrar(venta.fecha))return;crRegistraCobro(venta,venta.fecha,num(venta.recibido),venta.pago,venta.cobroId41||(venta.cobroId41=uid()));
   const i = ventas.findIndex(v=>v.folio===venta.folio);
   if(i>=0){ if(ventas[i].nota && !venta.nota) venta.nota = ventas[i].nota; ventas[i]=venta; } else ventas.push(venta);
-  if(DB){ try{ await DB.collection("ventas").doc(venta.folio).set({venta,fecha:venta.fecha,total:venta.total}); }catch(e){ toast("No se pudo guardar la venta en la nube"); } }
-  else lsSet("ventas",ventas);
+  const arriba = await subeVenta(venta);
   if(window.nvEmiteNota && num(venta.recibido) > 0) try{ await window.nvEmiteNota(venta, q); }catch(e){ console.warn("nota de venta", e); }
   const j = guardadas.findIndex(g=>g.folio===q.folio);
   if(j<0){ const rec = JSON.parse(JSON.stringify(q)); rec._total = r.total; guardadas.push(rec); if(!DB) lsSet("cots",guardadas);
@@ -23945,7 +24153,7 @@ $("#cb_ok").addEventListener("click", async ()=>{
   }
   $("#modalCobro").hidden = true; cobrando = null;
   if(typeof renderCobranza === "function") renderCobranza();
-  toast("Venta registrada: "+mx(venta.total) + (venta.factura && venta.factura.requiere ? " · queda por facturar" : ""));
+  toast(!arriba ? avisoSinSubir() : "Venta registrada: "+mx(venta.total) + (venta.factura && venta.factura.requiere ? " · queda por facturar" : ""));
   renderVentas();
   if(typeof ofreceProduccion === "function") ofreceProduccion(q);
 });
@@ -24898,7 +25106,7 @@ $("#tab-ven").addEventListener("click", async e=>{
   const fb = e.target.closest("[data-fact]");
   if(fb){ const v = ventas.find(v=>v.folio===fb.dataset.fact); if(v) abreFactura(v); return; }
   const d = e.target.closest("[data-delven]");
-  if(d){ const f=d.dataset.delven; ventas = ventas.filter(v=>v.folio!==f);
+  if(d){ const f=d.dataset.delven; const va = ventas.find(v=>v.folio===f); if(va) sacaDeCola(va); ventas = ventas.filter(v=>v.folio!==f);
     if(DB){ try{ await DB.collection("ventas").doc(f).delete(); }catch(err){} } else lsSet("ventas",ventas);
     renderVentas(); }
 });
@@ -25491,8 +25699,7 @@ $("#fa_ok").addEventListener("click", async ()=>{
   const v = ventas.find(v=>v.folio===folio);
   if(v){
     v.factura = Object.assign({}, v.factura||{}, datos);
-    if(DB){ try{ await DB.collection("ventas").doc(folio).set({venta:v,fecha:v.fecha,total:v.total}); }catch(e){} }
-    else lsSet("ventas",ventas);
+    await subeVenta(v);
   }
   if($("#fa_guardaCliente").checked){
     const c = clientes.find(c=>c.id===g.clienteId);
@@ -25626,8 +25833,7 @@ function abreFactura(v){
     const enVenta = ventas.find(x=>x.folio===v.folio);
     if(enVenta){
       enVenta.factura = Object.assign({}, enVenta.factura||{}, v.factura);
-      if(DB){ try{ await DB.collection("ventas").doc(v.folio).set({venta:enVenta,fecha:enVenta.fecha,total:enVenta.total}); }catch(e){} }
-      else lsSet("ventas",ventas);
+      await subeVenta(enVenta);
     }
     const g = guardadas.find(x=>x.folio===v.folio);
     if(g){
@@ -27863,7 +28069,7 @@ async function cv2RegistraPago(q){
   if(v){
     if(monto > 0){
       v.recibido = Math.round((num(v.recibido) + monto)*100)/100;
-      v.abonos = (v.abonos||[]).concat([{fecha:pg.fecha, monto, pago:pg.forma, nota:"Al confirmar"}]);
+      v.abonos = (v.abonos||[]).concat([{id:pg.cobroId41, fecha:pg.fecha, monto, pago:pg.forma, nota:"Al confirmar"}]);
     }
     v.total = total;
     v.estado = saldoDe(v) <= 0 ? "pagado" : (num(v.recibido) > 0 ? "anticipo" : "pendiente");
@@ -27873,14 +28079,13 @@ async function cv2RegistraPago(q){
          piezas:r.qty, total, costo:Math.round(r.costoTotal*100)/100, utilidad:Math.round(r.utilidad*100)/100,
          pago:pg.forma, estado: pg.tipo === "total" ? "pagado" : pg.tipo === "anticipo" ? "anticipo" : "pendiente",
          recibido: monto, clienteId:q.clienteId||"", vendedor:q.vendedor||null, comisionPct: vdor && typeof pctDe === "function" ? pctDe(vdor) : 0,
-         factura: fac, abonos: monto > 0 ? [{fecha:pg.fecha, monto, pago:pg.forma, nota: pg.tipo === "anticipo" ? "Anticipo al confirmar" : "Pago al confirmar"}] : [],
+         factura: fac, abonos: monto > 0 ? [{id:pg.cobroId41, fecha:pg.fecha, monto, pago:pg.forma, nota: pg.tipo === "anticipo" ? "Anticipo al confirmar" : "Pago al confirmar"}] : [],
          origen:"confirmacion"};
     v.cfdi=nvFiscalCotSnapshot(q,v);
     try{ v.partidas = partidasDeCot(q, v.total, v.costo); }catch(e){}
     ventas.push(v);
   }
-  if(DB){ try{ await DB.collection("ventas").doc(v.folio).set({venta:v, fecha:v.fecha, total:v.total}); }catch(e){ toast("No se pudo guardar el pago en la nube"); } }
-  else lsSet("ventas", ventas);
+  if(!await subeVenta(v)) setTimeout(()=>toast(avisoSinSubir()), 1200);
   /* La nota de venta sale aquí, al registrar el anticipo, el pago o el crédito (nota-venta.js). */
   if(window.nvEmiteNota) try{ await window.nvEmiteNota(v, q); }catch(e){ console.warn("nota de venta", e); }
   if(crCajaPlan41() && pg.forma === "Efectivo" && monto > 0 && typeof cajaDe === "function"){
@@ -29322,10 +29527,10 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 
 </script>
 
-<script>window.BUILD="20261226-2015";</script>
+<script>window.BUILD="20261226-2100";</script>
 <script>
 (function(){
-  var mio = "20261226-2015";
+  var mio = "20261226-2100";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
@@ -29354,7 +29559,7 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
 <script src="suspension.js?v=20261104-1712"></script>
-<script src="nota-venta.js?v=20261226-2015"></script>
+<script src="nota-venta.js?v=20261226-2100"></script>
 <script src="enviar-pdf.js?v=20261226-2015"></script>
 <script src="reportes-excel.js?v=20261226-2015"></script>
 <script src="personal/semana.js?v=20261212-1400"></script>
@@ -29364,7 +29569,7 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 <script src="personal/disputas.js?v=20261217-1019"></script><script src="personal/checkin.js?v=20261217-1019"></script><script src="personal/panel.js?v=20261219-2020"></script><script src="personal/guias.js?v=20261212-1400"></script>
 <script src="personal/pin-dueno.js?v=20261212-1400"></script><script src="personal/imprenta.js?v=20261217-1019"></script>
 <script src="personal/imprenta-permisos.js?v=20261201-1400"></script>
-<script src="cuenta.js?v=20261226-2015"></script>
+<script src="cuenta.js?v=20261226-2100"></script>
 <script src="menu-cajon.js?v=20261127-1900"></script>
 <script src="nuvoor-telefono.js?v=20261217-1019"></script>
 <script src="diagnostico.js?v=20261026-2139"></script>
