@@ -22869,7 +22869,8 @@ function noGuardoOrden(g, e){
   if(!antes){ toast("No se pudo guardar el cambio"); return false; }
   NuvoorConfigNube.aplicaEnSitio(g, antes);
   if(cot && cot.folio === g.folio){ cot.op = g.op; cot.checklist = g.checklist; cot.estado = g.estado; renderEstado(); renderProd(); }
-  toast(deReglas ? e.message : "No se guardó: revisa tu internet y vuelve a intentarlo.");
+  window.__ordenRegreso = {folio:g.folio, t:deReglas ? e.message : "No se guardó: revisa tu internet y vuelve a intentarlo."};      /* la vista nueva lo lee */
+  toast(window.__ordenRegreso.t);
   try{ if(!$("#tab-pro").hidden) renderProduccion(); if(!$("#tab-dis").hidden) renderDiseno(); if(!$("#tab-sav").hidden) renderSaved(); }catch(_){}
   return false;
 }

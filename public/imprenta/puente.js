@@ -128,7 +128,7 @@ if(typeof repinta0 === "function") window.cfgRepinta = function(){ const r = rep
    dos toques seguidos no cobran ni confirman dos veces. */
 let turno = Promise.resolve();
 const enFila = fn => { const r = turno.then(fn, fn); turno = r.catch(()=>{}); return r; };
-async function oye(fn){ const antes = oidos, dicho = oidos = []; try{ await fn(); return {dicho}; }catch(e){ return {dicho, error:(e && e.message) || "No se pudo. Vuelve a intentarlo."}; } finally{ oidos = antes; } }
+async function oye(fn){ window.__ordenRegreso = null; const antes = oidos, dicho = oidos = []; try{ await fn(); return {dicho}; }catch(e){ return {dicho, error:(e && e.message) || "No se pudo. Vuelve a intentarlo."}; } finally{ oidos = antes; } }
 const ultimo = (r, si) => r.error || r.dicho[r.dicho.length-1] || si;
 const orden = folio => guardadas.find(g=>g.folio === folio) || null, venta = folio => ventas.find(v=>v.folio === folio) || null, copiaDe = x => JSON.parse(JSON.stringify(x));
 const pendiente = folio => !!(dentro && dentro.pendiente && dentro.pendiente(folio));
@@ -222,6 +222,8 @@ const fallo = r => /No se pudo|No se guardó/.test(r.dicho.join(" ")) || !!r.err
 /* No llegó a la nube. Si la nube contesta, no la dejó guardar (permisos del puesto): se regresa a como estaba.
    Si no contesta, es el internet: la orden queda marcada y sube sola al volver la conexión. */
 async function fin(folio, r){
+  /* a quien no es administrador la pantalla ya le regresó el pedido como estaba: se le dice por qué */
+  const n = window.__ordenRegreso; if(n && n.folio === folio){ window.__ordenRegreso = null; return {error:n.t, cambio:true}; }
   if(!fallo(r)) return {ok:true};
   let q = null, hay = false;
   try{ const d = await DB.collection("cotizaciones").doc(folio).get(); if(!d.error){ hay = true; q = d.exists ? (d.data()||{}).cot : null; } }catch(e){}

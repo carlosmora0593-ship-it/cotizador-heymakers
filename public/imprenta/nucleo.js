@@ -134,6 +134,8 @@
   function sigue(g) {
     if (!(g.estado === "confirmada" && g.op)) return { k: "confirmar", t: "Confirmar pedido", s: "Con anticipo · ahí nace la orden", de: "ventas", paso: 1 };
     const e = g.op.estatus || "Pendiente", d = estDiseno(g), v = ventaDe(g.folio), saldo = v ? M.saldoDe(v) : totalDe(g), cred = !!(v && v.pago === "Crédito");
+    /* A Ventas no se le cargan las ventas ya liquidadas de otros días: si el pedido se entregó y no hay venta a la vista, ya no debe. */
+    if (e === "Entregada" && !v) return rol() === "admin" && saldo > 0.004 ? { k: "cobrar", t: "Registrar el cobro", s: "Entregado · falta registrar su pago", de: "ventas", paso: 4 } : { k: "", t: "Pedido terminado", s: "Ya se entregó", de: "", paso: 6 };
     if (e === "Entregada") { if (saldo > 0.004) return { k: "cobrar", t: "Cobrar " + M.mx(saldo), s: M.vencidaDe(v, clienteDe(g.clienteId)) ? "A crédito · vencido, lleva " + M.diasDe(v.fecha) + " días" : "Entregado a crédito · plazo de " + M.plazoDeCliente(clienteDe(g.clienteId)) + " días", de: "ventas", paso: 4 };
       if (v && (!v.factura || v.factura.estado !== "facturada")) return { k: "facturar", t: "Facturar", s: "Pagado y entregado · falta su factura si la pide", de: "ventas", paso: 6, suave: true }; return { k: "", t: "Pedido terminado", s: "Entregado, pagado y facturado", de: "", paso: 6 }; }
     if (e === "Detenida") return { k: "producir", t: sigEst(g) === "Pendiente" ? "Reanudar el pedido" : "Seguir en " + sigEst(g), s: "Está detenida" + porQue(g), de: "produccion", paso: 2 };
@@ -150,7 +152,7 @@
   }
   const PUESTO = { ventas: "Ventas", diseno: "Diseño", produccion: "Producción" };
   const meToca = (x) => x.de && (rol() === "admin" || rol() === x.de);
-  function camino(g) { const conf = !!(g.estado === "confirmada" && g.op), v = ventaDe(g.folio), e = conf ? g.op.estatus : ""; return [true, conf, conf && ["Empacada", "Lista para entregar", "Entregada"].includes(e), conf && (!!g.op.avisado || e === "Entregada"), conf && !!v && M.saldoDe(v) <= 0.004, e === "Entregada"]; }
+  function camino(g) { const conf = !!(g.estado === "confirmada" && g.op), v = ventaDe(g.folio), e = conf ? g.op.estatus : ""; return [true, conf, conf && ["Empacada", "Lista para entregar", "Entregada"].includes(e), conf && (!!g.op.avisado || e === "Entregada"), conf && (v ? M.saldoDe(v) <= 0.004 : e === "Entregada" && rol() !== "admin"), e === "Entregada"]; }
   const PASOS6 = ["Guardar", "Confirmar", "Taller", "Avisar", "Cobrar", "Entregar"];
 
   /* ---------- mostrador ---------- */

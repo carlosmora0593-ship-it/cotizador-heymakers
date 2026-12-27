@@ -1,0 +1,68 @@
+/* La vista nueva de Imprenta con cada puesto y su propio acceso, contra la base de prueba. SIN=1: antes del SQL 120. PARTE=1 ventas y administrador, PARTE=2 diseño y producción. */
+import {psql,DB} from '../pin-unico/negocios.mjs';
+import * as A from './app.mjs';
+const {T,zz,hasta,HOY,doc,docs,I}=A,SIN=!!process.env.SIN,PARTE=process.env.PARTE||'1';
+if(!SIN)psql(DB,['-f','sql/120-permisos-por-puesto.sql']);
+const cot=f=>doc('cotizaciones',f).cot,ven=f=>(doc('ventas',f)||{}).venta;
+const F=A.q(`select doc_id f from documentos where cuenta_id='${I}' and coleccion='cotizaciones' and cuerpo->'cot'->>'estado'='confirmada' and jsonb_array_length(cuerpo->'cot'->'apps')>0 order by doc_id desc`)[0].f;
+A.x(`update documentos set cuerpo=jsonb_set(jsonb_set(cuerpo,'{cot,op,estatus}','"Pendiente"'),'{cot,op,diseno}','null') where cuenta_id='${I}' and coleccion='cotizaciones' and doc_id='${F}';`);
+/* abre la vista nueva como en la pestaña de siempre */
+const vista=async z=>{await z.e(()=>{localStorage.removeItem('hm_vista');NuvoorVista.abre({vista:'pedidos'});});for(let i=0;i<120;i++){const f=z.p.frames().find(f=>/imprenta\/index/.test(f.url()));if(f&&await f.evaluate(()=>!!document.querySelector('#main')?.innerText).catch(()=>0)){z.f=f;break;}await zz(200);}
+  await z.f.evaluate(()=>{window.__e=[];addEventListener('error',e=>__e.push(e.message));addEventListener('unhandledrejection',e=>__e.push('p '+(e.reason&&e.reason.message)));});return z;};
+const paso=(z,k,...a)=>z.e(async(k,a)=>{const r=await NuvoorVista.pedido[k](...a);return {ok:!!r.ok,error:r.error||'',cambio:!!r.cambio};},k,a);
+const ve=(z,f,t='resumen')=>z.f.evaluate(async(f,t)=>{IM.va('pedido',{f,t});await new Promise(r=>setTimeout(r,500));return {t:document.querySelector('#main').innerText,b:[...document.querySelectorAll('#main button')].filter(b=>b.offsetParent&&!b.disabled).map(b=>b.innerText.trim().replace(/\s+/g,' ')).filter(Boolean),tabs:[...document.querySelectorAll('.tabs .tab')].map(x=>x.innerText.trim())};},f,t);
+const entra=async u=>vista(await A.entra(u,{W:390,H:844}));
+let Z=[];
+if(PARTE==='1'){
+  const [V,ADM]=Z=await Promise.all([entra(A.vend),entra(A.dI)]);
+  const C=await V.e(()=>guardadas.filter(g=>!g.op).map(g=>g.folio)),f=C[0],tot=cot(f)._total;
+  const r=await paso(V,'confirma',f,{tipo:'anticipo',monto:100,forma:'Efectivo'});
+  if(SIN){
+    T('sin el SQL, confirmar en la vista nueva dice por qué y el pedido regresa a cotización',!r.ok&&/Ventas solo puede|administrador|permiso/i.test(r.error)&&!cot(f).op&&await V.e(f=>!guardadas.find(g=>g.folio===f).op,f),[r,cot(f).op]);
+    T('y no se queda un cobro suelto por subir',(await V.e(()=>colaVentas().length))===0&&!ven(f),await V.e(()=>colaVentas()));
+  }else{
+    await hasta(()=>ven(f)&&(doc('caja',HOY)||{}).caja);
+    T('Ventas confirma con anticipo desde la vista nueva',r.ok&&cot(f).estado==='confirmada'&&!!cot(f).op.folio&&ven(f)?.recibido===100,[r,ven(f)]);
+    T('la venta queda a nombre de quien la cotizó, con su registro, y entra a la caja una vez',ven(f).vendedor.nombre===cot(f).vendedor.nombre&&ven(f).autorUid===A.vend&&doc('caja',HOY).caja.movs.filter(m=>m.folio===f).length===1,[ven(f).vendedor,doc('caja',HOY)]);
+    const s=await ve(V,f);T('la lista de pedidos se abre con los entregados y los que cobró otro',await V.f.evaluate(async()=>{for(const g of parent.NuvoorVista.guardadas)if(g.op)for(const t of ['resumen','dinero','papeles']){IM.va('pedido',{f:g.folio,t});await new Promise(r=>setTimeout(r,60));if(!document.querySelector('#main').innerText.trim())return false;}return true;}).catch(e=>e.message)===true);T('ve su pedido con su saldo, sin utilidad ni costos',!/utilidad|costo/i.test(s.t)&&/falta|debe|saldo|resta/i.test(s.t),s.t.slice(0,500));
+    const c=await paso(V,'cobra',f,Math.round((tot-100)*100)/100,'Transferencia');await hasta(()=>ven(f).estado==='pagado');
+    T('cobra lo que falta una sola vez',c.ok&&ven(f).estado==='pagado'&&ven(f).abonos.length===2,[c,ven(f)]);
+    const m=await paso(V,'cobra',f,10,'Efectivo');T('y no deja cobrar de más',!m.ok,m);
+    /* el taller lo termina; Ventas avisa y entrega */
+    A.x(`update documentos set cuerpo=jsonb_set(cuerpo,'{cot,op,estatus}','"Lista para entregar"'),actualizado=now() where cuenta_id='${I}' and coleccion='cotizaciones' and doc_id='${f}';`);
+    const a=await paso(V,'avisado',f,'Llamada'),e=await paso(V,'entrega',f,'Ana Ríos','',[{id:'e1',ref:'x',nombre:'entrega.jpg',tipo:'image/jpeg',url:'/marca/n-64.png'}]);
+    T('Ventas avisa y entrega',a.ok&&e.ok&&cot(f).op.estatus==='Entregada'&&cot(f).entregaReal.recibe==='Ana Ríos',[a,e,cot(f).op]);
+    /* cancelar antes de que el taller empiece, y no después */
+    const f2=C[1];await paso(V,'confirma',f2,{tipo:'credito'}).then(async r=>{const x=await paso(V,'cancela',f2);T('confirma otro a crédito y lo cancela antes de que empiece',r.ok&&x.ok&&!cot(f2).op,[r,x,cot(f2).op]);});
+    const x=await paso(V,'estatus',F,'En impresión');T('Ventas no mueve el taller: dice por qué y se queda como estaba',!x.ok&&/Ventas solo puede/.test(x.error)&&cot(F).op.estatus==='Pendiente'&&await V.e(F=>guardadas.find(g=>g.folio===F).op.estatus,F)==='Pendiente',[x,cot(F).op.estatus]);
+  }
+  const g=await ADM.e(()=>guardadas.filter(g=>!g.op).map(g=>g.folio).pop());const y=await paso(ADM,'confirma',g,{tipo:'anticipo',monto:50,forma:'Efectivo'});await hasta(()=>ven(g));
+  T('el administrador confirma como siempre',y.ok&&!!cot(g).op&&ven(g).recibido===50&&ven(g).utilidad!==undefined,[y,ven(g)]);
+}else{
+  const [D,P,D2]=Z=await Promise.all([entra(A.DIS),entra(A.TAL),entra(A.DIS)]);
+  const s=await ve(D,F,'diseno');T('Diseño ve el pedido sin precios',!/\$\s?\d/.test(s.t)&&s.tabs.includes('Diseño'),s.t.slice(0,400));
+  const ap=await D.e(F=>appsDelPedido(guardadas.find(g=>g.folio===F)).map(a=>a.id),F);
+  await D.e(async F=>{const g=guardadas.find(g=>g.folio===F);for(const a of appsDelPedido(g))a.art={id:'r'+a.id,url:'x',nombre:'arte.png',tipo:'image/png',version:1,ok:false};await guardaOrden(F);},F);
+  const rv=[];for(const id of ap)rv.push(await paso(D,'revisado',F,id,true));
+  const li=await paso(D,'libera',F);
+  if(SIN){T('sin el SQL, liberar desde la vista nueva dice por qué y no lo da por hecho',!li.ok&&/Diseño solo puede/.test(li.error)&&!(cot(F).op.diseno||{}).liberado&&await D.e(F=>estadoDiseno(guardadas.find(g=>g.folio===F))!=='liberado',F),[rv,li]);}
+  else{
+    T('Diseño revisa y libera',rv.every(r=>r.ok)&&li.ok&&cot(F).op.diseno.liberado===HOY,[rv,li,cot(F).op.diseno]);
+    const no=await paso(D,'estatus',F,'Entregada');T('Diseño no entrega ni mueve lo que es del taller',!no.ok&&cot(F).op.estatus!=='Entregada',[no,cot(F).op.estatus]);
+    /* otro diseñador y el taller, con la app abierta desde antes */
+    const n=await Promise.all([paso(D2,'nota',F,'Falta confirmar el tono'),paso(P,'estatus',F,'En impresión')]);
+    T('dos puestos guardan a la vez y se quedan las dos cosas',n.every(r=>r.ok)&&cot(F).op.estatus==='En impresión'&&cot(F).op.bitacora.some(b=>b.texto==='Falta confirmar el tono')&&cot(F).op.diseno.liberado===HOY,[n,cot(F).op.estatus,cot(F).op.bitacora]);
+  }
+  const k=await paso(P,'revisa',F,1,true),t=await paso(P,'estatus',F,'En aplicación');
+  T('Producción palomea y avanza el pedido',k.ok&&t.ok&&cot(F).checklist[1]===true&&cot(F).op.estatus==='En aplicación',[k,t,cot(F).op.estatus]);
+  const w=await ve(P,F,'taller');T('Producción no ve dinero',!/\$\s?\d/.test(w.t),w.t.slice(0,300));
+  const co=await paso(P,'entrega',F,'x','',[]);T('Producción no entrega',!co.ok,co);
+  /* sin internet: no se pierde ni se da por hecho */
+  await P.red(false);const off=await paso(P,'nota',F,'Nota sin internet');await P.red(true);
+  T('sin internet dice que no se guardó y no lo da por hecho',!off.ok&&/internet/.test(off.error)&&!(cot(F).op.bitacora||[]).some(b=>b.texto==='Nota sin internet'),off);
+}
+for(const z of Z)z.e2=await z.f.evaluate(()=>__e);
+T('sin errores de la app',!Z.some(z=>z.er.length||z.e2.length),Z.map(z=>[z.er,z.e2]));
+const malos=[...new Set(A.pedidos.filter(p=>p.error&&!/PGRST202/.test(p.error.code)&&p.o.rpc!=='nuvoor_ventas_tablero').map(p=>[p.o.rpc||p.o.t,p.o.op||'',p.error.message.slice(0,90)].join(' ')))];
+console.log('  rechazos de la base:',malos.join(' · ')||'ninguno');
+await Promise.all(Z.map(z=>z.b.close()));A.fin();
