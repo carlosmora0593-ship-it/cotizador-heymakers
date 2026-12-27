@@ -198,5 +198,18 @@
   permiso(getContext).then(r=>{if(r&&r.permitido===false&&!wrap.querySelector('[data-sin-facturas]'))wrap.prepend(avisoSinFacturas(r,getContext(),{primary:classes.primary||(classes.secondary==='btn'?'btn primary':'primary')}));});
   b.addEventListener('click',async()=>{b.disabled=true;p.textContent='Consultando…';try{const d=await pedir(getContext,'estado');p.textContent=d.emisor?'Emisor: '+(d.emisor.razon||'Configurado')+(d.emisor.rfc?' · '+d.emisor.rfc:'')+(d.ambiente==='live'?' · facturación real.':' · modo pruebas.'):'Emisor sin conectar. Conéctalo en Ajustes → Facturación electrónica con tus sellos digitales.';}catch(e){p.textContent=e.message;}finally{b.disabled=false;}});
  }
- window.NuvoorFiscal={montar,emisor,refresca};
+ // 20 dic 2026 · Para «Enviar» de Cotizaciones (enviar-pdf.js): saber si la venta tiene factura timbrada
+ // y traer su PDF y XML, sin pintar la caja fiscal. Sólo la factura real (live); la de prueba no se ofrece.
+ async function estadoDe(getContext){
+  const d=await pedir(getContext,'estado'),f=d&&d.factura;
+  return {timbrada:!!f&&f.estado==='timbrada'&&!!f.uuid_sat,real:(d&&d.ambiente)==='live',uuid:f&&f.uuid_sat||''};
+ }
+ async function originales(getContext){
+  const d=await pedir(getContext,'estado'),f=d&&d.factura,c=getContext();
+  if(!f||f.estado!=='timbrada'||!f.uuid_sat||d.ambiente!=='live')throw Error('Esta venta no tiene una factura vigente');
+  const box={options:{context:getContext},result:d};
+  const [pdf,xml]=await Promise.all([archivo(box,c,'pdf'),archivo(box,c,'xml').catch(()=>null)]);
+  return {pdf,xml,uuid:f.uuid_sat};
+ }
+ window.NuvoorFiscal={montar,emisor,refresca,estadoDe,originales};
 })();
