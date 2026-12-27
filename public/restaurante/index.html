@@ -1561,7 +1561,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 <link rel="stylesheet" href="./limpio.css?v=20261130-2000">
 <link rel="stylesheet" href="../nuvoor-telefono.css?v=20261205-2200">
 <link rel="stylesheet" href="./red-local.css?v=20261128-0930">
-<link rel="stylesheet" href="./pantalla-cocina.css?v=20261130-2000">
+<link rel="stylesheet" href="./pantalla-cocina.css?v=20261227-0600">
 <link rel="stylesheet" href="./personal-fase1.css">
 <link rel="stylesheet" href="../caja-concilia.css">
 <link rel="stylesheet" href="../bloqueo.css?v=20261104-1712">
@@ -1570,6 +1570,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 <link rel="stylesheet" href="./actividades.css">
 <link rel="stylesheet" href="./estilo-2027.css?v=20261227-0230">
 <link rel="stylesheet" href="./servicio-2027.css?v=20261227-0230">
+<link rel="stylesheet" href="./cocina-2027.css?v=20261227-0600">
 <link rel="stylesheet" href="../nuvoor-letra.css?v=20261207-1400">
 </head>
 <body>
@@ -1732,16 +1733,14 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 
 <!-- ============ COCINA ============ -->
 <section id="tab-cocina" hidden>
-  <div class="fila" style="margin-bottom:14px">
-    <h2 style="font-size:19px">Cocina</h2>
+  <div class="fila kdsBarra">
+    <div class="seg" id="kdsVista" role="group" aria-label="Qué se ve"></div>
+    <div class="seg" id="kdsArea" role="group" aria-label="Área" hidden></div>
     <span class="kdsSoloVer" id="kdsSoloVer" hidden>Sólo ver</span>
-    <span id="kdsResumen" style="color:var(--ink-3);font-size:12.5px"></span>
-    <button type="button" class="btn sm" id="kdsTv" hidden title="Abre la pantalla de pedidos para la TV de cocina">Pantalla para TV</button>
-    <div class="seg" id="kdsVista" style="margin-left:auto">
-      <button type="button" data-kv="pendiente" aria-pressed="true">Por hacer</button>
-      <button type="button" data-kv="todo" aria-pressed="false">Todo</button>
-    </div>
+    <span id="kdsResumen" hidden></span>
+    <span class="kdsAcc"><button type="button" class="btn" id="kdsReimp" hidden></button><button type="button" class="btn" id="kdsTv" hidden title="Los pedidos en grande, para la tele o la tableta de la cocina"></button></span>
   </div>
+  <button type="button" class="kdsLlega" id="kdsLlega" hidden></button>
   <div class="kds" id="kdsRejilla"></div>
 </section>
 
@@ -2505,6 +2504,14 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
   </div>
 </div>
 
+<div class="modal" id="modalCocina" hidden role="dialog" aria-modal="true" aria-labelledby="cocTit">
+  <div class="card cocHoja">
+    <header><div><h2 id="cocTit"></h2><small id="cocSub"></small></div><button type="button" class="cocX" data-ck="cierra" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+    <div class="body" id="cocCuerpo"></div>
+    <footer class="cocPie" id="cocPie"></footer>
+  </div>
+</div>
+
 <div class="modal" id="modalUser" hidden>
   <div class="card" style="width:min(420px,100%)">
     <header><h2>¿Quién va a usar la caja?</h2></header>
@@ -2709,7 +2716,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 <script src="../bloqueo.js?v=20261104-1712"></script>
 <script src="../personal/semana.js?v=20261212-1400"></script>
 <script src="./red-local.js?v=20261128-0930"></script>
-<script src="./pantalla-cocina.js?v=20261130-2000"></script>
+<script src="./pantalla-cocina.js?v=20261227-0600"></script>
 <script src="../personal/semana-ui.js?v=20261212-1400"></script><script src="../personal/actividades.js?v=20261125-1552"></script>
 <script src="../emisor-cfdi.js?v=20261215-1948"></script><script src="../ajustes-bento.js?v=20261212-1400"></script>
 <script>
@@ -3101,6 +3108,7 @@ async function proyectaRestaurant(){
   const out={},ev=nubeEventoId();
   const f=P.fiscal||{},allowedConfig={nombre:P.negocio&&P.negocio.nombre||"Mi restaurante",tel:P.negocio&&P.negocio.tel||"",dir:P.negocio&&P.negocio.dir||"",iva:num(P.iva),propina:num(P.propina),servicio:num(P.servicio),apps:(P.apps||[]).map(a=>({id:a.id,nombre:a.nombre,comision:num(a.comision),color:a.color,activa:a.activa!==false})),fiscal:{razon:f.razon||"",rfc:f.rfc||"",regimen:f.regimen||"612",cpFiscal:f.cpFiscal||"",pac:f.pac||"",serie:f.serie||"A",folioFactura:num(f.folioFactura,1),sellosAlta:!!f.sellosAlta},bloqueoMin:num(P.bloqueoMin,10),ticket:{mostrarLogo:P.ticket&&P.ticket.mostrarLogo!==false,ancho:num(P.ticket&&P.ticket.ancho,80),encabezado:P.ticket&&P.ticket.encabezado||"",pie:P.ticket&&P.ticket.pie||"¡Gracias por su visita!",mostrarIva:P.ticket&&P.ticket.mostrarIva!==false,mostrarPropina:P.ticket&&P.ticket.mostrarPropina!==false,imprimeCocina:P.ticket&&P.ticket.imprimeCocina!==false,imprimeCuenta:P.ticket&&P.ticket.imprimeCuenta!==false,leyenda:P.ticket&&P.ticket.leyenda||""},folios:nubeClona(P.folios||{}),pinSalt:nubePinSalt()};
   if(esRutaMedioRestaurant(P.negocio.logoRef)||P.negocio.logoRef==="")allowedConfig.logo=P.negocio.logoRef;
+  if(P.cocina)allowedConfig.cocina=nubeClona(P.cocina);
   nubePut(out,"rest_config",nubeId("config","general"),Object.assign({eventoId:ev},allowedConfig));
   (MENU.cats||[]).forEach(x=>nubePut(out,"rest_carta",nubeId("cat",x.id),Object.assign({tipo:"categoria",eventoId:ev},proyectaImagenMenuRestaurant(x))));
   (MENU.grupos||[]).forEach(x=>nubePut(out,"rest_carta",nubeId("grupo",x.id),Object.assign({tipo:"grupo",eventoId:ev},nubeClona(x))));
@@ -3419,6 +3427,7 @@ function aplicaDocumentosRestaurant(docs){
   docs=nubeDocsDeContexto(docs);docs=Object.fromEntries(Object.entries(docs).map(([k,d])=>[k,Object.assign({},d,{cuerpo:nubeSinMarcaMigracion(d.cuerpo)})]));const raw=Object.values(docs),has=(col)=>raw.some(d=>d&&d.coleccion===col),ev=nubeEventoId(),all=raw.filter(d=>d&&d.cuerpo&&!d.cuerpo._eliminado),mine=all.filter(d=>d.coleccion!=="rest_eventos"&&(d.cuerpo.eventoId||"")===ev),by=(col)=>mine.filter(d=>d.coleccion===col).map(d=>d.cuerpo),oldMenu=MENU||{},oldMesas=MESAS||[],oldEquipo=EQUIPO||[],oldP=P||paramsPorDefecto();
   const cfg=by("rest_config")[0];if(cfg){P=Object.assign(paramsPorDefecto(),P,{negocio:Object.assign({},P.negocio,{nombre:cfg.nombre||P.negocio.nombre,tel:cfg.tel||"",dir:cfg.dir||""}),iva:num(cfg.iva,P.iva),propina:num(cfg.propina,P.propina),servicio:num(cfg.servicio,P.servicio),apps:Array.isArray(cfg.apps)?cfg.apps:P.apps,fiscal:cfg.fiscal||P.fiscal,ticket:Object.assign({},P.ticket,cfg.ticket||{}),folios:cfg.folios||P.folios});guardaSalPinRestaurant(cfg.pinSalt);
     if(Object.prototype.hasOwnProperty.call(cfg,"bloqueoMin"))P.bloqueoMin=num(cfg.bloqueoMin,10);
+    if(cfg.cocina&&typeof cfg.cocina==="object")P.cocina=cfg.cocina;
     if(Object.prototype.hasOwnProperty.call(cfg,"logo")){
       P.negocio.logoRef=cfg.logo||"";
       P.negocio.logo=imagenMedioRestaurant("logo","general",cfg.logo||"");
@@ -3433,6 +3442,7 @@ function aplicaDocumentosRestaurant(docs){
   if(has("rest_comandas")||has("rest_lineas")||has("rest_tickets")){COMANDAS=headers.map(h=>{const c=Object.assign({},h);delete c.eventoId;c.estado=h.estado==="cobrada"||h.estado==="cancelada"?"cerrada":h.estado==="abierta"&&h.pidioCuenta?"cuenta":h.estado;if(h.estado==="cancelada")c.cancelada=true;c.lineas=(linesBy[c.id]||[]).filter(l=>l.comandaId===c.id);if(ticketBy[c.id])Object.assign(c,ticketBy[c.id]);c.cancelaciones=lineDocs.filter(x=>x.tipo==="cancelacion"&&x.comandaId===c.id).map(x=>{const y=Object.assign({},x);delete y.tipo;delete y.eventoId;delete y.comandaId;return y;});return c;});}
   const remoteTeam=by("rest_equipo").map(x=>{const prev=oldEquipo.find(y=>y.id===x.id)||{},y=Object.assign({},prev,{id:x.id,nombre:x.nombre,rol:x.rol,pin_hash:x.pin_hash||"",pinConfigurado:!!x.pinConfigurado,activo:x.activo!==false});delete y.pin;return y;});if(has("rest_equipo"))EQUIPO=remoteTeam;
   EVENTOS=Object.values(docs).filter(d=>d&&d.coleccion==="rest_eventos"&&d.cuerpo&&!d.cuerpo._eliminado).map(d=>Object.assign({},d.cuerpo));EVENTOS.forEach(x=>delete x.eventoId);try{localStorage.setItem(EVENTOS_KEY,JSON.stringify(EVENTOS));}catch(_){}
+  setTimeout(revisaFondoLlega,0);
   guardaEstadoLocal();REST_NUBE.projection=nubeClona(Object.fromEntries(Object.entries(docs).filter(([,d])=>d&&d.cuerpo).map(([k,d])=>[k,{cuenta_id:d.cuenta_id,coleccion:d.coleccion,doc_id:d.doc_id,cuerpo:d.cuerpo}])));nubeGuarda(REST_NUBE_PROJECTION_KEY,REST_NUBE.projection);
   aplicaMarca();aplicaRol(true);if(typeof renderMesas==="function")renderMesas();if(typeof renderCocina==="function")renderCocina();if(typeof renderComanda==="function"&&comandaActual())renderComanda();pintaTabs();actualizaAvisosReclamosNube();actualizaEstadoNube();procesaLineasEntrantes();
   if(!$("#tab-menu").hidden && nubeCanon(oldMenu)!==nubeCanon(MENU)) refrescaMenuDesdeNube();
@@ -4243,7 +4253,7 @@ function renderLlevar(){
   const ls = llevarAbiertas();
   $("#llevarFila").innerHTML = '<header><h2>Para llevar y reparto</h2><span>'+(ls.length || "")+'</span></header>' + (ls.map(c=>{
     const r = relojCocinaMesa(c), porCobrar = c.estado === "cuenta";
-    const [et, tono] = porCobrar ? ["Por cobrar","ambar"] : !r ? ["Sin mandar",""] : /para servir/.test(r.texto) ? ["Listo","lista"] : r.min != null ? ["En cocina", r.clase === "verde" ? "azul" : r.clase] : ["Entregado",""];
+    const [et, tono] = porCobrar ? ["Por cobrar","ambar"] : !r ? ["Sin mandar",""] : /para servir/.test(r.texto) ? ["Listo","lista"] : r.clase === "papel" ? ["En papel","azul"] : r.min != null ? ["En cocina", r.clase === "verde" ? "azul" : r.clase] : ["Entregado",""];
     return '<button type="button" class="llevarCard" data-llevar="'+esc(c.id)+'"><i aria-hidden="true">'+r27Svg(c.appId ? '<rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/>' : R27_BOLSA)+'</i>' +
       '<span><b>'+esc(c.appId ? c.mesaNombre : clienteLlevar(c))+'</b><small>'+esc(c.abre)+(c.mesero ? ' · '+esc(String(c.mesero).split(/\s+/)[0]) : '')+' · '+esc(folioVisualPOS(c.folio))+'</small></span>' +
       '<span class="mnt">'+mx(sumaComanda(c).total)+'<em class="r27Est '+tono+'">'+et+'</em></span></button>';
@@ -4554,7 +4564,7 @@ function relojCocinaMesa(c){
   if(!enviadas.length) return null;
   const pendientes = enviadas.filter(l=>{
     const estado = l.estado || "pedido";
-    return estado === "pedido" || estado === "preparando";
+    return (estado === "pedido" || estado === "preparando") && !soloPapel(l);
   });
   if(pendientes.length){
     const min = Math.max(...pendientes.map(minutosCocinaLinea));
@@ -4564,6 +4574,7 @@ function relojCocinaMesa(c){
   }
   const porEntregar = enviadas.filter(l=>l.estado === "listo").length;
   if(porEntregar) return {clase:"lista", texto:"✓ "+porEntregar+" listo"+(porEntregar===1?"":"s")+" para servir", breve:"✓ listo"};
+  if(enviadas.some(l=>soloPapel(l) && l.estado !== "entregada")) return {clase:"papel", texto:"En papel", breve:"en papel"};
   if(enviadas.every(l=>l.estado === "entregada")) return {clase:"lista", texto:"✓ Pedido entregado", breve:"✓ entregado"};
   return null;
 }
@@ -5342,12 +5353,11 @@ $("#comEnviar").addEventListener("click", ()=>{
   guardaYa(); pintaLineas(); pintaTabs();
   /* Sólo lo que se acaba de mandar: reimprimir la comanda entera hace que la
      cocina prepare dos veces lo mismo. */
-  const hayImpresoraComandas = IMPRESORAS.some(p=>p.cocina);
-  if(nuevas.length && hayImpresoraComandas) imprimeComandaCocina(c, nuevas);
-  toast(n + (n === 1 ? " platillo a cocina" : " platillos a cocina") + (nuevas.length && hayImpresoraComandas
-    ? " · comanda en cola de impresión"
-    : nuevas.length ? " · sin impresora de comandas"
-    : "") + ".");
+  const papel = aPapel(nuevas), aqui = papel.length && IMPRESORAS.some(p=>p.cocina);
+  if(aqui) imprimeComandaCocina(c, papel);
+  const alla = aqui || !papel.length ? [] : [...new Set(papel.flatMap(l=>papelEn(l).map(p=>p.nombre)))];
+  toast(n + (n === 1 ? " platillo mandado" : " platillos mandados") + (aqui ? " · se está imprimiendo"
+    : alla.length ? " · sale en " + alla.join(" y ") : nuevas.length ? " · ya está en la pantalla de cocina" : "") + ".");
 });
 $("#comCancelar").addEventListener("click", ()=>{
   if(window.NuvoorRedLocal?.unida()){toast("Autoriza la cancelación desde la tablet de la caja.");return;}
@@ -5527,19 +5537,81 @@ function agregaLinea(p, mods, nota, cant){
    entrega— y un reloj que se pone ámbar y luego rojo. Nadie en una cocina
    lee una tabla; lee tarjetas y colores.
    =================================================================== */
-let kdsVista = "pendiente";
+let kdsVista = "pendiente", kdsArea = "";
 /* 30 nov 2026: el mesero ve la cocina sin tocar nada (como la pantalla del cine). */
 let kdsVistaMesero = "mias";
 const cocinaSoloVer = () => rolActual() === "mesero";
-const KDS_EDO = {pedido:["","En cola"], preparando:["prep","Preparando"], listo:["listo","Listo ✓"], entregada:["entregada","Entregado"]};
+const KDS_EDO = {pedido:["","En cola"], preparando:["azul","Preparando"], listo:["lista","Listo"], entregada:["","Entregado"]};
+const KDS_ICO = {impresora:'<path d="M7 8V3h10v5M7 17H4V9h16v8h-3"/><path d="M7 14h10v7H7z"/>', pantalla:'<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/>', ok:'<path d="m5 12.500 4.500 4.500L19 7.500"/>', papel:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>', der:'<path d="m9 5 7 7-7 7"/>'};
+const cuantos = (n, uno, varios) => n + " " + (n === 1 ? uno : varios);
+
+/* ---------- pantalla táctil, impresora o las dos (27 dic 2026) ----------
+   Cocina y barra se eligen por separado y vale para todo el negocio: viaja con la configuración.
+   Mientras nadie elija nada, todo sigue como siempre: sale en la pantalla y, si hay impresora, también en papel. */
+const LLEGA = {pantalla:["Pantalla táctil","Tocan Empezar y Listo. No se imprime."],
+  impresora:["Impresora","Sale en papel. El mesero marca lo que ya sirvió."], ambas:["Las dos","Sale en papel y se marca en la pantalla."]};
+function barraCats(){
+  const elegidas = P.cocina && P.cocina.barra, cs = MENU.cats||[];
+  return cs.filter(x=>Array.isArray(elegidas) ? elegidas.includes(x.id) : /bebida|barra|cerve|vino|c[oó]ctel|refresco|caf[eé]|jugo|licor|mezcal|tequila|aguas/i.test(x.nombre||"")).map(x=>x.id);
+}
+function areaLinea(l){ return barraCats().includes(categoriaLineaImpresionPOS(l)) ? "barra" : "cocina"; }
+function areasCocina(){
+  const b = barraCats().length;
+  return !b ? [["cocina","Cocina"]] : b === (MENU.cats||[]).length ? [["barra","Barra"]] : [["cocina","Cocina"],["barra","Barra"]];
+}
+/* Las impresoras de comandas de este equipo y las que otros equipos tienen registradas. */
+function impresorasCocina(){
+  const mias = IMPRESORAS.filter(p=>p.cocina && p.conexion !== "computadora").map(p=>({nombre:p.nombre||"Impresora", categorias:p.categorias||[], cancela:!!p.cancela, aqui:true}));
+  return mias.concat(estacionesCocinaPOS.filter(e=>e.aparato !== REST_NUBE.deviceId).flatMap(e=>(e.impresoras||[]).filter(p=>p.cocina)
+    .map(p=>({nombre:p.nombre||"Impresora", categorias:p.categorias||[], cancela:!!p.cancela, equipo:e.nombre||"otro equipo"}))));
+}
+function papelEn(l){ const k = categoriaLineaImpresionPOS(l); return impresorasCocina().filter(p=>!p.categorias.length || p.categorias.includes(k)); }
+function impresorasDeArea(a){ const b = barraCats(), cs = (MENU.cats||[]).map(x=>x.id).filter(id=>b.includes(id) === (a === "barra"));
+  return impresorasCocina().filter(p=>!p.categorias.length || cs.some(id=>p.categorias.includes(id))); }
+function llegaElegida(a){ const v = P.cocina && P.cocina.llega && P.cocina.llega[a]; return ["pantalla","impresora","ambas"].includes(v) ? v : ""; }
+function llegaA(a){ return llegaElegida(a) || (impresorasDeArea(a).length ? "ambas" : "pantalla"); }
+function aPapel(lineas){ return (lineas||[]).filter(l=>llegaElegida(areaLinea(l)) !== "pantalla"); }
+/* Sólo papel: nadie lo marca en la pantalla. Si no consta que haya impresora para ese platillo, se queda en la pantalla y no se pierde. */
+function soloPapel(l){ return !!(P.cocina && P.cocina.llega) && llegaElegida(areaLinea(l)) === "impresora" && papelEn(l).length > 0; }
+function resumenLlega(){
+  const et = {pantalla:"pantalla táctil", impresora:"impresora", ambas:"pantalla e impresora"}, A = areasCocina();
+  return A.every(x=>llegaA(x[0]) === llegaA(A[0][0])) ? et[llegaA(A[0][0])] : A.map(([k,n],i)=>(i ? n.toLowerCase() : n)+", "+et[llegaA(k)]).join(" · ");
+}
+/* Android imprime con la pantalla apagada con una lista fija de categorías: se le quita lo que ya es sólo pantalla. null = nada que imprimir. */
+function categoriasEnPapel(p){
+  const todas = (MENU.cats||[]).map(x=>x.id), b = barraCats(), fuera = todas.filter(id=>llegaElegida(b.includes(id) ? "barra" : "cocina") === "pantalla");
+  if(!fuera.length) return p.categorias||[];
+  const q = ((p.categorias||[]).length ? p.categorias : todas).filter(id=>!fuera.includes(id));
+  return q.length ? q : null;
+}
+const firmaLlega = () => JSON.stringify([IMPRESORAS.filter(p=>p.cocina).map(categoriasEnPapel)]);
+let revisandoFondo = false;
+async function revisaFondoLlega(){
+  const puente = window.MakersPrinter;
+  if(revisandoFondo || activandoCocinaFondoPOS || !puente || typeof puente.kitchenBackgroundActive !== "function" || !puente.kitchenBackgroundActive()) return;
+  const f = firmaLlega(), antes = lsGet("llegaFondo","");
+  if(!antes){ lsSet("llegaFondo",f); return; }
+  if(antes === f) return;
+  revisandoFondo = true;
+  try{
+    if(!esGerente()){ lsSet("llegaFondo",f); toast("Cambió cómo llegan los pedidos. Que gerencia vuelva a activar la impresión con pantalla apagada en Impresoras."); return; }
+    await detieneCocinaFondoPOS(); await iniciaCocinaFondoPOS();
+  }finally{ revisandoFondo = false; }
+}
+let estacionesVistas = 0;
+function refrescaEstaciones(ya){
+  if(!registroCocinaDisponible || (!ya && Date.now()-estacionesVistas < 180000)) return;
+  estacionesVistas = Date.now();
+  const antes = JSON.stringify(estacionesCocinaPOS);
+  consultaEstacionesCocinaPOS().then(()=>{ if(JSON.stringify(estacionesCocinaPOS) !== antes){ if(!$("#tab-cocina").hidden) renderCocina(); if(cocHoja) cocHoja(); } }).catch(()=>{});
+}
 
 const pendienteLinea = l => !l.cancelada && l.enviada &&
       (l.estado === "pedido" || l.estado === "preparando" || l.estado === "listo");
+function porCocinar(l){ return !!l.enviada && (l.estado === "pedido" || l.estado === "preparando") && !soloPapel(l); }
 function porHacer(){
   const out = [];
-  abiertas().forEach(c => vivas(c).forEach(l=>{
-    if(l.enviada && (l.estado === "pedido" || l.estado === "preparando")) out.push({c, l});
-  }));
+  abiertas().forEach(c => vivas(c).forEach(l=>{ if(porCocinar(l)) out.push({c, l}); }));
   return out;
 }
 function minutosEn(hora){ return Math.max(0, minutosDe(horaAhora()) - minutosDe(hora)); }
@@ -5550,120 +5622,131 @@ function minutosCocinaLinea(l){
 function colorEspera(min){
   return min >= num(P.cocinaRojo, 20) ? "rojo" : min >= num(P.cocinaAmbar, 10) ? "ambar" : "verde";
 }
+const lapsoCocina = m => m < 60 ? m + " min" : Math.floor(m/60) + " h " + String(m%60).padStart(2,"0") + " min";
+const folioCorto = c => c.folioPendiente ? "" : folioVisualPOS(c.folio).replace(/^\D+(?:\d{8}-)?0*(?=\d)/,"#");
+const tituloCocina = c => c.mesaId === "llevar" && !c.appId ? clienteLlevar(c) : String(c.mesaNombre||"Mesa");
+function pintaSeg(id, L){
+  const h = L.map(([k,t,on])=>'<button type="button" data-kv="'+k+'" aria-pressed="'+on+'">'+t+'</button>').join("");
+  if($(id).innerHTML !== h) $(id).innerHTML = h;
+}
 
 function renderCocina(){
-  const soloVer = cocinaSoloVer(), yo = usuarioActual().id;
-  $("#kdsSoloVer").hidden = !soloVer;
-  $("#kdsTv").hidden = !(esGerente() && window.NuvoorPantallaCocina);
-  const seg = soloVer
-    ? [["mias","Mis mesas",kdsVistaMesero==="mias"],["todas","Todas",kdsVistaMesero==="todas"]]
-    : [["pendiente","Por hacer",kdsVista==="pendiente"],["todo","Todo",kdsVista==="todo"]];
-  const segHtml = seg.map(([k,t,on])=>'<button type="button" data-kv="'+k+'" aria-pressed="'+on+'">'+t+'</button>').join("");
-  if($("#kdsVista").innerHTML !== segHtml) $("#kdsVista").innerHTML = segHtml;
+  const soloVer = cocinaSoloVer(), yo = usuarioActual().id, areas = areasCocina();
+  refrescaEstaciones();
+  if(!areas.some(a=>a[0] === kdsArea)) kdsArea = "";
+  const deArea = l => !kdsArea || areaLinea(l) === kdsArea;
+  const enviadas = c => vivas(c).filter(l=>l.enviada && deArea(l));
+  const v = soloVer ? kdsVistaMesero : kdsVista;
+  const seVe = l => soloVer ? pendienteLinea(l) : v === "todo" ? true : v === "listo" ? l.estado === "listo" : porCocinar(l);
   const cs = abiertas().filter(c=>{
-    const hay = vivas(c).some(l=>l.enviada);
-    if(!hay && !(c.cancelaciones||[]).length) return false;
-    if(soloVer){
-      if(kdsVistaMesero === "mias" && c.meseroId !== yo) return false;
-      return vivas(c).some(pendienteLinea);
-    }
-    if(kdsVista === "todo") return true;
-    return vivas(c).some(l=>l.estado === "pedido" || l.estado === "preparando");
+    if(soloVer && v === "mias" && c.meseroId !== yo) return false;
+    if(!soloVer && v === "todo" && (c.cancelaciones||[]).some(deArea)) return true;
+    return enviadas(c).some(seVe);
   });
   /* Lo más viejo primero: en una cocina la fila manda. */
-  cs.sort((a,b)=> minutosDe(a.abre) - minutosDe(b.abre));
+  const espera = c => Math.max(-1, ...enviadas(c).filter(porCocinar).map(minutosCocinaLinea));
+  cs.sort((a,b)=> espera(b) - espera(a) || minutosDe(a.abre) - minutosDe(b.abre));
 
-  const faltan = porHacer();
+  const faltan = porHacer().filter(x=>deArea(x.l)), listos = abiertas().flatMap(enviadas).filter(l=>l.estado === "listo").length;
+  const res = $("#kdsResumen"), peorDeTodos = faltan.length ? Math.max(...faltan.map(x=>minutosCocinaLinea(x.l))) : 0;
   if(soloVer){
-    const lin = cs.flatMap(c=>vivas(c).filter(pendienteLinea)), listos = lin.filter(l=>l.estado === "listo").length;
-    $("#kdsResumen").textContent = lin.length
-      ? (lin.length - listos) + " en cocina · " + listos + " listo(s) para servir"
-      : (kdsVistaMesero === "mias" ? "Nada de tus mesas en cocina" : "Nada en cocina");
-  } else
-  $("#kdsResumen").textContent = faltan.length
-    ? faltan.length + " platillo(s) por hacer en " + cs.length + " mesa(s)"
-    : "Nada pendiente en cocina";
+    const lin = cs.flatMap(c=>enviadas(c).filter(pendienteLinea)), ya = lin.filter(l=>l.estado === "listo").length;
+    res.dataset.t = "Cocina";
+    res.textContent = lin.length ? cuantos(lin.length - ya, "platillo", "platillos") + " en cocina" + (ya ? " · " + cuantos(ya, "listo", "listos") + " para servir" : "")
+      : v === "mias" ? "Nada de tus mesas en cocina" : "Nada en cocina";
+  }else{
+    res.dataset.t = faltan.length ? cuantos(faltan.length, "platillo", "platillos") + " por hacer" : "Cocina al corriente";
+    res.textContent = faltan.length ? "El más antiguo lleva " + lapsoCocina(peorDeTodos) : "Los pedidos aparecen aquí en cuanto los mandan";
+  }
+  pintaSeg("#kdsVista", soloVer ? [["mias","Mis mesas",v === "mias"],["todas","Todas",v === "todas"]]
+    : [["pendiente","Por hacer",v === "pendiente"],["listo","Listo"+(listos ? " · "+listos : ""),v === "listo"],["todo","Todo",v === "todo"]]);
+  $("#kdsArea").hidden = areas.length < 2;
+  pintaSeg("#kdsArea", [["","Toda",!kdsArea]].concat(areas.map(([k,n])=>[k,n,kdsArea === k])));
+  $("#kdsSoloVer").hidden = !soloVer;
+  const rei = $("#kdsReimp"), tv = $("#kdsTv"), ll = $("#kdsLlega");
+  if(!rei.firstChild){ rei.innerHTML = r27Svg(KDS_ICO.impresora)+'Reimprimir'; tv.innerHTML = r27Svg(KDS_ICO.pantalla)+'Pantalla grande'; }
+  rei.hidden = soloVer;
+  tv.hidden = !(window.NuvoorPantallaCocina && ["gerente","cocina"].includes(rolActual()));
+  ll.hidden = !esGerente();
+  if(!ll.hidden){ const h = r27Svg(KDS_ICO[areas.some(a=>llegaA(a[0]) !== "pantalla") ? "impresora" : "pantalla"])+'<span>Los pedidos llegan a: <b>'+resumenLlega()+'</b></span><em>Cambiar</em>'; if(ll.innerHTML !== h) ll.innerHTML = h; }
 
-  $("#kdsRejilla").innerHTML = cs.map(c=>{
-    const n = Math.max(1, num(c.personas,1));
-    const suyas = vivas(c).filter(l=>l.enviada);
-    const esperas = suyas.filter(l=>l.estado === "pedido" || l.estado === "preparando")
-                         .map(minutosCocinaLinea);
-    const peor = esperas.length ? Math.max.apply(null, esperas) : 0;
-    const color = esperas.length ? colorEspera(peor) : "verde";
-
+  const nuevas = lsGet("reimpCocina", {});
+  const tarjetas = cs.map(c=>{
+    const n = Math.max(1, num(c.personas,1)), suyas = enviadas(c), L = suyas.filter(seVe);
+    const esperas = suyas.filter(porCocinar).map(minutosCocinaLinea), peor = esperas.length ? Math.max(...esperas) : 0;
+    const enPapel = suyas.some(l=>soloPapel(l) && (l.estado === "pedido" || l.estado === "preparando"));
+    const color = esperas.length ? colorEspera(peor) : "quieta";
     const grupos = [];
     for(let i=1;i<=n;i++) grupos.push({k:i, et:"Comensal " + i});
     grupos.push({k:0, et:"Para compartir"});
-
+    const conGrupo = n > 1 && !c.appId && c.mesaId !== "llevar";
+    const fila = l => {
+      const mods = (l.mods||[]).map(m=>m.nombre||m).join(" · "), papel = soloPapel(l), listo = l.estado === "listo" || l.estado === "entregada";
+      const e = KDS_EDO[l.estado] || KDS_EDO.pedido, est = '<em class="r27Est '+e[0]+'">'+e[1]+'</em>';
+      const sirve = '<button type="button" data-paso="entregada">Ya se sirvió</button>', mia = !soloVer || c.meseroId === yo;
+      const accion = papel && !listo ? (mia ? sirve : '<em class="r27Est">En papel</em>') : soloVer ? est :
+        l.estado === "pedido" || !l.estado ? '<button type="button" class="ir" data-paso="preparando">Empezar</button>' :
+        l.estado === "preparando" ? '<button type="button" class="ok" data-paso="listo">'+r27Svg(KDS_ICO.ok)+'Listo</button>' :
+        l.estado === "listo" ? '<button type="button" data-paso="entregada">Entregado</button>' : est;
+      return '<div class="kdsLin'+(listo && !soloVer ? " lista" : "")+'" data-kl="'+esc(c.id)+'|'+esc(l.id)+'"><span class="c'+(vendePorKilo(l) ? " kg" : "")+'">'+esc(etiquetaCantidad(l,""))+'</span>' +
+        '<span><b>'+esc(l.nombre)+'</b>'+(mods ? '<small>'+esc(mods)+'</small>' : '')+(l.nota ? '<small class="nota">'+esc(l.nota)+'</small>' : '')+'</span>'+accion+'</div>';
+    };
     let cuerpo = "";
     grupos.forEach(g=>{
-      const ls = suyas.filter(l=>{
-        const k = num(l.comensal,0);
-        return (k >= 1 && k <= n ? k : 0) === g.k;
-      }).filter(l=> soloVer ? pendienteLinea(l) : kdsVista === "todo" ? true : (l.estado === "pedido" || l.estado === "preparando"));
-      if(!ls.length) return;
-      cuerpo += '<div class="kdsSeat">'+esc(g.et)+'</div>';
-      cuerpo += ls.map(l=>{
-        const mods = (l.mods||[]).map(m=>m.nombre).join(" · ");
-        const listo = l.estado === "listo" || l.estado === "entregada";
-        if(soloVer){
-          const e = KDS_EDO[l.estado] || KDS_EDO.pedido;
-          return '<div class="kdsLin">' +
-            '<span class="c">'+etiquetaCantidad(l)+'</span>' +
-            '<span><b>'+esc(l.nombre)+'</b>' +
-              (mods ? '<small>'+esc(mods)+'</small>' : '') +
-              (l.nota ? '<small>✎ '+esc(l.nota)+'</small>' : '') + '</span>' +
-            '<span class="kdsEdo '+e[0]+'">'+e[1]+'</span></div>';
-        }
-        return '<div class="kdsLin'+(listo?" lista":"")+'" data-kl="'+esc(c.id)+'|'+esc(l.id)+'">' +
-          '<span class="c">'+etiquetaCantidad(l)+'</span>' +
-          '<span><b>'+esc(l.nombre)+'</b>' +
-            (mods ? '<small>'+esc(mods)+'</small>' : '') +
-            (l.nota ? '<small>✎ '+esc(l.nota)+'</small>' : '') + '</span>' +
-          (l.estado === "pedido"     ? '<button class="ir" data-paso="preparando">Empezar</button>' :
-           l.estado === "preparando" ? '<button class="ok" data-paso="listo">Listo</button>' :
-           l.estado === "listo"      ? '<button data-paso="entregada">Entregado</button>' :
-                                       '<span style="font-size:11px;color:var(--ink-3)">entregado</span>') +
-          '</div>';
-      }).join("");
+      const ls = L.filter(l=>{ const k = num(l.comensal,0); return (k >= 1 && k <= n ? k : 0) === g.k; });
+      if(ls.length) cuerpo += '<div class="kdsGrupo">'+(conGrupo ? '<div class="kdsSeat">'+esc(g.et)+'</div>' : '')+ls.map(fila).join("")+'</div>';
     });
-
-    const canc = (c.cancelaciones||[]).slice(-3).reverse();
-    const avisos = canc.map(x=>
-      '<div class="kdsCancel"><b>Cancelado '+etiquetaCantidad(x)+' '+esc(x.nombre)+'</b> · ' +
-      esc(x.motivo) + ' · ' + esc(x.hora) + (x.merma ? ' <b>(ya estaba hecho)</b>' : '') + '</div>').join("");
-
-    const todoListo = soloVer && !esperas.length;
-    return '<div class="kdsCard '+color+(todoListo?" todoListo":"")+'">' +
-      '<header><b>'+esc(c.mesaNombre)+'</b><small>'+esc(c.mesero||"")+'</small>' +
-        '<span class="reloj">'+(esperas.length ? peor + "′" : soloVer ? "Todo listo" : "✓")+'</span></header>' +
-      avisos +
-      '<div class="kdsCuerpo">'+(cuerpo || '<div class="empty" style="padding:16px">Todo salió.</div>')+'</div>' +
-      (!soloVer && suyas.some(l=>l.estado === "pedido" || l.estado === "preparando")
-        ? '<div class="kdsPie"><button class="btn bien sm ancho" data-ktodo="'+esc(c.id)+'">Toda la mesa lista</button></div>'
-        : '') +
-      '</div>';
-  }).join("") || (soloVer
-    ? '<div class="empty">'+(kdsVistaMesero === "mias" ? "Ninguna de tus mesas tiene platillos en cocina." : "No hay nada en cocina.")+'</div>'
-    : '<div class="empty">No hay nada en cocina. Las comandas aparecen aquí en cuanto el mesero las manda.</div>');
+    const avisos = v === "listo" ? "" : (c.cancelaciones||[]).filter(deArea).slice(-3).reverse().map(x=>
+      '<div class="kdsCancel"><b>Cancelado: '+esc(etiquetaCantidad(x)+' '+x.nombre)+'</b><small>' +
+      esc([x.motivo, x.hora, x.merma ? "ya estaba hecho" : ""].filter(Boolean).join(" · "))+'</small></div>').join("");
+    const quien = c.appId ? "Reparto" : c.mesaId === "llevar" ? "Para llevar" : String(c.mesero||"").trim().split(/\s+/)[0], re = nuevas[c.id];
+    return '<article class="kdsCard '+color+'"><header><div><b>'+esc(tituloCocina(c))+'</b><small>'+esc([quien, folioCorto(c), re && re.dia === hoyISO() ? "reimpreso "+re.hora : ""].filter(Boolean).join(" · "))+'</small></div>' +
+      '<span class="reloj">'+(esperas.length ? lapsoCocina(peor) : '<em class="r27Est '+(enPapel ? "" : "lista")+'">'+(enPapel ? "En papel" : "Todo listo")+'</em>')+'</span>' +
+      (soloVer ? '' : '<button type="button" class="kdsImp" data-krei="'+esc(c.id)+'" aria-label="Reimprimir el pedido de '+esc(tituloCocina(c))+'" title="Reimprimir">'+r27Svg(KDS_ICO.impresora)+'</button>')+'</header>' +
+      avisos+(cuerpo || '<p class="kdsNada">Todo salió.</p>') +
+      (!soloVer && esperas.length > 1 ? '<div class="kdsPie"><button type="button" class="btn" data-ktodo="'+esc(c.id)+'">Toda la mesa lista</button></div>' : '')+'</article>';
+  });
+  const caja = $("#kdsRejilla");
+  if(!tarjetas.length){
+    caja.className = "kds";
+    caja.innerHTML = '<div class="kdsVacia"><b>'+(soloVer && v === "mias" ? "Ninguna de tus mesas tiene platillos en cocina" : v === "listo" ? "Nada esperando para servirse" : "Nada pendiente en cocina")+'</b><span>Las comandas llegan solas cuando el mesero las manda.</span></div>';
+    acomodaCocina(); return;
+  }
+  const h = tarjetas.join("");
+  caja.innerHTML = h; acomodaCocina();
 }
+/* Cada comanda va a la columna más corta, empezando por la que más ha esperado: sin huecos entre tarjetas. */
+function acomodaCocina(){
+  const g = $("#kdsRejilla"), L = [...g.querySelectorAll(".kdsCard")], n = Math.max(1, Math.floor((g.clientWidth + 14) / 314));
+  g.classList.toggle("cols", n > 1 && L.length > 1 && g.clientWidth > 0);
+  if(g.classList.contains("cols")){
+    const al = L.map(e=>e.offsetHeight), C = Array.from({length:Math.min(n, 6)}, ()=>document.createElement("div")), h = C.map(()=>0);
+    L.forEach((e,i)=>{ const k = i < C.length ? i : h.indexOf(Math.min(...h)); C[k].append(e); h[k] += al[i] + 14; });
+    g.replaceChildren(...C);
+  }
+}
+let cocinaAncho = 0;
+window.addEventListener("resize", ()=>{ if(!$("#tab-cocina").hidden && innerWidth !== cocinaAncho){ cocinaAncho = innerWidth; renderCocina(); } });
 $("#kdsVista").addEventListener("click", e=>{
   const b = e.target.closest("[data-kv]"); if(!b) return;
   if(cocinaSoloVer()) kdsVistaMesero = b.dataset.kv === "todas" ? "todas" : "mias";
   else kdsVista = b.dataset.kv;
   renderCocina();
 });
-$("#kdsTv").addEventListener("click", ()=>{ if(esGerente()) window.NuvoorPantallaCocina?.abre(); });
+$("#kdsArea").addEventListener("click", e=>{ const b = e.target.closest("[data-kv]"); if(b){ kdsArea = b.dataset.kv; renderCocina(); } });
+$("#kdsTv").addEventListener("click", ()=>{ if(["gerente","cocina"].includes(rolActual())) window.NuvoorPantallaCocina?.abre(); });
+$("#kdsReimp").addEventListener("click", ()=>{ if(!cocinaSoloVer()) abreReimpresiones(); });
+$("#kdsLlega").addEventListener("click", ()=>{ if(esGerente()) abreLlega(); });
 $("#kdsRejilla").addEventListener("click", e=>{
-  if(cocinaSoloVer()) return;   /* el mesero sólo ve */
+  const soloVer = cocinaSoloVer(), rei = e.target.closest("[data-krei]");
+  if(rei){ if(!soloVer) abreReimprime(rei.dataset.krei); return; }
   const todo = e.target.closest("[data-ktodo]");
   if(todo){
-    const c = COMANDAS.find(x=>x.id === todo.dataset.ktodo); if(!c) return;
+    const c = COMANDAS.find(x=>x.id === todo.dataset.ktodo); if(!c || soloVer) return;
     const h = horaAhora(), ts = Date.now();
-    vivas(c).forEach(l=>{ if(l.estado === "pedido" || l.estado === "preparando"){ l.estado = "listo"; l.listoA = h; l.listoTs = ts; } });
+    vivas(c).forEach(l=>{ if(porCocinar(l) && (!kdsArea || areaLinea(l) === kdsArea)){ l.estado = "listo"; l.listoA = h; l.listoTs = ts; } });
     persist(); renderCocina(); pintaTabs();
-    toast(c.mesaNombre + ": todo listo");
+    toast(tituloCocina(c) + ": todo listo");
     return;
   }
   const b = e.target.closest("[data-paso]"); if(!b) return;
@@ -5671,11 +5754,108 @@ $("#kdsRejilla").addEventListener("click", e=>{
   const [cid, lid] = fila.dataset.kl.split("|");
   const c = COMANDAS.find(x=>x.id === cid); if(!c) return;
   const l = (c.lineas||[]).find(x=>x.id === lid); if(!l) return;
+  /* El mesero sólo ve. Lo único que marca es lo que salió en papel de sus mesas, porque en cocina nadie lo toca. */
+  if(soloVer && !(b.dataset.paso === "entregada" && soloPapel(l) && c.meseroId === usuarioActual().id)) return;
   l.estado = b.dataset.paso;
   if(l.estado === "preparando") l.empezo = horaAhora();
   if(l.estado === "listo"){     l.listoA = horaAhora(); l.listoTs = Date.now(); }
   persist(); renderCocina(); pintaTabs();
 });
+
+/* ---------- hojas de cocina: cómo llegan los pedidos y reimprimir ---------- */
+let cocHoja = null, RK = null, cocRegresa = null;
+function pintaHojaCocina(t, sub, cuerpo, pie){
+  if(!$("#modalCocina").hidden && document.activeElement?.closest("#cocCuerpo")) cocRegresa = document.activeElement.dataset.ck; else cocRegresa = null;
+  const y = $("#cocCuerpo").scrollTop;
+  $("#cocTit").textContent = t; $("#cocSub").textContent = sub; $("#cocCuerpo").innerHTML = cuerpo; $("#cocPie").innerHTML = pie; $("#cocPie").hidden = !pie;
+  if($("#modalCocina").hidden){ $("#modalCocina").hidden = false; $("#modalCocina .cocX").focus(); }
+  else{ $("#cocCuerpo").scrollTop = y; if(cocRegresa) [...$("#cocCuerpo").querySelectorAll("[data-ck]")].find(b=>b.dataset.ck === cocRegresa)?.focus(); }
+}
+function cierraHojaCocina(){ $("#modalCocina").hidden = true; cocHoja = null; RK = null; }
+const cocAviso = t => '<p class="cocAviso">'+t+'</p>';
+function abreLlega(){ cocHoja = pintaLlega; pintaLlega(); refrescaEstaciones(true); }
+function pintaLlega(){
+  const b = barraCats(), A = areasCocina();
+  pintaHojaCocina("¿Cómo llegan los pedidos?", A.length > 1 ? "Cocina y barra se eligen por separado" : "Vale para todos los equipos del negocio", A.map(([k,n])=>{
+    const m = llegaA(k), imp = impresorasDeArea(k), ico = o => o === "ambas" ? r27Svg(KDS_ICO.pantalla)+r27Svg(KDS_ICO.impresora) : r27Svg(KDS_ICO[o]);
+    return '<section class="cocArea"><h3>'+n+'</h3><div class="cocModos" role="group" aria-label="'+n+'">'+["pantalla","impresora","ambas"].map(o=>
+      '<button type="button" data-ck="m:'+k+':'+o+'" aria-pressed="'+(o === m)+'"><i>'+ico(o)+'</i><b>'+LLEGA[o][0]+'</b></button>').join("")+'</div><p>'+LLEGA[m][1]+
+      (m !== "pantalla" && imp.length ? " Imprime en "+[...new Set(imp.map(p=>esc(p.nombre)))].join(" y ")+"." : "")+'</p>' +
+      (m !== "pantalla" && !imp.length ? cocAviso("Ninguna impresora tiene los platillos de "+n.toLowerCase()+". Mientras tanto salen en la pantalla.") : "") +
+      (m === "impresora" && imp.length && !imp.some(p=>p.cancela) ? cocAviso("Si cancelan un platillo, "+n.toLowerCase()+" no se entera: activa las cancelaciones en Impresoras.") : "")+'</section>';
+  }).join("") + ((MENU.cats||[]).length > 1 ? '<section class="cocArea"><h3>¿Qué prepara la barra?</h3><div class="cocChips">'+(MENU.cats||[]).slice().sort((x,y)=>num(x.orden)-num(y.orden)).map(x=>
+      '<button type="button" data-ck="b:'+esc(x.id)+'" aria-pressed="'+b.includes(x.id)+'">'+esc(x.nombre)+'</button>').join("")+'</div><p>Lo demás lo prepara la cocina.</p></section>' : ""),
+    '<button type="button" class="btn" data-ck="impresoras">Impresoras</button><button type="button" class="btn primary" data-ck="cierra">Listo</button>');
+}
+function guardaLlega(cambio){
+  if(!esGerente()) return;
+  P.cocina = Object.assign({}, P.cocina, cambio);
+  persist(); renderCocina(); pintaTabs(); pintaLlega(); revisaFondoLlega();
+}
+
+/* Reimprimir: todo el pedido, lo último que mandaron o lo que se elija. Es una copia: sale marcada, no vuelve a mandar nada y no toca el reclamo de la impresión original. */
+const lineasRK = c => vivas(c).filter(l=>l.enviada);
+const envioDe = l => l.envioId || String(l.enviadaTs||"") || l.enviada;
+const cuandoRK = c => Math.max(0, ...lineasRK(c).map(l=>num(l.enviadaTs)||minutosDe(l.enviada)));
+function ultimasRK(c){ const L = lineasRK(c), u = L.reduce((x,l)=>!x || (num(l.enviadaTs)||minutosDe(l.enviada)) >= (num(x.enviadaTs)||minutosDe(x.enviada)) ? l : x, null); return u ? L.filter(l=>envioDe(l) === envioDe(u)) : []; }
+function elegidasRK(){ const c = COMANDAS.find(x=>x.id === RK.id); return !c ? [] : RK.m === "ultimo" ? ultimasRK(c) : RK.m === "elige" ? lineasRK(c).filter(l=>RK.x.includes(l.id)) : lineasRK(c); }
+function abreReimpresiones(){ RK = null; cocHoja = pintaReimpresiones; pintaReimpresiones(); refrescaEstaciones(true); }
+function pintaReimpresiones(){
+  const L = COMANDAS.filter(c=>c.fecha === hoyISO() && !c.cancelada && lineasRK(c).length).sort((a,b)=>cuandoRK(b)-cuandoRK(a)).slice(0,20);
+  pintaHojaCocina("¿Cuál pedido reimprimes?", "Los de hoy, primero el más reciente", L.length ? '<div class="cocFilas">'+L.map(c=>{
+    const q = lineasRK(c), u = ultimasRK(c)[0];
+    return '<button type="button" data-ck="r:'+esc(c.id)+'"><i>'+r27Svg(KDS_ICO.papel)+'</i><span><b>'+esc(nombreVisibleComandaPOS(c))+'</b><small>'+esc([folioCorto(c), u.enviada, cuantos(q.length,"platillo","platillos")].filter(Boolean).join(" · "))+'</small></span>'+
+      (c.estado === "cerrada" ? '<em>Cobrada</em>' : '')+r27Svg(KDS_ICO.der)+'</button>';
+  }).join("")+'</div>' : '<p class="cocNada">Todavía no hay pedidos hoy.</p>', "");
+}
+function abreReimprime(id){ const c = COMANDAS.find(x=>x.id === id); if(!c || !lineasRK(c).length) return; RK = {id, m:"todo", x:[], lista:cocHoja === pintaReimpresiones}; cocHoja = pintaReimprime; pintaReimprime(); refrescaEstaciones(true); }
+function pintaReimprime(){
+  const c = RK && COMANDAS.find(x=>x.id === RK.id); if(!c){ cierraHojaCocina(); return; }
+  const T = lineasRK(c), U = ultimasRK(c), L = elegidasRK(), aqui = impresorasParaTicketPOS("comanda",false).filter(p=>lineasParaImpresoraPOS(L,p).length);
+  const sin = L.filter(l=>!aqui.some(p=>lineasParaImpresoraPOS([l],p).length)), otras = [...new Map(sin.flatMap(papelEn).filter(p=>!p.aqui).map(p=>[p.nombre+p.equipo,p])).values()];
+  if(RK.m === "ultimo" && U.length === T.length) RK.m = "todo";
+  const modos = T.length < 2 ? "" : '<div class="seg cocSeg" role="group" aria-label="Qué se reimprime">'+[["todo","Todo"],...(U.length < T.length ? [["ultimo","Lo último"]] : []),["elige","Elegir"]].map(([k,t])=>
+    '<button type="button" data-ck="q:'+k+'" aria-pressed="'+(RK.m === k)+'">'+t+'</button>').join("")+'</div>';
+  const chips = RK.m === "elige" ? '<div class="cocChips">'+T.map(l=>'<button type="button" data-ck="l:'+esc(l.id)+'" aria-pressed="'+RK.x.includes(l.id)+'">'+esc(etiquetaCantidad(l)+" "+l.nombre)+'</button>').join("")+'</div>' : "";
+  const donde = p => "«"+esc(p.nombre)+"» está en "+esc(p.equipo);
+  const nota = !L.length ? "" : sin.length ? cocAviso(otras.length ? "La impresora "+otras.map(donde).join(" y ")+". "+(aqui.length ? "Lo demás sale aquí." : "Reimprime desde ese equipo.")
+    : cocinaRegistroPendiente ? "Falta confirmar la impresora de este equipo en Ajustes, Impresoras." : "Ninguna impresora tiene "+(aqui.length ? "algunos de estos platillos" : "estos platillos")+". Asígnala en Ajustes, Impresoras.") : "";
+  pintaHojaCocina("Reimprimir pedido", nombreVisibleComandaPOS(c)+" · "+cuantos(T.length,"platillo","platillos"),
+    modos+chips+(L.length ? '<div class="cocPapel">'+(aqui.length ? '<small>'+esc([...new Set(aqui.map(p=>p.nombre))].join(" y "))+'</small>' : '')+htmlComandaPOS({...datosComandaRasterPOS(c,L),reimpresion:true})+'</div>' : '<p class="cocNada">Toca los platillos que quieres volver a imprimir.</p>')+nota,
+    '<button type="button" class="btn" data-ck="'+(RK.lista ? "lista" : "cierra")+'">Volver</button><button type="button" class="btn primary" data-ck="imprime"'+(aqui.length && !RK.va ? "" : " disabled")+'>'+r27Svg(KDS_ICO.impresora)+(RK.va ? "Imprimiendo" : "Reimprimir")+'</button>');
+}
+async function reimprimePedido(){
+  const c = RK && COMANDAS.find(x=>x.id === RK.id); if(!c || RK.va) return;
+  const L = elegidasRK(), destinos = impresorasParaTicketPOS("comanda",false).map(p=>[p,lineasParaImpresoraPOS(L,p)]).filter(x=>x[1].length); if(!destinos.length) return;
+  const mia = RK; RK.va = true; pintaReimprime();
+  let bien = false;
+  try{
+    const r = await Promise.all(destinos.map(([impresora,ls])=>{ const rasterModel = {...datosComandaRasterPOS(c,ls),reimpresion:true}; return imprimeHoja("Reimpresión "+folioVisualPOS(c.folio), htmlComandaPOS(rasterModel), {impresora,rasterModel}); }));
+    bien = r.flat().length > 0 && r.flat().every(x=>x.ok);
+  }finally{ mia.va = false; }
+  if(bien){
+    const hoy = hoyISO(), R = lsGet("reimpCocina",{}); Object.keys(R).forEach(k=>{ if(R[k].dia !== hoy) delete R[k]; });
+    R[c.id] = {dia:hoy, hora:horaAhora(), quien:usuarioActual().nombre||"", veces:num(R[c.id] && R[c.id].veces)+1}; lsSet("reimpCocina",R);
+    if(RK === mia) cierraHojaCocina();
+    if(!$("#tab-cocina").hidden) renderCocina();
+    toast(tituloCocina(c)+": copia enviada a "+[...new Set(destinos.map(x=>x[0].nombre||"la impresora"))].join(" y ")+".");
+  }else{ if(RK === mia) pintaReimprime(); toast("No salió la copia. Revisa el aviso de la impresora."); }
+}
+$("#modalCocina").addEventListener("click", e=>{
+  if(e.target.id === "modalCocina"){ cierraHojaCocina(); return; }
+  const b = e.target.closest("[data-ck]"); if(!b || b.disabled) return;
+  const [k,x,y] = b.dataset.ck.split(":");
+  if(k === "cierra") cierraHojaCocina();
+  else if(k === "lista") abreReimpresiones();
+  else if(k === "m") guardaLlega({llega:Object.assign({}, P.cocina && P.cocina.llega, {[x]:y})});
+  else if(k === "b"){ const id = b.dataset.ck.slice(2), v = barraCats(); guardaLlega({barra:v.includes(id) ? v.filter(z=>z !== id) : v.concat(id)}); }
+  else if(k === "impresoras"){ cierraHojaCocina(); vaA("set"); $("#ajustesMenu [data-abrir-ajuste='impresorasCard']")?.click(); }
+  else if(k === "r") abreReimprime(b.dataset.ck.slice(2));
+  else if(k === "q"){ RK.m = x; pintaReimprime(); }
+  else if(k === "l"){ const id = b.dataset.ck.slice(2); RK.x = RK.x.includes(id) ? RK.x.filter(z=>z !== id) : RK.x.concat(id); pintaReimprime(); }
+  else if(k === "imprime") reimprimePedido();
+});
+$("#modalCocina").addEventListener("keydown", e=>{ if(e.key === "Escape") cierraHojaCocina(); });
 
 /* ===================================================================
    COBRO
@@ -8828,12 +9008,13 @@ function procesaLineasEntrantes(){
   if(!REST_NUBE.incomingLines.size)return;
   const ids=new Set(REST_NUBE.incomingLines);REST_NUBE.incomingLines.clear();
   const envios={};abiertas().forEach(c=>(c.lineas||[]).forEach(l=>{if(ids.has(String(l.id))&&l.enviada&&!l.cancelada){const id=l.envioId||"linea:"+l.id,key=c.id+"|"+id;(envios[key]||(envios[key]={c,id,total:l.envioId?Math.max(1,num(l.envioTotal,1)):1,legado:!l.envioId,lineas:[]})).lineas.push(l);}}));
-  Object.values(envios).forEach(x=>{const batch=x.legado?x.lineas:(x.c.lineas||[]).filter(l=>l.envioId===x.id&&l.enviada),pendientes=batch.filter(l=>!l.cancelada);if(batch.length<x.total){pendientes.forEach(l=>REST_NUBE.incomingLines.add(String(l.id)));return;}if(pendientes.length)imprimeComandaCocina(x.c,pendientes,true);});
+  Object.values(envios).forEach(x=>{const batch=x.legado?x.lineas:(x.c.lineas||[]).filter(l=>l.envioId===x.id&&l.enviada),pendientes=batch.filter(l=>!l.cancelada);if(batch.length<x.total){pendientes.forEach(l=>REST_NUBE.incomingLines.add(String(l.id)));return;}if(aPapel(pendientes).length)imprimeComandaCocina(x.c,aPapel(pendientes),true);});
 }
 
 /* Lo cancelado también se imprime: si la cocina no tiene pantalla, el papel
    es la única forma de que se entere. */
 async function imprimeCancelacion(c, x){
+  if(!aPapel([x]).length) return;   /* esa área trabaja sólo con pantalla: ahí se ve el aviso */
   const cuerpo = htmlComandaPOS(datosCancelacionRasterPOS(c,x));
   const destinos=IMPRESORAS.filter(p=>p.cancela&&( !Array.isArray(p.categorias)||!p.categorias.length||p.categorias.includes(x.categoria)));
   await Promise.all(destinos.map(p=>imprimeComandaRutaNube(c,p,[x],"cancelacion",cuerpo)));
@@ -10409,8 +10590,9 @@ async function iniciaCocinaFondoPOS(){
   for(let i=0;i<20&&puente.kitchenBackgroundActive();i++)await new Promise(r=>setTimeout(r,100));
   if(puente.kitchenBackgroundActive()){toast("La estación anterior todavía está terminando. Intenta de nuevo.");return;}
   const impresoras=destinosUnicosImpresoraPOS(IMPRESORAS.filter(p=>p.cocina&&p.conexion==="bluetooth"&&p.impresoraBt));
-  const rutas=Object.fromEntries(impresoras.map(p=>[rutaImpresoraNube(p),p.categorias]));
-  if(!impresoras.length)return;
+  const rutas=Object.fromEntries(impresoras.map(p=>[rutaImpresoraNube(p),categoriasEnPapel(p)]).filter(x=>x[1]));
+  if(!Object.keys(rutas).length)return;
+  const firma=firmaLlega();
   activandoCocinaFondoPOS=true;
   actualizaPantallaCocinaPOS();
   estado.textContent="Activando la tablet de cocina…";
@@ -10421,9 +10603,10 @@ async function iniciaCocinaFondoPOS(){
       return;
     }
     if(!impresoras.every(p=>IMPRESORAS.some(x=>x.id===p.id&&identidadImpresoraPOS(x)===identidadImpresoraPOS(p))))return;
-    const printers=impresoras.map(p=>({ruta:rutaImpresoraNube(p),mac:p.impresoraBt,papel:num(p.anchoPapelBt,80),corte:!!p.corteAutomatico}));
+    const printers=impresoras.filter(p=>rutas[rutaImpresoraNube(p)]).map(p=>({ruta:rutaImpresoraNube(p),mac:p.impresoraBt,papel:num(p.anchoPapelBt,80),corte:!!p.corteAutomatico}));
     puente.startKitchenBackground(JSON.stringify({url:CONFIG.SUPABASE_URL,key:CONFIG.SUPABASE_ANON_KEY,token:data,printers}));
     for(let i=0;i<12&&!puente.kitchenBackgroundActive();i++)await new Promise(r=>setTimeout(r,250));
+    lsSet("llegaFondo",firma);
     estado.textContent=puente.kitchenBackgroundActive()?"Activa hasta por 18 horas. Mira el aviso de Cocina en Android.":"Android no inició la estación. Vuelve a intentar con Nuvoor abierto.";
   }catch(_){estado.textContent="No se pudo iniciar la estación de cocina.";}
   finally{activandoCocinaFondoPOS=false;actualizaPantallaCocinaPOS();}
@@ -11883,8 +12066,8 @@ function lpMontaCascaron(){
   lpMueve("#appsFila", pop);
   pop.insertAdjacentHTML("beforeend",'<p class="lpPopTit">El salón</p>');
   ["#croqAcomodar","#croqJuntar","#croqSeparar"].forEach(s=>{ const b = lpMueve(s, pop); if(b) b.setAttribute("role","menuitem"); });
-  /* Cocina: «Por hacer / Todo» arriba a la derecha. */
-  const kds = lpMueve("#kdsVista", acc); if(kds){ kds.dataset.lpEn = "cocina"; kds.style.marginLeft = ""; }
+  /* Cocina: Reimprimir y Pantalla grande arriba a la derecha. */
+  const kds = lpMueve("#tab-cocina .kdsAcc", acc); if(kds) kds.dataset.lpEn = "cocina";
   /* El punto móvil activo (eventos) sigue avisando arriba. */
   const ctx = lpMueve("#btnContextoPOS", acc); if(ctx) ctx.dataset.lpEn = "*";
 
@@ -11991,7 +12174,7 @@ function lpPintaBarra(){
     sub = [lpEl("comPersonas").textContent, lpEl("comResponsable").hidden ? "" : lpEl("comResponsable").textContent].filter(Boolean).join(" · ");
   }
   if(k === "caja") sub = lpEl("cajaHint").textContent;
-  if(k === "cocina") sub = lpEl("kdsResumen").textContent;
+  if(k === "cocina"){ t = lpEl("kdsResumen").dataset.t || t; sub = lpEl("kdsResumen").textContent; }
   lpEl("lpTitulo").textContent = t;
   lpEl("lpSub").textContent = sub; lpEl("lpSub").hidden = !sub;
   lpEl("lpAtras").hidden = k !== "comanda";
@@ -12571,17 +12754,17 @@ async function red47Recibe(pedido){
   if(!$("#tab-mesas").hidden)renderMesas();
   if(!$("#tab-comanda").hidden&&comandaId===c.id)pintaLineas();
   if(!$("#tab-cocina").hidden)renderCocina();
-  if(pedido.canal==="telefono")imprimeComandaCocina(c,nuevas).catch(()=>toast("Pedido guardado. Revisa la impresora de cocina."));
-  else await imprimeComandaCocina(c,nuevas);
+  if(pedido.canal==="telefono")imprimeComandaCocina(c,aPapel(nuevas)).catch(()=>toast("Pedido guardado. Revisa la impresora de cocina."));
+  else await imprimeComandaCocina(c,aPapel(nuevas));
   return {guardado:true,nuevo:true};
 }
 window.NuvoorPantallaCocina?.inicia({
-  comandas:()=>abiertas(), yo:()=>usuarioActual(),
+  comandas:()=>abiertas(), yo:()=>usuarioActual(), papel:soloPapel, hora:()=>new Date().toLocaleTimeString("es-MX",{hour:"numeric",minute:"2-digit"}),
   nombre:c=>c&&c.mesaId==="llevar"?nombreVisibleComandaPOS(c):String(c&&c.mesaNombre||"Mesa"),
   cliente:c=>clienteLlevar(c), cantidad:l=>etiquetaCantidad(l), minutos:minutosCocinaLinea, minutosDe:h=>h?minutosDe(h):0, haceMin:h=>minutosEn(h),
   color:colorEspera, umbral:()=>({ambar:num(P.cocinaAmbar,10),rojo:num(P.cocinaRojo,20)}),
   sincronia:()=>navigator.onLine===false?"Sin internet: muestra lo último que llegó":"Se actualiza solo",
-  puedeAbrir:()=>usuarioId!==null&&$("#acceso").hidden&&!bloqueado&&puedeVer("cocina")&&(esGerente()||rolActual()==="cajero"),
+  puedeAbrir:()=>usuarioId!==null&&$("#acceso").hidden&&!bloqueado&&puedeVer("cocina")&&["gerente","cajero","cocina"].includes(rolActual()),
   pinNecesario:()=>EQUIPO.some(u=>u.rol==="gerente"&&u.activo!==false&&tieneClave(u)),
   esPinGerencia:async pin=>{for(const u of EQUIPO.filter(x=>x.rol==="gerente"&&x.activo!==false&&tieneClave(x)))if(await validaClavePerfil(u,pin))return true;return false;},
   despierta:()=>{try{reiniciaInactividad();}catch(_){}}
