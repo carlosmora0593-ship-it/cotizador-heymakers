@@ -2,9 +2,10 @@
 // Folios que no se repiten ni enciman: dos aparatos reales de la app contra una nube de mentira compartida.
 import {abre,zz} from './rl.mjs';
 const PTO=process.env.PTO||8767,ok=[],mal=[];const T=(n,c,x)=>{(c?ok:mal).push(n);console.log((c?'bien ':'MAL  ')+n+(c?'':' -> '+JSON.stringify(x)))};
-const nube=new Map();let lento=0,falla='';
+const nube=new Map();let lento=0,falla='',ventasRol=0;
 const base=async(op,col,id,cuerpo)=>{ if(lento)await zz(lento); if(falla&&col===falla&&op!=='get')return {error:'sin red'}; const k=col+'/'+id;
   if(op==='crea'){if(nube.has(k))return {existe:true};nube.set(k,{c:JSON.stringify(cuerpo),t:Date.now()});return {ok:true}}
+  if(op==='set'&&ventasRol&&nube.has(k)&&col==='cotizaciones'){const v=JSON.parse(nube.get(k).c).cot||{},w=cuerpo.cot||{},x=o=>JSON.stringify([(o.op||{}).estatus,(o.op||{}).bitacora,(o.op||{}).admin]);if(x(v)!==x(w))return {error:'VENTAS_NO_TOCA_PRODUCCION'}}
   if(op==='set'){nube.set(k,{c:JSON.stringify(cuerpo),t:Date.now()});return {}} if(op==='get'){const d=nube.get(k);return {d:d?JSON.parse(d.c):null}} if(op==='delete'){nube.delete(k);return {}}
   if(op==='lista')return {l:[...nube].filter(([q])=>q.startsWith(col+'/')).sort((a,b)=>b[1].t-a[1].t).slice(0,cuerpo).map(x=>JSON.parse(x[1].c))}};
 async function aparato(conCrea=true){const a=await abre(390,844,PTO,{t:4500});await a.p.exposeFunction('__nube',base);
@@ -41,6 +42,8 @@ await e(B,async()=>{await haz('Confirma directo');cot.folio=folioPorFecha('COT',
  T('sin encimar a la que tenía ese folio',cots().some(q=>q.cliente==='Dos'),0);}
 // 7 órdenes: A confirma sin conocer la de B
 await e(A,async()=>{await haz('Orden A')});await e(A,()=>confirmaYa());await zz(3000);{const o=cots().filter(q=>q.op).map(q=>q.op.folio);T('las órdenes no repiten número',o.length>=2&&new Set(o).size===2,[o,await e(A,()=>av)]);}
+// 7b vendedor con su propio acceso: la base no lo deja tocar el estatus de algo ya guardado, pero sí crear el pedido confirmado
+ventasRol=1;await e(A,async()=>{await haz('Vendedor confirma')});await e(A,()=>confirmaYa());await zz(3000);{const q=cots().find(q=>q.cliente==='Vendedor confirma');T('un vendedor con su propio acceso confirma igual que hoy',!!(q&&q.op&&q.pago.registrado),[q&&q.estado,await e(A,()=>av.slice(-3))]);}ventasRol=0;
 // 8 cobrar sin guardar
 n0=cots().length;await e(B,async()=>{await haz('Cobra directo');cot.folio=folioPorFecha('COT',[]).replace(/\d+$/,'03');abrirCobro(cot);document.querySelector('#cb_ok').click()});await zz(2500);{const q=cots().find(q=>q.cliente==='Cobra directo'),v=vts().find(v=>v.cliente==='Cobra directo');T('cobrar sin guardar: venta y cotización ligadas, sin encimar',!!(q&&v&&q.folio===v.folio)&&cots().length===n0+1,{q:q&&q.k,v:v&&v.folio,av:await e(B,()=>av)});}
 // 9 mostrador a la vez en dos cajas y con doble toque
