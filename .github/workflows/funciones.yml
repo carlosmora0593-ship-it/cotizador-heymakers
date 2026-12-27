@@ -102,3 +102,24 @@ jobs:
             echo "verify_jwt: ${extra:-prendido}"
             supabase functions deploy "$f" --project-ref "$PROJECT_ID" --yes $extra
           done
+
+      - name: Revisar que Verify JWT haya quedado apagado
+        if: steps.lista.outputs.lista != ''
+        env:
+          LISTA: ${{ steps.lista.outputs.lista }}
+        run: |
+          # Una llamada sin sesión, como las de Meta. Si Supabase la rechaza con 401 antes de llegar a la
+          # función (su mensaje habla de JWT o del encabezado authorization), es que Verify JWT quedó prendido.
+          sleep 10
+          mal=""
+          for f in $LISTA; do
+            awk -v f="[functions.$f]" '$0==f{e=1;next} /^\[/{e=0} e && /^verify_jwt *= *false/{ok=1} END{exit !ok}' supabase/config.toml || continue
+            codigo=$(curl -sS -o resp.txt -w '%{http_code}' --max-time 30 "https://${PROJECT_ID}.supabase.co/functions/v1/$f" || echo 000)
+            echo "$f sin sesión: $codigo $(head -c 120 resp.txt)"
+            if [ "$codigo" = "401" ] && grep -qiE 'jwt|authorization header' resp.txt; then mal="$mal $f"; fi
+          done
+          if [ -n "$mal" ]; then
+            echo "::error::Verify JWT quedó prendido en:$mal. Apágalo en Supabase → Edge Functions → la función → Details."
+            exit 1
+          fi
+          echo "Verify JWT apagado donde debe."
