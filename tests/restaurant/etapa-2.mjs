@@ -2,31 +2,10 @@
    node tests/restaurant/etapa-2.mjs c|k|tp|ta|l dia|noche [carpeta]. Recorre todas las pantallas y mide desbordes, contraste, sombras y degradados. */
 import assert from 'node:assert/strict';import fs from 'node:fs';
 const [t='l',luz='dia',CAP]=process.argv.slice(2);process.env.PIN_DB='rest_e2_'+t+luz;
-const M=await import('./local.mjs'),{R}=M;let n=0;M.sqlDespues(['100-pin-unico.sql']);const a=await M.local();
+const M=await import('./local.mjs'),{R}=M,{revisa}=await import('./revisa.mjs');let n=0;M.sqlDespues(['100-pin-unico.sql']);const a=await M.local();
 const caso=async(k,f)=>{try{await f();n++;console.log('  ok '+k);}catch(e){console.log('  MAL '+k+'\n'+String(e.stack||e).slice(0,1500));process.exitCode=1;}};
 const p=await a.abre(t,{oscuro:luz==='noche'}),chico=M.TAM[t][0]<1000,cel=M.TAM[t][0]<760;
 const mira=async k=>{await p.waitForTimeout(450);if(CAP)await p.screenshot({path:CAP+'/'+k+'-'+p.t+'.png'});return (await p.evaluate(revisa)).map(x=>k+': '+x);};
-function revisa(){
-  const r=[],W=innerWidth,ve=e=>{const b=e.getBoundingClientRect();return e.checkVisibility({opacityProperty:true,visibilityProperty:true})&&b.width>1&&b.height>1;};
-  if(document.documentElement.scrollWidth>W+1)r.push('se desborda '+(document.documentElement.scrollWidth-W)+' px');
-  const cv=revisa.cv||(revisa.cv=document.createElement('canvas').getContext('2d',{willReadFrequently:true})),rgb=c=>{cv.clearRect(0,0,1,1);cv.fillStyle='#000';cv.fillStyle=c;cv.fillRect(0,0,1,1);const d=cv.getImageData(0,0,1,1).data;return [d[0],d[1],d[2],d[3]/255];};
-  const L=c=>{const f=c.slice(0,3).map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4;});return .2126*f[0]+.7152*f[1]+.0722*f[2];},sobre=(a,b)=>[0,1,2].map(i=>a[i]*a[3]+b[i]*(1-a[3])).concat(1);
-  const vistos=new Set(),raiz=[...document.querySelectorAll('.modal:not([hidden])')].filter(ve).pop()||document.body;
-  for(const e of raiz.querySelectorAll('*')){
-    if(!ve(e)||e.closest('svg,.nvAdImage,.lpAnunPieza,.npk,canvas,#red47,.decor'))continue;const c=getComputedStyle(e),b=e.getBoundingClientRect(),de=e=>e.tagName.toLowerCase()+(e.id?'#'+e.id:'')+(typeof e.className==='string'&&e.className?'.'+e.className.trim().split(/\s+/).slice(0,3).join('.'):''),q=(e.id||e.className?'':de(e.parentElement)+'>')+de(e);
-    const flota=e.closest('.modal,.lpPop,#toast,#barra,.lpSheet');
-    if(!flota&&/\d{2,}px/.test(c.boxShadow.replace(/rgba?\([^)]*\)/g,''))&&!/inset/.test(c.boxShadow)&&!/, 0\)$/.test(c.boxShadow))r.push('sombra en '+q);
-    if(/gradient/.test(c.backgroundImage)&&b.width>60&&b.height>30&&!/croquis|nvEsq/.test(q))r.push('degradado en '+q);
-    if(c.animationName!=='none'&&!/r27|nvp|npk/.test(c.animationName))r.push('animación '+c.animationName+' en '+q);
-    const txt=[...e.childNodes].some(n=>n.nodeType===3&&n.textContent.trim());if(!txt||e.disabled||e.closest(':disabled,[aria-disabled=true],[inert]'))continue;
-    if(b.right>W+2&&!e.closest('.tbl-wrap,.personalHubTabs,.lpSubnav,.pfDias,[style*=overflow],.lpCatsFila'))  {let s=e.parentElement,corre=false;while(s&&s!==document.body){if(/auto|scroll|hidden/.test(getComputedStyle(s).overflowX)){corre=true;break;}s=s.parentElement;}if(!corre)r.push('se sale '+q);}
-    let fondo=null,capas=[],s=e,op=1;while(s){const k=getComputedStyle(s);op*=+k.opacity;if(/gradient|url/.test(k.backgroundImage)&&s!==document.body&&s!==document.documentElement){fondo='img';break;}const g=rgb(k.backgroundColor);if(g[3]>0){capas.push(g);if(g[3]>=.99)break;}s=s.parentElement;}
-    if(fondo==='img')continue;let f=[255,255,255,1];for(const g of capas.reverse())f=sobre(g,f);let col=rgb(c.color);col[3]*=op;col=sobre(col,f);const l1=L(col),l2=L(f),ra=(Math.max(l1,l2)+.05)/(Math.min(l1,l2)+.05),px=parseFloat(c.fontSize),min=px>=24||(px>=18.6&&+c.fontWeight>=700)?3:4.5;
-    if(!e.matches('option')&&/[\p{L}\d]/u.test(e.textContent)&&ra<min-.05){const id=q+e.textContent.trim().slice(0,20);if(!vistos.has(id)){vistos.add(id);r.push('contraste '+ra.toFixed(1)+' en '+q+' «'+e.textContent.trim().slice(0,24)+'»');}}
-    if(px<11.5&&!e.closest('.croquis,.menuPhotoPick'))r.push('letra de '+px+' px en '+q);
-  }
-  return [...new Set(r)].slice(0,60);
-}
 await p.addInitScript(()=>{});const ir=async k=>{await p.evaluate(k=>document.querySelector('#tabs [data-tab="'+k+'"]').click(),k);};
 await p.waitForSelector('.npk:not([hidden]) .bol',{timeout:25000});await p.keyboard.type('4826');await p.keyboard.press('Enter');await p.waitForFunction("document.querySelector('.npk').hidden");await p.waitForTimeout(2500);
 await caso('armazón: menú, marca, título, persona, candado y día/noche en su lugar',async()=>{
@@ -45,7 +24,8 @@ await caso('día y noche cambian desde el menú y se recuerdan',async()=>{
 await caso('todas las pantallas',async()=>{
   for(const [i,k] of ['inicio','mesas','caja','eventos','cocina','menu','ventas','costos'].entries()){await ir(k);mal.push(...await mira('0'+(i+1)+'-'+k));}
   await ir('menu');for(const b of [1,2]){await p.locator('#lpMenuNav button').nth(b).click();mal.push(...await mira('06-menu-'+b));}
-  await ir('costos');await p.locator('#costVista button').nth(1).click();mal.push(...await mira('08-costos-pro'));
+  for(const [v,nav] of [['ventas','admVenNav'],['costos','admCosNav']]){await ir(v);for(const k of await p.evaluate(n=>[...document.querySelectorAll('#'+n+' [data-adm-ir]:not([hidden])')].map(b=>b.dataset.admIr),nav)){await p.click('#'+nav+' [data-adm-ir="'+k+'"]');mal.push(...await mira('08-'+v+'-'+k));}}
+  await ir('eventos');await p.click('#admEvento');mal.push(...await mira('04-eventos-nuevo'));await p.click('#admEventoX');
 });
 await caso('Personal: sus seis partes, y sus botones a la vista sin encimarse',async()=>{
   await ir('personal');for(const k of ['resumen','equipo','asistencias','horarios','prenomina','sucursales']){await p.click('#personalTab_'+k);mal.push(...await mira('11-personal-'+k));}

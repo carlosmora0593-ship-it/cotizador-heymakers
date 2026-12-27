@@ -13,7 +13,7 @@ function sqlDe(q){
   const w=(q.f||[]).map(([op,c,v])=>op==='in'?`${ID(c)}::text in (${v.map(L).join(',')||'null'})`:op==='is'?`${ID(c)} is ${v===null?'null':v?'true':'false'}`:op==='or'?'true':`${ID(c)} ${({eq:'=',neq:'<>',gt:'>',gte:'>=',lt:'<',lte:'<=',like:'like',ilike:'ilike'})[op]} ${L(v)}`).join(' and ')||'true';
   const cols=!q.s||q.s==='*'?'*':q.s.split(',').map(c=>ID(c.trim())).join(','),T='public.'+ID(q.t);
   const sel=b=>`select coalesce(json_agg(t),'[]') from (${b}) t;`;
-  if(q.op==='select')return sel(`select ${cols} from ${T} where ${w}${(q.o||[]).length?' order by '+q.o.map(([c,a])=>ID(c)+(a?'':' desc')).join(','):''}${q.l?' limit '+(+q.l):''}${q.desde?' offset '+(+q.desde):''}`);
+  if(q.op==='select')return sel(`select ${cols} from ${T} where ${w}${(q.o||[]).length?' order by '+q.o.map(([c,a])=>ID(c)+(a?'':' desc')).join(','):''}${q.l?' limit '+Math.min(+q.l,+process.env.FILAS_MAX||1e9):''}${q.desde?' offset '+(+q.desde):''}`);
   if(q.op==='delete')return `with d as (delete from ${T} where ${w} returning ${cols}) ${sel('select * from d')}`;
   if(q.op==='update')return `with d as (update ${T} set ${Object.entries(q.b).map(([k,v])=>`${ID(k)}=(jsonb_populate_record(null::${T},${L({[k]:v})})).${ID(k)}`).join(',')} where ${w} returning ${cols}) ${sel('select * from d')}`;
   const K=[...new Set(q.b.flatMap(r=>Object.keys(r)))].map(ID),conf=q.op==='upsert'?` on conflict (${q.c.split(',').map(c=>ID(c.trim())).join(',')}) do update set ${K.map(k=>`${k}=excluded.${k}`).join(',')}`:'';
