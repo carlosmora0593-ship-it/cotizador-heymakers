@@ -62,11 +62,17 @@ caso('deshacer: queda anulada, no borrada, y sólo un minuto',()=>{
   assert.equal(rpc(dR,'nuvoor_seguro_verificar',{p_cuenta:R}).ok,true,'la bitácora sellada sigue íntegra');
 });
 caso('turno de noche: cuenta desde la entrada de ayer',()=>{const p=pina('7788',{soy:'r-beto'}).pase;checa(p,'entrada');mueve(600);const t=pina('7788',{soy:'r-beto'}).turno;assert.equal(t.estado,'dentro');assert.ok(Math.abs(t.minutos-600)<=1,'minutos '+t.minutos);});
-caso('sin cámara: Restaurant como hoy la deja pasar, Imprenta como hoy la pide, y con la regla nueva queda por revisar',()=>{
-  const p=pina('90210').pase;mueve(1200);let r=checa(p,'entrada',{foto:''});assert.equal(r.ok,true,JSON.stringify(r));assert.equal(r.sinFoto,true);assert.equal(q(`select revision from rest_personal_checadas order by instante desc limit 1`)[0].revision,null);
-  const i=pina('taller7',{quien:dI,c:I,t:TI}).pase;assert.equal(checa(i,'entrada',{quien:dI,c:I,t:TI,foto:''}).codigo,'foto');
-  x(`insert into nuvoor_pin_config(cuenta_id,sin_camara) values('${I}','revisar')`);r=checa(i,'entrada',{quien:dI,c:I,t:TI,foto:''});assert.equal(r.ok,true);
+caso('sin cámara: pasa y queda por revisar en todos; el negocio puede exigir la foto',()=>{
+  const p=pina('90210').pase;mueve(1200);let r=checa(p,'entrada',{foto:''});assert.equal(r.ok,true,JSON.stringify(r));assert.equal(r.sinFoto,true);assert.equal(q(`select revision from rest_personal_checadas order by instante desc limit 1`)[0].revision,'pendiente');
+  x(`insert into nuvoor_pin_config(cuenta_id,sin_camara) values('${I}','exigir')`);const i=pina('taller7',{quien:dI,c:I,t:TI}).pase;assert.equal(checa(i,'entrada',{quien:dI,c:I,t:TI,foto:''}).codigo,'foto');
+  x(`update nuvoor_pin_config set sin_camara='revisar' where cuenta_id='${I}'`);r=checa(i,'entrada',{quien:dI,c:I,t:TI,foto:''});assert.equal(r.ok,true);
   assert.equal(q(`select revision from rest_personal_checadas where cuenta_id='${I}' and persona='i-pepe'`)[0].revision,'pendiente');
+});
+caso('equipo de más de 10: el PIN pide 6 números, los de antes siguen abriendo, y no regresa a 4 si baja la gente',()=>{
+  const L=()=>rpc(dS,'nuvoor_pin_estado',{p_cuenta:S,p_aparato:'tope',p_terminal:null}).largo;assert.equal(L(),4);
+  for(let i=0;i<9;i++)per(S,SALS,'s-x'+i,'Extra '+i,'cajero','',{fuente42:'personal'});assert.equal(L(),6);assert.equal(rpc(dS,'nuvoor_pin_entra',{p_cuenta:S,p_aparato:'tope',p_pin:'6161',p_terminal:null}).ok,true,'el de 4 sigue abriendo');
+  x(`insert into nuvoor_pines(cuenta_id,persona,clave,largo,origen) values('${S}','s-x0','prueba-de-largo',6,'nuvoor')`);for(let i=1;i<9;i++)x(`delete from documentos where cuenta_id='${S}' and coleccion='rest_equipo' and doc_id='persona_s-x${i}'`);assert.equal(L(),6);
+  x(`delete from nuvoor_pines where cuenta_id='${S}' and persona='s-x0';delete from documentos where cuenta_id='${S}' and doc_id='persona_s-x0'`);assert.equal(L(),4);
 });
 caso('un aparato que no es checador no checa, pero sí deja entrar',()=>{const r=pina('1357',{ap:'otra',t:null});assert.equal(r.ok,true);assert.equal(r.terminal,false);assert.equal(checa(r.pase,'entrada',{ap:'otra',t:null}).codigo,'terminal');});
 caso('el pase es de ese aparato y dura 3 minutos',()=>{const p=pina('1357').pase;assert.equal(checa(p,'entrada',{ap:'otra'}).codigo,'pase');x(`update nuvoor_pin_pases set vence=now()-interval '1 second' where id='${p}'`);assert.equal(checa(p,'entrada').codigo,'pase');});

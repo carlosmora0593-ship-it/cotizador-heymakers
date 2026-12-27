@@ -54,7 +54,7 @@ vacío para preguntar si la sesión es de gerencia.
    sesión del dueño: se propone cerrarla en el SQL 110.
    - **Cámara frontal y ubicación de inmediato** (Carlos, 26 dic: «en vez de abrir un código QR se active la cámara frontal y la ubicación
      para escanear en la tablet el código qr»). Al tocar qué va a checar, `NuvoorCheckin.escanear` abre las dos a la vez, sin «Abrir cámara».
-     Si lee el código antes que el GPS, espera la ubicación y sigue solo. Botón «Usar la cámara trasera» (el celular recuerda la elegida),
+     Si lee el código antes que el GPS, espera la ubicación y sigue solo. Si hay varias cosas por checar, se toca una y ya. Botón «Usar la cámara trasera» (el celular recuerda la elegida),
      vibra al leer. Sin ubicación queda la selfie para revisión, como antes. Es `public/personal/checkin.js`: sin SQL.
      Al integrarlo, cambiar `checkin.js?v=` en el index.html y en el sw.js de cada producto.
 
@@ -66,9 +66,8 @@ vacío para preguntar si la sesión es de gerencia.
 3. **Sin internet.** Reconoce a quien ya entró en ese aparato en los últimos 30 días; se compara con una llave que el
    navegador no deja sacar. A quien nunca ha entrado ahí le abre gerencia con su PIN y queda anotado. Las checadas se guardan
    con su hora y llegan «por revisar».
-4. **Sin cámara: propuesta de una sola regla, pendiente de Carlos.** Que la checada pase siempre y quede «por revisar».
-   Mientras no diga que sí, cada producto sigue como hoy: Imprenta exige la foto; Restaurant y Store la dejan pasar.
-5. **Largo.** 4 por defecto, de 4 a 8 por negocio. Con más de 10 personas conviene 6. Cuando todos tienen el largo del
+4. **Sin cámara: pasa y queda «por revisar»**, igual en todos los productos (Carlos, 26 dic: «Aprobado todo»). El negocio puede exigir la foto.
+5. **Largo.** 4 de entrada; el negocio puede escoger de 4 a 8. Con más de 10 personas son 6 de entrada (`nuvoor_pin_largo`; Carlos, 26 dic: «Aprobado todo»); los PIN de antes siguen abriendo. Cuando todos tienen el largo del
    negocio ya no hay que tocar «Listo».
 6. La espera crece por aparato (30 s, 2 min, 10 min); una tableta con fallos no detiene a las demás.
 

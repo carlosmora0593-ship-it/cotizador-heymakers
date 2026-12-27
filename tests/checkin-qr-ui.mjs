@@ -68,8 +68,8 @@ assert.equal((await p.evaluate(()=>__evento)).nombre,'Ana');
 await p.waitForSelector('.qrChk.dentro');assert.match(await p.locator('.qrChk').innerText(),/En turno · 09:00/);
 assert.equal(await p.locator('#pos').isVisible(),true);
 /* chip: ahora ofrece salida a comer / salida */
-await p.click('.qrChk');await p.waitForSelector('.qrOpc:not([hidden]) input[value=comida_salida]');
-assert.equal(await p.locator('.qrOpc input[value=salida]').count(),1);assert.equal(await p.locator('.qrNo').isVisible(),true,'este sí se puede cerrar');
+await p.click('.qrChk');await p.waitForSelector('.qrElige [data-acc=comida_salida]');assert.equal(await p.locator('.qrElige [data-acc=salida]').count(),1);assert.equal(await p.locator('.qrIni').isVisible(),false);assert.equal(await p.locator('.qrNo').isVisible(),true,'este sí se puede cerrar');
+await p.evaluate(()=>{window.__escaneado='';});await p.click('.qrElige [data-acc=salida]');await p.waitForSelector('.qrVisor:not([hidden])');assert.equal(await p.locator('.qrOv h2').innerText(),'Checar salida');assert.equal(await p.locator('.qrElige').count(),0,'al elegir se abre la cámara, sin otro toque');
 await p.click('.qrNo');await p.waitForSelector('.qrOv',{state:'detached'});
 await p.context().close();
 

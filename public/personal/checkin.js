@@ -37,6 +37,7 @@
 .qrOpc{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px}
 .qrOpc label{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line,#d9e1ef);border-radius:999px;padding:8px 14px;cursor:pointer;min-height:44px}
 .qrOpc input:checked+span{font-weight:800}
+.qrElige{display:grid;gap:10px;margin:4px 0 10px}.qrElige button{min-height:54px;padding:0 16px;border:1px solid var(--line,#d9e1ef);border-radius:8px;background:var(--surface,#fff);color:inherit;font:600 16px system-ui,sans-serif;text-align:left;cursor:pointer}.qrElige button:hover,.qrElige button:focus-visible{border-color:var(--accent,#4458a4)}
 .qrExito{text-align:center;padding:14px 4px}.qrExito b{display:block;font-size:22px;margin-bottom:4px}.qrExito .racha{display:inline-block;margin-top:8px;padding:6px 14px;border-radius:999px;background:var(--good-soft,#e2f1eb);color:var(--good,#0e7c57);font-weight:800}
 .qrChk{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--accent,var(--pine,#4458A4));background:var(--accent,var(--pine,#4458A4));color:var(--accent-ink,var(--on-pine,#fff));border-radius:11px;padding:7px 12px;min-height:36px;font:600 13px system-ui,sans-serif;cursor:pointer;flex:none;white-space:nowrap;margin-left:8px}
 .qrChk svg{width:16px;height:16px;flex:none}
@@ -130,7 +131,8 @@
   const tecla=(el,fn)=>{const h=e=>{if(e.key==='Escape')fn(e);};document.addEventListener('keydown',h);return()=>document.removeEventListener('keydown',h);};
   const ubicacion=()=>new Promise(ok=>{
     if(!navigator.geolocation)return ok(null);
-    navigator.geolocation.getCurrentPosition(p=>ok({lat:p.coords.latitude,lng:p.coords.longitude,precision:p.coords.accuracy,t:Date.now()}),()=>ok(null),{enableHighAccuracy:true,timeout:12000,maximumAge:0});
+    const pide=otra=>navigator.geolocation.getCurrentPosition(p=>ok({lat:p.coords.latitude,lng:p.coords.longitude,precision:p.coords.accuracy,t:Date.now()}),e=>otra&&e&&e.code===3?pide(false):ok(null),{enableHighAccuracy:true,timeout:12000,maximumAge:0});
+    pide(true);   /* si sólo se tardó, se intenta otra vez: el aviso de permiso de la cámara pudo tapar el de la ubicación */
   });
   /* Se abre la cámara frontal; si la persona prefiere la trasera, su celular lo recuerda. */
   const camFrente=()=>{try{return localStorage.getItem('nuvoor_checar_cam')!=='trasera';}catch(e){return true;}};
@@ -231,7 +233,7 @@
   function abreEscaner(g,bloqueo,preset,pide){
     if(g.cierra)return;
     const op=g.op,est=g.estado||{};
-    let opciones=(est.opciones&&est.opciones.length?est.opciones:['entrada']).slice(),accion=opciones.includes(pide)?pide:opciones[0];const elegida=opciones.includes(pide)&&!preset;
+    let opciones=(est.opciones&&est.opciones.length?est.opciones:['entrada']).slice(),accion=opciones.includes(pide)?pide:opciones[0];let elegida=opciones.includes(pide)&&!preset;const elige=!elegida&&!preset&&!bloqueo&&opciones.length>1;   /* varias cosas por marcar: se toca una y ya */
     const HAZ={entrada:'Checar entrada',comida_salida:'Salir a comer',comida_regreso:'Regresar de comer',salida:'Checar salida'};
     const ov=document.createElement('div');ov.className='qrOv';ov.setAttribute('role','dialog');ov.setAttribute('aria-modal','true');ov.setAttribute('aria-labelledby','qrT');
     ov.innerHTML='<div class="qrCard"><div class="qrLogo"><img alt="" src="'+MARCA+'n-64.png"><span class="qrWm" role="img" aria-label="Nuvoor"></span></div><h2 id="qrT"></h2><p class="qrSub"></p><div class="qrOpc"></div><div class="qrVisor" hidden><video playsinline muted></video><div class="qrMarco"></div><button type="button" class="qrVoltea" hidden>Usar la otra cámara</button></div><div class="qrAct" hidden><span data-k="cam">Abriendo cámara…</span><span data-k="gps">Buscando ubicación…</span></div><p class="qrMsg" role="status" aria-live="polite"></p><div class="qrBot"><button type="button" class="pri qrIni">Abrir cámara</button><button type="button" class="qrFoto" hidden>Tomar selfie</button><button type="button" class="qrSemB" hidden>Mi semana</button><button type="button" class="qrNo" hidden>Cerrar</button></div></div>';
@@ -244,7 +246,13 @@
       o.onchange=e=>{accion=e.target.value;};
     };
     pintaOpc();
-    if(elegida){q('#qrT').textContent=HAZ[accion];q('.qrSub').textContent='Escanea el código que aparece en la pantalla del negocio.';q('.qrOpc').hidden=true;}
+    const ya=()=>{q('#qrT').textContent=HAZ[accion]||'Checar';q('.qrSub').textContent='Escanea el código que aparece en la pantalla del negocio.';q('.qrOpc').hidden=true;};
+    if(elegida)ya();
+    else if(elige){
+      const o=q('.qrOpc');o.onchange=null;o.className='qrOpc qrElige';q('#qrT').textContent='¿Qué vas a checar?';q('.qrSub').textContent='Al tocar se abren la cámara y la ubicación para leer el código de la pantalla del negocio.';ini.hidden=true;
+      o.innerHTML=opciones.map(v=>'<button type="button" data-acc="'+v+'">'+esc(HAZ[v]||v)+'</button>').join('');
+      o.onclick=e=>{const b=e.target.closest('[data-acc]');if(!b||elegida)return;accion=b.dataset.acc;elegida=true;o.onclick=null;o.className='qrOpc';ya();arranca();};
+    }
     /* Se ve de un vistazo que la cámara y la ubicación ya están activas. */
     const activo=(k,si,t)=>{const e=q('.qrAct [data-k="'+k+'"]');if(!e)return;q('.qrAct').hidden=false;e.className=si===true?'si':si===false?'no':'';e.textContent=t;};
     const dice=(t,tipo)=>{msg.textContent=t||'';msg.className='qrMsg'+(tipo?' '+tipo:'');};
@@ -260,7 +268,7 @@
       seguroDisponible(op).then(si=>{if(si&&vivo){const b=q('.qrSemB');b.hidden=false;b.onclick=()=>{cierra();miSemana(op);};}});
     }
     ov.style.setProperty('--qrpal','url('+MARCA+'palabra-96.png)');
-    document.body.append(ov);ini.focus();
+    document.body.append(ov);(elige?q('.qrElige button'):ini).focus();
 
     let vezCam=0;
     async function abreCamara(frontal){
