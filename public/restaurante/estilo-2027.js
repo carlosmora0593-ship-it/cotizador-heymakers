@@ -12,7 +12,7 @@
     const m=document.createElement('div');m.className='r27Marca';m.innerHTML='<img src="../marca/n-192.png" alt=""><div><i role="img" aria-label="Nuvoor"></i><small></small></div>';top.prepend(m);
     const nombre=$('#brandNombre'),dice=()=>{m.querySelector('small').textContent=nombre?.textContent||'';};dice();if(nombre)new MutationObserver(dice).observe(nombre,{childList:true,characterData:true,subtree:true});
     const venta=$('#inicioVentaRapida');
-    if(venta){const b=document.createElement('button');b.type='button';b.className='r27Nueva';b.innerHTML=I('M12 5v14M5 12h14')+'<span>Nueva venta</span>';b.addEventListener('click',()=>{if(document.body.classList.contains('lpCajon'))$('#lpVelo')?.click();venta.click();});m.after(b);
+    if(venta){const b=document.createElement('button');b.type='button';b.className='r27Nueva';b.innerHTML=I('M12 5v14M5 12h14')+'<span>Nueva comanda</span>';b.addEventListener('click',()=>{if(document.body.classList.contains('lpCajon'))$('#lpVelo')?.click();venta.click();});m.after(b);
       const ve=()=>{b.hidden=venta.hidden||venta.disabled;};ve();new MutationObserver(ve).observe(venta,{attributes:true,attributeFilter:['hidden','disabled']});}
     const yo=document.createElement('div');yo.className='r27Yo';yo.append($('#lpQuien'),$('#lpCandado'));pie.append(yo,tema());
     const q=$('#lpQuien'),qn=$('#lpQuienNombre'),ini=()=>{const p=(qn.textContent||'').trim().split(/\s+/);q.dataset.ini=((p[0]||'')[0]||'').toUpperCase()+((p[1]||'')[0]||'').toUpperCase();};ini();new MutationObserver(ini).observe(qn,{childList:true,characterData:true,subtree:true});
