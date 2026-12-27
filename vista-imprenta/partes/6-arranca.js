@@ -21,6 +21,7 @@ addEventListener("beforeunload", (e) => { if (Object.keys(N.porSubir).length) { 
 /* ---- quien la abre (puente.js) dice a dónde llegar ---- */
 function llega(q, ya) { if (q.sigue) return; quitaAviso(); tema(); huecos(); N.fotoTodo(); if (q.vista && LISTAS.includes(q.vista)) { if (!$("#flujo").hidden && C) { return; } ui.dentro = false; ui.hist = []; va(q.vista, q.p); B.traeCambios(); return; }
   if (q.cot) { const g = N.de(q.cot); if (g) { ui.dentro = false; $("#main").innerHTML = ""; const c = N.copia(g); if (!c.items || !c.items.length) { c.items = [M.itemDeCot(c)]; c.itemId = c.items[0].id; c.iAct = 0; } return abreCot(c, "revisa"); } }
+  if (!N.ve("cot")) { ui.dentro = false; ui.hist = []; return va(N.ve("dis") ? "diseno" : "taller"); }
   if (!ya || q.nueva) { ui.dentro = false; $("#main").innerHTML = ""; menu(); A.cotizar(); } }
 function huecos() { const h = B.huecos(); ["t", "r", "b", "l"].forEach((k, i) => document.documentElement.style.setProperty("--hueco-" + k, h[i])); }
 addEventListener("resize", huecos);

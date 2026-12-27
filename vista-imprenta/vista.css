@@ -1345,3 +1345,4 @@ button.arte-v{border:0;padding:0;cursor:zoom-in}
 .ev-pdf{display:grid;gap:10px;place-items:center;overflow-wrap:anywhere;padding:16px}.ev-pdf .ic{width:46px;height:46px;color:var(--marca)}
 .foto-e.va{opacity:.7}
 [data-ppp]:empty{display:none}
+@media(max-width:480px){.flujo-pie .btn{white-space:nowrap;flex:0 1 auto}.flujo-pie .btn:not(.gigante){padding:0 14px}.flujo-pie .btn:not(.gigante)+.btn.gigante{flex:none}.flujo-pie .btn:not(.gigante):has(+.btn.gigante) .ic{display:none}}

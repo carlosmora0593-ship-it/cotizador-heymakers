@@ -60,10 +60,13 @@ function fichaPara(q){
   if(!d.tel && !d.mail && q.contacto) d[/@/.test(q.contacto) ? "mail" : "tel"] = q.contacto;
   return Object.assign({version:1}, d);
 }
+/* El archivo se escogió dentro de la vista (otra página): se pasa a uno de aquí para que todo lo reconozca. */
+const deAqui = async file => !file || file instanceof File ? file : new File([await file.arrayBuffer()], file.name, {type:file.type, lastModified:file.lastModified});
 async function subeImagen(file, clase){
   if(!ASSETS) return {error:"La carga de archivos no está disponible en esta vista"};
   if(!revisaArchivo(file, clase || "diseno")) return {callado:true};
   try{
+    file = await deAqui(file);
     const f = await aligera(file), res = await ASSETS.upload(f);
     return {id:res.id, url:res.url, nombre:f.name, tipo:f.type||res.contentType||"", kb:Math.round(f.size/1024)};
   }catch(e){ const c = e && e.code; return {error: c === "not_granted" ? "Falta permiso para guardar archivos" : c === "quota_exceeded" ? "Ya no hay espacio de archivos" : "No se pudo subir el archivo"}; }
@@ -191,13 +194,13 @@ const pedido = {
     return h.op.estatus === "Entregada" ? fin(folio, r) : {error:ultimo(r, "No se pudo registrar la entrega")};
   }),
   estatus: (folio, est, motivo) => enFila(async ()=>{ const g = await ordenAlDia(folio); if(!g || !g.op) return {error:"Este pedido cambió en otro equipo", cambio:true}; const r = await oye(async ()=>{ await cambiaEstatus(folio, est, true); if(motivo){ await agregaNota(folio, "Se detuvo: " + motivo + "."); if(rolActual() === "admin") await guardaAdmin(folio, {alerta:motivo, alertaFecha:hoyISO()+" "+horaAhora(), alertaPor:usuarioActual().nombre||"Administración"}); } }); return fin(folio, r); }),
-  arte: (folio, appId, file) => enFila(async ()=>{ await ordenAlDia(folio); if(!ASSETS) return {error:"La carga de archivos necesita permiso de edición"}; const a = appsDelPedido(orden(folio)).find(x=>x.id === appId), v = a && a.art && a.art.id; const r = await oye(()=>reemplazaDiseno(folio, appId, file)), b = appsDelPedido(orden(folio)).find(x=>x.id === appId); return b && b.art && b.art.id !== v ? fin(folio, r) : {error:ultimo(r, "No se pudo subir el archivo")}; }),
+  arte: (folio, appId, file) => enFila(async ()=>{ file = await deAqui(file); await ordenAlDia(folio); if(!ASSETS) return {error:"La carga de archivos necesita permiso de edición"}; const a = appsDelPedido(orden(folio)).find(x=>x.id === appId), v = a && a.art && a.art.id; const r = await oye(()=>reemplazaDiseno(folio, appId, file)), b = appsDelPedido(orden(folio)).find(x=>x.id === appId); return b && b.art && b.art.id !== v ? fin(folio, r) : {error:ultimo(r, "No se pudo subir el archivo")}; }),
   revisado: (folio, appId, ok) => enFila(async ()=>{ await ordenAlDia(folio); return fin(folio, await oye(()=>marcaRevisado(folio, appId, ok))); }),
   libera: folio => enFila(async ()=>{ const g = await ordenAlDia(folio), era = estadoDiseno(g) === "liberado", r = await oye(()=>liberaDiseno(folio, true)), es = estadoDiseno(orden(folio)) === "liberado"; return es === era ? {error:ultimo(r, "No se pudo liberar"), cambio:true} : Object.assign(await fin(folio, r), {quito:era}); }),
   nota: (folio, t) => enFila(async ()=>{ await ordenAlDia(folio); return fin(folio, await oye(()=>agregaNota(folio, t))); }),
   admin: (folio, c) => enFila(async ()=>{ await ordenAlDia(folio); return fin(folio, await oye(()=>guardaAdmin(folio, c))); }),
   revisa: (folio, i, si) => enFila(async ()=>{ const g = await ordenAlDia(folio); (g.checklist = g.checklist||{})[i] = !!si; return fin(folio, await oye(()=>guardaOrden(folio))); }),
-  papel: (folio, clase, file) => enFila(async ()=>{ await ordenAlDia(folio); const k = ((orden(folio).op||{}).docs||[]).length; claseSubiendo = clase; const r = await oye(()=>subeDocPedido(folio, file)); return ((orden(folio).op||{}).docs||[]).length > k ? fin(folio, r) : {error:ultimo(r, "No se pudo subir el documento")}; }),
+  papel: (folio, clase, file) => enFila(async ()=>{ file = await deAqui(file); await ordenAlDia(folio); const k = ((orden(folio).op||{}).docs||[]).length; claseSubiendo = clase; const r = await oye(()=>subeDocPedido(folio, file)); return ((orden(folio).op||{}).docs||[]).length > k ? fin(folio, r) : {error:ultimo(r, "No se pudo subir el documento")}; }),
   quitaPapel: (folio, id) => enFila(async ()=>{ const g = await ordenAlDia(folio); g.op.docs = (g.op.docs||[]).filter(d=>d.id !== id); return fin(folio, await oye(()=>guardaOrden(folio))); }),
   /* el mensaje y a dónde va, con las mismas reglas de «Avisar al cliente» */
   aviso(folio){ const g = orden(folio), c = clientes.find(x=>x.id === g.clienteId), tel = c ? c.tel : (/@/.test(g.contacto||"") ? "" : g.contacto), mail = (c && c.mail) || (/@/.test(g.contacto||"") ? g.contacto : ""); return {texto:mensajeListo(g, "entrega"), tel:tel||"", wa:telWhats(tel), mail:mail||""}; },
