@@ -29,3 +29,16 @@ Se conserva la forma de trabajar y lo guardado: cuentas, mesas, cortes, menús y
 - `personal-panel.js` esconde esos dos botones a quien no es gerencia aunque estén en la barra de arriba.
 - Prueba: `tests/restaurant/etapa-2.mjs c|k|tp|ta|l dia|noche [carpeta]` (8): recorre todas las pantallas y mide desbordes, contraste de 4.5, letra de 11.5 px o más, sombras, degradados y movimientos.
 - Falta: verla en un celular, una tableta y una laptop de verdad.
+
+## Etapa 3, hecha (sin SQL)
+
+- `public/restaurante/servicio-2027.css`: mesas, comanda, cobro y recibo. En tableta el croquis usa todo el ancho y lo de llevar va en una tira arriba.
+- `public/restaurante/dibujos-platillos.js`: 40 dibujos de platillos. Escoge por el nombre; el ícono guardado no se cambia y una foto propia manda.
+- **Nueva comanda** abre una sola ventana: para llevar, apps de reparto o mesa libre.
+- **Comanda**: la carta completa por categorías; las categorías y «para quién es» siguen a la vista al bajar. Un botón principal a la vez: mandar a cocina y después cobrar. Quien no cobra «pide la cuenta» y caja ve la mesa por cobrar en cualquier aparato (`pidioCuenta` en `rest_comandas`).
+- **Cobro**: una cuenta (con varios pagos), partes iguales o por comensal. Lo que alguien da de más es su cambio y no paga lo de otro. La propina se redondea al centavo.
+- **Folios**: sin nube siguen al más alto del día y no a cuántos hay; con folios de letras ya no vuelven a empezar cada día.
+- Lo que suma dinero no se tocó: `sumaComanda`, `importeLinea`, `ivaLinea`, `porComensal`, `guardaCobroConTurno`, el corte y la caja son iguales a los publicados.
+- Prueba: `tests/restaurant/etapa-3.mjs cobro|partes|folios|mesero` (11).
+- Conocido y no tocado: si dos aparatos abren a la vez, por primera vez, un negocio vacío, los dos siembran las mesas de muestra y salen dobles.
+- Falta: tableta, celular e impresora de verdad.
