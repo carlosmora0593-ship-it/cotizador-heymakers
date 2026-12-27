@@ -68,8 +68,8 @@ assert.equal((await p.evaluate(()=>__evento)).nombre,'Ana');
 await p.waitForSelector('.qrChk.dentro');assert.match(await p.locator('.qrChk').innerText(),/En turno · 09:00/);
 assert.equal(await p.locator('#pos').isVisible(),true);
 /* chip: ahora ofrece salida a comer / salida */
-await p.click('.qrChk');await p.waitForSelector('.qrOpc:not([hidden]) input[value=comida_salida]');
-assert.equal(await p.locator('.qrOpc input[value=salida]').count(),1);assert.equal(await p.locator('.qrNo').isVisible(),true,'este sí se puede cerrar');
+await p.click('.qrChk');await p.waitForSelector('.qrElige [data-acc=comida_salida]');assert.equal(await p.locator('.qrElige [data-acc=salida]').count(),1);assert.equal(await p.locator('.qrIni').isVisible(),false);assert.equal(await p.locator('.qrNo').isVisible(),true,'este sí se puede cerrar');
+await p.evaluate(()=>{window.__escaneado='';});await p.click('.qrElige [data-acc=salida]');await p.waitForSelector('.qrVisor:not([hidden])');assert.equal(await p.locator('.qrOv h2').innerText(),'Checar salida');assert.equal(await p.locator('.qrElige').count(),0,'al elegir se abre la cámara, sin otro toque');
 await p.click('.qrNo');await p.waitForSelector('.qrOv',{state:'detached'});
 await p.context().close();
 
@@ -98,11 +98,27 @@ await p.waitForSelector('.qrFoto:not([hidden])');
 assert.match(await p.locator('.qrMsg').innerText(),/selfie rápida/);
 await p.waitForFunction(()=>{const v=document.querySelector('.qrOv video');return v&&v.videoWidth>0;});
 await p.click('.qrFoto');await p.waitForSelector('.qrVisor:not([hidden])');
-await p.waitForFunction(()=>/Apunta al código/.test(document.querySelector('.qrMsg').textContent));
+await p.waitForFunction(()=>/frente al código/.test(document.querySelector('.qrMsg').textContent));
 await p.evaluate(t=>{window.__escaneado=t;},TOKEN);await p.waitForSelector('.qrExito');
 const c4=(await p.evaluate(()=>__llamadas)).find(l=>l[0]==='nuvoor_qr_canjear')[1];
 assert.equal(c4.p_geo,null);assert.match(c4.p_selfie,/^data:image\/jpeg;base64,/);
 await ctx4.close();
+
+/* 4b) al tocar «Checar» se abren de una vez la cámara frontal y la ubicación; se lee aunque el GPS tarde, y se puede usar la trasera */
+p=await pagina();
+await conRpc(p,`(n)=>{if(n==='nuvoor_qr_estado')return{data:{ok:true,activo:true,requiere:false,opciones:['comida_salida','salida'],selfie:true,persona:'p1',nombre:'Ana'}};if(n==='nuvoor_qr_canjear')return{data:{ok:true,nombre:'Ana',accion:'salida',racha:1,requiere:false}};}`);
+await p.evaluate(()=>{window.__cam=[];const g=navigator.mediaDevices.getUserMedia;navigator.mediaDevices.getUserMedia=c=>{__cam.push(c.video.facingMode.ideal);return g(c);};
+  const real=navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);window.__pidioGps=0;navigator.geolocation.getCurrentPosition=(ok,no,o)=>{__pidioGps++;setTimeout(()=>real(ok,no,o),1500);};
+  return NuvoorCheckin.guardia({client:__cli,cuenta:'c1',aparato:'a1',bloquear:false});});
+await p.waitForSelector('.qrChk');await p.evaluate(()=>NuvoorCheckin.escanear({client:__cli,cuenta:'c1',aparato:'a1'},'salida'));
+await p.waitForSelector('.qrVisor:not([hidden])',{timeout:1400});assert.deepEqual(await p.evaluate(()=>[__cam,__pidioGps]),[['user'],1],'cámara frontal y ubicación a la vez');
+assert.equal(await p.locator('.qrOv h2').innerText(),'Checar salida');assert.equal(await p.locator('.qrIni').isVisible(),false,'sin paso de más');assert.equal(await p.locator('.qrOpc').isVisible(),false);
+await p.evaluate(t=>{window.__escaneado=t;},TOKEN);await p.waitForFunction(()=>/Confirmando tu ubicación/.test(document.querySelector('.qrMsg').textContent));
+await p.waitForSelector('.qrExito');const c4b=(await p.evaluate(()=>__llamadas)).filter(l=>l[0]==='nuvoor_qr_canjear');assert.equal(c4b.length,1);assert.equal(c4b[0][1].p_accion,'salida');assert.equal(c4b[0][1].p_geo.lat,19.7008);
+await p.waitForSelector('.qrOv',{state:'detached'});await p.evaluate(()=>{window.__escaneado='';NuvoorCheckin.escanear({client:__cli,cuenta:'c1',aparato:'a1'},'salida');});
+await p.click('.qrVoltea');await p.waitForFunction(()=>__cam.length===3);assert.equal(await p.evaluate(()=>__cam[2]),'environment');await p.waitForFunction(()=>/frontal/.test(document.querySelector('.qrVoltea').textContent));
+await p.click('.qrNo');await p.evaluate(()=>NuvoorCheckin.escanear({client:__cli,cuenta:'c1',aparato:'a1'},'salida'));await p.waitForFunction(()=>__cam.length===4);assert.equal(await p.evaluate(()=>__cam[3]),'environment','recuerda la que eligió');
+await p.context().close();
 
 /* 5) en Mi jornada no bloquea: sólo ofrece el botón */
 p=await pagina();
@@ -124,7 +140,7 @@ assert.equal(await p.locator('.qrEst small').textContent(),'Taller QA');
 const leido=await p.evaluate(async()=>{await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://qa.test/vendor/jsQR-1.4.0.js';s.onload=ok;s.onerror=no;document.head.append(s);});
   const svg=document.querySelector('.qrQR svg'),img=new Image();img.src='data:image/svg+xml;utf8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg).replace('<svg ','<svg width="400" height="400" '));await img.decode();
   const c=document.createElement('canvas');c.width=c.height=400;const x=c.getContext('2d');x.drawImage(img,0,0,400,400);const d=x.getImageData(0,0,400,400);const r=jsQR(d.data,400,400);return r&&r.data;});
-assert.match(leido,/^NQ1\.c1\.principal\.1796000000\.n10{30}\.c{32}$/,'el QR dibujado se lee de vuelta con el mismo token');
+assert.match(leido,/^(?:https:\/\/[^#]+#nqr=)?NQ1\.c1\.principal\.1796000000\.n10{30}\.c{32}$/,'el QR dibujado se lee de vuelta con el mismo token');
 await p.waitForFunction(()=>/Beto marcó/.test(document.querySelector('.qrFlash').textContent),null,{timeout:6000});
 await p.waitForFunction(()=>(window.__n||0)>=2,null,{timeout:6000});   /* se usó: cambia de inmediato, sin esperar los 20 s */
 assert.ok(await p.locator('.qrBarra i').evaluate(e=>parseFloat(e.style.width))>0);
