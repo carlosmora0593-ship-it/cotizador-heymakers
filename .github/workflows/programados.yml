@@ -1,0 +1,39 @@
+# Cada 5 minutos le avisa a la función nuvoor-ia que revise lo que ya toca:
+# mensajes programados (SQL 95), esperas vencidas de la IA y chats que esperaban reparto.
+# Así salen aunque nadie tenga abierto Nuvoor CRM. No cuesta: el repositorio es público.
+# Necesita el secreto NUVOOR_IA_CRON (la misma clave en Supabase → Edge Functions → Secrets
+# y en GitHub → Settings → Secrets → Actions) y SUPABASE_PROJECT_ID, que ya está.
+name: Revisar mensajes programados
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: programados
+  cancel-in-progress: false
+
+jobs:
+  revisa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Avisar a nuvoor-ia
+        env:
+          CRON: ${{ secrets.NUVOOR_IA_CRON }}
+          PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+        run: |
+          if [ -z "$CRON" ] || [ -z "$PROJECT_ID" ]; then
+            echo "::notice::Falta el secreto NUVOOR_IA_CRON (o SUPABASE_PROJECT_ID). Los programados salen sólo cuando alguien tiene abierta la Bandeja o llega un mensaje."
+            exit 0
+          fi
+          if ! printf '%s' "$PROJECT_ID" | grep -Eq '^[a-z0-9]{10,40}$'; then echo "::error::SUPABASE_PROJECT_ID no se ve bien."; exit 1; fi
+          codigo=$(curl -sS -o respuesta.json -w '%{http_code}' --max-time 90 -X POST \
+            "https://${PROJECT_ID}.supabase.co/functions/v1/nuvoor-ia" -H "x-nuvoor-cron: ${CRON}")
+          echo "Respuesta: $codigo $(head -c 300 respuesta.json)"
+          if [ "$codigo" = "403" ]; then echo "::error::La clave NUVOOR_IA_CRON de GitHub no es la misma que la de Supabase."; exit 1; fi
+          [ "$codigo" = "200" ] || exit 1
