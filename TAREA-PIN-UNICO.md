@@ -52,6 +52,11 @@ vacío para preguntar si la sesión es de gerencia.
    adentro (`candado.checar`). Entrar sin checar sí se puede. En las pantallas publicadas hoy ya era así, por eso nadie pierde
    nada al publicar. Queda una puerta vieja sin pantalla que la use, `nuvoor_checador_foto_registra` sin terminal, sólo con la
    sesión del dueño: se propone cerrarla en el SQL 110.
+   - **Cámara frontal y ubicación de inmediato** (Carlos, 26 dic: «en vez de abrir un código QR se active la cámara frontal y la ubicación
+     para escanear en la tablet el código qr»). Al tocar qué va a checar, `NuvoorCheckin.escanear` abre las dos a la vez, sin «Abrir cámara».
+     Si lee el código antes que el GPS, espera la ubicación y sigue solo. Botón «Usar la cámara trasera» (el celular recuerda la elegida),
+     vibra al leer. Sin ubicación queda la selfie para revisión, como antes. Es `public/personal/checkin.js`: sin SQL.
+     Al integrarlo, cambiar `checkin.js?v=` en el index.html y en el sw.js de cada producto.
 
 1. **Nadie se queda fuera.** Los PIN de hoy se copian y siguen sirviendo; cada uno pasa al formato nuevo la primera vez que
    su dueño lo escribe bien. Los de 5 a 12 números y los de Imprenta con letras también entran. Si dos comparten PIN, la
