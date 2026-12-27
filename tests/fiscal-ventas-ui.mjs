@@ -35,7 +35,7 @@ try{
  await page.locator('#nvFiscalStorePanel').screenshot({path:'tmp/stripe/fiscal-store-integrada.png'});
  // Restaurant conserva su formulario y su tarjeta de emisor.
  await page.goto(b.url+'/restaurante/index.html?producto=restaurant');await page.waitForFunction(()=>window.__qaFiscal);
- await app(`COMANDAS=[{id:'qa',folio:'CTA-QA',fecha:hoyISO(),estado:'cerrada',mesaNombre:'Mesa QA',total:116,subtotal:116,propina:0,servicio:0,pagos:[{tipo:'transferencia',monto:116}],cambio:0,lineas:[{id:'l',nombre:'Consumo QA',precio:116,cant:1,ivaModo:'incluido'}]}];COMANDAS[0].cfdi=nvFiscalRestSnapshot(COMANDAS[0]);abreFacturaRest('CTA-QA')`);
+ await app(`COMANDAS=[{id:'qa',folio:'CTA-QA',fecha:hoyISO(),estado:'cerrada',mesaNombre:'Mesa QA',total:116,subtotal:116,propina:0,servicio:0,pagos:[{tipo:'transferencia',monto:116}],cambio:0,lineas:[{id:'l',nombre:'Consumo QA',precio:116,cant:1,ivaModo:'incluido'}]}];COMANDAS[0].cfdi=nvFiscalRestSnapshot(COMANDAS[0]);abreFacturaRest('qa')`);
  const restPanel=await conexion('#modalFacRest');await page.locator('#fr_rfc').fill('ABC101010111');await page.locator('#fr_razon').fill('EMPRESA DE DEMOSTRACIÓN');await page.locator('#fr_cp').fill('85900');await page.locator('#fr_regimen').selectOption('601');await generar(restPanel);
  assert.equal(await page.locator('#restaurantFiscalSettings [data-fiscal-emisor]').count(),1);
  await page.locator('#modalFacRest').screenshot({path:'tmp/stripe/fiscal-restaurant-integrada.png'});
