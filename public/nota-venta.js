@@ -101,9 +101,8 @@ function txtFactura(f){
 /* ---------- emitir la nota ---------- */
 const enCurso = new Set();
 async function guardaVenta(v){
-  if(typeof DB !== 'undefined' && DB){
-    try{ await DB.collection('ventas').doc(v.folio).set({venta:v, fecha:v.fecha, total:v.total}); }
-    catch(e){ toast('No se pudo guardar la nota de venta en la nube'); }
+  if(typeof subeVenta === 'function'){      /* sin internet queda en el aparato y sube sola (26 dic 2026) */
+    if(!await subeVenta(v)) toast('Sin internet: la nota quedó guardada en este aparato y sube sola al volver la conexión.');
   } else if(typeof lsSet === 'function') lsSet('ventas', ventas);
 }
 async function emiteNota(v, q){
