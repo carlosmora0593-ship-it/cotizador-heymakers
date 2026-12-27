@@ -3061,7 +3061,8 @@ function guardaEstadoLocal(){
   lsSet("asistencias",ASISTENCIAS);lsSet("compras",COMPRAS);lsSet("recetas",RECETAS);lsSet("decor",DECOR);
   try{localStorage.setItem(LS+"_latido",String(Date.now()));}catch(_){}
 }
-function guardaYa(){clearTimeout(guardaT);if(restaurando)return;guardaEstadoLocal();if(REST_NUBE.enabled)sincronizaNubeEnSerie(true);}
+/* Mandar a cocina, cancelar y corregir guardan en el momento. Se marca que hay algo sin subir: si no, un cambio de otro equipo que llega mientras termina la subida anterior lo deshacía. */
+function guardaYa(){clearTimeout(guardaT);if(restaurando)return;if(REST_NUBE.enabled&&!REST_NUBE.localOnly&&!REST_NUBE.subscriptionBlocked&&!window.NuvoorRedLocal?.unida()){REST_NUBE.revision++;REST_NUBE.localDirty=true;}guardaEstadoLocal();if(REST_NUBE.enabled)sincronizaNubeEnSerie(true);}
 function persist(){
   clearTimeout(guardaT);if(restaurando)return;
   REST_NUBE.revision++;REST_NUBE.localDirty=true;marcaGuardadoConfiguracionPendiente();
