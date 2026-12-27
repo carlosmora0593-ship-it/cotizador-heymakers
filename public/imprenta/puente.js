@@ -138,7 +138,7 @@ async function ordenAlDia(folio){
   try{ const d = await DB.collection("cotizaciones").doc(folio).get(), q = !d.error && d.exists ? (d.data()||{}).cot : null; if(q) ponOrden(copiaDe(q)); }catch(e){}
   return orden(folio);
 }
-function ponOrden(q){ const i = guardadas.findIndex(g=>g.folio === q.folio); if(i < 0){ guardadas.push(q); return true; } if(JSON.stringify(guardadas[i]) === JSON.stringify(q)) return false; guardadas[i] = q; return true; }
+function ponOrden(q){ if(window.__apuntaVisto) window.__apuntaVisto(q); const i = guardadas.findIndex(g=>g.folio === q.folio); if(i < 0){ guardadas.push(q); return true; } if(JSON.stringify(guardadas[i]) === JSON.stringify(q)) return false; guardadas[i] = q; return true; }
 async function ventaAlDia(folio){
   if(!DB || colaVentas().some(x=>x.venta.folio === folio)) return venta(folio);
   try{ const d = await DB.collection("ventas").doc(folio).get(), v = !d.error && d.exists ? (d.data()||{}).venta : null; if(v) ponVenta(copiaDe(v)); }catch(e){}
