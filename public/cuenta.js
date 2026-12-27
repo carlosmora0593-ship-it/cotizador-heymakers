@@ -196,6 +196,16 @@ function refDoc(path){
       const {error} = await SB.from(TABLA).upsert(fila, {onConflict:"cuenta_id,coleccion,doc_id"});
       if(error) throw traduce(error);
     },
+    /* 26 dic 2026 · Crea sin encimar: si ese folio ya existe regresa {existe:true} y no toca lo que había. */
+    async crea(cuerpo){
+      exigeEscrituraNuvoor();
+      const fila = {cuenta_id:CUENTA.id, coleccion:col, doc_id:id, cuerpo,
+                    fecha: cuerpo.fecha || null, total: cuerpo.total != null ? cuerpo.total : null};
+      const {error} = await SB.from(TABLA).insert(fila);
+      if(error && error.code === "23505") return {existe:true};
+      if(error) throw traduce(error);
+      return {ok:true};
+    },
     async delete(){
       if(col!=="soporte")exigeEscrituraNuvoor();
       await SB.from(TABLA).delete().eq("cuenta_id",CUENTA.id).eq("coleccion",col).eq("doc_id",id);
@@ -989,7 +999,7 @@ function muroSinPlan(){
   const muro = q("#sinPlanMuro");
   if(!muro) return;
   const lg = q("#muroLogo");
-  if(lg && !lg.src && window.LOGO_MARCA) lg.src = window.LOGO_MARCA;
+  if(lg && !lg.getAttribute('src')) lg.src = (/\/(restaurante|tiendita)\//.test(location.pathname) ? '../' : '') + 'marca/n-192.png';   // 26 dic 2026: Nuvoor, no Hey Makers
   const cerrado = sinPlan();
   muro.hidden = !cerrado;
   document.body.classList.toggle("sin-plan", cerrado);
