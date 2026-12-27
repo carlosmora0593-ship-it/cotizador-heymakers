@@ -1571,6 +1571,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 <link rel="stylesheet" href="./estilo-2027.css?v=20261227-0230">
 <link rel="stylesheet" href="./servicio-2027.css?v=20261227-0230">
 <link rel="stylesheet" href="./cocina-2027.css?v=20261227-0600">
+<link rel="stylesheet" href="./factura-en-linea.css?v=20261227-0500">
 <link rel="stylesheet" href="../nuvoor-letra.css?v=20261207-1400">
 </head>
 <body>
@@ -2092,6 +2093,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
       <div class="tbl-wrap"><table id="t_ventas"></table></div>
     </div>
   </div>
+  <div class="card" id="lineaSalesCard" hidden></div>
   <div class="card" id="invoiceSalesCard">
     <header><h2>Facturación</h2><span class="hint" id="facHint"></span></header>
     <div class="body">
@@ -2500,7 +2502,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
   <div class="card cobroFin">
     <div class="body"><i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg></i>
       <h2 id="cobroFinTit">Pago completo</h2><p id="cobroFinSub"></p><dl id="cobroFinDatos"></dl>
-      <div class="fila"><button class="btn" id="cobroFinImprime" type="button">Imprimir cuenta</button><button class="btn primary" id="cobroFinOk" type="button">Listo</button></div></div>
+      <div class="fila"><button class="btn" id="cobroFinImprime" type="button">Imprimir cuenta</button><button class="btn" id="cobroFinFactura" type="button" hidden>Código para facturar</button><button class="btn primary" id="cobroFinOk" type="button">Listo</button></div></div>
   </div>
 </div>
 
@@ -2718,6 +2720,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 <script src="./red-local.js?v=20261128-0930"></script>
 <script src="./pantalla-cocina.js?v=20261227-0600"></script>
 <script src="../personal/semana-ui.js?v=20261212-1400"></script><script src="../personal/actividades.js?v=20261125-1552"></script>
+<script src="./factura-en-linea.js?v=20261227-0500"></script>
 <script src="../emisor-cfdi.js?v=20261215-1948"></script><script src="../ajustes-bento.js?v=20261212-1400"></script>
 <script>
 (async function(){
@@ -6108,6 +6111,8 @@ async function cierraCobro(){
   $("#cobroFinDatos").innerHTML = (cambio ? '<div class="g"><dt>Cambio</dt><dd>'+mx(cambio)+'</dd></div>' : '') + '<div'+(cambio ? '' : ' class="g"')+'><dt>Cobrado</dt><dd>'+mx(total)+'</dd></div>' +
     (prop ? '<div><dt>Propina incluida</dt><dd>'+mx(prop)+'</dd></div>' : '') + pagos.map(p=>'<div><dt>'+(cambio && p.aplica == null && p.tipo === "efectivo" ? 'Recibido en efectivo' : (p.quien ? esc(p.quien)+' · ' : '')+(FORMAS_COBRO[p.tipo]||esc(p.tipo)))+'</dt><dd>'+mx(p.aplica ?? p.monto)+'</dd></div>').join("");
   $("#cobroFinImprime").onclick = ()=>imprimeCuenta(cobrada, cobrada.pagos, prop, false);
+  $("#cobroFinFactura").hidden = !(window.NuvoorLinea && NuvoorLinea.deCuenta(cobrada,true));
+  $("#cobroFinFactura").onclick = ()=>NuvoorLinea.muestra(cobrada);
   $("#toast").classList.remove("on","show"); $("#toast").hidden = true;
   $("#modalCobroFin").hidden = false; $("#cobroFinOk").focus();
 }
@@ -7409,6 +7414,7 @@ function renderCobrosDelPeriodo(tickets,textoPeriodo){
   ]);
 }
 function renderVentas(){
+  if(window.NuvoorLinea) NuvoorLinea.abre();
   const eventosCard=$("#venEventosCard");
   if(eventosCard) eventosCard.hidden=!!POS_EVENTO;
   const canalesCard=$("#venCanalesCard"), facturasCard=$("#invoiceSalesCard");
@@ -7485,10 +7491,14 @@ function ventaParaFactura(id){return vendidas().find(c=>c.id===id)||null;}
 function nvFiscalRestSnapshot(c){
  try{
   if(num(c.servicio))return null;
-  const conceptos=vivas(c).map(l=>({descripcion:l.nombre||'Consumo de restaurante',cantidad:num(l.cant,1),importe:Math.round(importeLinea(l)*100)/100,clave:(vendePorKilo(l)?l.satClave:l.claveSat)||'90101500',unidad:vendePorKilo(l)?'KGM':'E48',iva:modoIvaLinea(l)==='exento'?'exento':String(num(P.iva))}));
-  const total=Math.round((num(c.total)-num(c.propina))*100),sum=conceptos.reduce((s,x)=>s+Math.round(x.importe*100),0),dif=total-sum;
-  if(conceptos.length&&Math.abs(dif)<=1)conceptos[conceptos.length-1].importe+=dif/100;
-  return {version:1,total:total/100,forma:FORMA_DE_PAGO[((c.pagos||[])[0]||{}).tipo]||'99',conceptos};
+  /* Un platillo de cortesía ($0) no es un concepto de la factura: con él, el timbrado rechazaba la cuenta completa. */
+  const conceptos=vivas(c).filter(l=>Math.round(importeLinea(l)*100)>0).map(l=>({descripcion:l.nombre||'Consumo de restaurante',cantidad:num(l.cant,1),importe:Math.round(importeLinea(l)*100)/100,clave:(vendePorKilo(l)?l.satClave:l.claveSat)||'90101500',unidad:vendePorKilo(l)?'KGM':'E48',iva:modoIvaLinea(l)==='exento'?'exento':String(num(P.iva))}));
+  const total=Math.round((num(c.total)-num(c.propina))*100),sum=conceptos.reduce((s,x)=>s+Math.round(x.importe*100),0);
+  /* Lo cobrado manda: los medios centavos de cada renglón se reparten de a uno, empezando por los más caros. */
+  let dif=total-sum;const caros=conceptos.slice().sort((a,b)=>b.importe-a.importe);
+  if(caros.length&&Math.abs(dif)<=caros.length)for(let i=0;dif;i++,dif-=Math.sign(dif))caros[i].importe=Math.round(caros[i].importe*100+Math.sign(dif))/100;
+  const codigo=!c.appId&&conceptos.length&&total>0&&window.NuvoorLinea?NuvoorLinea.codigo():'';
+  return {version:1,total:total/100,forma:FORMA_DE_PAGO[((c.pagos||[])[0]||{}).tipo]||'99',conceptos,...(codigo?{codigo}:{})};
  }catch(_){return null;}
 }
 function nvFiscalRestAbre(){if(RESTAURANT_ACCOUNT.personal){toast("La facturación la gestiona el titular de la cuenta.");return;}if(!window.NuvoorFiscal)return;NuvoorFiscal.montar($('#modalFacRest .body'),{
@@ -7497,6 +7507,8 @@ function nvFiscalRestAbre(){if(RESTAURANT_ACCOUNT.personal){toast("La facturaci�
  preparar:async()=>{const c=ventaParaFactura(facVenta);if(!c?.cfdi)throw Error('Esta cuenta no conserva su desglose fiscal. Puedes preparar los datos para tu PAC; las cuentas nuevas guardarán el desglose');if($('#fr_uuid').value.trim())throw Error('Conserva el UUID externo registrado; no generes otro comprobante');if(!navigator.onLine)throw Error('Conéctate a internet para facturar');await sincronizaNubeEnSerie(true);}
  });}
 if(!RESTAURANT_ACCOUNT.personal&&window.NuvoorFiscal)NuvoorFiscal.emisor($('#restaurantFiscalSettings .body'),()=>({cliente:RESTAURANT_SB,cuenta:RESTAURANT_ACCOUNT.accountId,sistema:'restaurant'}));
+if(window.NuvoorLinea)NuvoorLinea.inicia({sb:()=>RESTAURANT_SB,cuenta:()=>RESTAURANT_ACCOUNT.localOnly?"":RESTAURANT_ACCOUNT.accountId,LS,num,esc,mx,toast,hoy:hoyISO,folio:f=>f?folioVisualPOS(f):"",
+ host:()=>RESTAURANT_ACCOUNT.personal?null:$("#lineaSalesCard"),imprime:c=>IMPRESORAS.some(p=>p.cuenta)?()=>imprimeCuenta(c,c.pagos||[],num(c.propina),false,true):null});
 /* END FACTURACION POS */
 
 function abreFacturaRest(id){
@@ -7825,7 +7837,8 @@ function abreTicket(id){
   }
   h += '<div class="fila" style="margin-top:18px">' +
     '<button class="btn primary" id="tkReimprime">Volver a imprimir</button>' +
-    '<button class="btn" id="tkCocina">Comanda de cocina</button></div>';
+    '<button class="btn" id="tkCocina">Comanda de cocina</button>' +
+    (window.NuvoorLinea && NuvoorLinea.deCuenta(c,true) ? '<button class="btn" id="tkFactura">Código para facturar</button>' : '') + '</div>';
   $("#tkCuerpo").innerHTML = h;
   $("#modalTicket").hidden = false;
 }
@@ -7842,6 +7855,7 @@ $("#tkCuerpo").addEventListener("click", e=>{
     abreTicket(c.id); renderVentas();
     return;
   }
+  if(e.target.closest("#tkFactura")){ NuvoorLinea.muestra(c); return; }
   if(e.target.closest("#tkCocina")){
     const ls = (c.lineas||[]).filter(l=>!l.cancelada);
     if(!ls.length){ toast("Esta cuenta no tiene nada que mandar"); return; }
@@ -8622,6 +8636,14 @@ async function imprimeLogoBluetoothPOS(trabajo,mm){
   avisa("El logo no se imprimió ("+(resultado.mensaje||"sin respuesta")+"). La cuenta sale sin logo; puedes apagarlo en Ajustes → Impresoras.");
   return {ok:true,sinLogo:true};
 }
+/* La cuenta ya salió con su código en letras. Si la imagen falla, sólo falta avanzar y cortar el papel; no se repite nada. */
+async function imprimeQrBluetoothPOS(p,mm,png){
+  const puente=window.MakersPrinter,final=JSON.stringify({corte:!!p.corteAutomatico,avance:p.corteAutomatico?3:8});
+  const manda=(id,ms,f)=>{const r=esperaResultadoImpresoraPOS(id,ms);try{f();}catch(e){resuelveResultadoImpresoraPOS(id,false,e&&e.message||"Sin respuesta");}return r;};
+  const a="qr-bt-"+uid(),r=await manda(a,15000,()=>puente.printImage(a,p.impresoraBt,mm,png,final));
+  if(r.ok)return;
+  const b="fin-bt-"+uid();await manda(b,12000,()=>puente.printKitchenTicket(b,p.impresoraBt,mm,JSON.stringify([{style:"DETAIL",text:"."}]),final));
+}
 const textoBluetoothPOS=texto=>String(texto||"").replace(/[¡¿]/g,"");
 
 async function ejecutaTrabajoImpresoraPOS(trabajo){
@@ -8636,10 +8658,12 @@ async function ejecutaTrabajoImpresoraPOS(trabajo){
       return {ok:false,mensaje:"Actualiza la app para usar el cortador automático."};
     const mm=num(p.anchoPapelBt,80)===58?58:80;
     if(!cocina)await imprimeLogoBluetoothPOS(trabajo,mm);
+    /* El QR para facturar va al final, como imagen: el corte espera a que salga. */
+    const conQr=textoGrande&&!cocina&&trabajo.rasterModel?.factura&&typeof puente.printImage==="function"?await restaurantWithTimeout(NuvoorLinea.png(trabajo.rasterModel.factura,mm),6000).catch(()=>""):"";
     const id="imp-bt-"+uid(), esperando=esperaResultadoImpresoraPOS(id,35000);
     try{
       if(textoGrande){
-        const opciones={corte:!!p.corteAutomatico,avance:p.corteAutomatico?3:8};
+        const opciones=conQr?{corte:false,avance:0}:{corte:!!p.corteAutomatico,avance:p.corteAutomatico?3:8};
         const renglones=cocina?renglonesComandaPOS(trabajo.rasterModel,mm):renglonesCuentaPOS(trabajo.rasterModel,mm);
         puente.printKitchenTicket(id,p.impresoraBt,mm,JSON.stringify(renglones.map(r=>({...r,text:textoBluetoothPOS(r.text)}))),JSON.stringify(opciones));
       }else if(typeof puente.printTicket==="function"){
@@ -8651,7 +8675,9 @@ async function ejecutaTrabajoImpresoraPOS(trabajo){
         puente.printText(id,p.impresoraBt,mm,texto);
       }
     }catch(e){ resuelveResultadoImpresoraPOS(id,false,e&&e.message||"No se pudo iniciar la impresión."); }
-    return await esperando;
+    const impreso=await esperando;
+    if(conQr&&impreso.ok)await imprimeQrBluetoothPOS(p,mm,conQr);
+    return impreso;
   }
   const mm=num(p.anchoPapelBt,80)===58?58:80;
   if(p.conexion==="computadora") return imprimeEnComputadora(trabajo,mm);
@@ -8842,7 +8868,7 @@ function tkDetalle(l){
   const cant=num(l.cant,1),imp=importeLinea(l),u=cant?imp/cant:imp;
   return vendePorKilo(l)?etiquetaPeso(cant)+" x "+mx(u)+"/kg":cant+" x "+mx(u);
 }
-function datosCuentaRasterPOS(c,pagos,propina){
+function datosCuentaRasterPOS(c,pagos,propina,conCodigo){
   const s=sumaComanda(c),prop=num(propina),n=Math.max(1,num(c.personas,1)),grupos=[];
   const item=l=>({nombre:l.nombre||"Platillo",cantidad:num(l.cant,1),etiquetaCantidad:etiquetaCantidad(l," x"),
     importe:mx(importeLinea(l)),detalle:tkDetalle(l),mods:(l.mods||[]).map(m=>({nombre:m.nombre||"Opción",extra:num(m.extra)})),nota:l.nota||""});
@@ -8853,7 +8879,7 @@ function datosCuentaRasterPOS(c,pagos,propina){
     for(let i=1;i<=n;i++)grupos.push({k:i,titulo:"Comensal "+i});grupos.push({k:0,titulo:"Para compartir"});
   }
   if(c.mesaId!=="llevar")grupos.forEach(g=>{const ls=vivas(c).filter(l=>{const k=num(l.comensal,0);return (k>=1&&k<=n?k:0)===g.k;});if(!ls.length)return;g.items=ls.map(item);if(n<=1&&g.k!==0)g.titulo="";});
-  return {tipo:"cuenta",pedido:c.appId?"Delivery · "+(c.appNombre||"App"):c.mesaId==="llevar"?"Para llevar":"Comer dentro",logo:P.ticket?.mostrarLogo!==false?P.negocio?.logo||"":"",negocio:(P.negocio||{}).nombre||"",direccion:(P.negocio||{}).dir||"",telefono:(P.negocio||{}).tel||"",encabezado:(P.ticket||{}).encabezado||"",nombre:c.appId?String(c.mesaNombre||c.appNombre||"Pedido por app"):nombreVisibleComandaPOS(c),folio:folioVisualPOS(c.folio),fecha:(c.fecha||hoyISO())+" "+String(c.abre||""),cierre:String(c.cierra||horaAhora()),mesero:c.mesero||"",grupos:grupos.filter(g=>g.items&&g.items.length),consumo:mx(s.sub),servicio:s.serv?mx(s.serv):"",iva:(P.ticket||{}).mostrarIva!==false&&s.iva?mx(s.iva):"",propina:prop?mx(prop):"",total:mx(s.total+prop),pagos:(pagos||c.pagos||[]).map(p=>({nombre:p.tipo||"Pago",importe:mx(p.monto)})),cambio:num(c.cambio)?mx(c.cambio):"",division:n>1?porComensal(c).lista.map(x=>({nombre:"Comensal "+x.comensal,importe:mx(x.total+prop/n)})):[],leyenda:(P.ticket||{}).mostrarPropina!==false?(P.ticket||{}).leyenda||"":"",pie:(P.ticket||{}).pie||""};
+  return {tipo:"cuenta",pedido:c.appId?"Delivery · "+(c.appNombre||"App"):c.mesaId==="llevar"?"Para llevar":"Comer dentro",logo:P.ticket?.mostrarLogo!==false?P.negocio?.logo||"":"",negocio:(P.negocio||{}).nombre||"",direccion:(P.negocio||{}).dir||"",telefono:(P.negocio||{}).tel||"",encabezado:(P.ticket||{}).encabezado||"",nombre:c.appId?String(c.mesaNombre||c.appNombre||"Pedido por app"):nombreVisibleComandaPOS(c),folio:folioVisualPOS(c.folio),fecha:(c.fecha||hoyISO())+" "+String(c.abre||""),cierre:String(c.cierra||horaAhora()),mesero:c.mesero||"",grupos:grupos.filter(g=>g.items&&g.items.length),consumo:mx(s.sub),servicio:s.serv?mx(s.serv):"",iva:(P.ticket||{}).mostrarIva!==false&&s.iva?mx(s.iva):"",propina:prop?mx(prop):"",total:mx(s.total+prop),pagos:(pagos||c.pagos||[]).map(p=>({nombre:p.tipo||"Pago",importe:mx(p.monto)})),cambio:num(c.cambio)?mx(c.cambio):"",division:n>1?porComensal(c).lista.map(x=>({nombre:"Comensal "+x.comensal,importe:mx(x.total+prop/n)})):[],leyenda:(P.ticket||{}).mostrarPropina!==false?(P.ticket||{}).leyenda||"":"",pie:(P.ticket||{}).pie||"",factura:window.NuvoorLinea?NuvoorLinea.deCuenta(c,!!conCodigo):null};
 }
 function renglonesCuentaPOS(modelo,mm=80){
   const {filas,fila,par,centro}=tkFilas(mm);
@@ -8892,6 +8918,7 @@ function renglonesCuentaPOS(modelo,mm=80){
     fila("SUBTITLE","Si se divide");
     for(const parte of modelo.division)par(parte.nombre,parte.importe);
   }
+  if(modelo.factura)NuvoorLinea.renglones(modelo.factura,fila,centro);
   if(modelo.leyenda||modelo.pie){
     fila("RULE");
     centro(modelo.leyenda);
@@ -8925,6 +8952,7 @@ function htmlCuentaPOS(m){
   m.pagos.forEach(x=>h+=par(esc(tkPago(x.nombre)),x.importe));
   h+=par("Cambio",m.cambio)+par("IVA incluido",m.iva);
   if(m.division.length){h+='<hr><div class="c b">Si se divide</div>';m.division.forEach(x=>h+=par(esc(x.nombre),x.importe));}
+  if(m.factura)h+=NuvoorLinea.html(m.factura);
   if(m.leyenda||m.pie)h+='<hr>'+centro(m.leyenda)+centro(m.pie);
   return h;
 }
@@ -8940,10 +8968,12 @@ function encabezadoTicket(){
 }
 
 /* ---------------- el ticket de la cuenta ---------------- */
-function imprimeCuenta(c, pagos, propina, automatico=false){
+function imprimeCuenta(c, pagos, propina, automatico=false, conCodigo=false){
   if(!c) return;
-  const modelo = datosCuentaRasterPOS(c, pagos, num(propina));
-  imprimeHoja("Cuenta " + folioVisualPOS(c.folio), htmlCuentaPOS(modelo), {tipo:"cuenta",automatico:!!automatico,rasterModel:modelo});
+  const modelo = datosCuentaRasterPOS(c, pagos, num(propina), conCodigo);
+  const envia = ()=>imprimeHoja("Cuenta " + folioVisualPOS(c.folio), htmlCuentaPOS(modelo), {tipo:"cuenta",automatico:!!automatico,rasterModel:modelo});
+  /* Si el QR no se puede preparar, la cuenta sale igual: el código va también en letras. */
+  if(modelo.factura && !window.qrcode) NuvoorLinea.cargaQr().catch(()=>{}).then(envia); else envia();
 }
 
 /* ---------------- el ticket de cocina ----------------
