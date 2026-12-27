@@ -75,8 +75,15 @@
   }
   const clase=c=>c.appId?'Reparto':c.mesaId==='llevar'?'Para llevar':String(c.mesero||'').trim().split(/\s+/)[0];
   /* La pantalla sólo se vuelve a dibujar si algo cambió: así no brinca mientras alguien la recorre con el dedo. */
-  const pon=(id,h)=>{const e=tv.querySelector(id);if(e._h!==h){const y=e.scrollTop;e._h=h;e.innerHTML=h;e.scrollTop=y;}return e;};
-  const abajo=id=>{const e=tv.querySelector(id),m=tv.querySelector(id+'Mas'),B=e.getBoundingClientRect(),n=e.offsetParent?[...e.children].filter(x=>x.getBoundingClientRect().top>B.bottom-40).length:0;m.hidden=!n||getComputedStyle(e).overflowY==='visible';m.textContent=n===1?'1 pedido más abajo':n+' pedidos más abajo';};
+  const pon=(id,h)=>{const e=tv.querySelector(id),k=h+'|'+innerWidth;if(e._h!==k){const y=e.scrollTop;e._h=k;e.innerHTML=h;if(id==='#pcCocina')acomoda(e);e.scrollTop=y;}return e;};
+  /* cada pedido a la columna más corta, empezando por el que más ha esperado */
+  function acomoda(g){
+    const L=[...g.querySelectorAll('.pcCard')],n=innerWidth<700?1:Math.max(1,Math.floor((g.clientWidth+14)/Math.min(474,Math.max(314,innerWidth*.27+14))));
+    g.classList.toggle('cols',n>1&&L.length>1);if(!g.classList.contains('cols'))return;
+    const al=L.map(e=>e.offsetHeight),C=Array.from({length:n},()=>document.createElement('div')),h=C.map(()=>0);
+    L.forEach((e,i)=>{const k=i<n?i:h.indexOf(Math.min(...h));C[k].append(e);h[k]+=al[i]+14;});g.replaceChildren(...C);
+  }
+  const abajo=id=>{const e=tv.querySelector(id),m=tv.querySelector(id+'Mas'),B=e.getBoundingClientRect(),n=e.offsetParent?[...e.querySelectorAll('.pcCard,.pcListo')].filter(x=>x.getBoundingClientRect().top>B.bottom-40).length:0;m.hidden=!n||getComputedStyle(e).overflowY==='visible';m.textContent=n===1?'1 pedido más abajo':n+' pedidos más abajo';};
   function pintaTV(){
     if(!tv)return;
     const cocina=[],listas=[];let faltan=0,hechos=0;

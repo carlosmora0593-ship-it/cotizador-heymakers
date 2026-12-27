@@ -5669,12 +5669,15 @@ function renderCocina(){
   ll.hidden = !esGerente();
   if(!ll.hidden){ const h = r27Svg(KDS_ICO[areas.some(a=>llegaA(a[0]) !== "pantalla") ? "impresora" : "pantalla"])+'<span>Los pedidos llegan a: <b>'+resumenLlega()+'</b></span><em>Cambiar</em>'; if(ll.innerHTML !== h) ll.innerHTML = h; }
 
-  const nuevas = lsGet("reimpCocina", {});
+  const barra = $(".kdsBarra"), acc = $(".kdsAcc"), arriba = lpEl("lpAcciones"), cel = innerWidth < 700;   /* en el celular los botones no caben junto al título */
+  if(cel ? acc.parentElement !== barra : arriba && acc.parentElement !== arriba) cel ? barra.prepend(acc) : arriba.append(acc);
+  if(cel) acc.classList.remove("lpFuera");
+  const nuevas = lsGet("reimpCocina", {}), desdeListo = l => num(l.listoTs) > 0 ? Math.max(0, Math.floor((Date.now()-l.listoTs)/60000)) : l.listoA ? minutosEn(l.listoA) : 0;
   const tarjetas = cs.map(c=>{
     const n = Math.max(1, num(c.personas,1)), suyas = enviadas(c), L = suyas.filter(seVe);
     const esperas = suyas.filter(porCocinar).map(minutosCocinaLinea), peor = esperas.length ? Math.max(...esperas) : 0;
     const enPapel = suyas.some(l=>soloPapel(l) && (l.estado === "pedido" || l.estado === "preparando"));
-    const color = esperas.length ? colorEspera(peor) : "quieta";
+    const color = v === "listo" && !soloVer ? "verde" : esperas.length ? colorEspera(peor) : "quieta";
     const grupos = [];
     for(let i=1;i<=n;i++) grupos.push({k:i, et:"Comensal " + i});
     grupos.push({k:0, et:"Para compartir"});
@@ -5700,10 +5703,10 @@ function renderCocina(){
       esc([x.motivo, x.hora, x.merma ? "ya estaba hecho" : ""].filter(Boolean).join(" · "))+'</small></div>').join("");
     const quien = c.appId ? "Reparto" : c.mesaId === "llevar" ? "Para llevar" : String(c.mesero||"").trim().split(/\s+/)[0], re = nuevas[c.id];
     return '<article class="kdsCard '+color+'"><header><div><b>'+esc(tituloCocina(c))+'</b><small>'+esc([quien, folioCorto(c), re && re.dia === hoyISO() ? "reimpreso "+re.hora : ""].filter(Boolean).join(" · "))+'</small></div>' +
-      '<span class="reloj">'+(esperas.length ? lapsoCocina(peor) : '<em class="r27Est '+(enPapel ? "" : "lista")+'">'+(enPapel ? "En papel" : "Todo listo")+'</em>')+'</span>' +
+      '<span class="reloj">'+(v === "listo" && !soloVer ? '<em class="r27Est lista">Listo hace '+lapsoCocina(Math.max(...L.map(desdeListo)))+'</em>' : esperas.length ? lapsoCocina(peor) : '<em class="r27Est '+(enPapel ? "" : "lista")+'">'+(enPapel ? "En papel" : "Todo listo")+'</em>')+'</span>' +
       (soloVer ? '' : '<button type="button" class="kdsImp" data-krei="'+esc(c.id)+'" aria-label="Reimprimir el pedido de '+esc(tituloCocina(c))+'" title="Reimprimir">'+r27Svg(KDS_ICO.impresora)+'</button>')+'</header>' +
       avisos+(cuerpo || '<p class="kdsNada">Todo salió.</p>') +
-      (!soloVer && esperas.length > 1 ? '<div class="kdsPie"><button type="button" class="btn" data-ktodo="'+esc(c.id)+'">Toda la mesa lista</button></div>' : '')+'</article>';
+      (!soloVer && v !== "listo" && esperas.length > 1 ? '<div class="kdsPie"><button type="button" class="btn" data-ktodo="'+esc(c.id)+'">Toda la mesa lista</button></div>' : '')+'</article>';
   });
   const caja = $("#kdsRejilla");
   if(!tarjetas.length){

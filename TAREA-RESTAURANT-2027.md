@@ -42,3 +42,14 @@ Se conserva la forma de trabajar y lo guardado: cuentas, mesas, cortes, menús y
 - Prueba: `tests/restaurant/etapa-3.mjs cobro|partes|folios|mesero` (11).
 - Conocido y no tocado: si dos aparatos abren a la vez, por primera vez, un negocio vacío, los dos siembran las mesas de muestra y salen dobles.
 - Falta: tableta, celular e impresora de verdad.
+
+## Etapa 4, hecha (sin SQL)
+
+- `public/restaurante/cocina-2027.css` y el bloque COCINA de `index.html`; `pantalla-cocina.js/.css` rehechos con el estilo nuevo.
+- **Cómo llegan los pedidos**: pantalla táctil, impresora o las dos, para cocina y barra por separado. Lo cambia gerencia y vale para todos los equipos. Se guarda en `rest_config/config_general` como `cocina:{llega:{cocina,barra},barra:[categorías]}`, sólo cuando alguien elige; mientras tanto todo sigue como hoy.
+- Con «Pantalla táctil» no se imprime lo de esa área, tampoco con la tableta de Android apagada. Con «Impresora» sale en papel, no cuenta en «Por hacer» y el mesero de la mesa toca «Ya se sirvió». Si no consta una impresora para ese platillo, se queda en la pantalla.
+- **Reimprimir** desde la tarjeta o desde el botón de arriba: todo, lo último o lo que se elija. Es una copia marcada: no vuelve a mandar nada ni toca el reclamo de la impresión original. Se hace en el equipo que tiene la impresora; los demás dicen en cuál está.
+- Las tarjetas van de la que más ha esperado a la que menos, en columnas sin huecos. La pantalla grande separa En cocina y Listo; en el celular son dos pestañas. Ahora también la abre quien es de cocina.
+- `reservaFolioNube` pone el folio también en la copia nueva de la cuenta si la nube la cambió mientras tanto.
+- Prueba: `tests/restaurant/etapa-4.mjs llega|reimprime|equipo|tele|fondo` (18). La impresora es de mentira.
+- Falta: impresora, tableta y tele de verdad. La nota «reimpreso 8:40» sólo se ve en el equipo que reimprimió.
