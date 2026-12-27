@@ -6876,7 +6876,7 @@ const AVISO_SIN_SUBIR = "Sin internet: el cobro quedó guardado en este aparato 
 const AVISO_NO_SUBIO = "La nube no contestó: el cobro quedó guardado en este aparato y se vuelve a mandar solo.";
 const AVISO_SIN_GUARDAR = "Sin internet, y este aparato no tiene espacio para guardar el cobro. No cierres la app hasta que vuelva la conexión.";
 const ESPERA_NUBE = 8000;
-let colaMem = [], colaTarea = null;
+let colaMem = [], colaTarea = null, colaMotivo = "";      /* por qué no sube, si no es por el internet */
 const señaVenta = v => v.nid || v.folio;
 const cuerpoVenta = v => ({venta:v, fecha:v.fecha, total:v.total});
 const conLimite = p => Promise.race([p, new Promise((_, no)=>setTimeout(()=>no(new Error("La nube no contestó")), ESPERA_NUBE))]);
@@ -6899,7 +6899,12 @@ function encolaVenta(v, nueva){
   return ponCola(colaVentas().filter(x=>señaVenta(x.venta) !== señaVenta(v)).concat([{venta:JSON.parse(JSON.stringify(v)), nueva:!!nueva}]));
 }
 function sacaDeCola(v){ const l = colaVentas(), q = l.filter(x=>señaVenta(x.venta) !== señaVenta(v)); if(q.length !== l.length) ponCola(q); }
-const avisoSinSubir = () => colaMem.length ? AVISO_SIN_GUARDAR : hayRed() ? AVISO_NO_SUBIO : AVISO_SIN_SUBIR;
+const AVISO_SIN_PERMISO = "Tu acceso no tiene permiso para guardar ventas en la nube. El cobro quedó en este aparato: avísale al administrador.";
+function motivoCola(e){
+  const p = e ? crPermanente41(e) : null;
+  colaMotivo = !p ? "" : p.code === "permiso" ? AVISO_SIN_PERMISO : p.code === "vencida" ? "La suscripción venció. El cobro quedó guardado en este aparato y sube al renovarla." : "Tu plan no incluye guardar ventas en la nube. El cobro quedó guardado en este aparato.";
+}
+const avisoSinSubir = () => colaMem.length ? AVISO_SIN_GUARDAR : hayRed() && colaMotivo ? colaMotivo : hayRed() ? AVISO_NO_SUBIO : AVISO_SIN_SUBIR;
 const enVuelo = new Set();      /* lo que se está mandando en este momento no se manda por otro lado */
 
 /* Guarda una venta que ya tiene su folio. Regresa si la nube ya la tiene. */
@@ -6913,8 +6918,8 @@ async function subeVenta(v){
   try{
     if(!hayRed()) throw new Error("Sin internet");
     await conLimite(DB.collection("ventas").doc(v.folio).set(cuerpoVenta(v)));
-    sacaDeCola(v); return true;
-  }catch(e){ console.warn("venta por subir", e); return false; }
+    motivoCola(); sacaDeCola(v); return true;
+  }catch(e){ console.warn("venta por subir", e); motivoCola(e); pintaSinSubir(); return false; }
   finally{ enVuelo.delete(señaVenta(v)); }
 }
 /* Crea una venta de mostrador con un folio que nadie más tenga. Se trabaja sobre una copia: si la
@@ -6985,7 +6990,8 @@ async function vaciaColaYa(){
       else sacaDeCola(v);
       n++;
     }
-  }catch(e){ console.warn("ventas por subir", e); }
+    motivoCola();
+  }catch(e){ console.warn("ventas por subir", e); motivoCola(e); }
   if(!crActual41(ctx)) return n;
   await revisaInvPorSubir(ctx);
   /* la caja de esos días también, sin esperar a otro cobro */
@@ -7042,7 +7048,7 @@ function pintaSinSubir(){
   try{ l = DB ? colaVentas() : []; otros = DB ? crLee41(crContexto41(), "ventasOtroFolio", []) : []; }catch(e){}
   const total = l.reduce((s,x)=>s + num(x.venta.total), 0), red = hayRed();
   const html = (l.length ? '<div class="sinSubir"><div><b>' + (l.length === 1 ? "1 cobro guardado en este aparato" : l.length + " cobros guardados en este aparato") + " · " + mx(total) + "</b><span>" +
-      (colaMem.length ? AVISO_SIN_GUARDAR : red ? "Falta subirlo a la nube. Se manda solo; también puedes mandarlo ahora." : "No hay internet. Puedes seguir cobrando: sube solo al volver la conexión.") + "</span></div>" +
+      (colaMem.length ? AVISO_SIN_GUARDAR : red && colaMotivo ? colaMotivo : red ? "Falta subirlo a la nube. Se manda solo; también puedes mandarlo ahora." : "No hay internet. Puedes seguir cobrando: sube solo al volver la conexión.") + "</span></div>" +
       (red ? '<button type="button" class="btn sm" data-subeya>' + (colaTarea ? "Subiendo…" : "Subir ahora") + "</button>" : "") + "</div>" : "") +
     (otros.length ? '<div class="sinSubir"><div><b>' + (otros.length === 1 ? "Un folio cambió al subir" : otros.length + " folios cambiaron al subir") + "</b><span>" + (otros.length === 1 ? "Otro aparato ya lo había usado: " : "Otro aparato ya los había usado: ") +
       otros.map(o=>"<i>" + esc(o.antes) + "</i> ahora es <i>" + esc(o.ahora) + "</i> (" + mx(o.total) + ")").join(", ") + '.</span></div><button type="button" class="btn sm" data-folioOK>Entendido</button></div>' : "");
@@ -16591,8 +16597,8 @@ async function cobraMostradorYa(conTicket){
   let sinSubir = false;
   if(DB){
     enVuelo.add(venta.nid); encolaVenta(venta, true);       /* primero en el aparato: si la app se cierra a media venta, no se pierde */
-    try{ if(!hayRed()) throw new Error("Sin internet"); await creaVenta(venta); sacaDeCola(venta); }
-    catch(e){ console.warn("venta por subir", e); sinSubir = true; }
+    try{ if(!hayRed()) throw new Error("Sin internet"); await creaVenta(venta); motivoCola(); sacaDeCola(venta); }
+    catch(e){ console.warn("venta por subir", e); motivoCola(e); sinSubir = true; }
   } else await creaVenta(venta);
   folio = venta.folio;
   crRegistraCobro(venta,venta.fecha,num(venta.recibido??venta.total),venta.pago,venta.cobroId41);
@@ -29287,10 +29293,10 @@ async function accionAyuda(e) {
 }
 </script>
 
-<script>window.BUILD="20261226-2110";</script>
+<script>window.BUILD="20261226-2140";</script>
 <script>
 (function(){
-  var mio = "20261226-2110";
+  var mio = "20261226-2140";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
