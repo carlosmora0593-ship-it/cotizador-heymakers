@@ -151,7 +151,111 @@ const TOPE_USUARIOS = {basico:1, maker:3, pro:0, prueba:0};   // 0 = sin límite
 const TABLA = "documentos";
 function partes(path){ const p = path.split("/"); return {col:p[0], id:p.slice(1).join("_")}; }
 
+/* ---------- lo que cada puesto guarda por su propia puerta (27 dic 2026 · SQL 120) ----------
+   La base sólo deja al administrador escribir ventas, caja y catálogo. Para los demás hay funciones
+   que reciben lo suyo y nada más. Aquí se pregunta si ya están puestas: si no, todo sigue como antes y
+   la app avisa que ese puesto no puede guardar. Se vuelve a preguntar cada pocos minutos, para que un
+   aparato abierto las tome sin recargar. */
+let ACCESO120 = null;
+const sinFuncion = e => !!e && (e.code === "PGRST202" || e.code === "42883" || /could not find the function|does not exist/i.test(e.message||""));
+async function llama120(f, args){
+  const {data,error} = await SB.rpc(f, Object.assign({p_cuenta:CUENTA.id}, args));
+  if(error){ if(sinFuncion(error)) ACCESO120 = null; throw traduce(error); }
+  return data || {};
+}
+async function acceso120(){
+  if(!CUENTA || !PERFIL || rol() === "admin") return null;
+  const de = CUENTA.id + "|" + rol();
+  if(ACCESO120 && ACCESO120.de === de && Date.now() - ACCESO120.cuando < (ACCESO120.v ? 600000 : 180000)) return ACCESO120.v;
+  const {data,error} = await SB.rpc("nuvoor_imprenta_acceso", {p_cuenta:CUENTA.id});
+  if(error && !sinFuncion(error)){ if(ACCESO120 && ACCESO120.de === de) return ACCESO120.v; throw traduce(error); }
+  ACCESO120 = {de, cuando:Date.now(), v: error ? null : data || null};
+  return ACCESO120.v;
+}
+window.__acceso120 = () => ACCESO120 && CUENTA && ACCESO120.de === CUENTA.id + "|" + rol() ? ACCESO120.v : null;
+window.__preguntaAcceso120 = () => acceso120().catch(()=>null);
+/* La lista del equipo (con sus claves) sólo la lee el administrador, así que quien entraba con su correo
+   trabajaba como «Administrador»: con ese nombre salían sus ventas y sus notas, sin comisión. Aquí se busca
+   quién es con la función del SQL 46, que no trae claves. */
+window.__personaNube = async () => {
+  if(!CUENTA || !SESION || rol() === "admin") return null;
+  let l = [];
+  try{ const {data,error} = await SB.rpc("nuvoor_imprenta_equipo", {p_cuenta:CUENTA.id}); if(!error && Array.isArray(data)) l = data.filter(u=>u && u.activo !== false && u.rol === rol()); }catch(_){}
+  const llano = t => String(t||"").trim().toLocaleLowerCase("es-MX").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  const mio = llano(PERFIL && PERFIL.nombre), porNombre = mio ? l.filter(u=>llano(u.nombre) === mio) : [];
+  const u = l.find(u=>u.id === SESION.user.id) || (porNombre.length === 1 ? porNombre[0] : l.length === 1 && !mio ? l[0] : null);
+  const r = {id: u ? u.id : SESION.user.id, nombre: (u && u.nombre) || (PERFIL && PERFIL.nombre) || ROLES_NOMBRE[rol()], rol: rol(), activo:true};
+  if(u) ["veCostos","cotiza","comision"].forEach(k=>{ if(u[k] !== undefined && u[k] !== null) r[k] = u[k]; });
+  return r;
+};
+window.__folioFactura120 = async () => (await llama120("nuvoor_imprenta_folio_factura", {})).folio;
+/* Ventas y caja de un vendedor. Cada método pasa por la función de la base; sin ella, por donde siempre. */
+function refVendedor(col, id, base){
+  const puerta = async () => { const a = await acceso120(); return !!(a && a.ventas); };
+  const guarda = async (cuerpo, nueva) => col === "ventas"
+    ? llama120("nuvoor_imprenta_venta_guarda", {p_folio:id, p_venta:cuerpo.venta, p_nueva:!!nueva})
+    : llama120("nuvoor_imprenta_caja_agrega", {p_fecha:id, p_caja:{cobros:(cuerpo.caja||{}).cobros||[], movs:(cuerpo.caja||{}).movs||[]}});
+  return Object.assign({}, base, {
+    async get(){
+      let a; try{ a = await puerta(); }catch(e){ if(col === "caja") throw e; return {exists:false, error:e, version:null, data:()=>undefined}; }
+      if(!a) return base.get();
+      try{
+        const r = col === "ventas" ? await llama120("nuvoor_imprenta_ventas", {p_folio:id}) : await llama120("nuvoor_imprenta_caja", {p_fecha:id});
+        const d = col === "ventas" ? r.venta && {venta:r.venta} : r.caja && {caja:r.caja};
+        return {exists:!!d, error:null, version:null, data:()=>d || undefined};
+      }catch(e){ if(col === "caja") throw e; return {exists:false, error:e, version:null, data:()=>undefined}; }
+    },
+    async set(cuerpo){ if(!await puerta()) return base.set(cuerpo); exigeEscrituraNuvoor(); await guarda(cuerpo, false); },
+    async crea(cuerpo){
+      if(!await puerta()) return base.crea(cuerpo);
+      exigeEscrituraNuvoor();
+      const r = await guarda(cuerpo, true);
+      return r.existe ? {existe:true} : {ok:true, folio:r.folio};
+    }
+  });
+}
+/* Un pedido lo tocan varios puestos a la vez, y la base no deja que uno cambie lo del otro. Quien no es
+   administrador sube sólo lo que cambió sobre lo que hay ahora en la nube: si no, bastaba que otro puesto
+   hubiera guardado después para que la base rechazara todo. */
+const VISTO_COT = new WeakMap(), VISTO_FOLIO = new Map();
+function apuntaVisto(id, cot, siFalta){
+  if(!cot || typeof cot !== "object" || rol() === "admin") return;
+  const t = JSON.stringify(cot); VISTO_COT.set(cot, t);
+  if(!siFalta || !VISTO_FOLIO.has(id)) VISTO_FOLIO.set(id, t);
+}
+async function guardaPedidoDePuesto(id, cuerpo, base){
+  const N = window.NuvoorConfigNube, visto = VISTO_COT.get(cuerpo.cot) || VISTO_FOLIO.get(id);
+  if(!N || !visto || !cuerpo.cot){ await base.set(cuerpo); apuntaVisto(id, cuerpo.cot); return; }
+  const antes = JSON.parse(visto);
+  for(let i = 0; ; i++){
+    const r = await base.get(); if(r.error) throw traduce(r.error);
+    const nube = r.exists ? (r.data()||{}).cot : null;
+    const sube = nube ? N.mezcla(antes, JSON.parse(JSON.stringify(cuerpo.cot)), nube) : cuerpo.cot;
+    const s = await base.guarda(Object.assign({}, cuerpo, {cot:sube}), nube && r.version && i < 3 ? r.version : null);
+    if(s && s.conflicto) continue;
+    if(sube !== cuerpo.cot) N.aplicaEnSitio(cuerpo.cot, sube);
+    apuntaVisto(id, cuerpo.cot);
+    return;
+  }
+}
+/* Lo último que la nube tenía de ese pedido, para regresar la pantalla si algo no se pudo guardar. */
+window.__cotVista = cot => { const t = cot && (VISTO_COT.get(cot) || VISTO_FOLIO.get(cot.folio)); return t ? JSON.parse(t) : null; };
+
 function refDoc(path){
+  const {col,id} = partes(path), r = refBase(path);
+  if(rol() === "admin") return r;
+  if(rol() === "ventas" && (col === "ventas" || col === "caja")) return refVendedor(col, id, r);
+  if(col === "cotizaciones") return Object.assign({}, r, {
+    set: cuerpo => { exigeEscrituraNuvoor(); return guardaPedidoDePuesto(id, cuerpo, r); },
+    async crea(cuerpo){ const x = await r.crea(cuerpo); if(!x.existe) apuntaVisto(id, cuerpo.cot); return x; }
+  });
+  if(path === "config/catalogo") return Object.assign({}, r, {
+    /* config-nube.js: existencias, vales y requisiciones de quien no es administrador. */
+    async guardaParte(parte, version){ return llama120("nuvoor_imprenta_catalogo_guarda", {p_version:version, p_parte:parte}); }
+  });
+  return r;
+}
+function refBase(path){
   const {col,id} = partes(path);
   return {
     id,
@@ -219,10 +323,19 @@ function refCol(col){
     orderBy(campo, dir){ estado.orden = campo; estado.dir = dir||"asc"; return api; },
     limit(n){ estado.tope = n; return api; },
     async get(){
+      if(rol() === "ventas" && (col === "ventas" || col === "caja")){
+        let a; try{ a = await acceso120(); }catch(e){ return {docs:[], error:e}; }
+        if(a && a.ventas) try{
+          if(col === "ventas"){ const r = await llama120("nuvoor_imprenta_ventas", {}); return {docs:(r.ventas||[]).map(v=>({data:()=>({venta:v})})), folios:r.folios||[], error:null}; }
+          const r = await llama120("nuvoor_imprenta_caja", {p_fecha: typeof hoyISO === "function" ? hoyISO() : new Date().toISOString().slice(0,10)});
+          return {docs: r.caja ? [{data:()=>({caja:r.caja})}] : [], error:null};
+        }catch(e){ return {docs:[], error:e}; }
+      }
       let c = SB.from(TABLA).select("cuerpo").eq("cuenta_id",CUENTA.id).eq("coleccion",col);
       if(estado.orden) c = c.order(estado.orden === "fecha" ? "fecha" : "actualizado", {ascending: estado.dir === "asc"});
       c = c.limit(estado.tope);
       const {data,error} = await c;
+      if(col === "cotizaciones") (data||[]).forEach(r=>{ const k = r.cuerpo && r.cuerpo.cot; if(k) apuntaVisto(k.folio, k, true); });
       return {docs: (data||[]).map(r => ({data: () => r.cuerpo})), error: error||null};
     }
   };
@@ -311,7 +424,9 @@ function traduce(error){
   if(m.indexOf("LIMITE_USUARIOS")>=0)   return {code:"limite",  message:"Llegaste al límite de usuarios de tu plan"};
   if(m.indexOf("PRODUCCION_SOLO_ESTATUS")>=0) return {code:"rol", message:"Producción solo puede mover el estatus, la bitácora y el checklist"};
   if(m.indexOf("VENTAS_NO_TOCA_PRODUCCION")>=0) return {code:"rol", message:"Ventas solo puede consultar la producción"};
+  if(m.indexOf("VENTAS_PEDIDO_EMPEZADO")>=0) return {code:"rol", message:"El taller ya empezó este pedido: ya no se puede cancelar"};
   if(m.indexOf("DISENO_SOLO_ARCHIVOS")>=0) return {code:"rol", message:"Diseño solo puede cambiar los archivos y dejar notas"};
+  if(error && error.code === "42501") return {code:"42501", message:m || "Tu puesto no tiene permiso para guardar esto"};
   return {code:"error", message:m};
 }
 
@@ -763,6 +878,7 @@ async function arrancaSesion(){
   aplicaPermisos();
   renderEquipo();
   escuchaCuenta();
+  await window.__preguntaAcceso120();      /* antes de cargar: decide por dónde se leen las ventas */
   if(window.__arranca) window.__arranca();
 }
 

@@ -261,6 +261,20 @@ begin
   return jsonb_build_object('ok', true, 'folio', f, 'venta', public.nuvoor120_ve_venta(n, v_ve));
 end $$;
 
+-- El siguiente folio de factura, apartado: dos vendedores no usan el mismo. Es
+-- el único dato de Ajustes que un vendedor mueve, y sólo hacia adelante.
+create or replace function public.nuvoor_imprenta_folio_factura(p_cuenta uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare b jsonb; n numeric;
+begin
+  perform public.nuvoor120_puesto(p_cuenta, array['ventas']);
+  select cuerpo into b from public.documentos where cuenta_id = p_cuenta and coleccion = 'config' and doc_id = 'parametros' for update;
+  if not public.nuvoor120_obj(b->'P'->'empresa') then return jsonb_build_object('folio', null); end if;
+  n := greatest(1, floor(public.nuvoor120_n(b->'P'->'empresa'->'folioFactura')));
+  update public.documentos set cuerpo = jsonb_set(b, '{P,empresa,folioFactura}', to_jsonb(n + 1)) where cuenta_id = p_cuenta and coleccion = 'config' and doc_id = 'parametros';
+  return jsonb_build_object('folio', n);
+end $$;
+
 -- ---------- 4. Caja: el vendedor suma, no ve ----------
 -- Sale sólo si está abierta o cerrada y de quién es el turno. Sin fondo, sin
 -- movimientos, sin lo que debe haber.
@@ -323,12 +337,16 @@ create or replace function public.nuvoor120_texto(t text)
 returns text language sql immutable set search_path = public as $$
   select translate(lower(btrim(coalesce(t, ''))), 'áéíóúüñàèìòù', 'aeiouunaeiou')
 $$;
+create or replace function public.nuvoor120_solo(o jsonb, llaves text[])
+returns jsonb language sql immutable set search_path = public as $$
+  select coalesce(jsonb_object_agg(key, value), '{}') from jsonb_each(case when jsonb_typeof(o) = 'object' then o else '{}'::jsonb end) where key = any(llaves)
+$$;
 create or replace function public.nuvoor120_catalogo_parte(c jsonb)
 returns jsonb language sql immutable set search_path = public as $$
   select jsonb_build_object(
-    'articulos', (select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', a->'id', 'existencia', a->'existencia', 'invVariantes', a->'invVariantes', 'invVariantesRevisar', a->'invVariantesRevisar'))), '[]') from jsonb_array_elements(public.nuvoor120_lista(c->'articulos')) a),
-    'insumos', (select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('id', a->'id', 'existencia', a->'existencia', 'rollos', a->'rollos', 'suelto', a->'suelto'))), '[]') from jsonb_array_elements(public.nuvoor120_lista(c->'insumos')) a),
-    'herramienta', (select coalesce(jsonb_agg(jsonb_build_object('id', a->'id', 'hay', a->'hay')), '[]') from jsonb_array_elements(public.nuvoor120_lista(c->'herramienta')) a),
+    'articulos', (select coalesce(jsonb_agg(public.nuvoor120_solo(a, array['id','existencia','invVariantes','invVariantesRevisar'])), '[]') from jsonb_array_elements(public.nuvoor120_lista(c->'articulos')) a),
+    'insumos', (select coalesce(jsonb_agg(public.nuvoor120_solo(a, array['id','existencia','rollos','suelto'])), '[]') from jsonb_array_elements(public.nuvoor120_lista(c->'insumos')) a),
+    'herramienta', (select coalesce(jsonb_agg(public.nuvoor120_solo(a, array['id','hay'])), '[]') from jsonb_array_elements(public.nuvoor120_lista(c->'herramienta')) a),
     'invMovs', public.nuvoor120_lista(c->'invMovs'), 'insumoMovs', public.nuvoor120_lista(c->'insumoMovs'),
     'vales', public.nuvoor120_lista(c->'vales'), 'compras', public.nuvoor120_lista(c->'compras'), 'solicitudes', public.nuvoor120_lista(c->'solicitudes'))
 $$;
@@ -447,7 +465,12 @@ begin
         if public.nuvoor120_solo_agrega(y->'bitacora', x->'bitacora', 100000) then z := z || jsonb_build_object('bitacora', public.nuvoor120_lista(x->'bitacora')); end if;
         if public.nuvoor120_obj(x->'aviso') and x->'aviso'->>'atendido' = 'false' then z := z || jsonb_build_object('aviso', x->'aviso'); end if;
         if y->>'estado' = 'autorizada' and x->>'estado' = 'enviada' then z := z || '{"estado":"enviada"}'; end if;
-        if (x - 'comentarios' - 'bitacora' - 'aviso' - 'estado') is distinct from (y - 'comentarios' - 'bitacora' - 'aviso' - 'estado') or x->>'estado' is distinct from z->>'estado' then fuera := fuera + 1; z := y; end if;
+        -- La orden de compra nace al abrirla ya autorizada: se guarda la primera, no se cambia.
+        if not public.nuvoor120_obj(y->'oc') and coalesce(x->'oc'->>'folio', '') <> '' then z := z || jsonb_build_object('oc', x->'oc'); end if;
+        if x->>'estado' is distinct from z->>'estado' or x->'partidas' is distinct from y->'partidas' or x->'pagada' is distinct from y->'pagada'
+           or x->'recibida' is distinct from y->'recibida' or x->'factura' is distinct from y->'factura' or x->'provId' is distinct from y->'provId' then
+          fuera := fuera + 1; z := y;
+        end if;
         comp := jsonb_set(comp, array[i::text], z);
       end if;
     end loop;
@@ -562,12 +585,12 @@ end $$;
 -- ---------- 7. Quién puede llamar a qué ----------
 revoke all on function public.nuvoor120_n(jsonb), public.nuvoor120_lista(jsonb), public.nuvoor120_obj(jsonb), public.nuvoor120_solo_agrega(jsonb, jsonb, int),
   public.nuvoor120_hoy(), public.nuvoor120_dia_visible(), public.nuvoor120_puesto(uuid, text[]), public.nuvoor_imprenta_vendedor_ve(uuid), public.nuvoor120_sin_costos(jsonb), public.nuvoor120_saldo(jsonb),
-  public.nuvoor120_ve_venta(jsonb, text), public.nuvoor120_texto(text), public.nuvoor120_catalogo_parte(jsonb), public.nuvoor120_sin_arte(jsonb),
+  public.nuvoor120_ve_venta(jsonb, text), public.nuvoor120_texto(text), public.nuvoor120_solo(jsonb, text[]), public.nuvoor120_catalogo_parte(jsonb), public.nuvoor120_sin_arte(jsonb),
   public.nuvoor_imprenta_acceso(uuid), public.nuvoor_imprenta_ventas(uuid, text), public.nuvoor_imprenta_venta_guarda(uuid, text, jsonb, boolean),
-  public.nuvoor_imprenta_caja(uuid, text), public.nuvoor_imprenta_caja_agrega(uuid, text, jsonb), public.nuvoor_imprenta_catalogo_guarda(uuid, timestamptz, jsonb)
+  public.nuvoor_imprenta_folio_factura(uuid), public.nuvoor_imprenta_caja(uuid, text), public.nuvoor_imprenta_caja_agrega(uuid, text, jsonb), public.nuvoor_imprenta_catalogo_guarda(uuid, timestamptz, jsonb)
   from public, anon, authenticated;
 grant execute on function public.nuvoor_imprenta_acceso(uuid), public.nuvoor_imprenta_ventas(uuid, text), public.nuvoor_imprenta_venta_guarda(uuid, text, jsonb, boolean),
-  public.nuvoor_imprenta_caja(uuid, text), public.nuvoor_imprenta_caja_agrega(uuid, text, jsonb), public.nuvoor_imprenta_catalogo_guarda(uuid, timestamptz, jsonb)
+  public.nuvoor_imprenta_folio_factura(uuid), public.nuvoor_imprenta_caja(uuid, text), public.nuvoor_imprenta_caja_agrega(uuid, text, jsonb), public.nuvoor_imprenta_catalogo_guarda(uuid, timestamptz, jsonb)
   to authenticated;
 
 -- La pantalla del Lab pregunta si esta migración ya está puesta.
