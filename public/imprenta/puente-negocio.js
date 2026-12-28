@@ -120,4 +120,60 @@ NV.val = {
   herrGuarda: (id, d) => oye(async ()=>{ let h = id && herrDe(id); if(!h){ h = {id:uid()}; herramienta().push(h); } herrPon(h, d); await guardaVales(); renderVales(); }),
   async herrQuita(id){ const r = await oye(()=> clic("#tab-val", {herrDel:id})); return herrDe(id) ? {error:ult(r)} : {ok:true}; }
 };
+
+/* ---------- equipo: asistencia, nómina, expedientes y permisos ---------- */
+const PI = () => window.__personalImprenta, persona = id => equipo.find(u => u.id === id);
+const conNom = async (q, fn) => { const a = [nmPer, nmRef]; nmPer = q.per; nmRef = q.ref; try{ return await fn(); } finally{ [nmPer, nmRef] = a; } };
+NV.eq = {
+  /* si el negocio usa Personal, las checadas del celular y del código viven en la nube: se leen de ahí */
+  personal: () => !!(window.__personalImprentaActivo && window.__personalImprentaActivo() && PI() && PI().leer), gestor: () => !!(PI() && PI().gestor()),
+  async lee(semana){ try{ const r = await PI().leer(semana); return r && r.ok ? r : {error:(r && r.error) || "No se pudo cargar Personal."}; }catch(e){ return {error:/Confirma tu PIN/i.test(e.message||"") ? "Este aparato todavía no sabe quién eres. Abre Personal y escribe tu PIN de siempre." : e.message || "Sin conexión con Personal."}; } },
+  abre(parte){ NV.cierra("asi"); if(PI()) PI().abre(parte); }, puerta(){ if(typeof pideAcceso === "function") pideAcceso({bloqueo:true}); },
+  checa(id){ abreCheca(id); }, tieneClave: u => tieneClave(u), tienePin: u => tienePinNube(u), foto: e => e && e.foto && (e.foto.url || e.foto.data) || "", desde: id => desdeHace(id), min: (id, f) => minutosDia(id, f),
+  borraChecada: async id => { if(rolActual() !== "admin") return {error:"Sólo el administrador puede borrar una checada"}; await oye(()=> borraChecada(id)); return asistencias.some(a => a.id === id) ? {error:"No se pudo borrar"} : {ok:true}; },
+  /* las mismas cuentas de «Horas del periodo» */
+  horas(per, ref){
+    const R = rango(per, ref), dias = diasDelRango(R), gente = personasChecador(), filas = gente.map(u => { const porDia = dias.map(d => ({d, min:minutosDia(u.id, d)})), min = porDia.reduce((s, x) => s + x.min, 0); return {u, min, porDia, dias:porDia.filter(x => x.min > 0).length}; }).filter(f => f.min > 0 || f.dias > 0).sort((a, b) => b.min - a.min);
+    const cerrados = gente.reduce((s, u) => s + dias.reduce((t, d) => t + turnosDe(u.id, d).filter(x => x.salida).length, 0), 0), en = asistencias.filter(a => a.fecha >= R.ini && a.fecha <= R.fin).length, con = dias.filter(d => filas.some(f => f.porDia.find(x => x.d === d && x.min > 0)));
+    return {R, et:etiquetaRango(per, R), filas, dias:con, nDias:con.length, total:filas.reduce((s, f) => s + f.min, 0), sueltas:Math.max(0, en - cerrados*2)};
+  },
+  async horasXls(per, ref){ const a = [asPer, asRef]; asPer = per; asRef = ref; try{ return await NuvoorReportes.baja("asistencia"); } finally{ [asPer, asRef] = a; } },
+  nomina: {
+    per: () => P.nominaPeriodo || nmPer, ponPer(p){ nmPer = P.nominaPeriodo = p; persist(); }, cerradas: () => nominas, de: f => nominas.find(n => n.folio === f), sinSueldo: () => equipo.filter(u => u.activo !== false && !num((expDe(u.id).sueldo||{}).monto)), hayHorario: id => Object.keys(horarioDe(id)).some(k => horarioDe(id)[k].entra), extraOn: () => horasExtraOn(),
+    /* la comisión que ya trae guardada cada venta del periodo */
+    comision: (u, R) => { const f = comisionesDe(ventas.filter(v => v.fecha >= R.ini && v.fecha <= R.fin && (v.vendedor||{}).id === u.id)); return Math.round((f || []).reduce((s, x) => s + num(x.comision), 0)*100)/100; },
+    async apunta(id, R, d){ apuntaNomina(id, R, d); expCrea(id).retenciones = d.deduc.filter(x => x.fija).map(x => ({concepto:x.concepto, monto:x.monto, fija:true})); await guardaExpediente(id); },
+    justifica: async (id, f, m) => { expCrea(id); justifica(id, f, m); await guardaExpediente(id); }, quitaJust: async (id, f) => { quitaJustificacion(id, f); await guardaExpediente(id); },
+    cierra: q => conNom(q, async ()=>{ const n0 = nominas.length, r = await oye(()=> cierraNomina()); return nominas.length > n0 ? {ok:true, t:ult(r)} : {error:ult(r, "No se cerró la nómina")}; }),
+    paga: async f => { const r = await oye(()=> pagaNomina(f)); return (nominas.find(n => n.folio === f)||{}).pagada ? {ok:true, t:ult(r)} : {error:ult(r)}; }, reabre: async f => { const r = await conRespuesta(()=> reabreNomina(f)); return nominas.some(n => n.folio === f) ? {error:ult(r)} : {ok:true, t:ult(r)}; },
+    recibos(f){ recibosNomina(f); }, xls: q => conNom(q, ()=> NuvoorReportes.baja("nomina"))
+  },
+  exp: {
+    lista: () => conExpediente(), de: expDe, carpetas: () => carpetasExp(), faltan: e => faltantesExp(e), docs: (e, c) => docsCarpeta(e, c), periodos: PERIODOS_SUELDO, tolerancia: () => toleranciaMin(), async ponTolerancia(n){ P.tolerancia = Math.max(0, num(n)); persist(); },
+    async guarda(id, k, v){ const e = expCrea(id), [a, b] = k.split("."); if(b) (e[a] = e[a] || {})[b] = v; else e[a] = v; const u = persona(id); if(u) e.nombre = u.nombre||""; const r = await oye(()=> guardaExpediente(id)); return r.dicho.length ? {error:ult(r)} : {ok:true}; },
+    async horario(id, dia, k, v){ expCrea(id); horarioDe(id)[dia][k] = v; const r = await oye(()=> guardaExpediente(id)); return r.dicho.length ? {error:ult(r)} : {ok:true}; },
+    async copiaLunes(id){ expCrea(id); const h = horarioDe(id), l = h.lun||{}; DIAS_SEM.forEach(([k]) => { if(k !== "lun" && k !== "dom") h[k] = {libre:!!l.libre, entra:l.entra||"", sale:l.sale||""}; }); await oye(()=> guardaExpediente(id)); },
+    async sube(id, carp, file){ const n0 = (expDe(id).docs||[]).length; file = await deAqui(file); const a = [expAbierto, expCarpetaSubiendo]; expAbierto = id; expCarpetaSubiendo = carp; const r = await oye(()=> subeDocExp(file)); [expAbierto, expCarpetaSubiendo] = a; return expDe(id).docs.length > n0 ? {ok:true, t:ult(r)} : {error:ult(r, "No se pudo subir el documento")}; },
+    async quita(id, doc){ const a = expAbierto; expAbierto = id; const r = await conRespuesta(()=> quitaDocExp(doc)); expAbierto = a; return expDe(id).docs.some(d => d.id === doc) ? {error:ult(r)} : {ok:true}; },
+    ver(id, doc){ const d = expDe(id).docs.find(x => x.id === doc); if(d) abreVisor([Object.assign({}, d, {ubic:(carpetasExp().find(c => c.id === d.carpeta)||{}).nombre || "Documento"})], 0); }
+  },
+  /* permisos: los guarda el mismo formulario de Personal, con todas sus reglas */
+  perm: {
+    extras: () => EXTRAS_SEC, incluye: rol => (ROLES[rol]||ROLES.admin).ve, existe: t => puedeVer(t) && !(window.__enElPlan && !window.__enElPlan(t)), costos: () => hayControlDeCostos(), primerPin: () => !equipo.some(x => x.rol === "admin" && x.activo !== false && tienePinNube(x)),
+    async guarda(id, d){
+      if(!window.__impPermisos) return {error:"Los permisos no cargaron. Recarga la página."};
+      const sm = HTMLDialogElement.prototype.showModal; HTMLDialogElement.prototype.showModal = function(){ this.style.display = "none"; this.setAttribute("open", ""); };
+      try{ window.__impPermisos.abre(id || null); } finally{ HTMLDialogElement.prototype.showModal = sm; }
+      const dlg = document.querySelector("dialog.impPerm[open]"); if(!dlg) return {error:"Entra con tu PIN de administrador para cambiar permisos."};
+      const f = dlg.querySelector("form"), E = f.elements; E.nombre.value = d.nombre; if(!E.rol.disabled){ E.rol.value = d.rol; E.rol.dispatchEvent(new Event("change")); }
+      f.querySelectorAll("[name=extra]").forEach(x => { x.checked = (d.extra||[]).includes(x.value); }); if(E.veCostos) E.veCostos.checked = !!d.veCostos; E.cotiza.checked = !!d.cotiza; E.comision.value = num(d.comision) ? d.comision : ""; if(!E.activo.disabled) E.activo.checked = !!d.activo; if(E.pin) E.pin.value = d.pin || ""; if(E.pinAdmin) E.pinAdmin.value = d.pinAdmin || "";
+      const er = dlg.querySelector(".impPermError"), r = await oye(async ()=>{ f.requestSubmit(); await hasta(()=> !dlg.isConnected || !er.hidden, 20000); }), mal = dlg.isConnected ? er.textContent || "No se pudo guardar." : ""; if(dlg.isConnected) dlg.close(); return mal ? {error:mal} : {ok:true, t:ult(r)};
+    },
+    async pin(id, pin){
+      const u = persona(id); pin = String(pin||"").trim(); if(!/^[0-9]{4,12}$/.test(pin)) return {error:"El PIN lleva de 4 a 12 números."}; if(equipo.some(x => x.id !== id && x.activo !== false && String(x.pin||"") === pin)) return {error:"Ese PIN ya lo usa otra persona. Escoge otro."};
+      let bloqueado0 = false; const r = await oye(async ()=>{ if(clvPrimeroAdmin(u)){ bloqueado0 = true; return; } await guardaPinEquipo(id, pin); renderClaves(); pintaNotaBloqueo(); }); return bloqueado0 ? {error:ult(r)} : r.error ? {error:r.error} : {ok:true};
+    },
+    async quitaPin(id){ const u = persona(id); u.pin = ""; const r = await oye(async ()=>{ await guardaEquipo({estricto:true}); renderClaves(); pintaNotaBloqueo(); }); return r.error ? {error:r.error} : {ok:true}; }
+  }
+};
 }

@@ -242,6 +242,13 @@
   window.__personalImprenta={
     gestor,
     refresca:()=>personal.mostrar({forzar:true}),
+    /* para la vista nueva: lo que ya sabe Personal de la semana, y abrir una de sus partes */
+    leer:semana=>personal.leer(semana||personal.lunes()),
+    abre(parte){
+      if(!personal.activo()||!old.navega('asi'))return false;
+      personal.mostrar({forzar:true});personal.seleccionar(parte||'resumen');
+      return true;
+    },
     abreEquipo(){
       if(!personal.activo()||!gestor()||!old.navega('asi'))return false;
       personal.mostrar({forzar:true});personal.seleccionar('equipo');

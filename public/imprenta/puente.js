@@ -104,7 +104,7 @@ function cierra(tab){
   try{ renderSaved(); }catch(e){}
 }
 let clasico = false;
-const DE_TAB = {inicio:["hoy"], mos:["vender"], sav:["pedidos"], pro:["taller"], dis:["diseno"], cli:["clientes"], caj:["dinero",{t:"caja"}], ven:["dinero",{t:"ventas"}], inv:["materiales",{t:"inventario"}], com:["materiales",{t:"compras"}], val:["materiales",{t:"vales"}]};
+const DE_TAB = {inicio:["hoy"], mos:["vender"], sav:["pedidos"], pro:["taller"], dis:["diseno"], cli:["clientes"], caj:["dinero",{t:"caja"}], ven:["dinero",{t:"ventas"}], inv:["materiales",{t:"inventario"}], com:["materiales",{t:"compras"}], val:["materiales",{t:"vales"}], asi:["equipo",{t:"asistencia"}], nom:["equipo",{t:"nomina"}]};
 /* «Cotizar» abre la vista nueva; una orden ya confirmada se abre en su pedido. */
 document.addEventListener("click", e=>{
   const o = !clasico && activa() && e.target.closest && e.target.closest(Object.keys(DE_TAB).map(t=>'#tabs [data-tab="'+t+'"]').join());
@@ -234,7 +234,7 @@ async function fin(folio, r){
 }
 /* Cuando se cierra una ventana de siempre que se abrió desde aquí, la vista se vuelve a pintar. */
 { const ojo = new MutationObserver(L=>{ if(abierta() && dentro && L.some(m=>m.target.hidden)) setTimeout(()=>dentro.cambio(), 60); });
-  ["modalFactura","modalAbono","modalCobro","modalAProd","docview","visor"].forEach(id=>{ const e = document.getElementById(id); if(e) ojo.observe(e, {attributes:true, attributeFilter:["hidden"]}); }); }
+  ["modalFactura","modalAbono","modalCobro","modalAProd","docview","visor","modalCheca"].forEach(id=>{ const e = document.getElementById(id); if(e) ojo.observe(e, {attributes:true, attributeFilter:["hidden"]}); }); }
 
 /* Al abrir la app se llega a Hoy, cuando ya cargó el negocio y no hay nada encima (bloqueo, alta, recorrido o aviso de plan).
    Si entra otra persona con su PIN, la vista empieza de nuevo con lo que a ella le toca. */
