@@ -34,10 +34,10 @@
     }
     class Query{
       constructor(table){this.table=table;this.filters=[];this.one=false;this.limitN=5000;this.write=null;}
-      select(){return this;}eq(k,v){this.filters.push(d=>String(d[k])===String(v));return this;}
+      select(){return this;}eq(k,v){const c=/^cuerpo->>(\w+)$/.exec(k);this.filters.push(d=>String(c?d.cuerpo?.[c[1]]:d[k])===String(v));return this;}
       like(k,v){const re=new RegExp('^'+String(v).replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/%/g,'.*').replace(/_/g,'.')+'$');this.filters.push(d=>re.test(d[k]));return this;}
       gt(k,v){this.filters.push(d=>d[k]>v);return this;}in(k,v){this.filters.push(d=>v.includes(d[k]));return this;}
-      order(k,opt){this.orderKey=k;this.asc=opt?.ascending!==false;return this;}limit(n){this.limitN=n;return this;}
+      order(k,opt){(this.orders||=[]).push([k,opt?.ascending!==false]);return this;}limit(n){this.limitN=n;return this;}range(a,b){this.desde=a;this.limitN=b-a+1;return this;}
       maybeSingle(){this.one=true;return this;}single(){this.one=true;return this;}
       upsert(v){this.write=Array.isArray(v)?v:[v];return this;}
       async run(){try{
@@ -45,8 +45,8 @@
         let data;
         if(this.write){const r=await raw.rpc('rest_personal_guardar',{p_cuenta:ctx.cuenta,p_aparato:aparato,p_filas:this.write});if(r.error)return fail(r.error);data=r.data||[];loaded=0;}
         else data=(await rows(false)).filter(d=>this.filters.every(fn=>fn(d)));
-        if(this.orderKey)data.sort((a,b)=>(a[this.orderKey]>b[this.orderKey]?1:-1)*(this.asc?1:-1));
-        data=data.slice(0,this.limitN);return {data:this.one?(data[0]||null):data,error:null};
+        if(this.orders)data.sort((a,b)=>{for(const [k,asc] of this.orders)if(a[k]!==b[k])return (a[k]>b[k]?1:-1)*(asc?1:-1);return 0;});
+        data=data.slice(this.desde||0,(this.desde||0)+this.limitN);return {data:this.one?(data[0]||null):data,error:null};
       }catch(e){return fail(e);}}
       then(resolve,reject){return this.run().then(resolve,reject);}
     }
