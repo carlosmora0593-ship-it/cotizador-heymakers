@@ -1350,3 +1350,6 @@ button.arte-v{border:0;padding:0;cursor:zoom-in}
 .fp-t>small{display:block}.fp-t>span{display:block}
 label.btn{flex-direction:row;font-size:inherit;margin:0}
 @media (max-width:699px){.franja .kp:last-child:nth-child(odd){grid-column:1/-1}}
+.v-n{position:absolute;right:8px;top:8px;z-index:1;background:var(--marca)!important;color:var(--sobre-marca)!important}.v-foto img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block}.v-cant{width:46px;min-height:38px;padding:0;text-align:center;font-weight:800;background:#fff;color:#131a33;border:1px solid #d4daea;border-radius:8px}
+.v-ir{display:none}@media (max-width:899px){.v-ir{display:flex;position:sticky;bottom:calc(84px + var(--hueco-b,0px));width:100%;justify-content:space-between;margin-top:14px;z-index:5}}
+.artc>.et{align-self:flex-start}
