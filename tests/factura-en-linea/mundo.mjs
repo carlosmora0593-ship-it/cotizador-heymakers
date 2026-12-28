@@ -14,7 +14,7 @@ const L=M.L||(v=>v===null||v===undefined?'null':"'"+(typeof v==='object'?JSON.st
 const corre=(sql,rol,quien)=>new Promise(ok=>{const p=execFile('psql',['-X','-q','-A','-t','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-d',DB],{maxBuffer:1e8},(e,o,err)=>{
  if(e){const m=/ERROR:\s+(\w{5}): (.*)/.exec(err)||[];return ok({error:{code:m[1]||'XX000',message:m[2]||err}});}const t=o.slice(o.indexOf('===\n')+4).trim();ok({data:t?JSON.parse(t):null});});
  p.stdin.end(`select set_config('request.jwt.claim.sub',${L(quien||'')},false),set_config('request.jwt.claims',${L({sub:quien||'',role:rol})},false);set role ${rol};\n\\echo ===\n${sql}`);});
-export const F={facturas:[],llaves:new Map(),llamadas:[],correos:[],modo:'bien',tarda:0,rechaza:null,org:'org_r',antes:null,despues:null};
+export const F={aceptaLargos:false,ids:[],facturas:[],llaves:new Map(),llamadas:[],correos:[],modo:'bien',tarda:0,rechaza:null,org:'org_r',antes:null,despues:null};
 const sat={ABC101010111:{legal_name:'EMPRESA DE DEMOSTRACIÓN',zip:'85900',tax_system:'601'},DEMO900215AB1:{legal_name:'MARIANA LÓPEZ DEMO',zip:'58000',tax_system:'612'}};
 export const objetos=new Map();const espera=ms=>new Promise(r=>setTimeout(r,ms)),J=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:{'content-type':'application/json'}});
 export const env={SUPABASE_URL:'https://sb.example.test',SUPABASE_SERVICE_ROLE_KEY:'servicio-de-prueba',FACTURAPI_POS_PRUEBA_QA:'sk_test_DE_MENTIRA'};
@@ -25,15 +25,18 @@ async function facturapi(u,o){
  const p=u.pathname.replace('/v2/',''),m=o.method||'GET';F.llamadas.push(m+' '+p);
  if(F.modo==='caido')return J({message:'Servicio no disponible',code:'internal_error'},503);if(F.modo==='sinred')cayo();
  if(p==='organizations/me')return J({id:F.org,legal:{}});
- if(p==='invoices'&&m==='GET'){const e=u.searchParams.get('external_id');return J({data:F.facturas.filter(f=>f.external_id===e&&f.livemode===live)});}
+ /* la lista: external_id exacto y de 100 letras como máximo, o texto (RFC exacto), de la más nueva a la más vieja y por páginas */
+ if(p==='invoices'&&m==='GET'){if(F.modo==='sinlista')return J({},503);const e=u.searchParams.get('external_id'),t=u.searchParams.get('q'),n=+(u.searchParams.get('limit')||100),pg=+(u.searchParams.get('page')||1),d=u.searchParams.get('date[gte]');
+  if(e&&e.length>100)return J({message:'external_id muy largo',code:'invalid_request',path:'external_id'},400);assert.ok(n<=100);
+  const L=F.facturas.filter(f=>f.livemode===live&&(!e||f.external_id===e)&&(!t||f.cuerpo.customer.tax_id===t)&&(!d||!f.date||f.date>=d)).reverse();return J({page:pg,total_pages:Math.ceil(L.length/n),total_results:L.length,data:L.slice((pg-1)*n,pg*n)});}
  if(p==='invoices'){
-  const b=JSON.parse(o.body),k=b.idempotency_key;if(k.length>100||b.external_id.length>100)return J({ok:false,message:'"idempotency_key" es muy largo',code:'invalid_request',path:'idempotency_key'},400);
+  const b=JSON.parse(o.body),k=b.idempotency_key;F.ids.push(k);if(!F.aceptaLargos&&(k.length>100||b.external_id.length>100))return J({ok:false,message:'"idempotency_key" es muy largo',code:'invalid_request',path:'idempotency_key'},400);
   if(F.llaves.has(k))return J({status:409,code:'idempotency_key_in_use'},409);F.llaves.set(k,'trabajando');
   if(F.antes)await F.antes(b);if(F.tarda)await espera(F.tarda);
   if(F.modo==='cortaantes'){F.llaves.delete(k);cayo();}
   const s=sat[b.customer.tax_id],mal=F.rechaza||(!s?{code:'tax_id_not_found',path:'customer.tax_id'}:s.legal_name!==b.customer.legal_name?{code:'CFDI40145',source:'sat'}:s.zip!==b.customer.address.zip?{code:'tax_address_zip_mismatch',path:'customer.address.zip'}:s.tax_system!==b.customer.tax_system?{code:'tax_system_not_allowed_for_tax_id',path:'customer.tax_system'}:null);
   if(mal){F.llaves.delete(k);return J({ok:false,status:400,code:'invoice_stamping_validation_error',message:mal.message||'El SAT no aceptó los datos',errors:[mal]},mal.status||400);}
-  const f={id:'fac_'+uid().replace(/-/g,'').slice(0,20),status:F.modo==='pendiente'?'pending':'valid',uuid:F.modo==='pendiente'?null:uid(),livemode:live,total:totalDe(b)+(F.descuadre||0),external_id:b.external_id,cuerpo:b};F.facturas.push(f);F.llaves.set(k,f.id);
+  const f={id:'fac_'+uid().replace(/-/g,'').slice(0,20),date:new Date().toISOString(),status:F.modo==='pendiente'?'pending':'valid',uuid:F.modo==='pendiente'?null:uid(),livemode:live,total:totalDe(b)+(F.descuadre||0),external_id:b.external_id,cuerpo:b};F.facturas.push(f);F.llaves.set(k,f.id);
   if(F.modo==='cortadespues')cayo();return J(f,f.status==='pending'?202:200);
  }
  const [,id,que]=p.split('/'),f=F.facturas.find(z=>z.id===id);if(!f)return J({},404);
@@ -76,6 +79,6 @@ let nT=0;export function ticket(lineas,{propina=0,pagos,cambio=0,fecha=hoy,cuent
 export const filas=(d,c=R)=>q(`select id,estado,ambiente,error,intentos,proveedor_id,total_centavos,solicitud->'customer'->>'tax_id' rfc,solicitud from fiscal_pos_facturas where cuenta_id='${c}' and documento='${d}' order by creado`);
 export const vigentes=d=>F.facturas.filter(f=>f.status==='valid'&&f.external_id&&filas(d).some(z=>z.proveedor_id===f.id)).length;
 export const venceTurno=()=>x("update fiscal_pos_facturas set hasta=now()-interval '1 second' where hasta is not null");
-let n=0,mal=0;export async function caso(t,f){Object.assign(F,{modo:'bien',tarda:0,rechaza:null,antes:null,descuadre:0});try{await f();n++;console.log('  ok '+t);}catch(e){mal++;process.exitCode=1;console.log('  MAL '+t+'\n     '+String(e.stack||e).split('\n').slice(0,6).join('\n     '));}}
+let n=0,mal=0;export async function caso(t,f){Object.assign(F,{aceptaLargos:false,modo:'bien',tarda:0,rechaza:null,antes:null,descuadre:0});try{await f();n++;console.log('  ok '+t);}catch(e){mal++;process.exitCode=1;console.log('  MAL '+t+'\n     '+String(e.stack||e).split('\n').slice(0,6).join('\n     '));}}
 export const fin=g=>{console.log(`${g}: ${n} bien, ${mal} mal`);try{psql('postgres',['-c',`drop database if exists ${DB} with (force)`]);}catch{}};
 emisor(R);ajusta(R,{activa:true,cierre:'no'});

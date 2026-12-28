@@ -18,7 +18,8 @@
 --     global, algo del restaurante falta) se queda como solicitud «Por atender».
 --
 --  Nace apagado. Cada negocio lo prende en Ventas → Facturas en línea.
---  No cambia ninguna función ni tabla de las que usa hoy la caja.
+--  No cambia ninguna función ni tabla de las que usa hoy la caja. Al final agrega dos funciones y una tabla para que la caja
+--  pueda corregir los datos que el SAT no aceptó.
 -- ============================================================
 
 begin;
@@ -315,6 +316,41 @@ begin
 end $$;
 revoke all on function public.factura_linea_atiende(uuid,uuid,text) from public, anon;
 grant execute on function public.factura_linea_atiende(uuid,uuid,text) to authenticated;
+
+-- ---------- La caja también puede corregir lo que el SAT no aceptó ----------
+-- Antes la solicitud quedaba fija y «Reintentar» mandaba los mismos datos malos. Sirve a Restaurant, Imprenta y Store.
+-- Sólo se suelta si no hay nada timbrado y quien suelta es quien tiene el turno. Queda anotado; una factura timbrada nunca se toca.
+create table if not exists public.fiscal_pos_rechazos (
+  id uuid primary key default gen_random_uuid(),
+  cuenta_id uuid not null references public.cuentas(id) on delete cascade,
+  sistema text not null, documento text not null, ambiente text not null,
+  campos jsonb not null default '[]'::jsonb, mensaje text not null default '',
+  creado timestamptz not null default now()
+);
+create index if not exists fiscal_pos_rechazos_doc_idx on public.fiscal_pos_rechazos(cuenta_id, sistema, documento);
+alter table public.fiscal_pos_rechazos enable row level security;      -- sin políticas: sólo el servidor
+revoke all on public.fiscal_pos_rechazos from public, anon, authenticated;
+
+create or replace function public.fiscal_pos_suelta(p_id uuid, p_token uuid, p_fallida boolean default false, p_detalle jsonb default '{}'::jsonb)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare f public.fiscal_pos_facturas%rowtype;
+begin
+  select * into f from public.fiscal_pos_facturas where id = p_id for update;
+  if f.id is null or p_token is null or f.turno is distinct from p_token or (f.proveedor_id is not null and not p_fallida) or f.uuid_sat is not null
+     or f.estado not in ('pendiente','procesando','archivos_pendientes') then return false; end if;
+  insert into public.fiscal_pos_rechazos(cuenta_id, sistema, documento, ambiente, campos, mensaje)
+  values (f.cuenta_id, f.sistema, f.documento, f.ambiente, coalesce(p_detalle->'campos','[]'::jsonb), left(coalesce(p_detalle->>'mensaje',''),240));
+  delete from public.fiscal_pos_facturas where id = p_id;
+  return true;
+end $$;
+revoke all on function public.fiscal_pos_suelta(uuid,uuid,boolean,jsonb) from public, anon, authenticated;
+grant execute on function public.fiscal_pos_suelta(uuid,uuid,boolean,jsonb) to service_role;
+
+create or replace function public.fiscal_pos_vueltas(p_cuenta uuid, p_sistema text, p_documento text)
+returns int language sql stable security definer set search_path = public as $$
+  select count(*)::int from public.fiscal_pos_rechazos where cuenta_id = p_cuenta and sistema = p_sistema and documento = p_documento $$;
+revoke all on function public.fiscal_pos_vueltas(uuid,text,text) from public, anon, authenticated;
+grant execute on function public.fiscal_pos_vueltas(uuid,text,text) to service_role;
 
 -- Marca para que el Lab y las pantallas sepan que este SQL ya está puesto.
 create or replace function public.nuvoor_factura_linea_disponible()

@@ -5,14 +5,14 @@
 import {prepararFiscalVenta,validarComprobante,receptorFiscal,centavos} from '../_shared/fiscal-ventas.ts';
 import {crearPac,type PacAdapter} from '../_shared/pac.ts';
 import {AUTOSERVICIO,llaveAutoservicio,realActivada} from '../_shared/emisor-cfdi.ts';
-import {codigoValido,limpiaCodigo,motivoRechazo,resumenTicket,ticketParaFactura} from '../_shared/factura-linea.ts';
+import {codigoValido,limpiaCodigo,resumenTicket,ticketParaFactura} from '../_shared/factura-linea.ts';
+import {buscaEmitida,emite,sinLlaves} from '../_shared/timbrar.ts';
 const SB=(Deno.env.get('SUPABASE_URL')||'').replace(/\/+$/,''),SERVICE=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||'';
 const cab={apikey:SERVICE,Authorization:'Bearer '+SERVICE,'Content-Type':'application/json'};
 const CORS={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type,apikey,x-client-info','Access-Control-Allow-Methods':'POST,OPTIONS'};
 const respuesta=(status:number,data:any)=>new Response(JSON.stringify(data),{status,headers:{...CORS,'Content-Type':'application/json','Cache-Control':'no-store'}});
 class Aviso extends Error{datos:any;status:number;constructor(datos:any,status=200){super(datos.error||datos.estado||'');this.datos=datos;this.status=status;}}
 const amb=(a:any):'test'|'live'=>a==='live'?'live':'test';
-const sinLlaves=(t:any)=>String(t||'').replace(/sk_(?:test|live|user)_[A-Za-z0-9_-]+/g,'[oculta]').slice(0,240);
 const CORREO=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const hex=async(b:ArrayBuffer|Uint8Array)=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',b as any))].map(x=>x.toString(16).padStart(2,'0')).join('');
 
@@ -33,23 +33,6 @@ async function pacDe(f:any){
  const pac=crearPac('facturapi',key),org=await pac.organizacion();
  if(org.id!==f.organizacion)throw Error('La conexión pertenece a otro emisor');
  return {pac,key};
-}
-const API='https://www.facturapi.io/v2/';
-// La llave de idempotencia de Facturapi no repite la respuesta anterior: contesta 409. Por eso, antes de insistir, se busca.
-async function buscaEmitida(key:string,f:any){
- const ext=String(f.solicitud?.external_id||'');if(!ext)return null;
- const r=await fetch(API+'invoices?'+new URLSearchParams({external_id:ext,limit:'10'}),{headers:{Authorization:'Bearer '+key},signal:AbortSignal.timeout(15000)});
- if(!r.ok)throw Error('El timbrador no contestó');
- const d=await r.json();return (d.data||[]).find((x:any)=>x.external_id===ext&&['valid','pending'].includes(x.status))||null;
-}
-async function emite(key:string,f:any){
- const r=await fetch(API+'invoices',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','Accept-Language':'es'},body:JSON.stringify(f.solicitud),signal:AbortSignal.timeout(25000)});
- const d=await r.json().catch(()=>({}));
- if(r.ok)return d;
- const m=motivoRechazo(r.status,d);
- if(m.ocupada){const ya=await buscaEmitida(key,f);if(ya)return ya;throw Error('El timbrador sigue trabajando con esta factura');}
- if(m.definitivo){const e:any=Error(m.mensaje||'El SAT no aceptó los datos');e.rechazo=m;throw e;}
- throw Error('El timbrador no completó la factura. '+sinLlaves(m.mensaje));
 }
 async function guarda(pac:PacAdapter,f:any,format:'pdf'|'xml',uuid:string){
  const bytes=await pac.descargar(f.proveedor_id,format),txt=new TextDecoder().decode(bytes);
