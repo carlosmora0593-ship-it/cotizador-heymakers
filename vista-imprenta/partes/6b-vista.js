@@ -26,9 +26,7 @@ A.tema = (x) => { S.tema = x || (S.tema === "claro" ? "oscuro" : "claro"); guard
 
 
 A.bloquea = () => { if (!$("#velo").hidden) cierraHoja(); B.bloquea(); };
-const NE = { situa: () => ({ k: "" }) }, ajustesClaves = () => "";
 const ajustesTema = () => '<section class="tarjeta entra"><h2 style="margin-bottom:10px">Apariencia</h2><div class="chips">' + chip("tema", "claro", "Día", S.tema === "claro") + chip("tema", "oscuro", "Noche", S.tema !== "claro") + "</div></section>";
-const filaPin = () => "";
 
 /* ================= EL DIBUJO SE ENCOGE AL BAJAR =================
    En el teléfono, la vista previa se queda arriba pero se hace chica, con fondo sólido, para que no tape los títulos. */

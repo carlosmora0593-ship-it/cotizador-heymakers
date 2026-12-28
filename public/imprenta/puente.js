@@ -104,7 +104,7 @@ function cierra(tab){
   try{ renderSaved(); }catch(e){}
 }
 let clasico = false;
-const DE_TAB = {inicio:["hoy"], mos:["vender"], sav:["pedidos"], pro:["taller"], dis:["diseno"], cli:["clientes"], caj:["dinero",{t:"caja"}], ven:["dinero",{t:"ventas"}], inv:["materiales",{t:"inventario"}], com:["materiales",{t:"compras"}], val:["materiales",{t:"vales"}], asi:["equipo",{t:"asistencia"}], nom:["equipo",{t:"nomina"}], cat:["catalogo",{t:"art"}]};
+const DE_TAB = {inicio:["hoy"], mos:["vender"], sav:["pedidos"], pro:["taller"], dis:["diseno"], cli:["clientes"], caj:["dinero",{t:"caja"}], ven:["dinero",{t:"ventas"}], inv:["materiales",{t:"inventario"}], com:["materiales",{t:"compras"}], val:["materiales",{t:"vales"}], asi:["equipo",{t:"asistencia"}], nom:["equipo",{t:"nomina"}], cat:["catalogo",{t:"art"}], arc:["archivo",{}], set:["ajustes",{}]};
 /* «Cotizar» abre la vista nueva; una orden ya confirmada se abre en su pedido. */
 document.addEventListener("click", e=>{
   const o = !clasico && activa() && e.target.closest && e.target.closest(Object.keys(DE_TAB).map(t=>'#tabs [data-tab="'+t+'"]').join());

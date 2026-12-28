@@ -221,4 +221,42 @@ NV.catalogo = {
     cambia(id, k, v){ const c = (cat.consumos||[]).find(x => x.id === id); if(c){ c[k] = v; persist(); } }, suelta(id){ cat.consumos = (cat.consumos||[]).filter(c => c.id !== id); persist(); }
   }
 };
+
+/* ================= ARCHIVO: las mismas carpetas por cliente y mes ================= */
+NV.archivo = {
+  anios: () => [...new Set(ordenesArchivables().map(g => mesDeOrden(g).slice(0, 4)))].sort().reverse(), arbol: (anio, q) => arbolArchivo(anio, String(q||"").toLowerCase()), mes: m => MESES_L[+m.slice(5) - 1] + " " + m.slice(0, 4), piezas: g => piezasExp(g), docs: g => (g.op.docs||[]).map(d => d.clase),
+  expediente(f){ abreExpPedido(f); }, orden(f){ verOrdenDe(f); }, async baja(cli, mes){ const r = await oye(()=> bajaCarpeta(cli, mes || null)); return r.dicho.length ? {error:ult(r)} : {ok:true}; }
+};
+
+/* ================= AJUSTES ================= */
+const CTA = () => typeof CUENTA !== "undefined" ? CUENTA : null, enClasico = (sel, tab) => { NV.cierra(tab || "set"); setTimeout(()=>{ try{ window.abrePorAncla(sel); }catch(e){} const el = $(sel); if(el) el.scrollIntoView({block:"start"}); }, 120); };
+let fiscalV = null;
+NV.ajustes = {
+  guarda(){ persist(); }, logo: () => logoSrc(), subeLogo: async f => { const a = logoSrc(); f = await deAqui(f); const r = await oye(async d =>{ if(!ASSETS){ toast("Para cambiar el logo necesitas permiso de edición"); return; } pega("#logoFile", f); await hasta(()=> logoSrc() !== a || d.some(x => /no se pudo|menos de|pasa de/i.test(x)), 30000); }); return logoSrc() !== a ? {ok:true, t:ult(r)} : {error:ult(r, "No se pudo subir el logo")}; }, quitaLogo(){ $("#btnLogoDef").click(); }, marca(){ aplicaMarca(); },
+  comision: () => baseComision(), turnos: () => usaTurnos(), ponTurnos(v){ P.turnos = v; persist(); if(typeof renderCaja === "function") renderCaja(); }, vendedorVe: () => P.vendedorVe === "todas" ? "todas" : "suyas",
+  /* folios */
+  folios: () => { const c = foliosCfg(), prox = t => Math.min(Math.max(num((c.desde||{})[t], 1), ultimoFolio(t) + 1), topeFolio()), hay = !!letrasFolio(); return {letras:letrasFolio(), serie:serieFolio(), digitos:digitosFolio(), sigue:hay ? letrasFolio() + sumaLetra(extraFolio()) : "", quedan:hay ? Math.min(...["cot","op","req"].map(t => topeFolio() - prox(t) + 1)) : null, muestra:hay ? [["Cotización","cot"],["Orden de producción","op"],["Nota de venta","nv"],["Requisición","req"],["Orden de compra","oc"]].map(x => [x[0], armaFolio(x[1], prox(x[1]))]).concat([["Factura", folioFacturaTxt()]]) : [["Cotización", folioNuevo()]]}; },
+  ponLetras(v){ foliosCfg().letras = String(v||"").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3); alineaSerieFactura(); persist(); reexpideFolioAbierto(); return letrasFolio(); }, ponDigitos(n){ foliosCfg().digitos = num(n, 6); persist(); reexpideFolioAbierto(); }, crece(){ creceSerie(true); alineaSerieFactura(); persist(); reexpideFolioAbierto(); },
+  /* bloqueo */
+  minutos: () => minutosBloqueo(), ponMinutos(n){ P.bloqueoMin = num(n); persist(); reiniciaInactividad(); pintaNotaBloqueo(); }, sinPin: () => equipo.filter(u => u.activo !== false && !tienePinNube(u)),
+  /* facturación: datos en el mismo lugar; los sellos se suben sólo en la pantalla de siempre, que los manda directo al proveedor del SAT */
+  fiscal: () => empresaFiscal(), puede: () => puedeFacturar(), regimenes: REGIMENES, folioFactura: () => folioFacturaTxt(), async constancia(f){ f = await deAqui(f); const a = JSON.stringify(P.empresa), r = await oye(async d =>{ pega("#csfEmpresaFile", f); await hasta(()=> d.length > 1, 25000); }); return JSON.stringify(P.empresa) !== a ? {ok:true, t:ult(r)} : {error:ult(r, "No pude leer esa constancia. Revisa que sea el PDF del SAT.")}; },
+  abreFactura(){ enClasico("#cardTimbrado"); }, abre(sel){ enClasico(sel); },
+  async nube(fresco){ if(fiscalV && !fresco && Date.now() - fiscalV.t < 45000) return fiscalV; const C = CTA(), v = {t:Date.now(), ficha:null, timbres:null}; if(typeof SB !== "undefined" && SB && C && C.id){ try{ const r = await SB.rpc("fiscal_emisor_ficha", {p_cuenta:C.id}); if(!r.error) v.ficha = r.data; }catch(e){} try{ let r = await SB.rpc("timbres_estado", {p_cuenta:C.id}); if(r.error || !r.data) r = await SB.rpc("mis_timbres"); if(!r.error && r.data && typeof r.data === "object") v.timbres = r.data; }catch(e){} } return fiscalV = v; },
+  /* plan: lo que dice la cuenta; contratar, pagar o dar de baja se hace en «Mi plan» */
+  plan: () => { const C = CTA(); if(!C) return null; const f = n => { try{ return n(); }catch(e){ return null; } }; return {nombre:f(()=> nombrePlan()) || "", vence:String(C.vence||"").slice(0, 10), prueba:!!f(()=> esPrueba()), sin:!!f(()=> sinPlan()), viva:!!f(()=> vigente()), ciclo:C.ciclo||"", paga:C.stripe_cliente ? "stripe" : C.mp_preapproval_id ? "mp" : "", dueno:!!f(()=> puedeGestionarPlan()), planes:f(()=> Object.keys(PLANES_NUVOOR).map(k => Object.assign({id:k, mio:plan() === k && vigente()}, PLANES_NUVOOR[k]))) || []}; },
+  abrePlan(cual){ if(!CTA()) return {error:"Tu plan se ve cuando entras con tu cuenta."}; $("#btnPlanes").click(); const b = document.querySelector('[data-plantab="' + (cual || "susc") + '"]'); if(b) b.click(); return {ok:true}; },
+  exporta(){ $("#btnExport").click(); }
+};
+
+/* ================= AYUDA, NEGOCIOS Y CRM ================= */
+NV.ayuda = {
+  async trae(){ await cargaSoporte(); return soporte; }, lista: () => soporte, estado: t => textoEstado(t), pantallas: AYUDA_PANTALLA,
+  async manda({donde, texto, detenido}){ const t = {id:uid(), folio:"AY-" + hoyISO().replace(/-/g, "").slice(2) + "-" + String(soporte.length + 1).padStart(2, "0"), asunto:texto.split("\n")[0].slice(0, 70), estado:"enviado", bloquea:!!detenido, pantalla:donde, creado:hoyISO() + " " + horaAhora(), sinLeer:false, contexto:Object.assign(contextoAhora(), {pantalla:donde + " (vista nueva)"}), errores:erroresSesion.slice(0, 8), mensajes:[{de:"cliente", txt:texto, hora:horaAhora()}]}; await guardaTicket(t); return t; },
+  async contesta(id, txt, como){ const t = soporte.find(x => x.id === id); if(!t) return; t.mensajes.push({de:"cliente", txt, hora:horaAhora()}); if(como === "si") t.estado = "cerrado"; else if(como === "no"){ t.estado = "enviado"; t.reabierto = (t.reabierto||0) + 1; } else if(t.estado === "esperando") t.estado = "enviado"; await guardaTicket(t); },
+  async leido(id){ const t = soporte.find(x => x.id === id); if(t && t.sinLeer){ t.sinLeer = false; await guardaTicket(t); const p = $("#ayudaPin"); if(p) p.hidden = true; } }
+};
+NV.negocios = { lista: () => [...document.querySelectorAll("#empresaSel option")].map(o => ({id:o.value, nombre:o.textContent, aqui:o.selected})), otros: () => typeof EMPRESAS !== "undefined" && EMPRESAS.some(e => productosEmpresa(e).some(p => p !== "taller")), cambia(id){ const s = $("#empresaSel"); s.value = id; s.dispatchEvent(new Event("change", {bubbles:true})); }, irOtros(){ location.href = "acceso.html"; } };
+/* el CRM sigue privado: sólo lo ve quien es de Nuvoor, hasta que se abra a los negocios */
+NV.crm = { hay: () => typeof SOY_STAFF !== "undefined" && SOY_STAFF === true, url: "../ia/index.html" };
 }
