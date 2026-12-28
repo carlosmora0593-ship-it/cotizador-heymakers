@@ -141,6 +141,9 @@
     },
     async cancelaCobro(id, motivo) { ok(await SB.from("salud_cobros").update({ estado: "cancelado", motivo_cancela: motivo }).eq("id", id).eq("cuenta_id", CUENTA.id)); },
     async recibo(id) { return ok(await SB.rpc("salud_recibo", { p_cobro: id })); },
+    /* ---------- factura de un cobro (SQL 104) ---------- */
+    async cobroClaves(id) { return ok(await SB.rpc("salud_cobro_claves", { p_cuenta: CUENTA.id, p_cobro: id })); },
+    async ponClaves(id, lista) { return ok(await SB.rpc("salud_cobro_pon_claves", { p_cuenta: CUENTA.id, p_cobro: id, p_conceptos: lista })); },
     async corte(dia) { return ok(await SB.rpc("salud_corte", { p_cuenta: CUENTA.id, p_dia: dia })); },
     async clases() { return ok(await SB.from("salud_clases").select("*").eq("cuenta_id", CUENTA.id).order("dia").order("hora")) || []; },
     async guardaClase(c) {

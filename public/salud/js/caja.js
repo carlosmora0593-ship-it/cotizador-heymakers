@@ -82,7 +82,57 @@
         '<dl class="datos"><div><dt>Pagó con</dt><dd>' + esc(METODO[c.metodo]) + "</dd></div>" + (c.metodo === "efectivo" ? "<div><dt>Recibido</dt><dd>" + pesos(c.recibido) + "</dd></div><div><dt>Cambio</dt><dd>" + pesos(c.cambio) + "</dd></div>" : c.referencia ? "<div><dt>Folio</dt><dd>" + esc(c.referencia) + "</dd></div>" : "") + (c.iva > 0 ? "<div><dt>IVA incluido</dt><dd>" + pesos(c.iva) + "</dd></div>" : "") + "</dl>" +
         (c.estado === "cancelado" ? '<p class="mal">Se canceló: ' + esc(c.motivo_cancela) + "</p>" : "") +
         '<p class="mini">El recibo no es una factura y no lleva nada del expediente.</p>' +
-        '<div class="hoja-pie">' + (puede ? '<button type="button" class="btn peligro" data-a="k-cancela" data-id="' + esc(c.id) + '">Cancelar cobro</button>' : "") + '<button type="button" class="btn" data-a="cierra">Cerrar</button><button type="button" class="btn pri" data-a="k-pdf" data-id="' + esc(c.id) + '">Recibo en PDF</button></div>');
+        '<div class="hoja-pie">' + (puede ? '<button type="button" class="btn peligro" data-a="k-cancela" data-id="' + esc(c.id) + '">Cancelar cobro</button>' : "") + '<button type="button" class="btn" data-a="cierra">Cerrar</button>' + (c.estado === "pagado" && veCaja() && window.NuvoorFiscal ? '<button type="button" class="btn" data-a="k-factura" data-id="' + esc(c.id) + '">Facturar</button>' : "") + '<button type="button" class="btn pri" data-a="k-pdf" data-id="' + esc(c.id) + '">Recibo en PDF</button></div>');
+    }
+    /* ---------- Factura de un cobro (SQL 104): el mismo camino que Imprenta, Store y Restaurant ----------
+       La clave SAT de cada concepto se confirma aquí y se recuerda para la siguiente vez. Al timbrador sólo va
+       lo de la venta (conceptos, total, forma de pago) y los datos fiscales de quien pide la factura. */
+    const REGIMEN = [["605", "Sueldos y salarios"], ["612", "Actividades empresariales y profesionales"], ["626", "Régimen Simplificado de Confianza"], ["606", "Arrendamiento"], ["608", "Demás ingresos"], ["616", "Sin obligaciones fiscales"], ["621", "Incorporación fiscal"], ["625", "Plataformas tecnológicas"], ["601", "General de ley, personas morales"], ["603", "Personas morales sin fines de lucro"]];
+    const USO = [["D01", "Honorarios médicos, dentales y gastos hospitalarios"], ["D02", "Gastos médicos por incapacidad o discapacidad"], ["G03", "Gastos en general"]];
+    const UNIDAD = [["E48", "Servicio"], ["H87", "Pieza"], ["ACT", "Actividad"]];
+    const FORMA = { efectivo: ["01", "Efectivo"], transferencia: ["03", "Transferencia"], tarjeta: ["04", "Tarjeta de crédito"] };
+    async function pideFactura(accion, extra) {
+      const cli = API.cliente(), { data } = await cli.auth.getSession(); if (!data || !data.session) throw new Error("Vuelve a iniciar sesión para facturar.");
+      const r = await fetch(String(window.CONFIG.SUPABASE_URL).replace(/\/+$/, "") + "/functions/v1/facturacion-ventas", { method: "POST", headers: { Authorization: "Bearer " + data.session.access_token, apikey: window.CONFIG.SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ cuenta: S.cuenta.id, sistema: "salud", ...extra, accion }) });
+      const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || "No se pudo consultar la facturación."); return d;
+    }
+    async function hojaFactura(id) {
+      const c = K.cobros.find((x) => x.id === id); if (!c) return;
+      const fp = FORMA[c.metodo];
+      abreHoja('<h2>Factura del cobro ' + c.folio + '</h2><p class="sub" style="margin:0">' + pesos(c.total) + " · " + esc(METODO[c.metodo]) + " · " + fechaC(diaDe(c.creado)) + "</p>" +
+        '<section class="k-fac"><h3>Clave SAT de cada concepto</h3><div id="k-fac-claves" class="k-fac-l"><p class="mini">Cargando…</p></div><p class="mini" style="margin:6px 0 0">Pregúntale a tu contador qué clave lleva cada servicio. Nuvoor la recuerda para la siguiente vez.</p></section>' +
+        '<section class="k-fac"><h3>¿A quién se factura?</h3><div class="k-fac-g"><label>RFC<input name="f_rfc" maxlength="13" autocapitalize="characters" placeholder="12 o 13 letras y números" style="text-transform:uppercase"></label><label>Código postal<input name="f_cp" inputmode="numeric" maxlength="5" placeholder="58000"></label></div>' +
+        '<label>Nombre o razón social<input name="f_razon" maxlength="300" placeholder="Como viene en su constancia"></label>' +
+        '<div class="k-fac-g"><label>Régimen fiscal<select name="f_regimen"><option value="">Elige el de su constancia</option>' + REGIMEN.map(([k, t]) => '<option value="' + k + '">' + k + " · " + esc(t) + "</option>").join("") + "</select></label>" +
+        '<label>Uso del CFDI<select name="f_uso">' + USO.map(([k, t]) => '<option value="' + k + '">' + k + " · " + esc(t) + "</option>").join("") + "</select></label></div>" +
+        '<p class="mini" style="margin:0">Forma de pago: ' + fp[0] + " · " + fp[1] + ", como se cobró. Una sola exhibición (PUE).</p></section>" +
+        '<div id="k-fac"></div><div id="k-fac-cancela"></div><div class="hoja-pie"><button type="button" class="btn" data-a="k-ver" data-id="' + esc(id) + '">Volver al cobro</button></div>');
+      let info;
+      try { info = await API.cobroClaves(id); } catch (e) { $("#k-fac-claves").innerHTML = '<p class="mal">' + esc(errorBonito(e)) + "</p>"; return; }
+      const fijo = info.facturado;
+      $("#k-fac-claves").innerHTML = info.conceptos.map((x, i) => '<div class="k-fac-c"><span class="crece"><b>' + esc(x.concepto) + "</b>" + (x.recordada ? '<small class="mini" style="display:block">La que usaste la última vez</small>' : "") + '</span><input name="f_clave' + i + '" inputmode="numeric" maxlength="8" placeholder="8 números" value="' + esc(x.clave) + '" aria-label="Clave SAT de ' + esc(x.concepto) + '"' + (fijo ? " disabled" : "") + '><select name="f_unidad' + i + '" aria-label="Unidad"' + (fijo ? " disabled" : "") + ">" + UNIDAD.map(([k, t]) => '<option value="' + k + '"' + (x.unidad === k ? " selected" : "") + ">" + t + "</option>").join("") + "</select></div>").join("");
+      const host = $("#k-fac");
+      window.NuvoorFiscal.montar(host, {
+        classes: { primary: "btn pri", secondary: "btn" },
+        context: () => ($("#k-fac") === host ? { cliente: API.cliente(), cuenta: S.cuenta.id, sistema: "salud", documento: id } : null),
+        receptor: () => ({ rfc: val("f_rfc").toUpperCase(), razon: val("f_razon"), cp: val("f_cp"), regimen: val("f_regimen"), uso: val("f_uso"), metodo: "PUE", forma: fp[0] }),
+        preparar: async () => {
+          if (!/^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/.test(val("f_rfc").toUpperCase())) throw new Error("Revisa el RFC: son 12 o 13 letras y números.");
+          if (val("f_razon").length < 3) throw new Error("Escribe el nombre o la razón social como viene en su constancia.");
+          if (!/^\d{5}$/.test(val("f_cp"))) throw new Error("El código postal lleva 5 números.");
+          if (!val("f_regimen")) throw new Error("Elige el régimen fiscal de su constancia.");
+          if ((await API.cobroClaves(id)).facturado) return;
+          const lista = info.conceptos.map((x, i) => ({ clave: val("f_clave" + i), unidad: val("f_unidad" + i) || "E48" }));
+          if (lista.some((x) => !/^\d{8}$/.test(x.clave))) throw new Error("A cada concepto ponle su clave SAT de 8 números.");
+          await API.ponClaves(id, lista);
+        },
+        resultado: async (f) => { $$("#k-fac-claves input, #k-fac-claves select").forEach((e) => { e.disabled = true; }); pintaCancelaFactura(id, f); },
+      });
+      if (fijo) pideFactura("estado", { documento: id }).then((d) => pintaCancelaFactura(id, d.factura)).catch(() => {});
+    }
+    function pintaCancelaFactura(id, f) {
+      const h = $("#k-fac-cancela"); if (!h) return;
+      h.innerHTML = f && f.estado === "timbrada" && esDueno() ? '<section class="k-fac"><h3>Cancelar la factura</h3><p class="mini" style="margin:0">Si el cobro se va a cancelar o la factura salió mal, primero se cancela la factura.</p><div class="fila" style="margin-top:8px;flex-wrap:wrap"><select name="f_motivo" aria-label="Motivo"><option value="02">02 · Salió con errores</option><option value="03">03 · No se dio el servicio</option></select><button type="button" class="btn peligro" data-a="k-fac-cancela" data-id="' + esc(id) + '">Cancelar factura</button></div></section>' : "";
     }
     function hojaCancela(id) {
       const c = K.cobros.find((x) => x.id === id);
@@ -231,6 +281,10 @@
       if (a === "k-metodo") { $$('[data-a="k-metodo"]').forEach((x) => x.setAttribute("aria-pressed", String(x === b))); $("#hform").elements.metodo.value = b.dataset.v; const ef = b.dataset.v === "efectivo"; $("#k-pago").hidden = !ef; $("#k-ref").hidden = ef; $("#k-ref-nota").hidden = ef; return true; }
       if (a === "k-ver") { hojaRecibo(id); return true; }
       if (a === "k-cancela") { hojaCancela(id); return true; }
+      if (a === "k-factura") { await hojaFactura(id); return true; }
+      if (a === "k-fac-cancela") { if (!confirm("¿Cancelar esta factura? Se avisa al SAT y ya no se puede usar.")) return true; b.disabled = true;
+        try { await pideFactura("cancelar", { documento: id, motivo: val("f_motivo") }); toast("Factura cancelada. Ya puedes cancelar el cobro si hace falta."); await hojaFactura(id); } catch (e) { b.disabled = false; toast(errorBonito(e)); } return true; }
+
       if (a === "k-pdf") { await pdf(id); return true; }
       if (a === "k-semana") { K.semana = b.dataset.d; await cargaClases(); pinta(); return true; }
       if (a === "k-sesion") { hojaSesion(id, b.dataset.d); return true; }

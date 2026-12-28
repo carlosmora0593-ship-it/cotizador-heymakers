@@ -116,7 +116,7 @@ Deno.serve(async(req:Request)=>{
  const token=(req.headers.get('Authorization')||'').replace(/^Bearer\s+/i,'');if(!token)return respuesta(401,{error:'Inicia sesión en tu negocio'});
  try{
   const u=await fetch(SB+'/auth/v1/user',{headers:{apikey:SERVICE,Authorization:'Bearer '+token},signal:AbortSignal.timeout(10000)});if(!u.ok)return respuesta(401,{error:'Tu sesión ya no está vigente'});const user=await u.json();
-  const body=await req.json();if(!/^[a-f0-9-]{36}$/i.test(body.cuenta||'')||!['taller','restaurant','tiendita'].includes(body.sistema)||String(body.documento||'').length>200)throw new FiscalError('Cuenta o documento incorrectos');
+  const body=await req.json();if(!/^[a-f0-9-]{36}$/i.test(body.cuenta||'')||!['taller','restaurant','tiendita','salud'].includes(body.sistema)||String(body.documento||'').length>200)throw new FiscalError('Cuenta o documento incorrectos');
   // El alta se hace desde Lab, verificando una llave TEST que el titular ya guardó.
   if(body.accion==='asignar_emisor'){
    if(await rpc('lab_puede_facturar',{},token)!==true)return respuesta(403,{error:'Sólo el equipo financiero de Nuvoor puede asociar emisores'});

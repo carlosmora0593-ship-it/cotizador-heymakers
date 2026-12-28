@@ -159,7 +159,8 @@
     nuvoor_seguro_verificar: () => ({ ok: true, total: D.checadas.length, ultimoSello: "a3f9c1d27b8e4f60" }),
     nuvoor_seguro_bitacora: () => [],
   };
-  const PINDEMO = { rpc: (f, a) => new Promise((ok) => setTimeout(() => { try { ok(PIN_RPC[f] ? { data: PIN_RPC[f](a || {}), error: null } : { data: null, error: { code: "PGRST202", message: "Could not find the function " + f } }); } catch (e) { ok({ data: null, error: { code: "42501", message: e.message } }); } }, 60)) };
+  PIN_RPC.nuvoor_facturas_permitidas = () => ({ permitido: true });
+  const PINDEMO = { auth: { getSession: async () => ({ data: { session: { access_token: "demo" } }, error: null }) }, rpc: (f, a) => new Promise((ok) => setTimeout(() => { try { ok(PIN_RPC[f] ? { data: PIN_RPC[f](a || {}), error: null } : { data: null, error: { code: "PGRST202", message: "Could not find the function " + f } }); } catch (e) { ok({ data: null, error: { code: "42501", message: e.message } }); } }, 60)) };
 
   /* ---------- menús (SQL 99): mismas reglas que la base ---------- */
   D.propios = [{ id: "a-1", dibujo: "avena", nombre: "Barra de amaranto con chocolate", grupo: "Cereales", porcion: "1 barra", gramos: 30, kcal: 128, prot: 3, carb: 22, grasa: 3.5, alergenos: [], fuente: "etiqueta", fuente_detalle: "Etiqueta del empaque", creado: hace(30) },
@@ -220,6 +221,15 @@
           D.reservas.push({ id: id("rs"), clase_id: c.id, fecha: d, paciente_id: pid, membresia_id: m ? m.id : null, estado: d < H ? (k % 6 === 5 ? "falto" : "asistio") : "reservada", origen: k === 2 ? "crm" : "nuvoor" }); } }); } }
   cobraDemo({ paciente_id: "x-1", membresia_id: D.membresias[3].id, conceptos: [{ concepto: "Membresía · 8 clases al mes", cant: 1, precio: 1150, iva: "16" }], metodo: "transferencia", referencia: "SPEI 88213", creado_por: "u-recepcion" }, 545);
   const veCajaD = () => rol() === "admin" || quien === "recepcion";
+  /* ---------- factura de un cobro (SQL 104): mismas reglas que la base ---------- */
+  D.clavesSat = {}; D.cobrosFiscal = {}; D.facturas = {};
+  const llaveConcepto = (t) => String(t || "").trim().replace(/\s+/g, " ").toLowerCase().slice(0, 120);
+  const facturado = (cid) => !!(D.facturas[cid] && D.facturas[cid].estado !== "cancelada");
+  const docFiscal = (cid) => { const k = D.cobros.find((x) => x.id === cid); if (!k) return null; const g = D.cobrosFiscal[cid] || []; let falta = 0, suma = 0;
+    const conceptos = k.conceptos.map((x, i) => { const clave = (g[i] && g[i].clave) || x.clave || "", imp = Math.round(x.cant * x.precio * 100) / 100; if (!clave) falta++; suma += imp;
+      return { descripcion: x.concepto.trim(), cantidad: x.cant, importe: imp, iva: x.iva || "16", clave, unidad: (g[i] && g[i].unidad) || x.unidad || "E48" }; });
+    return { id: k.id, folio: k.folio, estado: k.estado, metodo: k.metodo, total: k.total, recibido: k.recibido, cancelada: k.estado === "cancelado", faltan_claves: falta,
+      cfdi: { version: 1, forma: { efectivo: "01", transferencia: "03", tarjeta: "04" }[k.metodo], total: Math.round(suma * 100) / 100, conceptos } }; };
   const usadasD = (m) => D.reservas.filter((r) => r.membresia_id === m.id && r.estado !== "cancelada").length;
 
   const espera = (v) => new Promise((r) => setTimeout(() => r(JSON.parse(JSON.stringify(v === undefined ? null : v))), 40));
@@ -353,7 +363,7 @@
       if (r.metodo === "efectivo" && r.recibido < r.total) { D.cobros.pop(); D.folio--; throw new Error("Lo recibido no cubre el total."); }
       return espera({ id: r.id, folio: r.folio, total: r.total, cambio: r.cambio }); },
     async cancelaCobro(cid, motivo) { const c = D.cobros.find((x) => x.id === cid);
-      if (c.estado === "cancelado") throw new Error("Ese cobro ya está cancelado."); if (!motivo || motivo.trim().length < 5) throw new Error("Escribe por qué se cancela.");
+      if (c.estado === "cancelado") throw new Error("Ese cobro ya está cancelado."); if (facturado(cid)) throw new Error("Este cobro tiene factura. Primero cancela la factura y luego el cobro."); if (!motivo || motivo.trim().length < 5) throw new Error("Escribe por qué se cancela.");
       if (rol() !== "admin" && !(c.creado_por === D.yo.id && c.creado.slice(0, 10) === new Date().toISOString().slice(0, 10))) throw new Error("Sólo el dueño cancela un cobro de otro día.");
       Object.assign(c, { estado: "cancelado", motivo_cancela: motivo.trim(), cancelado_en: new Date().toISOString() }); return espera(); },
     async recibo(cid) { const c = D.cobros.find((x) => x.id === cid); if (!c) return espera(null); const p = D.pacientes.find((x) => x.id === c.paciente_id), pr = D.equipo.find((x) => x.id === c.profesional_id);
@@ -372,6 +382,15 @@
       const nid = id("rs"); D.reservas.push({ id: nid, ...r, estado: "reservada", origen: "nuvoor" }); return espera(nid); },
     async estadoReserva(rid, estado) { const r = D.reservas.find((x) => x.id === rid); if (r.estado === "cancelada") throw new Error("Esa reserva ya está cancelada."); if (["asistio", "falto"].includes(estado) && r.fecha > H) throw new Error("La asistencia se marca el día de la clase."); r.estado = estado; return espera(); },
     async planes() { return espera(D.planes); },
+    async cobroClaves(cid) { if (!veCajaD()) throw new Error("Sólo el dueño o recepción facturan."); const k = D.cobros.find((x) => x.id === cid); if (!k) throw new Error("No encuentro ese cobro."); const g = D.cobrosFiscal[cid] || [];
+      return espera({ estado: k.estado, facturado: facturado(cid), conceptos: k.conceptos.map((x, i) => { const s = D.clavesSat[llaveConcepto(x.concepto)];
+        return { concepto: x.concepto, clave: (g[i] && g[i].clave) || x.clave || (s ? s.clave : ""), unidad: (g[i] && g[i].unidad) || x.unidad || (s ? s.unidad : "E48"), recordada: !g[i] && !x.clave && !!s }; }) }); },
+    async ponClaves(cid, lista) { if (!veCajaD()) throw new Error("Sólo el dueño o recepción facturan."); const k = D.cobros.find((x) => x.id === cid); if (!k) throw new Error("No encuentro ese cobro.");
+      if (k.estado !== "pagado") throw new Error("Ese cobro está cancelado."); if (facturado(cid)) throw new Error("Ese cobro ya tiene factura: sus claves ya no se cambian.");
+      if (!Array.isArray(lista) || lista.length !== k.conceptos.length) throw new Error("Pon una clave por cada concepto.");
+      const L = lista.map((c) => { const clave = String(c.clave || "").trim(), unidad = c.unidad || "E48"; if (!/^\d{8}$/.test(clave)) throw new Error("La clave SAT lleva 8 números."); if (!["E48", "H87", "ACT"].includes(unidad)) throw new Error("Unidad no válida."); return { clave, unidad }; });
+      D.cobrosFiscal[cid] = L; k.conceptos.forEach((x, i) => { D.clavesSat[llaveConcepto(x.concepto)] = L[i]; }); return this.cobroClaves(cid); },
+    _fiscal: { doc: docFiscal, facturas: D.facturas, puede: () => veCajaD() },
     async guardaPlan(p) { if (rol() !== "admin") throw new Error("Sólo el dueño cambia los planes."); if (p.id) Object.assign(D.planes.find((x) => x.id === p.id), p); else D.planes.push({ ...p, id: id("pl") }); return espera(); },
     async membresias() { return espera(D.membresias.map((m) => ({ ...m, usadas: usadasD(m) }))); },
     async vendeMembresia(m) { const p = D.planes.find((x) => x.id === m.plan_id); if (!p || !p.activo) throw new Error("Ese plan no está disponible.");

@@ -19,8 +19,8 @@
    return error||!data||typeof data!=='object'?{permitido:true}:data;}catch(_){return {permitido:true};}
  }
  function enlaceSuscripcion(p,c){
-  const producto=c&&c.sistema==='restaurant'?'restaurant':c&&c.sistema==='tiendita'?'tiendita':c&&c.sistema==='taller'?'taller':p.producto||'taller';
-  const raiz=/\/(restaurante|tiendita)\//.test(location.pathname)?'../':'';
+  const producto=c&&c.sistema==='salud'?'salud':c&&c.sistema==='restaurant'?'restaurant':c&&c.sistema==='tiendita'?'tiendita':c&&c.sistema==='taller'?'taller':p.producto||'taller';
+  const raiz=/\/(restaurante|tiendita|salud)\//.test(location.pathname)?'../':'';
   return raiz+'acceso.html?planes=1&producto='+encodeURIComponent(producto)+(c&&c.cuenta?'&cuenta='+encodeURIComponent(c.cuenta):'');
  }
  function avisoSinFacturas(p,c,classes){

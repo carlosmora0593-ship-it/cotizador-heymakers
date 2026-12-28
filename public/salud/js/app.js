@@ -60,6 +60,7 @@
   function toast(t) { const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 3800); }
   function errorBonito(e) {
     const m = String((e && (e.message || e.error_description || e.details)) || e || "");
+    if (/salud_cobro_claves|salud_cobro_pon_claves|fiscal_pos_facturas_sistema_check|Sistema ajeno a esta cuenta/.test(m)) return "Falta correr el SQL 104 en Lab › Base de datos.";
     if (/salud_crm_/.test(m)) return "Falta correr el SQL 102 en Lab › Base de datos.";
     if (/salud_cobros|salud_clases|salud_reservas|salud_membresia|salud_corte|salud_recibo|salud_folios/.test(m)) return "Falta correr el SQL 101 en Lab › Base de datos.";
     if (/nuvoor_pin|salud_turno|salud_checador|nuvoor_qr_situacion|rest_personal_checadas/.test(m)) return "Falta correr los SQL 100 y 103 en Lab › Base de datos.";
@@ -145,6 +146,7 @@
     $("#main").innerHTML = V();
     if (pinta.ult !== ST.vista) { const mm = $("#main"); mm.classList.remove("cambio"); void mm.offsetWidth; mm.classList.add("cambio"); pinta.ult = ST.vista; }
     // El código para checar desde el celular y la revisión de checadas: el panel común de Personal (public/personal/checkin.js).
+    const em = $("#hf-emisor"); if (em && window.NuvoorFiscal && API.cliente()) window.NuvoorFiscal.emisor(em, () => ({ cliente: API.cliente(), cuenta: S.cuenta.id, sistema: "salud" }), { primary: "btn pri", secondary: "btn" });
     const qa = $("#hf-qr-admin"); if (qa && window.NuvoorCheckin && API.cliente()) window.NuvoorCheckin.admin(qa, { client: API.cliente(), cuenta: S.cuenta.id, mensaje: toast, equipo: () => S.equipo.filter((p) => p.usuario_id).map((p) => ({ id: p.usuario_id, nombre: p.nombre, activo: p.activo })) });
   }
 
@@ -239,7 +241,7 @@
 
   /* ---------- Ajustes ---------- */
   function vAjustes() {
-    const tabs = esDueno() ? [["negocio", "Negocio"], ["equipo", "Equipo"], ["servicios", "Servicios"], ["horarios", "Horarios"]].concat(S.info.modo !== "consultas" ? [["planes", "Membresías"]] : [], conConsultas() ? [["crm", "IA de Nuvoor CRM"]] : [], [["pin", "PIN y checador"]]) : [["pin", "Mi PIN"]];
+    const tabs = esDueno() ? [["negocio", "Negocio"], ["equipo", "Equipo"], ["servicios", "Servicios"], ["horarios", "Horarios"]].concat(S.info.modo !== "consultas" ? [["planes", "Membresías"]] : [], conConsultas() ? [["crm", "IA de Nuvoor CRM"]] : [], [["pin", "PIN y checador"]], window.NuvoorFiscal ? [["factura", "Facturación"]] : []) : [["pin", "Mi PIN"]];
     if (!tabs.some((t) => t[0] === ST.tabAj)) ST.tabAj = tabs[0][0];
     let h = '<div class="cab"><div class="crece"><h1 class="titulo">Ajustes</h1><p class="sub" style="margin:4px 0 0">' + esc(S.cuenta.nombre) + '</p></div><button class="btn" data-a="salir">Cerrar sesión</button></div>';
     h += '<div class="tabs" role="tablist">' + tabs.map(([k, t]) => '<button class="tab" role="tab" data-a="tab-aj" data-v="' + k + '" aria-selected="' + (ST.tabAj === k) + '">' + t + "</button>").join("") + "</div>";
@@ -260,6 +262,8 @@
       h += daConsultas().map((p) => { const hs = S.horarios.filter((x) => x.profesional_id === p.id).sort((a, b) => a.dia - b.dia || (a.desde < b.desde ? -1 : 1));
         return '<section class="tarjeta"><div class="fila"><h2 class="crece" style="font-size:16px">' + esc(p.nombre) + '</h2><button class="btn chico" data-a="horario" data-prof="' + esc(p.id) + '">+ Horario</button></div>' + (hs.length ? '<div class="filas">' + hs.map((x) => '<div class="renglon"><span class="crece">' + DIAS[x.dia] + " · " + String(x.desde).slice(0, 5) + " a " + String(x.hasta).slice(0, 5) + '</span><button class="btn chico" data-a="borra-horario" data-id="' + esc(x.id) + '">Quitar</button></div>').join("") + "</div>" : '<p class="vacio">Sin horarios.</p>') + "</section>"; }).join("") || '<div class="aviso">Primero da de alta a tu equipo.</div>';
     } else if (ST.tabAj === "planes") { h += CAJA.ajPlanes();
+    } else if (ST.tabAj === "factura") {
+      h += '<p class="sub" style="margin:4px 0 0">Recepción y tú facturan cada cobro desde Cobros, con el mismo emisor que usan Imprenta, Store y Restaurant. A la factura sólo van los conceptos del cobro, nunca nada del expediente.</p><div id="hf-emisor"></div>';
     } else if (ST.tabAj === "crm") { h += CAJA.ajCrm();
     } else {
       h += '<section class="tarjeta"><h2>Mi PIN</h2><p class="sub">Es sólo tuyo: con él entras y checas tu turno, y nadie en el consultorio tiene el mismo.</p><div class="fila" style="margin-top:12px"><button class="btn pri" data-a="cambia-pin">' + (S.info.con_pin ? "Cambiar mi PIN" : "Poner mi PIN") + '</button><button class="btn" data-a="bloquear">Bloquear ahora</button></div></section>';

@@ -160,6 +160,27 @@ necesidad del qr… poniendo una sola vez el pin». Health usa el PIN único com
 - Pruebas: `tests/health-cobros-sql.sql` (61) y `tests/health-crm-sql.sql` (35) dentro de `tests/health-sql.sh`, y
   `tests/health-caja-ui.mjs` (81, en celular, tableta, laptop y noche, con recepción y una nutrióloga).
 
+## Factura de un cobro (Carlos, 28 dic: «Sí, el mismo camino»)
+Health factura por el mismo camino que Imprenta, Store y Restaurant: la función `facturacion-ventas`, el emisor del
+negocio (Ajustes › Facturación, el mismo `emisor-cfdi.js`) y la tabla `fiscal_pos_facturas`. Sólo en modo pruebas:
+nada se timbra de verdad sin la facturación real encendida (SQL 65 y el secreto `FACTURACION_REAL`).
+- SQL 104 (después del 65, el 140 y el 101): `salud` como sistema de facturas; el cobro como documento (folio, total,
+  forma de pago y conceptos con clave SAT y unidad), sin el nombre del paciente ni nada del expediente; la clave SAT de
+  cada concepto se guarda aparte (`salud_cobros_fiscal`, porque el cobro no se cambia) y se recuerda por concepto
+  (`salud_claves_sat`); sólo el dueño o recepción facturan; un cobro con factura vigente no se cancela hasta cancelar
+  la factura. `fiscal_pos_contexto` y `fiscal_pos_reserva` son las del 65 con la rama de `salud`: si alguien vuelve a
+  correr el 65, hay que volver a correr el 104.
+- Piezas compartidas que cambian (sólo agregan `salud`): `facturacion-ventas/index.ts` acepta el sistema,
+  `_shared/fiscal-ventas.ts` lee el cobro, y `facturacion-pos.js` manda a los planes de Health. Restaurant, Store e
+  Imprenta siguen igual (sus pruebas de factura pasan).
+- Pantalla: Cobros › un cobro › Facturar. Se pone la clave SAT (8 números) y la unidad de cada concepto, el RFC,
+  nombre, CP, régimen y uso (D01, D02 o G03) de quien la pide; la forma de pago es la del cobro, en una exhibición.
+  PDF y XML como en los demás. La dueña cancela la factura (motivo 02 o 03) antes de cancelar el cobro.
+- Lo que el contador confirma: qué clave SAT lleva cada servicio (la app no propone ninguna) y si las consultas van
+  exentas. La factura al público en general (global) todavía no la hace Nuvoor.
+- Pruebas: `tests/health-factura-sql.mjs` (11), `tests/health-factura-funcion.mjs` (6, con la función de verdad y el
+  timbrador simulado, sin internet) y `tests/health-factura-ui.mjs` (27, celular, tableta y laptop de noche).
+
 ## Cómo se entra
 Cada persona entra con su propio correo (la invita el dueño desde Ajustes › Equipo, con la
 función `invitar-usuario` que ya existe) y desbloquea con su PIN. Los permisos los decide la
@@ -175,13 +196,14 @@ base con el usuario que entró; el PIN sólo protege la pantalla abierta.
   (necesita puppeteer-core y Chromium; 28 revisiones en celular y laptop) y
   `node tests/health-expediente-ui.mjs http://127.0.0.1:8790/salud/` (53 revisiones del expediente),
   `tests/health-pin-ui.mjs` (39 del PIN único), `tests/health-menus-ui.mjs` (41 de menús y PDF) y
-  `tests/health-caja-ui.mjs` (85 de cobros, clases, membresías y la IA de Nuvoor CRM).
+  `tests/health-caja-ui.mjs` (85 de cobros, clases, membresías y la IA de Nuvoor CRM) y
+  `tests/health-factura-ui.mjs` (27 de la factura de un cobro).
 
 ## Lo que decide Carlos
 - Precio y plan de Health & Fitness, y cuántas personas caben por plan (la función de invitar usa
   los topes de los planes que ya existen).
 - Si el alta pública ofrece Health & Fitness (hoy sólo «Agregar un negocio»).
-- Si la factura de un cobro de Health va por el camino de Imprenta, Restaurant y Store (cambia piezas compartidas).
+- Publicar la factura de Health (con el resto de Health): ya está programada en la rama, en modo pruebas.
 - Si Nuvoor CRM y Health se cobran juntos o separados.
 
 ## Lo legal que conviene ver con un abogado antes de abrirlo

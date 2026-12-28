@@ -12,6 +12,12 @@ export function receptorFiscal(r:any){
 // ambiente 'test' marca el PDF como prueba; 'live' timbra con validez fiscal ante el SAT.
 export function prepararFiscalVenta(sistema:string,doc:any,receptor:any,externalId:string,ambiente:'test'|'live'='test'){
  const v=sistema==='taller'?doc?.venta:sistema==='tiendita'?doc?.sale:doc;
+ // Health & Fitness (SQL 104): el documento es el cobro, armado por la base sin datos del expediente.
+ if(sistema==='salud'){
+  if(!v||v.estado!=='pagado')throw Error('Ese cobro está cancelado o no existe');
+  if(Number(v.faltan_claves)>0)throw Error('Falta la clave SAT de un concepto. Escríbela al facturar y vuelve a intentar');
+  if(centavos(v.recibido)<centavos(v.total))throw Error('El pago no cubre el cobro');
+ }
  if(!v||v._eliminado||v.cancelada||v.cancelled||v.factura?.folioFiscal)throw Error('Venta no disponible o con comprobante externo registrado');
  const total=centavos(v.total),tip=sistema==='restaurant'?centavos(v.propina||0):0;
  if(total<=tip)throw Error('La venta no tiene importe facturable');
@@ -20,7 +26,7 @@ export function prepararFiscalVenta(sistema:string,doc:any,receptor:any,external
  if(sistema==='restaurant'&&(v.appId||!Array.isArray(v.pagos)||v.pagos.length!==1||centavos(v.pagos[0].monto)-centavos(v.cambio||0)<total))throw Error('Por ahora se facturan cuentas pagadas con una sola forma de pago y sin plataforma de reparto');
  const f=v.cfdi;
  if(!f||f.version!==1||!Array.isArray(f.conceptos)||!f.conceptos.length||f.conceptos.length>100||centavos(f.total)!==total-tip)throw Error('La venta no conserva su desglose fiscal. Revisa los datos antes de facturar');
- const forma=String(f.forma||''),pago=sistema==='taller'?v.pago:sistema==='tiendita'?v.method:v.pagos[0].tipo;
+ const forma=String(f.forma||''),pago=sistema==='taller'?v.pago:sistema==='tiendita'?v.method:sistema==='salud'?v.metodo:v.pagos[0].tipo;
  const formaVenta:Record<string,string>={Efectivo:'01',Transferencia:'03',Tarjeta:'04','Depósito':'03',efectivo:'01',transferencia:'03',tarjeta:'04',debito:'28'};
  if(!['01','03','04','28'].includes(forma)||formaVenta[pago]!==forma||receptor?.metodo!=='PUE'||String(receptor?.forma)!==forma)throw Error('La forma de pago debe ser la misma con la que se cobró la venta. Por ahora se factura en una sola exhibición (PUE) con efectivo, transferencia o tarjeta');
  let suma=0;
