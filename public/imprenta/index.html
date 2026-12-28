@@ -41,6 +41,7 @@
 /* Se abre desde el cotizador. Quien llegue directo a esta dirección va a la entrada. */
 if (window.parent === window || !window.parent.NuvoorVista) location.replace("../index.html"); else { window.NuvoorVentasTablero = window.parent.NuvoorVentasTablero; document.documentElement.dataset.tema = window.parent.NuvoorVista.temaClaro() ? "claro" : "oscuro"; }
 </script>
+<script src="../ventas-tablero.js"></script>
 <script src="nucleo.js"></script>
 <script src="precios.js"></script>
 <script src="servicios.js"></script>

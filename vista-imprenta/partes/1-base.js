@@ -8,7 +8,7 @@ const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&":
 const n = M.num, mx = M.mx, mx0 = (v) => "$" + Math.round(v).toLocaleString("es-MX"), nf = (v, d) => (Math.round(n(v) * Math.pow(10, d == null ? 2 : d)) / Math.pow(10, d == null ? 2 : d)).toLocaleString("es-MX");
 let S = N.S;
 const A = {}, VISTAS = {}, CAMBIA = {};            /* acciones por data-a, pantallas por id, campos por data-c */
-const LISTAS0 = N.ve("sav") ? "pedidos" : N.ve("dis") && !N.ve("pro") ? "diseno" : N.ve("pro") ? "taller" : "catalogo", ui = { vista: LISTAS0, p: {}, filtro: "todos", q: "", hist: [] };
+const LISTAS0 = N.ve("inicio") ? "hoy" : N.ve("sav") ? "pedidos" : N.ve("dis") && !N.ve("pro") ? "diseno" : N.ve("pro") ? "taller" : "catalogo", ui = { vista: LISTAS0, p: {}, filtro: "todos", q: "", hist: [] };
 const suave = () => !matchMedia("(prefers-reduced-motion:reduce)").matches;
 const espera = (ms) => new Promise((r) => setTimeout(r, suave() ? ms : Math.min(ms, 60)));
 const DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"], MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"], MESL = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -54,7 +54,7 @@ const guarda = () => N.guardaTodo();
 const NAV = [["hoy", "Hoy", ["inicio"]], ["pedidos", "Pedidos", ["sav"]], ["taller", "Taller", ["pro"]], ["diseno", "Diseño", ["dis"]], ["vender", "Vender", ["mos"]], ["clientes", "Clientes", ["cli"]], ["crm", "Nuvoor CRM", ["cli"]],
   ["dinero", "Dinero", ["caj", "ven"]], ["materiales", "Materiales", ["inv", "com", "val"]], ["equipo", "Equipo", ["asi", "nom"]], ["catalogo", "Catálogo", ["cat"]], ["archivo", "Archivo", ["arc"]], ["ajustes", "Ajustes", ["set"]]];
 /* lo que ya está programado aquí; lo demás abre su pantalla de siempre */
-const LISTAS = ["catalogo", "pedidos", "pedido", "taller", "diseno"], CLASICA = { hoy: "inicio", pedidos: "sav", pedido: "sav", taller: "pro", diseno: "dis", vender: "mos", clientes: "cli", crm: "cli", dinero: "caj", materiales: "inv", equipo: "asi", catalogo: "cat", archivo: "arc", ajustes: "set", ayuda: "inicio" };
+const LISTAS = ["hoy", "dinero", "clientes", "catalogo", "pedidos", "pedido", "taller", "diseno"], CLASICA = { hoy: "inicio", pedidos: "sav", pedido: "sav", taller: "pro", diseno: "dis", vender: "mos", clientes: "cli", crm: "cli", dinero: "caj", materiales: "inv", equipo: "asi", catalogo: "cat", archivo: "arc", ajustes: "set", ayuda: "inicio" };
 const puedo = (id) => { const x = NAV.find((k) => k[0] === id); return !!x && x[2].some((s) => N.ve(s)); };
 const deCelular = () => ({ diseno: ["hoy", "diseno", "taller", "mas"], produccion: ["hoy", "taller", "materiales", "mas"] }[N.rol()] || ["hoy", "pedidos", "cot", "taller", "mas"]);
 const cuantos = (id) => id === "taller" ? activos().filter((g) => N.sigue(g).de === "produccion").length : id === "diseno" ? activos().filter((g) => N.sigue(g).de === "diseno").length : id === "materiales" && N.ve("inv") ? N.bajoMinimo().length : 0;

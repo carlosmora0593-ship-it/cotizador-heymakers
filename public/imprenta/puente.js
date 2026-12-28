@@ -104,10 +104,11 @@ function cierra(tab){
   try{ renderSaved(); }catch(e){}
 }
 let clasico = false;
+const DE_TAB = {inicio:["hoy"], sav:["pedidos"], pro:["taller"], dis:["diseno"], cli:["clientes"], caj:["dinero",{t:"caja"}], ven:["dinero",{t:"ventas"}]};
 /* «Cotizar» abre la vista nueva; una orden ya confirmada se abre en su pedido. */
 document.addEventListener("click", e=>{
-  const o = !clasico && activa() && e.target.closest && e.target.closest('#tabs [data-tab="sav"],#tabs [data-tab="pro"],#tabs [data-tab="dis"]');
-  if(o){ e.preventDefault(); e.stopImmediatePropagation(); abre({vista:{sav:"pedidos", pro:"taller", dis:"diseno"}[o.dataset.tab]}); return; }
+  const o = !clasico && activa() && e.target.closest && e.target.closest(Object.keys(DE_TAB).map(t=>'#tabs [data-tab="'+t+'"]').join());
+  if(o){ e.preventDefault(); e.stopImmediatePropagation(); const d = DE_TAB[o.dataset.tab]; abre({vista:d[0], p:d[1]}); return; }
   const t = !clasico && activa() && e.target.closest && e.target.closest('#tabs [data-tab="cot"]'); if(!t || !puedeCotizar()) return;
   const q = cot && cot.folio && guardadas.find(g=>g.folio === cot.folio);      /* lo que se acaba de abrir desde Pedidos */
   if(q && !e.isTrusted && q.estado === "confirmada"){ e.preventDefault(); e.stopImmediatePropagation(); abre({vista:"pedido", p:{f:q.folio}}); return; }
@@ -236,6 +237,7 @@ async function fin(folio, r){
   ["modalFactura","modalAbono","modalCobro","modalAProd","docview","visor"].forEach(id=>{ const e = document.getElementById(id); if(e) ojo.observe(e, {attributes:true, attributeFilter:["hidden"]}); }); }
 
 window.NuvoorVista = {
+  _interno: {oye, deAqui, cambio: ()=>{ if(abierta() && dentro) dentro.cambio(); }},      /* para puente-dinero.js */
   pedido, notasRapidas: NOTAS_RAPIDAS, traeCambios, estadoDiseno: g => estadoDiseno(g), cajaCerrada: () => crCajaPlan41() && !!cajaDe(hoyISO()).cierre, planFactura: () => planFactura(),
   puedeDiseno: () => !!ASSETS, archivos: g => archivosDe(g), visor(L, i){ abreVisor(L, i); }, artes(folio){ return zipDisenos(folio); }, expediente(folio){ abreExpPedido(folio); }, baja: (url, n) => descarga(url, n),
   orden(folio){ verOrdenDe(folio); }, notaPdf: folio => NuvoorEnviar.bajaNota(folio), manda(folio, doc){ abreEnviar(folio); if(doc && doc !== "cot") NuvoorEnviar.elige(doc); }, factura(folio){ return abreGeneraFactura(folio); },
