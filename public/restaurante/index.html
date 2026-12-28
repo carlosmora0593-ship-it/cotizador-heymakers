@@ -2991,7 +2991,7 @@ function volverAlRestauranteAnimado(){
 }
 $("#btnContextoPOS").addEventListener("click",()=>{ if(POS_EVENTO) volverAlRestauranteAnimado(); });
 function lsGet(k, f){ try{ const v = localStorage.getItem(LS+"_"+k); return v ? JSON.parse(v) : f; }catch(e){ return f; } }
-function lsSet(k, v){ try{ localStorage.setItem(LS+"_"+k, JSON.stringify(v)); }catch(e){} }
+function lsSet(k, v){ try{ localStorage.setItem(LS+"_"+k, JSON.stringify(v)); return true; }catch(e){ return false; } }
 
 const REST_NUBE_QUEUE_KEY=LS_BASE+"_nube_salida_v1";
 const REST_NUBE_DEVICE_KEY=LS_BASE+"_nube_aparato_v1";
@@ -3005,7 +3005,7 @@ const REST_NUBE_MIGRATION_LOCK_ID="migracion_inicial";
 let DB = null, laNube = false;
 let guardaT = null;
 let restaurando = false;
-const REST_NUBE={enabled:false,localOnly:false,ready:false,verified:false,deviceId:"",queue:[],serverDocs:{},projection:{},cursor:"1970-01-01T00:00:00.000Z",channel:null,poll:null,realtimeTimer:null,flushPromise:null,localDirty:false,serializando:false,revision:0,applyPending:false,pinSalt:"",error:"",retryTimer:null,subscriptionBlocked:false,migrandoInicial:false,migrationClaimed:false,migrationConflictOpen:false,conflictResolver:null,claimedLines:new Set(),failedPrints:new Set(),ticketIds:new Set(),incomingLines:new Set(),claimAlerts:[],claimBusy:new Set()};
+const REST_NUBE={enabled:false,completa:false,localOnly:false,ready:false,verified:false,deviceId:"",queue:[],serverDocs:{},projection:{},cursor:"1970-01-01T00:00:00.000Z",channel:null,poll:null,realtimeTimer:null,flushPromise:null,localDirty:false,serializando:false,revision:0,applyPending:false,pinSalt:"",error:"",retryTimer:null,subscriptionBlocked:false,migrandoInicial:false,migrationClaimed:false,migrationConflictOpen:false,conflictResolver:null,claimedLines:new Set(),failedPrints:new Set(),ticketIds:new Set(),incomingLines:new Set(),claimAlerts:[],claimBusy:new Set()};
 function nubeLee(key,defecto){try{const value=localStorage.getItem(key);return value?JSON.parse(value):defecto;}catch(_){return defecto;}}
 function nubeGuarda(key,value){try{localStorage.setItem(key,JSON.stringify(value));return true;}catch(_){return false;}}
 function nubeTieneBaseSincronizada(){try{return localStorage.getItem(REST_NUBE_SYNCED_KEY)==="si"||localStorage.getItem(REST_NUBE_MIGRATION_FLAG)==="hecho";}catch(_){return false;}}
@@ -3028,23 +3028,41 @@ function actualizaEstadoNube(){
   if(REST_NUBE.localOnly||!REST_NUBE.enabled){estadoNube("local","Sólo este aparato"+(REST_NUBE.error?" · "+REST_NUBE.error:""));return;}
   if(nubeEsErrorPlan(REST_NUBE.error))nubeBloqueaYProgramaReintento();
   if(REST_NUBE.subscriptionBlocked){estadoNube("error","La nube no guarda: el plan de "+(RESTAURANT_ACCOUNT.accountName||"este negocio")+" venció. Actívalo en el Lab o en Licencias.");return;}
+  if(REST_NUBE.sinEspacio&&pendientes){estadoNube("error","Este aparato se quedó sin espacio: no cierres Nuvoor hasta que suban "+pendientes+" cambio"+(pendientes===1?"":"s"));return;}
   if(!navigator.onLine){estadoNube("pendiente","Sin conexión · "+pendientes+" cambio"+(pendientes===1?"":"s")+" por subir");return;}
   if(REST_NUBE.error){estadoNube("error","No se pudo sincronizar · "+(REST_NUBE.error||"revisa conexión"));return;}
   if(pendientes){estadoNube("pendiente","Sincronizando · "+pendientes+" cambio"+(pendientes===1?"":"s"));return;}
   estadoNube("enlinea","En línea");
 }
+/* 27 dic 2026 · El navegador da unos 5 MB: con unas 600 cuentas ya no cabía el historial y lo nuevo dejaba de guardarse aquí sin avisar.
+   El historial completo vive en la nube; en el aparato se quedan las cuentas abiertas, las de ayer y hoy, y las 200 últimas. */
+function cuentasDelAparato(){
+  if(!REST_NUBE.completa||REST_NUBE.localOnly||!REST_NUBE.enabled||COMANDAS.length<=200)return null;
+  const d=new Date(Date.now()-864e5),ayer=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"),fila=c=>String(c.fecha||"")+" "+String(c.cierra||c.abre||"");
+  const ids=new Set(REST_NUBE.queue.map(q=>q.cuerpo&&(q.coleccion==="rest_lineas"?q.cuerpo.comandaId:q.cuerpo.id)).filter(Boolean)),cerradas=[];
+  COMANDAS.forEach(c=>{if(c.estado!=="cerrada"||String(c.fecha||"")>=ayer||c.folioPendiente||c.appFolioPendiente)ids.add(c.id);else cerradas.push(c);});
+  cerradas.sort((a,b)=>fila(a)<fila(b)?1:-1).slice(0,200).forEach(c=>ids.add(c.id));return ids;
+}
+function comandasParaGuardar(){const ids=cuentasDelAparato();return ids?COMANDAS.filter(c=>ids.has(c.id)):COMANDAS;}
+function guardaProyeccion(){
+  const ids=cuentasDelAparato(),p=REST_NUBE.projection||{},va=d=>{const b=d&&d.cuerpo||{};return d.coleccion==="rest_lineas"?ids.has(b.comandaId):d.coleccion==="rest_comandas"||d.coleccion==="rest_tickets"?ids.has(b.id):true;};
+  return nubeGuarda(REST_NUBE_PROJECTION_KEY,ids?Object.fromEntries(Object.entries(p).filter(([,d])=>va(d))):p);
+}
+/* Lo que otra pestaña guardó, sin soltar las cuentas que sólo están en ésta. */
+function uneComandas(guardadas){const hay=new Set(guardadas.map(c=>c.id));return guardadas.concat(COMANDAS.filter(c=>!hay.has(c.id)));}
 function guardaEstadoLocal(){
   if(restaurando)return;
   if(window.NuvoorRedLocal?.unida()){
     red47GuardaBorradores();
     return;
   }
-  lsSet("menu",MENU);lsSet("mesas",MESAS);lsSet("comandas",COMANDAS);
+  lsSet("menu",MENU);lsSet("mesas",MESAS);REST_NUBE.sinEspacio=!lsSet("comandas",comandasParaGuardar());
   lsSet("P",P);lsSet("equipo",EQUIPO);
   lsSet("asistencias",ASISTENCIAS);lsSet("compras",COMPRAS);lsSet("recetas",RECETAS);lsSet("decor",DECOR);
   try{localStorage.setItem(LS+"_latido",String(Date.now()));}catch(_){}
 }
-function guardaYa(){clearTimeout(guardaT);if(restaurando)return;guardaEstadoLocal();if(REST_NUBE.enabled)sincronizaNubeEnSerie(true);}
+/* Mandar a cocina, cancelar y corregir guardan en el momento. Se marca que hay algo sin subir: si no, un cambio de otro equipo que llega mientras termina la subida anterior lo deshacía. */
+function guardaYa(){clearTimeout(guardaT);if(restaurando)return;if(REST_NUBE.enabled&&!REST_NUBE.localOnly&&!REST_NUBE.subscriptionBlocked&&!window.NuvoorRedLocal?.unida()){REST_NUBE.revision++;REST_NUBE.localDirty=true;}guardaEstadoLocal();if(REST_NUBE.enabled)sincronizaNubeEnSerie(true);}
 function persist(){
   clearTimeout(guardaT);if(restaurando)return;
   REST_NUBE.revision++;REST_NUBE.localDirty=true;marcaGuardadoConfiguracionPendiente();
@@ -3097,7 +3115,7 @@ async function proyectaRestaurant(){
   (MENU.grupos||[]).forEach(x=>nubePut(out,"rest_carta",nubeId("grupo",x.id),Object.assign({tipo:"grupo",eventoId:ev},nubeClona(x))));
   (MENU.plats||[]).forEach(x=>{const safe=proyectaImagenMenuRestaurant(x);nubePut(out,"rest_carta",nubeId("plat",x.id),Object.assign({tipo:"platillo",eventoId:ev},safe));});
   (MESAS||[]).forEach(x=>nubePut(out,"rest_mesas",nubeId("mesa",x.id),Object.assign({tipo:"mesa",eventoId:ev,croquis:P.croquis&&P.croquis[x.zona||"Salón"]?{fondo:P.croquis[x.zona||"Salón"].fondo||"cuadricula"}:null},nubeClona(x))));
-  (DECOR||[]).forEach(x=>nubePut(out,"rest_mesas",nubeId("decor",x.id),Object.assign({tipo:"decor",eventoId:ev},nubeClona(x))));
+  (DECOR||[]).forEach(x=>nubePut(out,"rest_mesas",nubeId("decor",x.id),Object.assign({},nubeClona(x),{tipo:"decor",clase:x.tipo,eventoId:ev})));
   Object.keys(P.croquis||{}).forEach(z=>nubePut(out,"rest_mesas",nubeId("croquis",z),{tipo:"croquis",eventoId:ev,zona:z,fondo:P.croquis[z].fondo||"cuadricula"}));
   (COMANDAS||[]).forEach(c=>{
     const head=nubeClona(c);delete head.lineas;delete head.cancelaciones;delete head.reimpresiones;delete head.folioPendiente;delete head.appFolioPendiente;
@@ -3121,7 +3139,7 @@ async function proyectaRestaurant(){
   }
   return out;
 }
-function nubeQueueDoc(doc){const key=nubeClave(doc.coleccion,doc.doc_id),idx=REST_NUBE.queue.findIndex(x=>x.key===key),old=idx>=0?REST_NUBE.queue[idx]:{},entry=Object.assign({key,creado:new Date().toISOString(),intentos:0},nubeClona(doc));if(idx>=0){entry.creado=old.creado;entry.intentos=old.intentos||0;if(!Object.prototype.hasOwnProperty.call(doc,"impresionOffline")&&old.impresionOffline)entry.impresionOffline=old.impresionOffline;if(!Object.prototype.hasOwnProperty.call(doc,"confirmarImpresion")&&old.confirmarImpresion)entry.confirmarImpresion=old.confirmarImpresion;}const aparato=entry.aparato||old.aparato||REST_NUBE.deviceId;if(entry.migracion||old.migracion||REST_NUBE.migrandoInicial){entry.migracion=true;entry.aparato=aparato;entry.cuerpo=nubeConOrigenMigracion(entry.cuerpo,aparato);}else{const origen=nubeOrigenMigracion(old.cuerpo)||nubeOrigenMigracion(REST_NUBE.serverDocs[key]&&REST_NUBE.serverDocs[key].cuerpo);if(origen)entry.cuerpo=nubeConOrigenMigracion(entry.cuerpo,origen);}if(idx>=0)REST_NUBE.queue[idx]=entry;else REST_NUBE.queue.push(entry);nubeGuarda(REST_NUBE_QUEUE_KEY,REST_NUBE.queue);}
+function nubeQueueDoc(doc){const key=nubeClave(doc.coleccion,doc.doc_id),idx=REST_NUBE.queue.findIndex(x=>x.key===key),old=idx>=0?REST_NUBE.queue[idx]:{},entry=Object.assign({key,creado:new Date().toISOString(),intentos:0},nubeClona(doc));if(idx>=0){entry.creado=old.creado;entry.intentos=old.intentos||0;if(!Object.prototype.hasOwnProperty.call(doc,"impresionOffline")&&old.impresionOffline)entry.impresionOffline=old.impresionOffline;if(!Object.prototype.hasOwnProperty.call(doc,"confirmarImpresion")&&old.confirmarImpresion)entry.confirmarImpresion=old.confirmarImpresion;}const aparato=entry.aparato||old.aparato||REST_NUBE.deviceId;if(entry.migracion||old.migracion||REST_NUBE.migrandoInicial){entry.migracion=true;entry.aparato=aparato;entry.cuerpo=nubeConOrigenMigracion(entry.cuerpo,aparato);}else{const origen=nubeOrigenMigracion(old.cuerpo)||nubeOrigenMigracion(REST_NUBE.serverDocs[key]&&REST_NUBE.serverDocs[key].cuerpo);if(origen)entry.cuerpo=nubeConOrigenMigracion(entry.cuerpo,origen);}if(idx>=0)REST_NUBE.queue[idx]=entry;else REST_NUBE.queue.push(entry);if(!nubeGuarda(REST_NUBE_QUEUE_KEY,REST_NUBE.queue))REST_NUBE.sinEspacio=true;}
 function nubeCanon(v){if(v===null||typeof v!=="object")return JSON.stringify(v);if(Array.isArray(v))return "["+v.map(nubeCanon).join(",")+"]";return "{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+nubeCanon(v[k])).join(",")+"}";}
 function nubeDocsDesdeServidor(){return Object.fromEntries(Object.entries(REST_NUBE.serverDocs).map(([k,v])=>[k,{cuenta_id:v.cuenta_id,coleccion:v.coleccion,doc_id:v.doc_id,cuerpo:nubeClona(v.cuerpo)}]));}
 function nubeRebaseMap(){const out=nubeDocsDesdeServidor();REST_NUBE.queue.filter(q=>String(q.cuenta_id)===String(RESTAURANT_ACCOUNT.accountId)).forEach(q=>out[q.key]={cuenta_id:q.cuenta_id,coleccion:q.coleccion,doc_id:q.doc_id,cuerpo:q.cuerpo});return out;}
@@ -3129,6 +3147,8 @@ function nubeDocsDeContexto(docs){const ev=nubeEventoId();return Object.fromEntr
 async function sincronizaNubeLocal(){
   if(window.NuvoorRedLocal?.unida())return;
   if(!REST_NUBE.enabled||REST_NUBE.localOnly||REST_NUBE.subscriptionBlocked||restaurando)return;
+  // Un aparato que nunca ha leído el negocio no pone en la cola sus datos de fábrica: primero lee.
+  if(!REST_NUBE.completa&&!nubeTieneBaseSincronizada())return;
   const revision=REST_NUBE.revision;
   REST_NUBE.serializando=true;
   try{
@@ -3136,8 +3156,12 @@ async function sincronizaNubeLocal(){
     // Una edición nueva nunca queda tapada por un eco recibido mientras se calcula la instantánea.
     if(revision!==REST_NUBE.revision){REST_NUBE.localDirty=true;return;}
     Object.keys(current).forEach(key=>{const old=previous[key];if(!old||nubeCanon(old.cuerpo)!==nubeCanon(current[key].cuerpo)){if(current[key].coleccion==="rest_tickets"&&(REST_NUBE.ticketIds.has(current[key].doc_id)||REST_NUBE.queue.some(q=>q.key===key)))return;nubeQueueDoc(current[key]);}});
-    Object.keys(previous).forEach(key=>{if(RESTAURANT_ACCOUNT.personal&&(!esGerente()||!["rest_carta","rest_mesas","rest_equipo"].includes(previous[key]?.coleccion)))return;if(current[key])return;const old=previous[key];if(!old||old.cuerpo&&old.cuerpo._eliminado)return;nubeQueueDoc({cuenta_id:RESTAURANT_ACCOUNT.accountId,coleccion:old.coleccion,doc_id:old.doc_id,cuerpo:{_eliminado:true,eventoId:nubeEventoId(),borradoEn:new Date().toISOString()}});});
-    REST_NUBE.projection=nubeClona(current);nubeGuarda(REST_NUBE_PROJECTION_KEY,REST_NUBE.projection);
+    Object.keys(previous).forEach(key=>{if(RESTAURANT_ACCOUNT.personal&&(!esGerente()||!["rest_carta","rest_mesas","rest_equipo"].includes(previous[key]?.coleccion)))return;if(current[key])return;const old=previous[key];if(!old||old.cuerpo&&old.cuerpo._eliminado)return;
+      // Que falte aquí una cuenta o su ticket no es borrarla: nunca se marca como eliminada. Un platillo sólo si se quitó de una cuenta abierta.
+      if(old.coleccion==="rest_comandas"||old.coleccion==="rest_tickets")return;
+      if(old.coleccion==="rest_lineas"&&!COMANDAS.some(c=>c.id===old.cuerpo?.comandaId&&c.estado!=="cerrada"))return;
+      nubeQueueDoc({cuenta_id:RESTAURANT_ACCOUNT.accountId,coleccion:old.coleccion,doc_id:old.doc_id,cuerpo:{_eliminado:true,eventoId:nubeEventoId(),borradoEn:new Date().toISOString()}});});
+    REST_NUBE.projection=nubeClona(current);guardaProyeccion();
     REST_NUBE.localDirty=false;actualizaEstadoNube();
   }finally{REST_NUBE.serializando=false;}
   if(REST_NUBE.applyPending&&!REST_NUBE.localDirty){REST_NUBE.applyPending=false;aplicaDocumentosRestaurant(nubeRebaseMap());}
@@ -3152,11 +3176,12 @@ function vaciaColaNube(){
   if(window.NuvoorRedLocal?.unida())return Promise.resolve();
   if(REST_NUBE.uploadPromise)return REST_NUBE.uploadPromise;
   REST_NUBE.uploadPromise=(async()=>{
-    if(!REST_NUBE.enabled||REST_NUBE.subscriptionBlocked||!navigator.onLine||!RESTAURANT_SB||!REST_NUBE.queue.length){actualizaEstadoNube();return;}
+    // Nada sube mientras este aparato no haya leído completos los datos del negocio.
+    if(!REST_NUBE.enabled||!REST_NUBE.completa||REST_NUBE.subscriptionBlocked||!navigator.onLine||!RESTAURANT_SB||!REST_NUBE.queue.length){actualizaEstadoNube();return;}
     actualizaEstadoNube();
-    let loteMigracionVerificado=false;
+    let loteMigracionVerificado=false;const saltadas=new Set();
     while(REST_NUBE.queue.length&&navigator.onLine){
-      const cuentaActiva=String(RESTAURANT_ACCOUNT.accountId),idx=REST_NUBE.queue.findIndex(q=>String(q.cuenta_id)===cuentaActiva);if(idx<0)break;
+      const cuentaActiva=String(RESTAURANT_ACCOUNT.accountId),idx=REST_NUBE.queue.findIndex(q=>String(q.cuenta_id)===cuentaActiva&&!saltadas.has(q.key));if(idx<0)break;
       const q=REST_NUBE.queue[idx],payload={cuenta_id:q.cuenta_id,coleccion:q.coleccion,doc_id:q.doc_id,cuerpo:q.cuerpo};
       try{
         const migPendiente=REST_NUBE.queue.find(x=>x&&x.migracion===true&&String(x.cuenta_id)===cuentaActiva);
@@ -3198,12 +3223,19 @@ function vaciaColaNube(){
         clearTimeout(REST_NUBE.retryTimer);REST_NUBE.retryTimer=null;
         if(nubeEsErrorPlan(e))nubeRegistraError(e);
         else{
+          // La base rechazó ESTE dato (no es la red): se queda pendiente y a la vista, pero lo demás sí sube. Antes uno solo detenía todo lo que venía atrás.
+          if(/^(42501|22023|22P02|23514|P0001)$/.test(String(e&&e.code||""))&&!saltadas.has(q.key)){saltadas.add(q.key);REST_NUBE.rechazo=String(e.message||"").slice(0,120);continue;}
           REST_NUBE.error=String(e&&e.message||e||"Error de red").slice(0,120);
           REST_NUBE.retryTimer=setTimeout(()=>{REST_NUBE.retryTimer=null;if(REST_NUBE.enabled&&!REST_NUBE.subscriptionBlocked)vaciaColaNube();},Math.min(30000,1000*Math.pow(2,Math.min(5,current&&current.intentos||1))));
           actualizaEstadoNube();
         }
         break;
       }
+    }
+    if([...saltadas].some(k=>REST_NUBE.queue.some(q=>q.key===k))){
+      REST_NUBE.error=REST_NUBE.rechazo||"La nube no aceptó un cambio";
+      if(!REST_NUBE.retryTimer)REST_NUBE.retryTimer=setTimeout(()=>{REST_NUBE.retryTimer=null;if(REST_NUBE.enabled&&!REST_NUBE.subscriptionBlocked)vaciaColaNube();},30000);
+      actualizaEstadoNube();
     }
     if(!REST_NUBE.queue.some(q=>q&&String(q.cuenta_id)===String(RESTAURANT_ACCOUNT.accountId))&&!REST_NUBE.error){if(REST_NUBE.migrandoInicial){REST_NUBE.migrandoInicial=false;try{if(localStorage.getItem(REST_NUBE_MIGRATION_FLAG)==="si")localStorage.setItem(REST_NUBE_MIGRATION_FLAG,"hecho");}catch(_){}}nubeMarcaBaseSincronizada();}
     if(!REST_NUBE.queue.length)actualizaEstadoNube();
@@ -3260,7 +3292,35 @@ function restauranteEsEjemploSinCambios(){
 }
 function nubeOrigenDeFila(row){if(!row||!row.cuerpo)return "";if(row.coleccion==="rest_locks"&&row.doc_id===REST_NUBE_MIGRATION_LOCK_ID)return String(row.cuerpo.aparato||"");return nubeOrigenMigracion(row.cuerpo);}
 function nubeHayOrigenAjeno(rows,aparato){return (rows||[]).some(row=>String(row.coleccion||"").startsWith("rest_")&&row.coleccion!=="rest_locks"&&nubeOrigenDeFila(row)!==String(aparato||""));}
-async function nubeLeeFilasRestaurant(){const {data,error}=await RESTAURANT_SB.from("documentos").select("cuenta_id,coleccion,doc_id,cuerpo,actualizado").eq("cuenta_id",RESTAURANT_ACCOUNT.accountId).like("coleccion","rest_%").order("actualizado",{ascending:true}).limit(5000);if(error)throw error;const rows=data||[];Object.keys(REST_NUBE.serverDocs).forEach(key=>{const row=REST_NUBE.serverDocs[key];if(row&&String(row.cuenta_id)===String(RESTAURANT_ACCOUNT.accountId)&&String(row.coleccion||"").startsWith("rest_"))delete REST_NUBE.serverDocs[key];});rows.forEach(row=>{REST_NUBE.serverDocs[nubeClave(row.coleccion,row.doc_id)]=row;if(row.actualizado&&row.actualizado>REST_NUBE.cursor)REST_NUBE.cursor=row.actualizado;});return rows;}
+/* 27 dic 2026 · Lee TODO, por páginas. El servidor corta cada respuesta (de fábrica en 1,000 filas) sin avisar: con unas 170 cuentas
+   cobradas quedaban fuera los ajustes y las mesas de hoy, y un aparato nuevo subía encima los ajustes de fábrica. `pide(desde,hasta)` arma
+   la consulta; se avanza por lo que llegó de verdad y se termina sólo cuando ya no llega nada. */
+const NUBE_PAGINA=1000;
+async function nubeLeePaginas(pide){
+  const filas=new Map();let desde=0;
+  for(;;){
+    const {data,error}=await pide(desde,desde+NUBE_PAGINA-1);if(error)throw error;
+    const n=(data||[]).length;if(!n)break;
+    data.forEach(row=>filas.set(nubeClave(row.coleccion,row.doc_id),row));
+    desde+=n;
+  }
+  return [...filas.values()];
+}
+async function nubeLeeFilasRestaurant(){
+  const cuenta=RESTAURANT_ACCOUNT.accountId,tabla=()=>RESTAURANT_SB.from("documentos");
+  // El sondeo sigue desde aquí: lo que cambie mientras se leen las páginas se vuelve a pedir.
+  const inicio=await tabla().select("coleccion,doc_id,actualizado").eq("cuenta_id",cuenta).like("coleccion","rest_%").order("actualizado",{ascending:false}).limit(1);
+  if(inicio.error)throw inicio.error;
+  const rows=await nubeLeePaginas((a,b)=>tabla().select("cuenta_id,coleccion,doc_id,cuerpo,actualizado").eq("cuenta_id",cuenta).like("coleccion","rest_%")
+    .order("coleccion",{ascending:true}).order("doc_id",{ascending:true}).range(a,b));
+  if(String(RESTAURANT_ACCOUNT.accountId)!==String(cuenta))throw new Error("Cambió el negocio.");
+  Object.keys(REST_NUBE.serverDocs).forEach(key=>{const row=REST_NUBE.serverDocs[key];if(row&&String(row.cuenta_id)===String(cuenta)&&String(row.coleccion||"").startsWith("rest_"))delete REST_NUBE.serverDocs[key];});
+  rows.sort((a,b)=>a.actualizado<b.actualizado?-1:a.actualizado>b.actualizado?1:0);
+  rows.forEach(row=>{REST_NUBE.serverDocs[nubeClave(row.coleccion,row.doc_id)]=row;});
+  REST_NUBE.completa=true;
+  const corte=inicio.data&&inicio.data[0]&&inicio.data[0].actualizado;if(corte&&corte>REST_NUBE.cursor)REST_NUBE.cursor=corte;
+  return rows;
+}
 function nubeHayMigracionPendienteActual(){return REST_NUBE.queue.some(q=>q&&q.migracion===true&&String(q.cuenta_id)===String(RESTAURANT_ACCOUNT.accountId));}
 async function nubeVigilaCambioDuranteMigracion(){
   if(!nubeHayMigracionPendienteActual())return false;
@@ -3283,18 +3343,33 @@ async function nubeVigilaCambioDuranteMigracion(){
   }finally{REST_NUBE.migrationConflictOpen=false;}
 }
 async function nubePreparaLoteMigracion(q){const aparato=String(q&&q.aparato||REST_NUBE.deviceId),rows=await nubeLeeFilasRestaurant();if(nubeHayOrigenAjeno(rows,aparato))return {ok:false,detalle:"La nube ya tiene datos de otro aparato. No se subirá esta cola inicial para evitar mezclar datos. Elige qué conservar."};if(!REST_NUBE.migrationClaimed){const {data,error}=await RESTAURANT_SB.rpc("rest_reclama_migracion",{p_cuenta:RESTAURANT_ACCOUNT.accountId,p_aparato:aparato});if(error)throw error;if(data!==true){const latest=await nubeLeeFilasRestaurant();const lock=latest.find(row=>row.coleccion==="rest_locks"&&row.doc_id===REST_NUBE_MIGRATION_LOCK_ID),otro=lock&&String(lock.cuerpo&&lock.cuerpo.aparato||"")!==aparato;return {ok:false,detalle:nubeHayOrigenAjeno(latest,aparato)?"Otro aparato ya inició la subida. No se mezclará esta cola inicial.":otro?"Otro aparato ya reservó la subida inicial. No voy a enviar esta cola mientras trabaja; elige esperar a la nube o dejar estos datos sólo en este aparato.":"No se pudo reservar esta subida inicial. Revisa la conexión y vuelve a intentar."};}REST_NUBE.migrationClaimed=true;const lock={cuenta_id:RESTAURANT_ACCOUNT.accountId,coleccion:"rest_locks",doc_id:REST_NUBE_MIGRATION_LOCK_ID,cuerpo:{aparato},actualizado:new Date().toISOString()};REST_NUBE.serverDocs[nubeClave(lock.coleccion,lock.doc_id)]=lock;}return {ok:true,rows};}
-async function iniciaNubeRestaurant(){
+const nubeFaltaSql=e=>/^(PGRST202|42883)$/.test(String(e&&e.code||""))||/could not find the function|does not exist/i.test(String(e&&e.message||""));
+/* 27 dic 2026 · Si la nube no contesta al abrir, el aparato trabaja como sin internet: lo nuevo se apunta en la cola y se vuelve a
+   intentar solo. Antes se quedaba en «Sólo este aparato» toda la sesión y al recargar se perdía lo cobrado mientras tanto. */
+function nubeEsperaYReintenta(e){
+  REST_NUBE.enabled=true;REST_NUBE.ready=true;REST_NUBE.localOnly=false;REST_NUBE.verified=false;
+  if(nubeEsErrorPlan(e))nubeRegistraError(e);else REST_NUBE.error=String(e&&e.message||e||"La nube no contesta").slice(0,90);
+  const n=REST_NUBE.arranqueIntentos=(REST_NUBE.arranqueIntentos||0)+1;
+  clearTimeout(REST_NUBE.arranqueTimer);
+  REST_NUBE.arranqueTimer=setTimeout(async()=>{REST_NUBE.arranqueTimer=null;if(REST_NUBE.verified||!navigator.onLine)return;if(REST_NUBE.localDirty||REST_NUBE.serializando)await sincronizaNubeEnSerie(true).catch(()=>{});iniciaNubeRestaurant();},Math.min(30000,3000*Math.pow(2,Math.min(4,n-1))));
+  actualizaEstadoNube();
+}
+let iniciandoNube=null;
+function iniciaNubeRestaurant(){return iniciandoNube||(iniciandoNube=arrancaNubeRestaurant().finally(()=>{iniciandoNube=null;}));}
+async function arrancaNubeRestaurant(){
   actualizaEstadoNube();
   if(RESTAURANT_ACCOUNT.localOnly){REST_NUBE.localOnly=true;REST_NUBE.error="SQL 19 pendiente";actualizaEstadoNube();return;}
   if(!navigator.onLine){REST_NUBE.enabled=true;REST_NUBE.ready=true;REST_NUBE.verified=false;actualizaEstadoNube();return;}
   if(localStorage.getItem(REST_NUBE_MIGRATION_FLAG)==="local"){REST_NUBE.localOnly=true;REST_NUBE.error="Conexión a nube pausada en este aparato";actualizaEstadoNube();return;}
-  try{const available=await RESTAURANT_SB.rpc("nuvoor_rest_nube_disponible");if(available.error||available.data!==true){REST_NUBE.localOnly=true;REST_NUBE.error=available.error&&available.error.message||"SQL 20 pendiente";actualizaEstadoNube();return;}}
-  catch(e){REST_NUBE.localOnly=true;REST_NUBE.error=String(e&&e.message||e);actualizaEstadoNube();return;}
-  REST_NUBE.verified=true;REST_NUBE.error="";
-  let rows=[];try{rows=await nubeLeeFilasRestaurant();}catch(e){REST_NUBE.localOnly=true;REST_NUBE.error=String(e&&e.message||"No se pudo leer la nube").slice(0,90);actualizaEstadoNube();return;}
+  try{const available=await RESTAURANT_SB.rpc("nuvoor_rest_nube_disponible");
+    if(available.error&&!nubeFaltaSql(available.error))return nubeEsperaYReintenta(available.error);
+    if(available.error||available.data!==true){REST_NUBE.localOnly=true;REST_NUBE.error=available.error&&available.error.message||"SQL 20 pendiente";actualizaEstadoNube();return;}}
+  catch(e){return nubeEsperaYReintenta(e);}
+  let rows=[];try{rows=await nubeLeeFilasRestaurant();}catch(e){return nubeEsperaYReintenta(e);}
+  clearTimeout(REST_NUBE.arranqueTimer);REST_NUBE.arranqueTimer=null;REST_NUBE.arranqueIntentos=0;REST_NUBE.localOnly=false;REST_NUBE.verified=true;REST_NUBE.error="";
   (rows||[]).forEach(row=>{if(row.coleccion==="rest_tickets")REST_NUBE.ticketIds.add(row.doc_id);});
   const rawCloud=nubeDocsDesdeServidor(),cloud=nubeDocsDeContexto(rawCloud),remoteCfg=Object.values(cloud).find(d=>d.coleccion==="rest_config");guardaSalPinRestaurant(remoteCfg?.cuerpo.pinSalt);
-  const local=await proyectaRestaurant(),esDemo=restauranteEsEjemploSinCambios(),hasMigration=REST_NUBE.queue.some(q=>q&&q.migracion===true&&String(q.cuenta_id)===String(RESTAURANT_ACCOUNT.accountId)),migrationElegida=localStorage.getItem(REST_NUBE_MIGRATION_FLAG)==="si",hasLocal=REST_LOCAL_START_KEYS.size>0||Object.keys(REST_NUBE.projection).length>0||REST_NUBE.queue.length>0||esDemo;
+  const local=await proyectaRestaurant(),esDemo=restauranteEsEjemploSinCambios(),hasMigration=REST_NUBE.queue.some(q=>q&&q.migracion===true&&String(q.cuenta_id)===String(RESTAURANT_ACCOUNT.accountId)),migrationElegida=localStorage.getItem(REST_NUBE_MIGRATION_FLAG)==="si",hasLocal=REST_LOCAL_START_KEYS.size>0||Object.keys(REST_NUBE.projection).length>0||REST_NUBE.queue.length>0||(COMANDAS||[]).length>0||esDemo;
   REST_NUBE.enabled=true;REST_NUBE.ready=true;
   if(RESTAURANT_ACCOUNT.personal){
     aplicaDocumentosRestaurant(nubeRebaseMap());nubeMarcaBaseSincronizada();
@@ -3342,12 +3417,11 @@ function recargaCambiosNube(){
 async function consultaCambiosNube(){
   try{
     const since=new Date(Math.max(0,new Date(REST_NUBE.cursor).getTime()-1000)).toISOString();
-    const r=await RESTAURANT_SB.from("documentos").select("cuenta_id,coleccion,doc_id,cuerpo,actualizado")
+    const nuevas=await nubeLeePaginas((a,b)=>RESTAURANT_SB.from("documentos").select("cuenta_id,coleccion,doc_id,cuerpo,actualizado")
       .eq("cuenta_id",RESTAURANT_ACCOUNT.accountId).like("coleccion","rest_%").gt("actualizado",since)
-      .order("actualizado",{ascending:true}).limit(2000);
-    if(r.error)throw r.error;
+      .order("actualizado",{ascending:true}).order("coleccion",{ascending:true}).order("doc_id",{ascending:true}).range(a,b));
     let changed=false;
-    for(const row of r.data||[]){
+    for(const row of nuevas){
       if(row.actualizado&&row.actualizado>REST_NUBE.cursor)REST_NUBE.cursor=row.actualizado;
       const key=nubeClave(row.coleccion,row.doc_id),old=REST_NUBE.serverDocs[key];
       if(Date.parse(old?.actualizado)>Date.parse(row.actualizado))continue;
@@ -3417,14 +3491,15 @@ function aplicaDocumentosRestaurant(docs){
   }
   const carta=by("rest_carta"),cats=carta.filter(x=>x.tipo==="categoria").map(x=>{const y=Object.assign({},x);delete y.tipo;delete y.eventoId;y.fotoRef=Object.prototype.hasOwnProperty.call(x,"foto")?x.foto:undefined;y.foto=imagenMedioRestaurant("categorias",y.id,x.foto,nubeFotoLocal(oldMenu.cats,y.id,"foto"));return y;}),groups=carta.filter(x=>x.tipo==="grupo").map(x=>{const y=Object.assign({},x);delete y.tipo;delete y.eventoId;return y;}),plats=carta.filter(x=>x.tipo==="platillo").map(x=>{const y=Object.assign({},x),foto=nubeFotoLocal(oldMenu.plats,y.id,"foto");delete y.tipo;delete y.eventoId;y.fotoRef=Object.prototype.hasOwnProperty.call(x,"foto")?x.foto:undefined;y.foto=imagenMedioRestaurant("platillos",y.id,x.foto,foto);return y;});if(has("rest_carta"))MENU={cats,grupos:groups,plats};
   const mesaDocs=by("rest_mesas"),mesaRows=mesaDocs.filter(x=>x.tipo==="mesa").map(x=>{const y=Object.assign({},x);delete y.tipo;delete y.eventoId;delete y.croquis;return y;});if(has("rest_mesas"))MESAS=mesaRows;
-  DECOR=mesaDocs.filter(x=>x.tipo==="decor").map(x=>{const y=Object.assign({},x);delete y.tipo;delete y.eventoId;return y;});
+  // «clase» es qué dibujo es (cocina, entrada, planta…). Antes viajaba en «tipo» y al leerlo de la nube el plano perdía sus dibujos.
+  DECOR=mesaDocs.filter(x=>x.tipo==="decor"||TIPOS_DECOR[x.tipo]).map(x=>{const y=Object.assign({},x,{tipo:x.clase||x.tipo});delete y.clase;delete y.eventoId;return y;});
   P.croquis=P.croquis||{};mesaDocs.filter(x=>x.tipo==="croquis").forEach(x=>{const prev=P.croquis[x.zona]||{};P.croquis[x.zona]={fondo:x.fondo||"cuadricula",plano:prev.plano||""};});
   const headers=by("rest_comandas"),lineDocs=by("rest_lineas"),linesBy={};lineDocs.filter(x=>!x.tipo).forEach(x=>{const l=Object.assign({},x);delete l.eventoId;const id=l.comandaId;(linesBy[id]||(linesBy[id]=[])).push(l);});
   const ticketDocs=by("rest_tickets"),ticketBy={};ticketDocs.forEach(x=>{const y=Object.assign({},x);delete y.eventoId;ticketBy[y.id]=y;REST_NUBE.ticketIds.add(y.id);});
   if(has("rest_comandas")||has("rest_lineas")||has("rest_tickets")){COMANDAS=headers.map(h=>{const c=Object.assign({},h);delete c.eventoId;c.estado=h.estado==="cobrada"||h.estado==="cancelada"?"cerrada":h.estado;if(h.estado==="cancelada")c.cancelada=true;c.lineas=(linesBy[c.id]||[]).filter(l=>l.comandaId===c.id);if(ticketBy[c.id])Object.assign(c,ticketBy[c.id]);c.cancelaciones=lineDocs.filter(x=>x.tipo==="cancelacion"&&x.comandaId===c.id).map(x=>{const y=Object.assign({},x);delete y.tipo;delete y.eventoId;delete y.comandaId;return y;});return c;});}
   const remoteTeam=by("rest_equipo").map(x=>{const prev=oldEquipo.find(y=>y.id===x.id)||{},y=Object.assign({},prev,{id:x.id,nombre:x.nombre,rol:x.rol,pin_hash:x.pin_hash||"",pinConfigurado:!!x.pinConfigurado,activo:x.activo!==false});delete y.pin;return y;});if(has("rest_equipo"))EQUIPO=remoteTeam;
   EVENTOS=Object.values(docs).filter(d=>d&&d.coleccion==="rest_eventos"&&d.cuerpo&&!d.cuerpo._eliminado).map(d=>Object.assign({},d.cuerpo));EVENTOS.forEach(x=>delete x.eventoId);try{localStorage.setItem(EVENTOS_KEY,JSON.stringify(EVENTOS));}catch(_){}
-  guardaEstadoLocal();REST_NUBE.projection=nubeClona(Object.fromEntries(Object.entries(docs).filter(([,d])=>d&&d.cuerpo).map(([k,d])=>[k,{cuenta_id:d.cuenta_id,coleccion:d.coleccion,doc_id:d.doc_id,cuerpo:d.cuerpo}])));nubeGuarda(REST_NUBE_PROJECTION_KEY,REST_NUBE.projection);
+  guardaEstadoLocal();REST_NUBE.projection=nubeClona(Object.fromEntries(Object.entries(docs).filter(([,d])=>d&&d.cuerpo).map(([k,d])=>[k,{cuenta_id:d.cuenta_id,coleccion:d.coleccion,doc_id:d.doc_id,cuerpo:d.cuerpo}])));guardaProyeccion();
   aplicaMarca();aplicaRol(true);if(typeof renderMesas==="function")renderMesas();if(typeof renderCocina==="function")renderCocina();if(typeof renderComanda==="function"&&comandaActual())renderComanda();pintaTabs();actualizaAvisosReclamosNube();actualizaEstadoNube();procesaLineasEntrantes();
   if(!$("#tab-menu").hidden && nubeCanon(oldMenu)!==nubeCanon(MENU)) refrescaMenuDesdeNube();
   if(!$("#tab-set").hidden && nubeCanon(oldP)!==nubeCanon(P)) refrescaAjustesDesdeNube();
@@ -4912,7 +4987,7 @@ async function comandaReservadaDesdeNube(docId,draft){
   if(!headerResult.data)return null;
   const header=headerResult.data,body=header.cuerpo||{},id=body.id||String(docId).replace(/^comanda_/,"");
   if(body.estado!=="abierta")return null;
-  const linesResult=await RESTAURANT_SB.from("documentos").select("cuenta_id,coleccion,doc_id,cuerpo,actualizado").eq("cuenta_id",RESTAURANT_ACCOUNT.accountId).eq("coleccion","rest_lineas").limit(5000);
+  const linesResult=await RESTAURANT_SB.from("documentos").select("cuenta_id,coleccion,doc_id,cuerpo,actualizado").eq("cuenta_id",RESTAURANT_ACCOUNT.accountId).eq("coleccion","rest_lineas").eq("cuerpo->>comandaId",id).limit(1000);
   if(linesResult.error)throw linesResult.error;
   const related=(linesResult.data||[]).filter(row=>row.cuerpo&&row.cuerpo.comandaId===id);
   [header,...related].forEach(row=>{REST_NUBE.serverDocs[nubeClave(row.coleccion,row.doc_id)]=row;});
@@ -9853,9 +9928,8 @@ async function guardaConfiguracionRestaurant(ambito){
     if(REST_NUBE.error||REST_NUBE.subscriptionBlocked||REST_NUBE.queue.some(q=>q.cuenta_id===RESTAURANT_ACCOUNT.accountId))throw new Error(REST_NUBE.error||"Los cambios siguen pendientes de confirmar. Vuelve a guardar.");
     const revision=REST_NUBE.revision,coleccion=ambito==="menu"?"rest_carta":ambito==="ajusteMesas"?"rest_mesas":ambito==="personal"?"rest_equipo":"rest_config";
     const esperados=Object.values(nubeDocsDeContexto(await proyectaRestaurant())).filter(d=>d.coleccion===coleccion);
-    const {data,error}=await RESTAURANT_SB.from("documentos").select("doc_id,cuerpo").eq("cuenta_id",RESTAURANT_ACCOUNT.accountId).eq("coleccion",coleccion).limit(2000);
-    if(error)throw error;
-    const remotos=new Map((data||[]).map(d=>[d.doc_id,d.cuerpo]));
+    const guardados=await nubeLeePaginas((a,b)=>RESTAURANT_SB.from("documentos").select("coleccion,doc_id,cuerpo").eq("cuenta_id",RESTAURANT_ACCOUNT.accountId).eq("coleccion",coleccion).order("doc_id",{ascending:true}).range(a,b));
+    const remotos=new Map(guardados.map(d=>[d.doc_id,d.cuerpo]));
     if(esperados.some(d=>nubeCanon(nubeSinMarcaMigracion(remotos.get(d.doc_id)))!==nubeCanon(nubeSinMarcaMigracion(d.cuerpo))))throw new Error("La nube aún no coincide con esta edición. Tus cambios se conservan aquí; vuelve a guardar.");
     if(revision!==REST_NUBE.revision||REST_NUBE.localDirty){estadoGuardadoConfiguracion(ambito,"Se confirmó la edición anterior. Hay cambios nuevos: vuelve a guardar.");return;}
     if(ambito==="personal"){estadoGuardadoConfiguracion(ambito,"Equipo y PIN confirmados en la nube. Expedientes, horarios y asistencias conservados en este aparato.","guardado");toast("Cambios de Personal guardados.");return;}
@@ -10056,7 +10130,7 @@ function armaRespaldo(){
   guardaYa();
   const d = {_app:"makers-restaurant", _version:1, _fecha:new Date().toISOString(),
              _negocio: (P.negocio||{}).nombre || "", datos:{}};
-  LLAVES_RESPALDO.forEach(k=>{ d.datos[k] = lsGet(k, null); });
+  LLAVES_RESPALDO.forEach(k=>{ d.datos[k] = k==="comandas" ? COMANDAS : lsGet(k, null); });
   d._pinSalt = REST_NUBE.pinSalt || localStorage.getItem(REST_NUBE_PIN_SALT_KEY) || "";
   return d;
 }
@@ -11359,7 +11433,7 @@ function start(){
     }
     if(!e.key || e.key.indexOf(LS) !== 0) return;
     MENU     = lsGet("menu", MENU);
-    COMANDAS = lsGet("comandas", COMANDAS);
+    COMANDAS = uneComandas(lsGet("comandas", COMANDAS));
     MESAS    = lsGet("mesas", MESAS);
     P        = Object.assign(paramsPorDefecto(),lsGet("P",P));
     EQUIPO   = lsGet("equipo",EQUIPO);
