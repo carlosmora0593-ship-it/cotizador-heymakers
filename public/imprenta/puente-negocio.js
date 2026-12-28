@@ -176,4 +176,49 @@ NV.eq = {
     async quitaPin(id){ const u = persona(id); u.pin = ""; const r = await oye(async ()=>{ await guardaEquipo({estricto:true}); renderClaves(); pintaNotaBloqueo(); }); return r.error ? {error:r.error} : {ok:true}; }
   }
 };
+
+/* ================= CATÁLOGO: el editor de artículos, las técnicas, los materiales y lo que gasta cada cosa ================= */
+const soloAdmin = () => rolActual() === "admin" ? "" : "Sólo el administrador puede cambiar el catálogo.";
+async function conEditor(id, prepara, elimina){
+  if(!cePuede()) return {error:soloAdmin() || "Tu plan no deja cambiar el catálogo."};
+  const v = $("#ceVelo"), d0 = v.style.display, o0 = document.body.style.overflow; v.style.display = "none";
+  try{
+    ceAbre("", id || null, document.body); if(!CE) return {error:"El editor del catálogo no abrió."};
+    if(prepara) await prepara();
+    const n0 = (cat.articulos||[]).length, r = elimina ? await conRespuesta(()=> ceGuarda(true)) : await oye(()=> ceGuarda(false)), e = $("#ceError"), mal = e.hidden ? "" : e.textContent, hecho = elimina ? (cat.articulos||[]).length < n0 : !mal, nid = CE ? CE.id : "";
+    return hecho ? {ok:true, id:nid, t:ult(r)} : {error:mal || ult(r, "No se guardó")};
+  } finally{ if(CE){ CE.busy = false; ceCierra(); } v.style.display = d0; document.body.style.overflow = o0; }
+}
+NV.catalogo = {
+  puede: () => cePuede(), unidades: CLAVES_UNIDAD, vacio: c => ceNuevo(c), foto: a => fotoDe(a) || "", pideConteo: a => NuvoorVariantes.usa(a) && ceStockPuede(), conteo: a => NuvoorConteo.normaliza(a), revisaConteo: (a, datos, todo) => { try{ return NuvoorConteo.calcula(ceCopia(a), a, datos, todo); }catch(e){ return {error:e.message}; } },
+  /* d = campos de la ficha; x = {file, quitaFoto, conteo:[{talla,color,cantidad}], completo} */
+  guarda: (id, d, x) => conEditor(id, async ()=>{
+    const uso = JSON.stringify(["tallas","colores","listaTallas","listaColores"].map(k => CE.draft[k]||"")); CE_CAMPOS.forEach(k => { if(k in d) CE.draft[k] = d[k]; });
+    if(uso !== JSON.stringify(["tallas","colores","listaTallas","listaColores"].map(k => CE.draft[k]||"")) && NuvoorVariantes.usa(CE.draft)) ceStockProyecta();
+    x = x || {}; if(x.conteo){ CE.stockDatos = x.conteo.map(v => ({talla:v.talla, color:v.color, cantidad:String(v.cantidad)})); CE.stockCompleto = !!x.completo; CE.stockDirty = true; }
+    if(x.file) CE.file = await deAqui(x.file); if(x.quitaFoto){ CE.file = null; CE.quitaFoto = true; }
+  }),
+  quita: id => conEditor(id, null, true),
+  async ajusta(c, p, que){ if(soloAdmin()) return {error:soloAdmin()}; renderCatalogo(); $("#bulk_cat").value = c; $("#bulk_pct").value = p; $("#bulk_que").value = que; const r = await oye(()=> $("#bulk_go").click()); return /ajustado/.test(ult(r)) ? {ok:true, t:ult(r)} : {error:ult(r, "No se ajustó")}; },
+  async codigos(){ const r = await oye(()=> $("#catCodsTodos").click()); return {ok:true, t:ult(r)}; }, etiquetas(L){ hojaEtiquetas(L || cat.articulos, L && L.length === 1 ? "Etiqueta · " + L[0].nombre : "Etiquetas del catálogo"); }, importa(){ NV.cierra("cat"); $("#catImportar").click(); },
+  log: (n, a, d) => { logPrecio(n, a, d); }, vaciaHist(){ $("#clearHist").click(); },
+  /* técnicas */
+  tec: {
+    clase: t => tecTipo(t), tipos: () => tpLista().map(x => [x.id, x.nom]), rollos: t => svcsParaTecnica(t.id), minuto: t => { migraCostoMinTec(t); return costoMinutoTec(t); },
+    pon(t, k, v){ t[k] = v; svGuardaPronto(); }, modo(t, v){ t.modo = v; persist(); }, tipo(t, v){ t.tipo = v; persist(); }, estado: t => (tpPausa(tecTipo(t))||{}).motivo || "", pausa(t, m){ tpPausar(tecTipo(t), m); },
+    quita(t){ cat.tecnicas = cat.tecnicas.filter(x => x.id !== t.id); persist(); }, llena: async () => { const r = await oye(()=> $("#btnLlenarPrecios").click()); return {ok:true, t:ult(r)}; },
+    campos: CLC_CAMPOS, inicio: (t, m) => clcInicio(t, m), minutoDe: clcMinuto, areaDe: clcArea,
+    usa(t, m, v){ const val = m === "min" ? Math.round(clcMinuto(v).minuto*10000)/10000 : Math.round(clcArea(v).cm2*100000)/100000; t[m === "min" ? "costoMin" : "costoCm2"] = val; persist(); return val; }
+  },
+  /* materiales por medida: ligados con el mismo ancho de la venta suelta */
+  mat: { liga: () => tpLigaMateriales().conf.map(c => ({id:c.s.id, nombre:c.s.nombre, en:c.pr.nom, venta:c.o.p, ventaC:c.o.c, art:c.s.precio, artC:c.s.costo})), async resuelve(id, cual){ const r = await oye(()=> tpResuelve(id, cual)); return {ok:true, t:ult(r)}; } },
+  /* consumibles y lo que gasta cada cosa */
+  gas: {
+    unidades: () => UNIDADES_INS.map(u => [u[0], abrevIns(u[0])]), por: a => porDe(a), de: (a, id) => consumosDe(a, id), porMil: i => !!porMil(i), partible: i => esTinta(i) && !i.canal, amarres: id => (cat.consumos||[]).filter(c => c.insumoId === id).length,
+    nuevo(d){ const i = Object.assign({id:uid(), nombre:"", unidad:"ml", costo:0, existencia:0, minimo:0}, d); cat.insumos = (cat.insumos||[]).concat([i]); persist(); return i.id; }, pon(id, d){ Object.assign(insumoDe(id), d); persist(); },
+    quita(id){ cat.insumos = cat.insumos.filter(x => x.id !== id); cat.consumos = (cat.consumos||[]).filter(c => c.insumoId !== id); persist(); }, async parte(id){ const r = await oye(()=> parteTinta(id)); return {ok:true, t:ult(r)}; },
+    amarra(a, id){ const i = (cat.insumos||[])[0]; if(!i) return {error:"Primero agrega un consumible."}; cat.consumos = (cat.consumos||[]).concat([{id:uid(), ancla:a, anclaId:id, insumoId:i.id, cant:0, por:porDe(a)[0][0]}]); persist(); return {ok:true}; },
+    cambia(id, k, v){ const c = (cat.consumos||[]).find(x => x.id === id); if(c){ c[k] = v; persist(); } }, suelta(id){ cat.consumos = (cat.consumos||[]).filter(c => c.id !== id); persist(); }
+  }
+};
 }
