@@ -1353,3 +1353,13 @@ label.btn{flex-direction:row;font-size:inherit;margin:0}
 .v-n{position:absolute;right:8px;top:8px;z-index:1;background:var(--marca)!important;color:var(--sobre-marca)!important}.v-foto img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;display:block}.v-cant{width:46px;min-height:38px;padding:0;text-align:center;font-weight:800;background:#fff;color:#131a33;border:1px solid #d4daea;border-radius:8px}
 .v-ir{display:none}@media (max-width:899px){.v-ir{display:flex;position:sticky;bottom:calc(84px + var(--hueco-b,0px));width:100%;justify-content:space-between;margin-top:14px;z-index:5}}
 .artc>.et{align-self:flex-start}
+
+/* materiales */
+.tinta-b{display:flex;gap:11px;align-items:center;background:none;border:0;color:inherit;text-align:left;padding:4px}.tinta-b b{font-size:13px;line-height:1.2;display:block}.falta-t{color:var(--naranja);font-weight:700}
+.tab .n-t{margin-left:6px;font-size:12px;font-weight:700;padding:1px 7px;border-radius:9px;background:var(--marca);color:#fff}
+.ivg{margin:0;border-radius:0;border-width:1px 0 0;padding-inline:0;background:none}.ivg:first-of-type{border-top:0}.ivg summary{padding-inline:0}
+.ivdos{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.rolf{display:grid;grid-template-columns:minmax(0,1fr) 86px 110px 44px;gap:10px;align-items:end;padding:10px 0;border-top:1px solid var(--linea2)}.rolf:first-of-type{border-top:0}.rolf>.btn{grid-column:2/5}@media (max-width:520px){.rolf{grid-template-columns:1fr 1fr 44px}.rolf .crece{grid-column:1/4}.rolf>.btn{grid-column:1/4}}
+.pidr .in-u{width:132px;flex:none}.pidr .in-u input{padding-inline:10px 44px;text-align:right}.pidc{display:grid;place-items:center;min-height:44px;width:30px;flex:none}.pidc input{width:20px;height:20px;accent-color:var(--marca)}.tin-g{display:block;margin:14px 0 8px}.tin-g:first-of-type{margin-top:0}.recl .crece{flex:1 1 150px}.recl .masmen{margin-left:auto;width:auto;flex:none}
+.rec-liga,.rec-v{flex:1 1 100%}.rec-v input{width:62px;text-align:center;padding-inline:4px}
+#firma{width:100%;background:#fff;border-radius:14px;touch-action:none;border:1px solid var(--linea)}.firma-v{height:90px;width:208px;background:#fff;border-radius:10px;border:1px solid var(--linea)}

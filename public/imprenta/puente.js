@@ -104,7 +104,7 @@ function cierra(tab){
   try{ renderSaved(); }catch(e){}
 }
 let clasico = false;
-const DE_TAB = {inicio:["hoy"], mos:["vender"], sav:["pedidos"], pro:["taller"], dis:["diseno"], cli:["clientes"], caj:["dinero",{t:"caja"}], ven:["dinero",{t:"ventas"}]};
+const DE_TAB = {inicio:["hoy"], mos:["vender"], sav:["pedidos"], pro:["taller"], dis:["diseno"], cli:["clientes"], caj:["dinero",{t:"caja"}], ven:["dinero",{t:"ventas"}], inv:["materiales",{t:"inventario"}], com:["materiales",{t:"compras"}], val:["materiales",{t:"vales"}]};
 /* «Cotizar» abre la vista nueva; una orden ya confirmada se abre en su pedido. */
 document.addEventListener("click", e=>{
   const o = !clasico && activa() && e.target.closest && e.target.closest(Object.keys(DE_TAB).map(t=>'#tabs [data-tab="'+t+'"]').join());
@@ -129,7 +129,7 @@ if(typeof repinta0 === "function") window.cfgRepinta = function(){ const r = rep
    dos toques seguidos no cobran ni confirman dos veces. */
 let turno = Promise.resolve();
 const enFila = fn => { const r = turno.then(fn, fn); turno = r.catch(()=>{}); return r; };
-async function oye(fn){ window.__ordenRegreso = null; const antes = oidos, dicho = oidos = []; try{ await fn(); return {dicho}; }catch(e){ return {dicho, error:(e && e.message) || "No se pudo. Vuelve a intentarlo."}; } finally{ oidos = antes; } }
+async function oye(fn){ window.__ordenRegreso = null; const antes = oidos, dicho = oidos = []; try{ await fn(dicho); return {dicho}; }catch(e){ return {dicho, error:(e && e.message) || "No se pudo. Vuelve a intentarlo."}; } finally{ oidos = antes; } }
 const ultimo = (r, si) => r.error || r.dicho[r.dicho.length-1] || si;
 const orden = folio => guardadas.find(g=>g.folio === folio) || null, venta = folio => ventas.find(v=>v.folio === folio) || null, copiaDe = x => JSON.parse(JSON.stringify(x));
 const pendiente = folio => !!(dentro && dentro.pendiente && dentro.pendiente(folio));
@@ -185,13 +185,13 @@ const pedido = {
   cobra: (folio, monto, forma) => enFila(async ()=>{
     const v0 = await ventaAlDia(folio); if(!v0) return {error:"Todavía no hay venta de este pedido"}; if(num(monto) > saldoDe(v0) + 0.004) return {error:"Es más de lo que debe: faltan " + mx(saldoDe(v0)), cambio:true};
     const antes = num(v0.recibido); abonando = folio; $("#ab_monto").value = monto; $("#ab_fecha").value = hoyISO(); $("#ab_pago").value = forma;
-    const r = await oye(registraAbono), v = venta(folio); abonando = null; $("#modalAbono").hidden = true;
+    const r = await oye(()=>registraAbono()), v = venta(folio); abonando = null; $("#modalAbono").hidden = true;
     return v && num(v.recibido) > antes ? {ok:true, queda:saldoDe(v), sinSubir:colaVentas().some(x=>x.venta.folio === folio)} : {error:ultimo(r, "No se pudo registrar el pago")};
   }),
   entrega: (folio, quien, nota, fotos) => enFila(async ()=>{
     const g = await ordenAlDia(folio); await ventaAlDia(folio); if(!puedeEntregar()) return {error:"La entrega la confirma Ventas"}; if(!listaParaEntregar(g)) return {error:"Todavía no está lista para entregar", cambio:true};
     entregando = folio; entFotos = fotos.slice(); $("#enQuien").value = quien; $("#enNota").value = nota||""; $("#enFecha").value = hoyISO();
-    const r = await oye(cierraEntrega), h = orden(folio); entregando = null; entFotos = []; $("#modalEntrega").hidden = true;
+    const r = await oye(()=>cierraEntrega()), h = orden(folio); entregando = null; entFotos = []; $("#modalEntrega").hidden = true;
     return h.op.estatus === "Entregada" ? fin(folio, r) : {error:ultimo(r, "No se pudo registrar la entrega")};
   }),
   estatus: (folio, est, motivo) => enFila(async ()=>{ const g = await ordenAlDia(folio); if(!g || !g.op) return {error:"Este pedido cambió en otro equipo", cambio:true}; const r = await oye(async ()=>{ await cambiaEstatus(folio, est, true); if(motivo){ await agregaNota(folio, "Se detuvo: " + motivo + "."); if(rolActual() === "admin") await guardaAdmin(folio, {alerta:motivo, alertaFecha:hoyISO()+" "+horaAhora(), alertaPor:usuarioActual().nombre||"Administración"}); } }); return fin(folio, r); }),

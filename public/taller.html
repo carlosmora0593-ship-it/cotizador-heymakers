@@ -25496,7 +25496,8 @@ function hojaVale(v){
       ? "Recibí la herramienta descrita. Si es de las que se prestan, me comprometo a devolverla en las mismas condiciones."
       : "Recibí la cantidad señalada y me comprometo a comprobarla con el ticket o la factura correspondiente.") + '</p>' +
     '<div style="display:flex;gap:60px;margin-top:38px;flex-wrap:wrap">' +
-      '<div style="text-align:center"><span style="display:block;height:44px;border-bottom:1px solid #111;width:210px"></span>' +
+      '<div style="text-align:center"><span style="display:block;height:44px;border-bottom:1px solid #111;width:210px">' +
+        (v.firma ? '<svg viewBox="0 0 600 260" height="44" fill="none" stroke="#1f2f5c" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Firma de recibido"><path d="' + esc(v.firma) + '"/></svg>' : '') + '</span>' +
         '<span style="display:block;font-size:11px;margin-top:5px">' + esc(v.quien.split(" · ")[0]) + '<br>Recibí</span></div>' +
       '<div style="text-align:center"><span style="display:block;height:44px;border-bottom:1px solid #111;width:210px"></span>' +
         '<span style="display:block;font-size:11px;margin-top:5px">' + esc((v.autorizo || "").split(" · ")[0] || "") + '<br>Autorizó</span></div>' +

@@ -21,4 +21,103 @@ NV.mos = {
   ticket(folio){ const v = ventas.find(v => v.folio === folio); if(v) imprimeTicket(v); },
   deHoy(){ return ventas.filter(v => !v.ajena && v.mostrador && v.fecha === hoyISO()).sort((x, y) => String(y.hora||"").localeCompare(String(x.hora||""))); }
 };
+
+/* ---------- piezas comunes ---------- */
+/* La vista ya preguntó: a los avisos de «¿seguro?» y «¿por qué?» de la función de siempre se les contesta con eso. */
+async function conRespuesta(fn, texto){ const a = [window.nConfirma, window.nPregunta]; window.nConfirma = async ()=> true; window.nPregunta = async ()=> texto == null ? "" : String(texto); try{ return await oye(fn); } finally{ [window.nConfirma, window.nPregunta] = a; } }
+const clic = (host, data) => { const b = document.createElement("button"); Object.assign(b.dataset, data); b.hidden = true; $(host).appendChild(b); b.click(); b.remove(); };
+const hasta = async (fn, ms) => { for(let t = 0; t < ms; t += 150){ if(fn()) return true; await new Promise(r => setTimeout(r, 150)); } return false; };
+const pega = (sel, file) => { const d = new DataTransfer(); d.items.add(file); const i = $(sel); i.files = d.files; i.dispatchEvent(new Event("change", {bubbles:true})); };
+const cierraDoc = () => { $("#docview").hidden = true; document.body.style.overflow = ""; };
+const tamDe = (a, v) => a && NuvoorVariantes.usa(a) ? v : null;
+
+/* ---------- inventario ---------- */
+NV.inv = {
+  carpetas(){ if(typeof icMigra === "function") icMigra(); const c = icCarpetas(); return {ins:c.ins, arts:c.arts}; },
+  estado: x => x && x.unidad ? estadoIns(Object.assign({}, x, {existencia:num(x.existencia)})) : icArtEstado(x), unidad: i => abrevIns(i.unidad), cant: cantIns, usado: i => icUsadoEn(i), costo: () => icAdmin(), puedeArt: () => rolActual() === "admin",
+  esRollo: i => icEsRollo(i),
+  rollos(i){ const m2 = i.unidad === "m2"; return {m2, suelto: Array.isArray(i.rollos) ? num(i.suelto) : num(i.existencia), largo: icLargoDef(i), anchos: icAnchosDe(i).map(w => [icK(w), icFmtAncho(w)]), L:(i.rollos||[]).map(e => { const [cer, abi] = icCerAbi(e); return {k:icKey(e), med:(m2 ? icFmtAncho(e.ancho) + " × " : "") + cantIns(e.largo) + " m", cer, abi, ml:e.ml, txt: e.ml <= .005 ? (e.ml < -.005 ? "faltan " + cantIns(-e.ml) + " m" : "sin rollos") : cer + (cer === 1 ? " rollo" : " rollos") + (abi > .005 ? (cer ? " y " : "") + "uno abierto con " + cantIns(abi) + " m" : "")}; })}; },
+  llega: (id, q) => oye(()=>{ mueveInsumo(id, num(q), "Entrada · llegó material", ""); persist(); }),
+  cuenta: (id, q) => oye(()=>{ const i = insumoDe(id), d = Math.round((num(q) - num(i.existencia))*10000)/10000; if(d){ mueveInsumo(id, d, "Ajuste de existencia (conteo)", ""); persist(); } }),
+  async llegaRollo(id, d){ const i = insumoDe(id), antes = num(i.existencia), f = document.createElement("div"); f.innerHTML = icRollosHTML(i); const q = s => f.querySelector(s); q("[data-icrn]").value = d.n; q("[data-icrl]").value = d.L; if(q("[data-icrw]")){ q("[data-icrw]").value = d.w === "otro" ? "otro" : d.w; if(d.w === "otro") q("[data-icrwo]").value = d.wo; } const r = await oye(()=> icRolloLlega(f, i)); return num(i.existencia) === antes ? {error:ult(r, "No se sumó")} : {ok:true, t:ult(r)}; },
+  cuentaRollo: (id, k, cer, abi) => oye(()=>{ const i = insumoDe(id); icRollosInit(i); const e = (i.rollos||[]).find(x => icKey(x) === k); if(!e) return; const d = icRed(Math.max(0, num(cer))*e.largo + Math.max(0, num(abi)) - e.ml); if(d){ mueveInsumo(id, icConv(i, e.ancho, d), "Ajuste de existencia (conteo de rollos)", "", {[k]:d}); persist(); } }),
+  quitaSuelto: id => oye(()=>{ const i = insumoDe(id); icRollosInit(i); const s = num(i.suelto); if(s) mueveInsumo(id, -s, "Ajuste · lo que no estaba en rollos", "", null); i.suelto = 0; i.existencia = icRed(icRollosTotal(i)); persist(); }),
+  quitaMedida: (id, k) => oye(()=>{ const i = insumoDe(id); i.rollos = (i.rollos||[]).filter(x => icKey(x) !== k); persist(); }),
+  pon: (id, k, v) => oye(()=>{ insumoDe(id)[k] = Math.max(0, num(v)); persist(); }),
+  nuevo: d => oye(()=>{ const i = {id:uid(), nombre:d.nombre, unidad:d.unidad, costo:Math.max(0, num(d.costo)), existencia:0, minimo:Math.max(0, num(d.minimo))}; cat.insumos = (cat.insumos||[]).concat([i]); if(num(d.hay) > 0) mueveInsumo(i.id, num(d.hay), "Existencia inicial", ""); persist(); }),
+  unidades: () => UNIDADES_INS, movsIns: id => (cat.insumoMovs||[]).filter(m => m.insumoId === id).slice(-12).reverse(), movsArt: id => (cat.invMovs||[]).filter(m => m.artId === id).slice(-12).reverse(),
+  /* entradas y salidas de artículos: con su requisición y el papel firmado, como siempre */
+  async mueveArt(d, file){
+    if(!ASSETS) return {error:"Adjuntar archivos necesita permiso de edición"};
+    if(!revisaArchivo(file, "doc")) return {error:"Ese archivo no se puede adjuntar"};
+    let archivo; try{ file = await aligera(await deAqui(file)); const res = await ASSETS.upload(file); archivo = {nombre:file.name, url:res.url, ref:res.id, tipoMime:file.type||"", kb:Math.round(file.size/1024)}; }catch(e){ return {error:"No se pudo subir la requisición"}; }
+    const a = cat.articulos.find(a => a.id === d.id), r = {}; const z = await oye(async ()=>{ r.ok = await moverInventario(d.id, d.tipo, num(d.cant), (d.nota||"").trim(), false, {folio:d.req, archivo}, tamDe(a, d.variante)); }); return r.ok ? {ok:true, t:ult(z)} : {error:ult(z, "No se movió el inventario")};
+  },
+  verReq(id){ const m = (cat.invMovs||[]).find(m => m.id === id); if(m && m.req && m.req.archivo) abreVisor([Object.assign({}, m.req.archivo, {ubic:"Requisición " + (m.req.folio||"")})], 0); },
+  porPedir: () => ({arts: faltantesInv().map(a => ({k:a.id, nombre:a.nombre, hay:num(a.existencia), min:num(a.minimo_inv), u:"pza", pide:estadoStock(a).falta || 1})), ins: insFaltantes().map(i => ({k:"ins:" + i.id, nombre:i.nombre, hay:num(i.existencia), min:num(i.minimo), u:abrevIns(i.unidad), pide:pedirInsCant(i)}))}),
+  otros(){ const ya = new Set(faltantesInv().map(a => a.id).concat(insFaltantes().map(i => "ins:" + i.id))); return articulosVigilados().map(a => ({k:a.id, nombre:a.nombre, hay:num(a.existencia), min:num(a.minimo_inv), u:"pza", pide:1})).concat((cat.insumos||[]).map(i => ({k:"ins:" + i.id, nombre:i.nombre, hay:num(i.existencia), min:num(i.minimo), u:abrevIns(i.unidad), pide:1}))).filter(x => !ya.has(x.k)); },
+  cuantos: () => totalPorPedir(), pedidos: () => solicitudes().slice().reverse().slice(0, 20),
+  async pide(L, nota, urge){
+    const antes = solicitudes().length; ivMarcados = {}; L.forEach(x => { ivMarcados[x.k] = true; });
+    const r = await oye(()=>{ abrePedido(); [...$("#pedPartidas").children].forEach(f => { const x = L.find(x => x.k === f.dataset.ped); if(x) f.querySelector(".pedCant").value = x.cant; }); pon("pedNota", nota); pon("pedUrge", urge || "normal"); guardaPedido(); });
+    $("#modalPedir").hidden = true; ivMarcados = {}; return solicitudes().length > antes ? {ok:true, folio:solicitudes().at(-1).folio} : {error:ult(r, "No se mandó la solicitud")};
+  }
+};
+
+/* ---------- compras ---------- */
+const req = f => compras().find(r => r.folio === f);
+NV.com = {
+  lista: () => compras(), de: req, estado: r => ESTADO_REQ[r.estado] || ESTADO_REQ.borrador, puede: () => puedeAutorizar(), provs: () => proveedores(), pideAut: t => pideAutorizacion(t), conAviso: () => conAviso(), texto: r => textoReq(r), reclamo: r => textoReclamo(r),
+  solicitudes: () => solicitudes().filter(s => s.estado === "pendiente"), deSolicitud(f){ const s = solicitudes().find(x => x.folio === f); return {partidas:(s.partidas||[]).map(p => ({id:uid(), artId:p.artId||"", desc:p.desc, cant:num(p.cant), costo:0})), nota:(s.nota ? s.nota + " · " : "") + "Solicitud " + s.folio + " de " + (s.quien||"producción"), urge:s.urge||"normal", sol:f}; },
+  noSePide: async (f, porque) => { const r = await conRespuesta(async ()=>{ clic("#tab-com", {solno:f}); await hasta(()=> (solicitudes().find(s => s.folio === f)||{}).estado !== "pendiente", 2000); }, porque); return (solicitudes().find(s => s.folio === f)||{}).estado === "cancelada" ? {ok:true} : {error:ult(r)}; },
+  pedidos: () => guardadas.filter(g => g.op && (g.op.estatus||"Pendiente") !== "Entregada").concat(guardadas.filter(g => g.op && g.op.estatus === "Entregada").slice(-10)).map(g => [g.folio, g.op.folio + " · " + (g.cliente||"sin cliente") + (g.ref ? " · " + g.ref : "")]),
+  /* nueva o corregida: se llena la forma de siempre y se guarda con su botón */
+  async guarda(d){
+    if(!d.folio && !proveedores().length) return {error:"Primero da de alta un proveedor"};
+    const antes = new Set(compras().map(r => r.folio)), vieja = d.folio && JSON.stringify(req(d.folio));
+    const r = await oye(()=>{ if(d.folio && !puedeEditarReq(req(d.folio))) throw new Error("Esta requisición ya no se puede corregir."); abreReq(d.folio || undefined); solLigada = d.folio ? null : d.sol || null;
+      pon("reqProv", d.provId); pon("reqFecha", d.para); pon("reqUrge", d.urge === "urge" ? "urge" : "normal"); pon("reqNota", d.nota); if($("#reqPedido")) pon("reqPedido", d.pedido || ""); pintaPartidas(d.partidas); $("#reqGuardar").click(); });
+    $("#modalReq").hidden = true; const n = d.folio ? req(d.folio) : compras().find(x => !antes.has(x.folio));
+    return n && (!d.folio || JSON.stringify(n) !== vieja) ? {ok:true, folio:n.folio, t:r.dicho[0] || ""} : {error:ult(r, "No se guardó la requisición")};
+  },
+  /* autoriza, rechaza, wa, mail, copia, doc, verpdf, acuse, cancela, descancela, rehacer, borra, atiende, reclama, paga */
+  async haz(folio, que, motivo){
+    const r0 = req(folio); if(!r0) return {error:"Esa requisición ya no está"};
+    if(!puedeAutorizar() && SOLO_ADMIN_REQ.includes(que) && !(que === "cancela" && puedeBorrarReq(r0))) return {error:"Eso lo hace el administrador. Déjale un comentario en la requisición."};
+    const antes = JSON.stringify([r0.estado, r0.bitacora, r0.aviso, r0.comentarios]), n0 = compras().length, papel = ["doc", "verpdf", "acuse"].includes(que);
+    const r = await conRespuesta(()=> accionReq(que, folio), motivo); $("#modalReq").hidden = true; if(que === "cancela") cierraDoc();
+    const n = req(folio), cambioAlgo = !n || JSON.stringify([n.estado, n.bitacora, n.aviso, n.comentarios]) !== antes || compras().length !== n0;
+    if(r.error) return {error:r.error}; if(papel || que === "copia" || que === "wa" || que === "mail") return {ok:true, t:ult(r)};
+    return cambioAlgo ? {ok:true, t:ult(r), folio: que === "rehacer" ? compras().at(-1).folio : folio} : {error:ult(r, "No se pudo")};
+  },
+  async factura(folio, d){ if(!puedeAutorizar()) return {error:"La factura la captura el administrador."}; const r = await oye(()=>{ abreDetalleReq(folio); pon("facFolio", d.folio); pon("facTotal", num(d.total)); return accionReq("guardaFac", folio); }); $("#modalReq").hidden = true; return r.error ? r : {ok:true, t:ult(r)}; },
+  async sube(folio, k, file){ if(!puedeAutorizar()) return {error:"La factura la captura el administrador."}; const id = () => ((req(folio).factura||{})[k]||{}).id || "", antes = id(); file = await deAqui(file);
+    const r = await oye(async d =>{ abreDetalleReq(folio); facDe = folio; pega(k === "pdf" ? "#facPdf" : "#facXml", file); await hasta(()=> id() !== antes || d.some(t => /^(Ese no es|No se pudo|La carga)|pasa de 8 MB/.test(t)), 60000); }); $("#modalReq").hidden = true; return id() !== antes ? {ok:true, t:ult(r)} : {error:ult(r, "No se pudo subir el archivo")}; },
+  async comenta(folio, t, problema){ const n0 = (req(folio).comentarios||[]).length, r = await oye(()=>{ abreDetalleReq(folio); pon("comTexto", t); $("#comProblema").checked = !!problema; return accionReq("comenta", folio); }); $("#modalReq").hidden = true; return (req(folio).comentarios||[]).length > n0 ? {ok:true, t:ult(r)} : {error:ult(r)}; },
+  /* lo que llegó: es la misma recepción, con su desglose por talla y color y su lectura del inventario antes de guardar */
+  async recibe(folio, filas, nota, avisa){
+    const antes = nvReqFirma(req(folio)), r = await oye(async ()=>{ abreChecklist(folio); filas.forEach(d => { const f = $("#modalReq").querySelector('[data-rec="' + CSS.escape(d.id) + '"]'); if(!f) return; const l = f.querySelector(".chkLiga"); if(l && d.artId){ l.value = d.artId; nvReqPinta(f); } f.querySelector(".chkOk").checked = num(d.cant) > 0; f.querySelector(".chkCant").value = num(d.cant);
+      if(d.variantes && d.variantes.length){ const a = nvReqArticulo(f), w = f.querySelector(".nvReqVarLista"); if(w) w.innerHTML = d.variantes.map(v => nvReqFila(a, v)).join(""); const F = [...f.querySelectorAll(".nvReqVarFila")]; F.forEach((x, i) => { const v = d.variantes[i], q = (s, y) => { const e = x.querySelector(s); if(e) e.value = y || ""; }; q("[data-nvreq-talla]", v.talla); q("[data-nvreq-color]", v.color); q("[data-nvreq-cant]", v.cant); }); f.querySelector(".chkCant").value = num(d.cant); } });
+      pon("chkNota", nota); $("#chkAvisa").checked = !!avisa; await nvReqGuarda(folio); });
+    const e = $("#nvReqError"), dice = e && e.isConnected ? e.textContent : ""; $("#modalReq").hidden = true; return nvReqFirma(req(folio)) !== antes ? {ok:true, t:ult(r)} : {error:dice || ult(r, "No se guardó la recepción")};
+  },
+  prov: {
+    async guarda(id, d){ const n0 = proveedores().length, r = await oye(()=>{ abreProv(id || undefined); if($("#modalProv").hidden) return; ["Nombre", "Contacto", "Tel", "Correo", "Rfc", "Credito", "Notas"].forEach(k => pon("pv" + k, d[k.toLowerCase()])); $("#pvGuardar").click(); }), bien = /guardado/.test(ult(r)); $("#modalProv").hidden = true; return bien ? {ok:true, id: id || (proveedores().length > n0 ? proveedores().at(-1).id : "")} : {error:ult(r)}; },
+    async quita(id){ const r = await conRespuesta(async ()=>{ abreProv(id); if($("#modalProv").hidden) return; $("#pvBorrar").click(); await hasta(()=> !provDe(id) || compras().some(r => r.provId === id), 2000); }); $("#modalProv").hidden = true; return provDe(id) ? {error:ult(r)} : {ok:true}; }
+  },
+  baja: mes => bajaMesCompras(mes), reporte(){ NuvoorReportes.baja("compras"); }
+};
+/* ---------- vales y almacén de herramienta ---------- */
+const herrPon = (h, d) => { ["nombre", "tipo", "uni"].forEach(k => { h[k] = d[k]; }); ["hay", "min", "costo"].forEach(k => { h[k] = Math.max(0, num(d[k])); }); };
+NV.val = {
+  lista: () => vales(), de: valeDe, herr: () => herramienta(), herrDe, folio: folioVale, tipos: () => TIPOS_VALE, tipo: tipoValeDe, puede: () => puedeAutorizar(), fuera: () => prestados(), piso: () => valorHerr(),
+  async pide(clase, d){ const n0 = vales().length, r = await oye(()=>{ valClase = clase; pintaFormVale(); if(clase === "herr"){ pon("vlQue", d.que); pon("vlCuanto", d.cant); pon("vlPara", d.para); } else { pon("vlTipo", d.tipo); pon("vlConcepto", d.para); pon("vlMonto", d.monto); } return levantaVale(); }); return vales().length > n0 ? {ok:true, folio:folioVale(vales().at(-1))} : {error:ult(r)}; },
+  async entrega(id, firma){ const v = valeDe(id), e0 = v.estado; if(firma) v.firma = firma; const r = await oye(()=> entregaVale(id)); if(v.estado === e0){ delete v.firma; return {error:ult(r)}; } return {ok:true, t:ult(r)}; },
+  rechaza: async id => { const r = await oye(()=> clic("#tab-val", {valeNo:id})); return valeDe(id).estado === "rechazado" ? {ok:true} : {error:ult(r, "Sólo el administrador autoriza los vales")}; },
+  devuelve: async id => { const r = await oye(()=> devuelveVale(id)); return valeDe(id).estado === "devuelto" ? {ok:true, t:ult(r)} : {error:ult(r)}; },
+  async comprueba(id, gasto, factura){ if(!puedeAutorizar()) return {error:"Los vales los comprueba el administrador"}; const v = valeDe(id), f = document.createElement("div"); f.hidden = true; f.innerHTML = '<input data-vale-gasto="' + esc(id) + '"><input type="checkbox" data-vale-fac="' + esc(id) + '">'; $("#tab-val").prepend(f); f.children[0].value = num(gasto); f.children[1].checked = !!factura; const r = await oye(()=> compruebaVale(id)); f.remove(); return v.estado === "comprobado" ? {ok:true, t:ult(r)} : {error:ult(r)}; },
+  papel(id){ abreVale(id); }, async sube(id, file){ const v = valeDe(id), a = v.comprobante; file = await deAqui(file); const r = await oye(()=> subeComprobante(id, file)); cierraDoc(); return v.comprobante !== a ? {ok:true} : {error:ult(r)}; },
+  herrGuarda: (id, d) => oye(async ()=>{ let h = id && herrDe(id); if(!h){ h = {id:uid()}; herramienta().push(h); } herrPon(h, d); await guardaVales(); renderVales(); }),
+  async herrQuita(id){ const r = await oye(()=> clic("#tab-val", {herrDel:id})); return herrDe(id) ? {error:ult(r)} : {ok:true}; }
+};
 }
