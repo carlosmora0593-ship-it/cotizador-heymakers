@@ -101,9 +101,8 @@ function txtFactura(f){
 /* ---------- emitir la nota ---------- */
 const enCurso = new Set();
 async function guardaVenta(v){
-  if(typeof DB !== 'undefined' && DB){
-    try{ await DB.collection('ventas').doc(v.folio).set({venta:v, fecha:v.fecha, total:v.total}); }
-    catch(e){ toast('No se pudo guardar la nota de venta en la nube'); }
+  if(typeof subeVenta === 'function'){      /* sin internet queda en el aparato y sube sola (26 dic 2026) */
+    if(!await subeVenta(v)) toast('Sin internet: la nota quedó guardada en este aparato y sube sola al volver la conexión.');
   } else if(typeof lsSet === 'function') lsSet('ventas', ventas);
 }
 async function emiteNota(v, q){
@@ -380,7 +379,8 @@ function detComprasExp(folio){
 function botonNota(v){
   if(!v || v.mostrador) return '';
   return v.nota && v.nota.folio
-    ? '<button class="btn sm nvBoton" type="button" data-nvnota="' + esc(v.folio) + '" title="Ver la nota de venta">' + esc(v.nota.folio) + '</button>'
+    ? '<button class="btn sm nvBoton" type="button" data-nvnota="' + esc(v.folio) + '" title="Ver la nota de venta">' + esc(v.nota.folio) + '</button>' +
+      (window.NuvoorEnviar ? '<button class="btn sm ghost nvPdfBtn" type="button" data-nvpdf="' + esc(v.folio) + '" title="Bajar la nota de venta en PDF">PDF</button>' : '')
     : '<button class="btn sm ghost" type="button" data-nvnota="' + esc(v.folio) + '" title="Sacar la nota de venta de esta venta">Nota de venta</button>';
 }
 function chipEstado(folio){
@@ -408,6 +408,7 @@ try{
 
 window.nvEmiteNota = emiteNota;
 window.nvAbreNota = abreNota;
+window.nvDocumentoNota = documentoNota;   // para mandarla en PDF desde Enviar (enviar-pdf.js)
 window.nvLigasDe = ligasDe;
 window.nvBloqueExp = bloqueExp;
 window.nvDetComprasExp = detComprasExp;

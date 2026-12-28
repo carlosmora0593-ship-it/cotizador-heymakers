@@ -1,0 +1,74 @@
+# Restaurant 2027: el estilo del demo dentro de la app real
+
+Carlos, 26 dic 2026: «Sí, prográmala», sobre el demo de Restaurant con el estilo institucional. Se programa por etapas en la rama
+`restaurant-2027` (encima de `pin-unico`). **No está publicada.** Publicar, correr SQL o activar funciones espera otro sí suyo.
+Se conserva la forma de trabajar y lo guardado: cuentas, mesas, cortes, menús y permisos. Lo que suma dinero no se toca.
+
+| Etapa | Qué trae | SQL |
+| --- | --- | --- |
+| 1 | Pantalla de bloqueo con el PIN único; los PIN en Personal | 100 |
+| 2 | Estilo institucional en toda la app: barra, menú, tipografía, colores, día y noche | ninguno |
+| 3 | Mesas, comanda, cobro y caja | ninguno |
+| 4 | Cocina: impresora o pantalla táctil por estación, y reimprimir | 111, sólo si hay que guardar algo nuevo |
+| 5 | Menú, ventas, personal, costos, eventos y ajustes | ninguno |
+| Cierre | Deja de mandar el formato viejo del PIN, cuando todo esté publicado | 110 |
+
+## Etapa 1, hecha
+
+- `public/restaurante/index.html`, bloque `PIN-UNICO`: conecta la pantalla común. Sin el SQL 100 se queda la de antes, completa.
+- `public/restaurante/candado.css`.
+- Prueba: `tests/restaurant/etapa-1.mjs turno|equipo|orillas` (16), con la app real contra un Postgres con todos los SQL.
+- Falta: cámara, tableta y celular de verdad, y el Supabase real.
+
+## Etapa 2, hecha (sin SQL)
+
+- `public/restaurante/estilo-2027.css`: el estilo de la guía visual sobre toda la app. Vive en una capa (`@layer r27`) declarada antes que la de la letra: le gana a las hojas anteriores sin tocarlas. Quitar su `<link>` regresa el aspecto de antes.
+- `public/restaurante/estilo-2027.js`: en laptop y tableta acostada el menú queda fijo a la izquierda (236 px), con el logo, «Nueva venta», quién está, el candado y Día/Noche. En tableta parada y celular sigue guardado. Sólo cambia de lugar botones que ya existían.
+- `public/letra/barlow-condensed-800-italic.woff2`: la letra de los títulos, servida por la app (licencia OFL al lado).
+- Inicio dice cuántas cosas hay por atender. Los avisos salen arriba y ya no tapan renglones. Personal: «Agregar persona» y «Guardar cambios» dejaron de encimarse, y el texto del checador ya dice que desde el celular se checa con el código.
+- `personal-panel.js` esconde esos dos botones a quien no es gerencia aunque estén en la barra de arriba.
+- Prueba: `tests/restaurant/etapa-2.mjs c|k|tp|ta|l dia|noche [carpeta]` (8): recorre todas las pantallas y mide desbordes, contraste de 4.5, letra de 11.5 px o más, sombras, degradados y movimientos.
+- Falta: verla en un celular, una tableta y una laptop de verdad.
+
+## Etapa 3, hecha (sin SQL)
+
+- `public/restaurante/servicio-2027.css`: mesas, comanda, cobro y recibo. En tableta el croquis usa todo el ancho y lo de llevar va en una tira arriba.
+- `public/restaurante/dibujos-platillos.js`: 40 dibujos de platillos. Escoge por el nombre; el ícono guardado no se cambia y una foto propia manda.
+- **Nueva comanda** abre una sola ventana: para llevar, apps de reparto o mesa libre.
+- **Comanda**: la carta completa por categorías; las categorías y «para quién es» siguen a la vista al bajar. Un botón principal a la vez: mandar a cocina y después cobrar. Quien no cobra «pide la cuenta» y caja ve la mesa por cobrar en cualquier aparato (`pidioCuenta` en `rest_comandas`).
+- **Cobro**: una cuenta (con varios pagos), partes iguales o por comensal. Lo que alguien da de más es su cambio y no paga lo de otro. La propina se redondea al centavo.
+- **Folios**: sin nube siguen al más alto del día y no a cuántos hay; con folios de letras ya no vuelven a empezar cada día.
+- Lo que suma dinero no se tocó: `sumaComanda`, `importeLinea`, `ivaLinea`, `porComensal`, `guardaCobroConTurno`, el corte y la caja son iguales a los publicados.
+- Prueba: `tests/restaurant/etapa-3.mjs cobro|partes|folios|mesero` (11).
+- Conocido y no tocado: si dos aparatos abren a la vez, por primera vez, un negocio vacío, los dos siembran las mesas de muestra y salen dobles.
+- Falta: tableta, celular e impresora de verdad.
+
+## Etapa 4, hecha (sin SQL)
+
+- `public/restaurante/cocina-2027.css` y el bloque COCINA de `index.html`; `pantalla-cocina.js/.css` rehechos con el estilo nuevo.
+- **Cómo llegan los pedidos**: pantalla táctil, impresora o las dos, para cocina y barra por separado. Lo cambia gerencia y vale para todos los equipos. Se guarda en `rest_config/config_general` como `cocina:{llega:{cocina,barra},barra:[categorías]}`, sólo cuando alguien elige; mientras tanto todo sigue como hoy.
+- Con «Pantalla táctil» no se imprime lo de esa área, tampoco con la tableta de Android apagada. Con «Impresora» sale en papel, no cuenta en «Por hacer» y el mesero de la mesa toca «Ya se sirvió». Si no consta una impresora para ese platillo, se queda en la pantalla.
+- **Reimprimir** desde la tarjeta o desde el botón de arriba: todo, lo último o lo que se elija. Es una copia marcada: no vuelve a mandar nada ni toca el reclamo de la impresión original. Se hace en el equipo que tiene la impresora; los demás dicen en cuál está.
+- Las tarjetas van de la que más ha esperado a la que menos, en columnas sin huecos. La pantalla grande separa En cocina y Listo; en el celular son dos pestañas. Ahora también la abre quien es de cocina.
+- `reservaFolioNube` pone el folio también en la copia nueva de la cuenta si la nube la cambió mientras tanto.
+- Prueba: `tests/restaurant/etapa-4.mjs llega|reimprime|equipo|tele|fondo` (18). La impresora es de mentira.
+- Falta: impresora, tableta y tele de verdad. La nota «reimpreso 8:40» sólo se ve en el equipo que reimprimió.
+
+## Etapa 5: ventas, costos, menú, personal, eventos y ajustes (27 dic 2026, hecha, sin SQL)
+- Todo vive en el bloque «ADMINISTRACION 2027» de `index.html` y en `administracion-2027.css`. Acomoda lo que ya había en pestañas; las cuentas de dinero son las de siempre.
+- **Ventas:** Tablero, Resumen, Artículos, Tickets, Facturas, Cancelaciones y Cortes. El tablero sale de las cuentas cobradas, sin propinas. La comparación con el año pasado sólo sale si hay ventas desde enero de ese año.
+- **Meta:** `P.metaVentas[año] = {total, modo, meses}`, se comparte en `rest_config/config_general`. Sólo se guarda cuando gerencia la pone.
+- **Hoy:** «Vendido hoy» ya no cuenta las propinas, para que diga lo mismo que Ventas.
+- **Costos:** la lista va del que menos deja al que más. Sin receta usa el costo de Menú. El margen se saca del precio con IVA, igual que antes.
+- **Cocina:** `P.cocina.tiempos = {ambar, rojo}`; antes esos minutos no se compartían ni tenían dónde cambiarse.
+- **Al abrir:** baja el historial de mil en mil hasta el final y ya no espera a que suba lo pendiente.
+- **Arreglo importante:** `guardaYa()` ahora marca que hay algo por subir. Sin eso, con mala señal, lo mandado a cocina regresaba a «sin mandar» y la cuenta cancelada se volvía a abrir. El mismo arreglo para la app en línea está en la rama `restaurant-envios`.
+- Pruebas: `etapa-5.mjs ventas|costos|menu|personal|ajustes|abre|vista`, `envio.mjs manda|cancela|corrige`.
+
+## Falta
+- Probar con impresora, tableta y teléfono de verdad.
+- Publicar (otro sí de Carlos). Después, el SQL 110 para quitar el formato viejo del PIN.
+
+## Orden para publicar
+1. `restaurant-envios` va encima de `revision-restaurant` (9b554e4, SQL 131). Esta rama ya trae los dos arreglos.
+2. Sin conexión, el tablero de Ventas avisa que sólo tiene las últimas cuentas: el aparato guarda las 200 últimas y el año completo está en la nube.

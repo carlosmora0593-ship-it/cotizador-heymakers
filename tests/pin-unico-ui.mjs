@@ -1,6 +1,6 @@
 /* Pantalla de bloqueo compartida (public/personal/pin-unico.js) en un navegador de verdad, hablando con el SQL 100 puesto en un Postgres de verdad.
    Uso: PGHOST=… PGPORT=… PGUSER=postgres PLAYWRIGHT_MODULE=… node tests/pin-unico-ui.mjs [carpeta de capturas] */
-import assert from 'node:assert/strict';import fs from 'node:fs';import http from 'node:http';import path from 'node:path';
+import assert from 'node:assert/strict';import fs from 'node:fs';import http from 'node:http';import os from 'node:os';import path from 'node:path';
 process.env.PIN_DB=process.env.PIN_DB||'pin_unico_pantalla';
 const N=await import('./pin-unico/negocios.mjs'),{psql,DB,q,x,rpc,dR,dI,ana,R,I,TR,TI}=N;
 psql(DB,['-f','sql/100-pin-unico.sql']);
@@ -17,8 +17,8 @@ const srv=http.createServer((r,s)=>{
 const opc={args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--no-sandbox'],...(process.env.CHROME?{executablePath:process.env.CHROME}:{})};
 const nav=await chromium.launch(opc);const errores=[];
 const TAM={c:[390,844],k:[320,560],tp:[820,1180],ta:[1180,820],l:[1366,860]};
-async function abre(o={},t='l',ctxo={}){
-  const ctx=await nav.newContext({viewport:{width:TAM[t][0],height:TAM[t][1]},timezoneId:'America/Mexico_City',locale:'es-MX',permissions:o.sinCam?[]:['camera'],deviceScaleFactor:t==='c'||t==='k'?2:1,...ctxo});
+async function abre(o={},t='l',ctxo={},en=nav){
+  const ctx=await en.newContext({viewport:{width:TAM[t][0],height:TAM[t][1]},timezoneId:'America/Mexico_City',locale:'es-MX',permissions:o.sinCam?[]:['camera'],deviceScaleFactor:t==='c'||t==='k'?2:1,...ctxo});
   if(o.sinCam)await ctx.addInitScript(()=>{Object.defineProperty(navigator,'mediaDevices',{value:{getUserMedia:()=>Promise.reject(Object.assign(new Error('no hay'),{name:'NotFoundError'}))}});});
   const p=await ctx.newPage();p.setDefaultTimeout(7000);p.on('pageerror',e=>errores.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/ERR_INTERNET|404/.test(m.text()))errores.push(m.text());});
   await p.goto(URL0+'?c='+encodeURIComponent(JSON.stringify({quien:dR,cuenta:R,aparato:'ap-'+t,terminal:TR,negocio:'Fonda Doña Carmen',anuncio:true,...o})));await p.waitForFunction('window.candado!==undefined');p.t=t;return p;
@@ -49,9 +49,9 @@ await caso('dos con el mismo PIN de antes: escoge su nombre y elige uno nuevo ah
   await pin(p,'5296');await pin(p,'5296');await modo(p,'op');assert.doesNotMatch(await txt(p),/mismo PIN/);assert.equal(rpc(dR,'nuvoor_pin_entra',{p_cuenta:R,p_aparato:'zz',p_pin:'5296'}).persona,'r-beto');assert.equal(rpc(dR,'nuvoor_pin_entra',{p_cuenta:R,p_aparato:'zz',p_pin:'7788'}).persona,'r-caro');await p.context().close();
 });
 await caso('sin cámara se checa igual y lo dice',async()=>{const p=await abre({sinCam:1},'tp');await pin(p,'90210');await modo(p,'op');await p.click('[data-a=haz]');await modo(p,'listo');assert.match(await txt(p),/sin foto/);await cap(p,'10-sin-camara');assert.equal(ult().persona,'r-dani');await p.context().close();});
-await caso('en Imprenta la foto sigue siendo obligatoria, y con la regla nueva queda por revisar',async()=>{
-  const o={quien:dI,cuenta:I,terminal:TI,negocio:'Taller QA',sinCam:1};let p=await abre(o);await p.click('[data-a=letras]');await p.fill('.cl','taller7');await cap(p,'11-clave-con-letras');await p.keyboard.press('Enter');await modo(p,'op');await p.click('[data-a=haz]');await p.waitForFunction("/No se pudo tomar la foto/.test(document.querySelector('.npk-t').innerText)");await p.context().close();
-  x(`insert into nuvoor_pin_config(cuenta_id,sin_camara) values('${I}','revisar')`);p=await abre(o);await p.click('[data-a=letras]');await p.fill('.cl','taller7');await p.click('[data-a=listo]');await modo(p,'op');await p.click('[data-a=haz]');await modo(p,'listo');assert.match(await txt(p),/Gerencia la va a revisar/);assert.equal(ult().revision,'pendiente');await p.context().close();
+await caso('Imprenta sin cámara: si el negocio exige la foto no pasa; si no, queda por revisar',async()=>{
+  const o={quien:dI,cuenta:I,terminal:TI,negocio:'Taller QA',sinCam:1};x(`insert into nuvoor_pin_config(cuenta_id,sin_camara) values('${I}','exigir')`);let p=await abre(o);await p.click('[data-a=letras]');await p.fill('.cl','taller7');await cap(p,'11-clave-con-letras');await p.keyboard.press('Enter');await modo(p,'op');await p.click('[data-a=haz]');await p.waitForFunction("/No se pudo tomar la foto/.test(document.querySelector('.npk-t').innerText)");await p.context().close();
+  x(`update nuvoor_pin_config set sin_camara=null where cuenta_id='${I}'`);p=await abre(o);await p.click('[data-a=letras]');await p.fill('.cl','taller7');await p.click('[data-a=listo]');await modo(p,'op');await p.click('[data-a=haz]');await modo(p,'listo');assert.match(await txt(p),/Gerencia la va a revisar/);assert.equal(ult().revision,'pendiente');await p.context().close();
 });
 await caso('PIN equivocado: avisa, y a los 5 espera',async()=>{x('delete from nuvoor_pin_intentos');const p=await abre({aparato:'ap-mal'},'c');for(let i=0;i<5;i++){await pin(p,'9998');await p.waitForFunction("/no es correcto|Espera/.test(document.querySelector('.npk .m').innerText)&&!document.querySelector('.npk .bol .si')&&!document.querySelector('.npk[aria-busy]')");}assert.match(await txt(p),/Espera \d+ segundos/);await cap(p,'12-espera');await p.click('[data-a=olvide]');assert.equal(await p.evaluate('window.olvido'),1);await p.context().close();});
 await caso('sin internet: reconoce a quien ya entró aquí, guarda la checada y la manda sola',async()=>{
@@ -71,7 +71,25 @@ await caso('checa y se va el internet: al volver a poner su PIN ya sabe que est�
 await caso('sin internet, gerencia le abre a quien no ha entrado en ese aparato: nadie se queda fuera',async()=>{
   const p=await abre({aparato:'ap-aval'},'c');await pin(p,'4826');await modo(p,'op');await p.click('.npk .x [data-a=otra]');await p.context().setOffline(true);await pin(p,'8037');await p.waitForSelector('[data-a=aval]');await p.click('[data-a=aval]');await modo(p,'aval');await pin(p,'4826');await modo(p,'lista');await cap(p,'15-gerencia-abre');await p.click('[data-a=abrele][data-x=r-eli]');await modo(p,'op');assert.match(await txt(p),/Hola, Eli/);await p.click('.npk .x [data-a=entrar]');await p.waitForFunction('entradas.length===1');assert.deepEqual(await p.evaluate('({p:entradas[0].persona,a:entradas[0].aval})'),{p:'r-eli',a:'r-dueno'});await p.context().close();
 });
-await caso('celular propio: el PIN abre y para checar se escanea',async()=>{const p=await abre({quien:ana,aparato:'cel-ana',terminal:null,anuncio:false},'c');await modo(p,'pin');assert.match(await txt(p),/Escanear código para checar/);await cap(p,'16-celular');await pin(p,'1357');await modo(p,'op');assert.match(await txt(p),/escaneas el código/);await cap(p,'17-celular-que-haces');await p.locator('[data-a=haz]').first().click();await p.waitForSelector('.qrOv');assert.match(await p.locator('.qrOv').innerText(),/QR del negocio/);await p.context().close();});
+await caso('celular propio: el PIN abre y para checar se escanea',async()=>{const p=await abre({quien:ana,aparato:'cel-ana',terminal:null,anuncio:false},'c');await modo(p,'pin');assert.match(await txt(p),/Escanear código para checar/);await cap(p,'16-celular');await pin(p,'1357');await modo(p,'op');assert.match(await txt(p),/escaneas el código/);await cap(p,'17-celular-que-haces');await p.locator('[data-a=haz]').first().click();await p.waitForSelector('.qrOv');assert.match(await p.locator('.qrOv h2').innerText(),/Salir a comer/);assert.equal(await p.locator('.qrIni').isVisible(),false);await p.context().close();});
+await caso('celular: al tocar Checar se abren solas la cámara frontal y la ubicación, y lee el código que está en la tablet',async()=>{
+  /* La cámara del celular «ve» la tablet: su pantalla de verdad, con el código vigente, se le da a Chrome como video. */
+  mueve(3);
+  const T=await abre({},'ta');await T.waitForSelector('.npk-qr .q svg');await T.waitForTimeout(300);
+  const c=await T.locator('.npk-qr .q').boundingBox(),m=Math.floor(Math.min(120,c.x,820-c.y-c.height));
+  const foto=await T.screenshot({type:'jpeg',quality:90,clip:{x:Math.max(0,c.x-m),y:Math.max(0,Math.min(c.y-m,820-c.height-2*m)),width:c.width+2*m,height:c.height+2*m}});
+  const video=path.join(os.tmpdir(),'pin-unico-'+process.pid+'.mjpeg');fs.writeFileSync(video,Buffer.concat([foto,foto,foto,foto]));
+  const cel=await chromium.launch({...opc,args:[...opc.args,'--use-file-for-fake-video-capture='+video]});
+  try{
+    const p=await abre({quien:ana,aparato:'cel-ana',terminal:null,anuncio:false},'c',{permissions:['camera','geolocation'],geolocation:{latitude:19.7,longitude:-101.18,accuracy:12}},cel);
+    await pin(p,'1357');await modo(p,'op');await cap(p,'17b-celular-checar');
+    await p.evaluate(()=>{const g=navigator.geolocation.getCurrentPosition.bind(navigator.geolocation);navigator.geolocation.getCurrentPosition=(ok,no,o)=>setTimeout(()=>g(ok,no,o),900);});
+    const b=p.locator('[data-a=haz]').first(),va=await b.getAttribute('data-x');await b.click();
+    await p.waitForFunction(()=>(document.querySelector('.qrOv video')||{}).videoWidth>0);if(CAP)await p.screenshot({path:path.join(CAP,'18-celular-camara-c.png')});
+    await p.waitForSelector('.qrExito',{timeout:15000});if(CAP)await p.screenshot({path:path.join(CAP,'19-celular-listo-c.png')});
+    assert.match(await p.locator('.qrExito').innerText(),/Listo, Ana/);const u=ult();assert.equal(u.persona,'r-ana');assert.equal(u.momento,va);assert.notEqual(u.origen,'terminal');
+  }finally{await cel.close();fs.rmSync(video,{force:true});await T.context().close();}
+});
 await caso('quien entra con su correo (Health): desde su celular sólo con el código; en el checador registrado, con PIN y foto',async()=>{
   const H=N.uid(),d1=N.uid(),d2=N.uid(),TH='h'.repeat(40);x(`alter table cuentas drop constraint cuentas_producto_valido;alter table cuentas drop constraint cuentas_productos_validos;insert into auth.users(id,email) values('${d1}','h1@ejemplo.test'),('${d2}','h2@ejemplo.test');insert into cuentas(id,nombre,plan,estado,vence,producto,productos,alta_completa) values('${H}','Clínica QA','maker','activa',now()+interval '1 year','salud','{salud}',true);
    create table qa_prof(cuenta uuid,usuario uuid,nombre text,rol text);insert into qa_prof values('${H}','${d1}','Dra. Vega','gerente'),('${H}','${d2}','Dr. Luna','mesero');

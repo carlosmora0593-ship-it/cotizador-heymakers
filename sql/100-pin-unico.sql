@@ -15,8 +15,8 @@
 --   3. El PIN se guarda de otra forma: revuelto con una llave que vive en el cajón cifrado de
 --      Supabase (Vault), no junto a los datos. Quien copie la tabla no puede sacar los PIN.
 --   4. Espera que crece: 5 fallos seguidos, 30 segundos; otros 5, 2 minutos; después, 10 minutos.
---   5. El negocio escoge cuántos números lleva el PIN (de 4 a 8).
---   6. Checar sin cámara: una sola regla que el negocio puede cambiar.
+--   5. El PIN lleva 4 números, o 6 en equipos de más de 10 personas. El negocio puede escoger otro largo (de 4 a 8).
+--   6. Checar sin cámara: pasa y queda por revisar. El negocio puede exigir la foto.
 --   7. Checadas sin internet: se guardan en el aparato y al volver la conexión llegan
 --      «por revisar» con la hora en que pasaron.
 --
@@ -54,12 +54,13 @@ create index if not exists nuvoor_pines_legado on public.nuvoor_pines(cuenta_id,
 
 create table if not exists public.nuvoor_pin_config (
   cuenta_id uuid primary key references public.cuentas(id) on delete cascade,
-  largo smallint not null default 4 check (largo between 4 and 8),
-  sin_camara text check (sin_camara in ('revisar', 'exigir')),   -- vacío: como hoy en cada producto
+  largo smallint check (largo between 4 and 8),   -- vacío: 4 números, o 6 si el equipo pasa de 10
+  sin_camara text check (sin_camara in ('revisar', 'exigir')),   -- vacío: revisar
   no_checan text[] not null default '{}',   -- quien no lleva asistencia (el dueño, por ejemplo): con su PIN entra directo
   actualizado timestamptz not null default now()
 );
 alter table public.nuvoor_pin_config add column if not exists no_checan text[] not null default '{}';
+alter table public.nuvoor_pin_config alter column largo drop not null, alter column largo drop default;
 
 create table if not exists public.nuvoor_pin_intentos (
   cuenta_id uuid not null references public.cuentas(id) on delete cascade,
@@ -406,13 +407,23 @@ returns boolean language sql stable security definer set search_path = public as
 $$;
 revoke all on function public.nuvoor_pin_terminal_ok(uuid, text) from public, anon, authenticated;
 
--- Regla de «sin cámara». Si el negocio no ha escogido, cada producto sigue como hoy: Imprenta exige la foto; los demás la dejan pasar.
+-- Sin cámara: la checada pasa y queda por revisar, igual en todos los productos (Carlos, 26 dic 2026). El negocio puede exigir la foto.
 create or replace function public.nuvoor_pin_sin_camara(p_cuenta uuid)
 returns text language sql stable security definer set search_path = public as $$
-  select coalesce((select sin_camara from public.nuvoor_pin_config where cuenta_id = p_cuenta),
-                  (select case when producto = 'taller' then 'exigir' else 'pasar' end from public.cuentas where id = p_cuenta))
+  select coalesce((select sin_camara from public.nuvoor_pin_config where cuenta_id = p_cuenta), 'revisar')
 $$;
 revoke all on function public.nuvoor_pin_sin_camara(uuid) from public, anon, authenticated;
+
+-- Cuántos números lleva el PIN: lo que escogió el negocio; si no ha escogido, 4, o 6 cuando el equipo pasa de 10 personas
+-- (Carlos, 26 dic 2026). Si alguien ya puso uno de 6 se queda en 6, aunque después haya menos gente. Los PIN de antes siguen abriendo.
+create or replace function public.nuvoor_pin_largo(p_cuenta uuid)
+returns integer language sql stable security definer set search_path = public as $$
+  select coalesce((select c.largo::integer from public.nuvoor_pin_config c where c.cuenta_id = p_cuenta),
+    case when (select count(*) from public.nuvoor_pin_activos(p_cuenta)) > 10
+           or exists (select 1 from public.nuvoor_pines p join public.nuvoor_pin_activos(p_cuenta) a on a.persona = p.persona where p.cuenta_id = p_cuenta and p.origen = 'nuvoor' and p.largo = 6)
+         then 6 else 4 end)
+$$;
+revoke all on function public.nuvoor_pin_largo(uuid) from public, anon, authenticated;
 
 -- ---------- Lo que usa la pantalla de bloqueo ----------
 create or replace function public.nuvoor_pin_disponible() returns boolean language sql immutable as $$ select true $$;
@@ -422,7 +433,7 @@ create or replace function public.nuvoor_pin_estado(p_cuenta uuid, p_aparato tex
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare v_modo text := public.nuvoor_pin_modo(p_cuenta); v_largo integer; v_n integer; v_listos integer; v_letras boolean;
 begin
-  select coalesce((select largo from public.nuvoor_pin_config where cuenta_id = p_cuenta), 4) into v_largo;
+  select public.nuvoor_pin_largo(p_cuenta) into v_largo;
   select count(*), count(*) filter (where p.largo = v_largo), coalesce(bool_or(p.letras), false) into v_n, v_listos, v_letras
     from public.nuvoor_pines p join public.nuvoor_pin_activos(p_cuenta) a on a.persona = p.persona where p.cuenta_id = p_cuenta;
   return jsonb_build_object('ok', true, 'modo', v_modo, 'largo', v_largo, 'solo', v_n > 0 and v_n = v_listos, 'letras', v_letras, 'sinPin', v_n = 0,
@@ -479,7 +490,7 @@ begin
   select * into a from public.nuvoor_pin_activos(p_cuenta) x where x.persona = v_persona limit 1;
   if a.persona is null then return jsonb_build_object('ok', false, 'codigo', 'pin', 'error', 'Ese PIN no es correcto.'); end if;
   select * into p from public.nuvoor_pines where cuenta_id = p_cuenta and persona = v_persona;
-  select coalesce((select largo from public.nuvoor_pin_config where cuenta_id = p_cuenta), 4) into v_largo;
+  select public.nuvoor_pin_largo(p_cuenta) into v_largo;
   delete from public.nuvoor_pin_pases where cuenta_id = p_cuenta and vence < clock_timestamp() - interval '1 hour';
   insert into public.nuvoor_pin_pases(cuenta_id, persona, usuario, aparato, vence) values (p_cuenta, v_persona, auth.uid(), p_aparato, clock_timestamp() + interval '3 minutes') returning id into v_pase;
   return jsonb_build_object('ok', true, 'pase', v_pase, 'persona', a.persona, 'nombre', a.nombre, 'rol', a.rol, 'rolPos', a.rol_pos, 'modo', v_modo,
@@ -647,7 +658,7 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('personal39:' || p_cuenta::text, 0));
   v_esp := public.nuvoor_pin_espera(p_cuenta, p_aparato);
   if v_esp > 0 then return jsonb_build_object('ok', false, 'codigo', 'espera', 'espera', v_esp, 'error', 'Demasiados intentos. Espera un momento.'); end if;
-  select coalesce((select largo from public.nuvoor_pin_config where cuenta_id = p_cuenta), 4) into v_largo;
+  select public.nuvoor_pin_largo(p_cuenta) into v_largo;
   if coalesce(p_pin, '') !~ '^[0-9]+$' or length(p_pin) <> v_largo then return jsonb_build_object('ok', false, 'codigo', 'largo', 'error', 'El PIN lleva ' || v_largo || ' números.'); end if;
   if public.nuvoor_pin_debil(p_pin) then return jsonb_build_object('ok', false, 'codigo', 'debil', 'error', 'Ese PIN es muy fácil de adivinar. Elige otro.'); end if;
   if not exists (select 1 from public.nuvoor_pin_activos(p_cuenta) a where a.persona = p_persona) then return jsonb_build_object('ok', false, 'codigo', 'persona', 'error', 'Esa persona ya no está activa.'); end if;
@@ -672,7 +683,7 @@ begin
      where cuenta_id = p_cuenta and coleccion = 'rest_equipo' and cuerpo->>'id' = p_persona and coalesce(cuerpo->>'eventoId', '') = '' and cuerpo->>'_eliminado' is distinct from 'true';
   end if;
   insert into public.nuvoor_pines(cuenta_id, persona, clave, legado, largo, origen) values (p_cuenta, p_persona, public.nuvoor_pin_clave(p_cuenta, p_pin), v_leg, v_largo, 'nuvoor')
-    on conflict (cuenta_id, persona) do update set clave = excluded.clave, legado = excluded.legado, largo = excluded.largo, letras = false, actualizado = clock_timestamp();
+    on conflict (cuenta_id, persona) do update set clave = excluded.clave, legado = excluded.legado, largo = excluded.largo, letras = false, origen = 'nuvoor', actualizado = clock_timestamp();
   -- En los demás aparatos tendrá que poner el nuevo.
   update public.rest_personal_operadores set vence = clock_timestamp() where cuenta_id = p_cuenta and persona = p_persona and aparato <> p_aparato;
   update public.rest_personal_dispositivos set vence = null where acceso_id in (select id from public.rest_personal_accesos where cuenta_id = p_cuenta and persona_id = p_persona) and aparato <> p_aparato;
@@ -782,7 +793,7 @@ returns jsonb language plpgsql volatile security definer set search_path = publi
 declare v_largo integer; p text; i integer;
 begin
   perform public.nuvoor_pin_exige_gerencia(p_cuenta, p_aparato);
-  select coalesce((select largo from public.nuvoor_pin_config where cuenta_id = p_cuenta), 4) into v_largo;
+  select public.nuvoor_pin_largo(p_cuenta) into v_largo;
   for i in 1..200 loop
     p := lpad((('x' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 8))::bit(32)::bigint % (10 ^ v_largo)::bigint)::text, v_largo, '0');
     if not public.nuvoor_pin_debil(p) and not public.nuvoor_pin_ocupado(p_cuenta, '', p) then return jsonb_build_object('ok', true, 'pin', p); end if;
@@ -797,7 +808,7 @@ declare v_largo integer;
 begin
   perform public.nuvoor_pin_modo(p_cuenta);
   perform public.nuvoor_pin_exige_gerencia(p_cuenta, p_aparato);
-  select coalesce((select largo from public.nuvoor_pin_config where cuenta_id = p_cuenta), 4) into v_largo;
+  select public.nuvoor_pin_largo(p_cuenta) into v_largo;
   return jsonb_build_object('ok', true, 'largo', v_largo, 'sinCamara', public.nuvoor_pin_sin_camara(p_cuenta),
     'personas', coalesce((select jsonb_agg(jsonb_build_object('persona', a.persona, 'nombre', a.nombre, 'rol', a.rol, 'noCheca', exists (select 1 from public.nuvoor_pin_config c where c.cuenta_id = p_cuenta and a.persona = any(c.no_checan)),
         'estado', case when p.persona is null then 'sin' when cardinality(r.con) > 0 then 'repetido' when p.letras or (p.largo is not null and p.largo <> v_largo) then 'largo' when p.clave is null then 'viejo' else 'listo' end,

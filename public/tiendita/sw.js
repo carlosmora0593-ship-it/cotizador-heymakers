@@ -1,11 +1,11 @@
-const CACHE_NAME = "nuvoor-store-v34-pantalla-entrada";
+const CACHE_NAME = "nuvoor-store-v36-caja-corrige-datos";
 const APP_SCOPE = new URL(self.registration.scope);
 const APP_ASSETS = [
   new URL("../personal/panel.css?v=20261125-1552", APP_SCOPE).href,
   new URL("../personal/guias.css?v=20261212-1400", APP_SCOPE).href,
   new URL("../personal/pin-dueno.js?v=20261212-1400", APP_SCOPE).href,
   new URL("../personal/disputas.js?v=20261212-1400", APP_SCOPE).href,
-  new URL("../personal/checkin.js?v=20261216-2312", APP_SCOPE).href,
+  new URL("../personal/checkin.js?v=20261226-2020", APP_SCOPE).href,
   new URL("../personal/guias.js?v=20261212-1400", APP_SCOPE).href,
   new URL("../ajustes-bento.js?v=20261212-1400", APP_SCOPE).href,
   new URL("../personal/semana.js?v=20261212-1400", APP_SCOPE).href,
@@ -27,7 +27,7 @@ const APP_ASSETS = [
   new URL("manifest.webmanifest", APP_SCOPE).href,
   new URL("icons/tiendita.svg", APP_SCOPE).href,
   new URL("../config.js", APP_SCOPE).href,
-  new URL("../facturacion-pos.js?v=20261104-2206", APP_SCOPE).href,
+  new URL("../facturacion-pos.js?v=20261228-0015", APP_SCOPE).href,
   new URL("bloqueo-store.css?v=20261121-2100", APP_SCOPE).href,
   new URL("../bloqueo-pin.css?v=20261121-2100", APP_SCOPE).href,
   new URL("../bloqueo.css?v=20261104-1712", APP_SCOPE).href,

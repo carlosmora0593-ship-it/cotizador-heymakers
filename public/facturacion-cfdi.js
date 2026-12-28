@@ -172,7 +172,7 @@
   const v=vista(box),f=v.f,emisor=v.emisor;
   if(!preservarTexto){
    const mot=v.canc?v.canc.motivo:'';
-   box.state.textContent=box.busy?'Consultando el comprobante…':box.aviso?box.aviso:!box.result?'Comprobando conexión…':!emisor?'Emisor pendiente. Revísalo en Ajustes → Facturación electrónica.':!f?(v.real?'Todo listo para timbrar ante el SAT.':'Emisor conectado en modo pruebas. Revisa los datos del cliente antes de generar.'):
+   box.state.textContent=box.busy?'Consultando el comprobante…':box.aviso?box.aviso:!box.result?'Comprobando conexión…':box.result.rechazo?box.result.rechazo.texto:!emisor?'Emisor pendiente. Revísalo en Ajustes → Facturación electrónica.':!f?(v.real?'Todo listo para timbrar ante el SAT.':'Emisor conectado en modo pruebas. Revisa los datos del cliente antes de generar.'):
     f.estado==='timbrada'?(v.ant?'Factura nueva vigente · UUID '+f.uuid_sat+'. La anterior sigue vigente: completa la refacturación para cancelarla.':(v.real?'Factura timbrada ante el SAT':'Factura de prueba preparada, sin validez fiscal')+' · vigente · UUID '+f.uuid_sat+' · PDF y XML disponibles.'+(f.relacion==='04'?' Sustituye a una factura anterior (relación 04).':''))
     :f.estado==='cancelacion_pendiente'?'Cancelación en proceso (motivo '+mot+'). El cliente debe aceptarla; la factura sigue vigente hasta que responda. Usa Consultar cancelación.'
     :f.estado==='cancelada'?'Factura cancelada (motivo '+mot+').'+(v.puedeAcuse?' El acuse está disponible.':' El acuse todavía no está listo: usa Consultar cancelación.')+(v.canc&&v.canc.error?' '+v.canc.error:'')
@@ -198,5 +198,18 @@
   permiso(getContext).then(r=>{if(r&&r.permitido===false&&!wrap.querySelector('[data-sin-facturas]'))wrap.prepend(avisoSinFacturas(r,getContext(),{primary:classes.primary||(classes.secondary==='btn'?'btn primary':'primary')}));});
   b.addEventListener('click',async()=>{b.disabled=true;p.textContent='Consultando…';try{const d=await pedir(getContext,'estado');p.textContent=d.emisor?'Emisor: '+(d.emisor.razon||'Configurado')+(d.emisor.rfc?' · '+d.emisor.rfc:'')+(d.ambiente==='live'?' · facturación real.':' · modo pruebas.'):'Emisor sin conectar. Conéctalo en Ajustes → Facturación electrónica con tus sellos digitales.';}catch(e){p.textContent=e.message;}finally{b.disabled=false;}});
  }
- window.NuvoorFiscal={montar,emisor,refresca};
+ // 20 dic 2026 · Para «Enviar» de Cotizaciones (enviar-pdf.js): saber si la venta tiene factura timbrada
+ // y traer su PDF y XML, sin pintar la caja fiscal. Sólo la factura real (live); la de prueba no se ofrece.
+ async function estadoDe(getContext){
+  const d=await pedir(getContext,'estado'),f=d&&d.factura;
+  return {timbrada:!!f&&f.estado==='timbrada'&&!!f.uuid_sat,real:(d&&d.ambiente)==='live',uuid:f&&f.uuid_sat||''};
+ }
+ async function originales(getContext){
+  const d=await pedir(getContext,'estado'),f=d&&d.factura,c=getContext();
+  if(!f||f.estado!=='timbrada'||!f.uuid_sat||d.ambiente!=='live')throw Error('Esta venta no tiene una factura vigente');
+  const box={options:{context:getContext},result:d};
+  const [pdf,xml]=await Promise.all([archivo(box,c,'pdf'),archivo(box,c,'xml').catch(()=>null)]);
+  return {pdf,xml,uuid:f.uuid_sat};
+ }
+ window.NuvoorFiscal={montar,emisor,refresca,estadoDe,originales};
 })();

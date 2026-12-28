@@ -1,0 +1,22 @@
+// Venta de mostrador sin internet: la app real, con nube compartida entre aparatos, cortes de red y recargas de verdad.
+import http from 'http';import fs from 'fs';import chromium from '@sparticuz/chromium';import puppeteer from 'puppeteer-core';
+const PTO=process.env.PTO||8769,zz=ms=>new Promise(r=>setTimeout(r,ms)),ok=[],mal=[];const T=(n,c,x)=>{(c?ok:mal).push(n);console.log((c?'bien ':'MAL  ')+n+(c?'':' -> '+JSON.stringify(x)))};
+let nube='{}';http.createServer((q,r)=>{r.setHeader('Access-Control-Allow-Origin','*');if(q.method==='POST'){let b='';q.on('data',d=>b+=d);q.on('end',()=>{nube=b;r.end()})}else r.end(nube)}).listen(8799);
+const caja=fs.readFileSync(process.env.SB||'public/demo-sandbox.js','utf8')
+ .replace("const DB=()=>S.get('db',{});","const DB=()=>{const x=new XMLHttpRequest();x.open('GET','http://127.0.0.1:8799/',false);x.send();return JSON.parse(x.responseText)};")
+ .replace("const guardaDB=d=>S.set('db',d);","const guardaDB=d=>{const x=new XMLHttpRequest();x.open('POST','http://127.0.0.1:8799/',false);x.send(JSON.stringify(d))};")
+ .replace("then(ok,mal){return Promise.resolve(corre()).then(ok,mal);}","then(ok,mal){const m=window.__modo||'',esc=q.op!=='select';if(!navigator.onLine||m==='caida')return Promise.resolve({data:null,error:{message:'TypeError: Failed to fetch'}}).then(ok,mal);if(m==='cuelga')return new Promise(()=>{});const r=corre();window.__ops=(window.__ops||0)+1;if(m==='pierde'&&esc)return new Promise(()=>{});return Promise.resolve(r).then(ok,mal);}")
+ .replace("const lista=[].concat(q.pay);","const lista=[].concat(q.pay);if(nombre==='documentos'&&lista.some(r=>filas.some(x=>x.cuenta_id===r.cuenta_id&&x.coleccion===r.coleccion&&x.doc_id===r.doc_id)))return {data:null,error:{code:'23505',message:'duplicate key'}};");
+if((caja.match(/8799/g)||[]).length!==2||!caja.includes('__modo')||!caja.includes('23505'))throw Error('sin parche');
+export async function aparato(W=390,H=844){const b=await puppeteer.launch({args:chromium.args,executablePath:await chromium.executablePath(),headless:true});const p=await b.newPage();await p.setViewport({width:W,height:H,deviceScaleFactor:W<700?2:1,hasTouch:W<1100,isMobile:W<700});await p.emulateTimezone('America/Mexico_City');const er=[];p.on('pageerror',e=>er.push(e.message));
+ await p.setRequestInterception(true);p.on('request',r=>{const u=r.url();if(/demo-sandbox\.js/.test(u))return r.respond({contentType:'text/javascript',body:caja});u.includes('127.0.0.1')||/^(data|blob):/.test(u)?r.continue():r.abort()});
+ const U='http://127.0.0.1:'+PTO;await p.goto(U+'/demo.html',{waitUntil:'domcontentloaded'});await p.evaluate(()=>{sessionStorage.setItem('nuvoor_demo_ok',String(Date.now()));localStorage.setItem('cotizador_tour','1')});
+ await p.goto(U+'/demo.html?giro=taller',{waitUntil:'domcontentloaded'});await zz(700);await p.evaluate(()=>document.querySelector('.giro[data-g=taller]').click());await zz(400);await p.evaluate(()=>document.querySelector('#crea').click());await zz(6000);const cd=await p.createCDPSession();await cd.send('Network.enable');const red=si=>cd.send('Network.emulateNetworkConditions',{offline:!si,latency:0,downloadThroughput:-1,uploadThroughput:-1});return {b,p,er,red}}
+export const e=(a,f,...x)=>a.p.evaluate(f,...x);
+export const docs=c=>(JSON.parse(nube).documentos||[]).filter(d=>d.coleccion===c);
+export const vts=()=>docs('ventas').map(d=>({id:d.doc_id,...d.cuerpo.venta})).filter(v=>v.mostrador);
+export const recarga=async a=>{await a.p.reload({waitUntil:'domcontentloaded'});await zz(5000)};
+export const vende=(a,o={})=>e(a,async o=>{const x=cat.articulos.find(q=>q.id===window.__art)||cat.articulos.find(q=>!NuvoorVariantes.usa(q));mosTicket={lineas:[{id:uid(),artId:x.id,nombre:x.nombre,precio:o.precio||100,cant:o.cant||1,costo:10}],clienteId:o.cli||''};mosForma=o.forma||'Efectivo';const r=document.querySelector('#mp_recibe');if(r)r.value='';window.__av=window.__av||[];if(!window.__t0){window.__t0=toast;toast=t=>{__av.push(t);__t0(t)}}await cobraMostrador(false);window.__q=colaVentas().length;return ventas.filter(v=>v.mostrador).slice(-1)[0]},o);
+export const stockNube=id=>{const a=docs('config').find(d=>d.doc_id==='catalogo').cuerpo.cat.articulos.find(a=>a.id===id);return a&&a.existencia};
+export const cajaNube=()=>docs('caja').map(d=>d.cuerpo.caja).flatMap(c=>c.cobros||[]);export const movsNube=()=>docs('caja').map(d=>d.cuerpo.caja).flatMap(c=>c.movs||[]);
+export {zz,T,ok,mal};

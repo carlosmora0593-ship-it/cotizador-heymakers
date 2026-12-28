@@ -1,0 +1,299 @@
+/* Restaurant 2027 · el estilo institucional de la guía visual sobre la app de siempre (26 dic 2026, etapa 2).
+   Sólo presentación: no cambia qué hace cada botón ni qué ve cada puesto.
+   Va en una capa declarada antes que la de la letra: así sus !important le ganan a los de las hojas anteriores sin tocarlas.
+   Reglas: tarjetas planas con borde de 1 px, sin sombras ni degradados, tres redondeos (6, 8, 10), un botón principal por pantalla,
+   color sólo para avisar y nada se mueve solo. */
+@font-face{font-family:"Barlow Condensed";font-style:italic;font-weight:800;font-display:swap;src:url("../letra/barlow-condensed-800-italic.woff2") format("woff2")}
+@layer r27, nvLetra;
+@layer r27{
+:root{--nu-bg:#f5f7fa!important;--nu-surface:#fff!important;--nu-surface-2:#f0f3f8!important;--nu-line:#d5dce8!important;--nu-line-soft:#e6ebf3!important;
+  --nu-ink:#111a2e!important;--nu-ink-2:#46536c!important;--nu-ink-3:#5d6a83!important;--nu-accent-hover:#3a4c92!important;--nu-accent-soft:#eceef7!important;--nu-accent-mid:#c9cfe6!important;
+  --nu-good:#0e7c57!important;--nu-warn:#8a5512!important;--nu-mal:#b91c1c!important;--nu-sombra:none!important;--sombra:none!important;
+  --r27-display:"Barlow Condensed","Arial Narrow",sans-serif;--r27-curva:cubic-bezier(.2,0,0,1);--r27-riel:236px;--r27-flota:0 16px 40px -12px rgba(18,28,58,.28),0 2px 8px rgba(18,28,58,.08)}
+:root[data-theme="dark"]{--nu-bg:#0c1120!important;--nu-surface:#131b2d!important;--nu-surface-2:#1a2438!important;--nu-line:#2c3850!important;--nu-line-soft:#212c42!important;
+  --nu-ink:#e8eefb!important;--nu-ink-2:#b6c3dc!important;--nu-ink-3:#93a1bd!important;--nu-accent-text:#8fd6e6!important;--nu-accent-hover:#9fdcec!important;--nu-accent-soft:#1c2b40!important;--nu-accent-mid:#33506a!important;
+  --nu-good:#57d4b3!important;--nu-warn:#f2c66d!important;--nu-mal:#fca5a5!important;--r27-flota:0 18px 44px -10px rgba(0,0,0,.6)}
+
+/* nada se mueve solo */
+body.lp *,body.lp *::before,body.lp *::after{animation:none!important}
+body.lp section[id^="tab-"].module-entering::after{display:none!important}
+body.lp .lpPop:not([hidden]){animation:r27-ap .16s var(--r27-curva)!important}
+@keyframes r27-ap{from{opacity:0}}
+body.lp :is(.card,.tile,.btn,button,.mesa,.cmesa,.eventBanner):hover{transform:none}
+
+/* ---------- armazón ---------- */
+body.lp{background:var(--bg)!important;font-size:15px}
+body.lp::before,body.lp::after{display:none!important}
+.lpBar{background:var(--bg)!important;border-bottom:1px solid transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important}
+.lpBar::before,body.lp #barra .barraCmyk{display:none!important}
+.lpTitulo{padding-left:2px!important}
+.lpTitulo small{order:-1;font-size:14px!important;color:var(--ink-2)!important}
+.lpTitulo h1{font:italic 800 34px/1.02 var(--r27-display)!important;letter-spacing:.002em!important;text-transform:uppercase;color:var(--ink)!important;padding:1px 2px 0 0}
+.lpIcono,.lpCandado{border-radius:8px!important}
+.lpPop{border-radius:10px!important;box-shadow:var(--r27-flota)!important}
+/* los avisos salen arriba, sobre la barra: abajo tapaban botones y renglones */
+body.lp #toast{pointer-events:none;text-align:center;top:calc(10px + env(safe-area-inset-top,0px))!important;bottom:auto!important;border-radius:8px!important;box-shadow:var(--r27-flota)!important;max-width:min(440px,calc(100vw - 32px))!important;padding:11px 16px!important;font-size:14px!important;font-weight:500!important;z-index:95000!important}
+
+/* el cajón y el riel */
+body.lp #barra{background:var(--surface)!important;border-right:1px solid var(--line)!important;padding:0!important;box-shadow:none!important}
+body.lp.lpCajon #barra{box-shadow:var(--r27-flota)!important}
+body.lp #barra .lpCajonTop{padding:16px 14px 10px!important;border:0!important;display:grid;gap:10px}
+.r27Marca{display:flex;align-items:center;gap:10px;min-width:0;padding:0 6px 4px}
+.r27Marca>img{width:40px;height:40px;object-fit:contain;flex:none}.r27Marca>div{min-width:0;display:grid;gap:3px}
+.r27Marca i{display:block;width:112px;height:16px;background:currentColor;-webkit-mask:url(../marca/palabra-96.png) left center/contain no-repeat;mask:url(../marca/palabra-96.png) left center/contain no-repeat}
+.r27Marca small{font-size:12.5px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.lp #barra .lpNegocioCaja{display:none!important}
+.r27Nueva{display:flex!important;align-items:center;justify-content:center;gap:8px;width:100%;min-height:42px;border:0;border-radius:8px;background:var(--accent)!important;color:var(--accent-ink)!important;font-size:14.5px!important;font-weight:600!important;cursor:pointer}
+.r27Nueva:hover{background:var(--accent-hover)!important}.r27Nueva svg{width:18px;height:18px}.r27Nueva[hidden]{display:none!important}
+body.lp #barra{display:flex!important;flex-direction:column!important;overflow:hidden!important}
+body.lp #barra .lpCajonTop,body.lp #barra .barraPie{flex:none!important}
+body.lp #barra .barraNav{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;scrollbar-width:thin;padding:2px 14px 10px!important}
+body.lp #barra .tab-label{white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis}
+body.lp #barra .barraNav>.barraGrupo{display:none!important}
+body.lp #barra #tabs{gap:2px!important}
+body.lp #barra #tabs .barraGrupo{margin:14px 12px 4px!important;padding:0!important;font-size:12px!important;font-weight:600!important;letter-spacing:0!important;text-transform:none!important;color:var(--ink-3)!important;border:0!important}
+body.lp #barra #tabs button{height:38px!important;min-height:38px!important;padding:0 12px!important;gap:12px!important;border:0!important;border-radius:8px!important;background:none!important;box-shadow:none!important;color:var(--ink-2)!important;font-size:14.5px!important;font-weight:500!important}
+body.lp #barra #tabs button::before,body.lp #barra #tabs button::after{display:none!important}
+body.lp #barra #tabs button svg{width:20px!important;height:20px!important}
+body.lp #barra #tabs button:hover{background:var(--surface-2)!important}
+body.lp #barra #tabs button[aria-selected="true"]{background:color-mix(in srgb,var(--accent) 12%,transparent)!important;color:var(--accent-text)!important;font-weight:600!important}
+body.lp #barra #tabs .mbadge{border-radius:6px!important;min-width:22px;padding:1px 6px!important;font-size:12px!important;font-weight:600!important;text-align:center;background:color-mix(in srgb,var(--accent) 14%,transparent)!important;color:var(--accent-text)!important;box-shadow:none!important}
+body.lp #barra .barraPie{margin-top:auto!important;padding:8px 14px calc(14px + env(safe-area-inset-bottom,0px))!important;gap:8px!important;border:0!important;background:none!important}
+body.lp #barra .barraPie .nuvoorPie,body.lp #barra .restaurantThemeDesktop{display:none!important}
+body.lp .lpCuenta{gap:0!important;margin:10px 0 0!important;padding:8px 0 0!important;border-top:1px solid var(--line-soft)!important}
+body.lp .lpCuenta .lpCajonItem{min-height:34px!important;padding:0 12px!important;border:0!important;border-radius:8px!important;background:none!important;box-shadow:none!important;color:var(--ink-2)!important;font-size:13.5px!important;font-weight:500!important}
+body.lp .lpCuenta .lpCajonItem:hover{background:var(--surface-2)!important}
+body.lp .lpCuenta .restaurantSyncIndicator{margin:6px 12px!important;font-size:12.5px!important}
+.r27Yo{display:flex;align-items:center;gap:8px;padding:0 2px}
+body.lp .r27Yo .lpQuien{flex:1;flex-direction:row!important;display:grid!important;grid-template-columns:36px minmax(0,1fr);column-gap:9px;margin:0!important;padding:4px!important;border:0!important;border-radius:8px!important;background:none!important}
+body.lp .r27Yo .lpQuien::before{content:attr(data-ini);grid-row:1/span 2;display:grid!important;place-items:center;width:36px;height:36px;border-radius:8px;background:color-mix(in srgb,var(--accent) 13%,transparent);color:var(--accent-text);font-size:13px;font-weight:650}
+body.lp .r27Yo .lpQuien b{font-size:13.5px!important;font-weight:600!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;align-self:end}
+body.lp .r27Yo .lpQuien small{font-size:12px!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lpCandado{border:1px solid var(--line)!important;background:var(--surface-2)!important;width:40px!important;height:40px!important}
+body.lp #barra .lpTurno{margin:0!important}
+body.lp #barra .turnoChip{display:flex!important;align-items:center;justify-content:space-between;width:100%;padding:8px 12px!important;border:1px solid var(--line-soft)!important;border-radius:8px!important;background:none!important;font-size:12.5px!important;color:var(--ink-2)!important}
+.r27Dn{display:grid;grid-template-columns:1fr 1fr;width:100%;height:38px;padding:3px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);cursor:pointer;color:var(--ink-2);font-size:13px;font-weight:600}
+.r27Dn i{display:flex;align-items:center;justify-content:center;gap:7px;border-radius:6px;font-style:normal}.r27Dn svg{width:17px;height:17px}
+:root:not([data-theme="dark"]) .r27Dn .d,:root[data-theme="dark"] .r27Dn .o{background:var(--accent);color:var(--accent-ink)}
+.lpBar .r27Dn{width:72px;flex:none}.lpBar .r27Dn b{display:none}
+@media (min-width:1000px){
+  body.lp{--lp-alto:92px;padding-left:var(--r27-riel)!important}
+  body.lp.sin-acceso{padding-left:0!important}
+  body.lp #barra{width:var(--r27-riel)!important;transform:none!important;visibility:visible!important;transition:none!important;z-index:58!important}
+  body.lp.sin-acceso #barra{display:none!important}
+  .lpBar{left:var(--r27-riel)!important;padding:14px clamp(20px,2.6vw,36px) 6px!important}
+  #lpMenuBtn,.lpBar .r27Dn,.lpBar .nvActions .heroAction.nvPrimary{display:none!important}
+  body.lp .wrap{max-width:1420px!important;padding:10px clamp(20px,2.6vw,36px) 44px!important}
+  body.lp #tab-comanda .comanda{margin:-10px calc(-1*clamp(20px,2.6vw,36px)) -44px!important}
+}
+@media (max-width:999px){body.lp{--lp-alto:66px}.lpTitulo h1{font-size:28px!important}.lpTitulo small{font-size:13px!important}}
+@media (max-width:759px){
+  body.lp{--lp-alto:calc(62px + env(safe-area-inset-top,0px))}
+  .lpBar{padding:calc(4px + env(safe-area-inset-top,0px)) 14px 0 16px!important;background:var(--surface)!important;border-bottom-color:var(--line)!important}
+  .lpTitulo h1{font-size:25px!important}.lpTitulo small{font-size:12.5px!important}
+  body.lp .wrap{padding:14px 14px 32px!important}
+  /* la barra de abajo, sólida y con el botón principal cuadrado */
+  .nbAbajo{background:var(--surface)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;border-top:1px solid var(--line)!important;box-shadow:none!important}
+  .nbAbajo .nbIco{border-radius:8px!important}
+  .nbAbajo button[aria-current="page"]:not(.nbCentro) .nbIco{background:none!important}
+  .nbAbajo button[aria-current="page"]{color:var(--accent-text)!important}
+  .nbAbajo button.nbCentro .nbIco{width:52px!important;height:36px!important;margin-top:0!important;border-radius:10px!important;box-shadow:none!important}
+  .nbAbajo button.nbCentro svg{width:23px!important;height:23px!important}
+}
+
+/* ---------- tarjetas, números y tablas ---------- */
+body.lp .card{border:1px solid var(--line)!important;border-radius:10px!important;box-shadow:none!important;background:var(--surface)!important}
+body.lp .card::before,body.lp .card::after{display:none!important}
+body.lp .card>header{background:none!important;border-bottom:1px solid var(--line-soft)!important;padding:14px 18px!important;min-height:0!important}
+body.lp .card>header::before,body.lp .card>header::after{display:none!important}
+body.lp .card>header h2{font-size:16px!important;font-weight:650!important;letter-spacing:-.01em!important;color:var(--ink)!important}
+body.lp .card>header .hint{font-size:13px!important;color:var(--ink-2)!important}
+body.lp .card>.body{padding:16px 18px!important}
+body.lp .tiles{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))!important;gap:0!important;border:1px solid var(--line)!important;border-radius:10px!important;background:var(--surface)!important;overflow:hidden;box-shadow:none!important}
+body.lp .tiles .tile{border:0!important;border-radius:0!important;box-shadow:0 0 0 .5px var(--line-soft)!important;background:none!important;padding:14px 18px!important;min-height:0!important;display:grid!important;gap:5px;align-content:start}
+body.lp .tiles .tile::before,body.lp .tiles .tile::after,body.lp .tiles .nvMetricIcon{display:none!important}
+body.lp .tiles .tile .et{font-size:12.5px!important;font-weight:500!important;letter-spacing:0!important;text-transform:none!important;color:var(--ink-2)!important;padding:0!important;margin:0!important}
+body.lp .tiles .tile .v{font-size:23px!important;font-weight:700!important;letter-spacing:-.02em!important;line-height:1.2!important;color:var(--ink)!important;margin:0!important}
+body.lp .tiles .tile .sub{font-size:12.5px!important;color:var(--ink-3)!important;margin:0!important}
+body.lp .tiles .tile:is([role=button],[tabindex]):hover{background:color-mix(in srgb,var(--accent) 4%,transparent)!important}
+body.lp .tbl-wrap{border:1px solid var(--line-soft)!important;border-radius:8px!important;box-shadow:none!important}
+body.lp table :is(thead,thead tr){background:none!important}
+body.lp table th{background:none!important;font-size:12.5px!important;font-weight:600!important;letter-spacing:0!important;text-transform:none!important;color:var(--ink-3)!important;border-bottom:1px solid var(--line)!important}
+body.lp table td{border-bottom:1px solid var(--line-soft)!important}
+body.lp .empty,body.lp .cxVacio{border:0!important;border-radius:8px!important;background:var(--surface-2)!important;color:var(--ink-2)!important;box-shadow:none!important}
+body.lp .note,body.lp .satAviso{border:0!important;border-radius:0!important;background:none!important;padding:0!important;color:var(--ink-2)!important;font-size:13.5px!important;line-height:1.5!important;box-shadow:none!important}
+body.lp .pill{border-radius:6px!important;padding:2px 7px!important;font-size:12px!important;font-weight:600!important;letter-spacing:0!important;text-transform:none!important}
+body.lp h2,body.lp h3{letter-spacing:-.01em!important}
+
+/* ---------- botones y campos ---------- */
+body.lp .btn,body.lp .heroAction{border-radius:8px!important;box-shadow:none!important;font-weight:600!important;letter-spacing:0!important;transition:background .12s var(--r27-curva),border-color .12s var(--r27-curva)!important}
+body.lp .btn:not(.sm){min-height:42px}
+body.lp .btn.primary,body.lp .btn.acento{background:var(--accent)!important;border-color:var(--accent)!important;color:var(--accent-ink)!important}
+body.lp .btn.primary:hover:not(:disabled){background:var(--accent-hover)!important;border-color:var(--accent-hover)!important}
+body.lp .btn:not(.primary):not(.acento){background:var(--surface);border:1px solid var(--line)}
+body.lp .btn::before,body.lp .btn::after{display:none!important}
+body.lp .seg{border:1px solid var(--line)!important;border-radius:8px!important;background:var(--surface-2)!important;padding:3px!important;box-shadow:none!important}
+body.lp .seg button{border-radius:6px!important;box-shadow:none!important;font-weight:600!important;color:var(--ink-2)!important;background:none!important;border:0!important}
+body.lp .seg button:is([aria-pressed="true"],[aria-selected="true"],.on,.activo){background:var(--surface)!important;color:var(--accent-text)!important;box-shadow:0 0 0 1px var(--line)!important}
+body.lp :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]),select,textarea){border-radius:8px!important;box-shadow:none!important}
+body.lp :is(input,select,textarea,button,summary,a,[tabindex]):focus-visible{outline:2px solid var(--accent)!important;outline-offset:2px!important}
+body.lp label.f,body.lp .f{font-size:13px!important;font-weight:500!important;letter-spacing:0!important;text-transform:none!important;color:var(--ink-2)!important}
+body.lp .modal .card{border-radius:14px!important;box-shadow:var(--r27-flota)!important}
+body.lp .modal{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+
+/* ---------- Hoy ---------- */
+body.lp #tab-inicio{--nvBg:var(--bg)!important;--nvSurface:var(--surface)!important;--nvSoft:var(--surface-2)!important;--nvLine:var(--line)!important;--nvInk:var(--ink)!important;--nvMuted:var(--ink-2)!important;--nvAccent:var(--accent-text)!important;--nvAccentSoft:var(--accent-soft)!important;--nvShadow:none!important;max-width:none!important;padding:0!important}
+body.lp #tab-inicio>.nvHeader{display:none!important}
+.lpBar .nvActions{display:flex;gap:10px}
+.lpBar .nvActions .heroAction{display:inline-flex!important;align-items:center;justify-content:center;gap:8px;width:auto!important;min-height:42px!important;margin:0!important;padding:0 16px!important;border:1px solid var(--line)!important;background:var(--surface)!important;color:var(--ink)!important;font-size:14.5px;cursor:pointer}
+.lpBar .nvActions .heroAction[hidden]{display:none!important}
+.lpBar .nvActions .heroAction::before,.lpBar .nvActions .heroAction::after,.lpBar .nvActions .heroActionIcon,.lpBar .nvActions .heroArrow,.lpBar .nvActions .heroActionCopy small{display:none!important}
+.lpBar .nvActions .heroActionCopy b{font-size:14.5px!important;font-weight:600!important;color:inherit!important;white-space:nowrap}
+.lpBar .nvActions .nvPrimary{background:var(--accent)!important;border-color:var(--accent)!important;color:var(--accent-ink)!important}
+body.lp #tab-inicio #inTiles.nvMetrics{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:0!important;margin:0 0 16px!important;border:1px solid var(--line)!important}
+body.lp #tab-inicio #inTiles .tile.nvMetric{border:0!important;border-radius:0!important;box-shadow:none!important;border-left:1px solid var(--line-soft)!important;padding:14px 18px!important;display:grid!important}
+body.lp #tab-inicio #inTiles .tile.nvMetric:first-child{border-left:0!important}
+body.lp #tab-inicio #inTiles .tile.nvMetric::before{display:none!important}
+body.lp #tab-inicio .lpHoy{margin:0 0 16px!important}
+body.lp #tab-inicio :is(.nvMain,.nvCharts,.lpInicioMas){gap:16px!important}
+body.lp #tab-inicio .nvCharts{margin:0 0 16px!important}
+body.lp .lpHoy .cxItem{border:0!important;border-top:1px solid var(--line-soft)!important;border-radius:0!important;background:none!important;padding:12px 18px!important;box-shadow:none!important}
+body.lp .lpHoy .cxItem:first-child{border-top:0!important}
+body.lp .lpHoy .lpAtencion>.body{padding:0!important}
+body.lp .lpHoy .cxArea,body.lp .lpHoy .cxItem.warn .cxArea{background:none!important;padding:0!important;min-width:74px;font-size:12.5px!important;font-weight:500!important;letter-spacing:0!important;text-transform:none!important;color:var(--ink-2)!important;display:inline-flex;align-items:center;gap:7px}
+body.lp .lpHoy .cxArea::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none}
+body.lp .lpHoy .cxItem.warn .cxArea::before{background:var(--warn)}
+body.lp .lpHoy .cxTexto b{font-size:14.5px!important;font-weight:600!important}body.lp .lpHoy .cxTexto small{font-size:13px!important}
+body.lp .lpHoy .cxItem .btn{background:none!important;border:1px solid var(--line)!important;color:var(--ink)!important;min-height:36px}
+body.lp .lpHoy .cxItem.warn .btn{border-color:var(--accent)!important;color:var(--accent-text)!important}
+body.lp .lpAnuncios{border:1px solid var(--line)!important;border-radius:10px!important;box-shadow:none!important;background:var(--surface)!important;overflow:hidden}
+body.lp .lpAnuncios .anunTop{padding:12px 16px!important}body.lp .lpAnuncios .anunSello{font-size:12.5px!important;font-weight:500!important;letter-spacing:0!important;text-transform:none!important;color:var(--ink-2)!important}
+body.lp .lpAnuncios .nvAdCta{padding:0!important;background:none!important;color:var(--accent-text)!important;font-size:14px!important;font-weight:600!important}
+body.lp .lpAnuncios .nvAdBody{padding:14px 16px!important}body.lp .lpAnuncios .nvAdTitulo{font-size:15px!important;font-weight:600!important;margin:0 0 6px!important}
+body.lp .lpAnunCuenta{display:none!important}
+body.lp .eventBanner{display:flex!important;align-items:center;border:1px solid var(--line)!important;border-radius:10px!important;background:var(--surface)!important;color:var(--ink)!important;box-shadow:none!important;padding:16px 18px!important;min-height:0!important;text-align:left}
+body.lp .eventBanner::before,body.lp .eventBanner::after,body.lp .eventBanner .eventBannerArt,body.lp .eventBanner small{display:none!important}
+body.lp .eventBanner h2{font-size:16px!important;font-weight:650!important;color:var(--ink)!important;margin:0 0 4px!important;line-height:1.3!important}body.lp .eventBanner p{font-size:13.5px!important;color:var(--ink-2)!important;margin:0 0 12px!important;max-width:62ch}
+body.lp .eventBanner .btn{background:none!important;border:1px solid var(--line)!important;color:var(--ink)!important;min-height:36px;display:inline-flex!important;align-items:center}
+body.lp .androidApkLink{border:1px solid var(--line)!important;border-radius:10px!important;background:var(--surface)!important;box-shadow:none!important;color:var(--ink)!important}
+@media (min-width:1000px){
+  /* dos columnas que se llenan solas: pendientes y mesas a la izquierda, el anuncio y lo vendido a la derecha */
+  body.lp #tab-inicio:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr)!important;column-gap:16px!important;align-items:start!important}
+  body.lp #tab-inicio>*{grid-column:1/-1!important}
+  body.lp #tab-inicio :is(#lpHoy,#lpHoy .nvMain,.nvCharts):not([hidden]){display:contents!important}
+  body.lp #tab-inicio #lpHoy .lpAtencion{grid-column:1!important;grid-row:20!important;margin:0 0 16px!important}
+  body.lp #tab-inicio #lpHoy .lpAnuncios:not([hidden]){grid-column:2!important;grid-row:20/span 2!important;margin:0 0 16px!important}
+  body.lp #tab-inicio .nvCharts>.card:first-child{grid-column:1!important;grid-row:21!important;align-self:stretch!important;margin:0 0 16px!important}
+  body.lp #tab-inicio .nvCharts>.card:last-child{grid-column:2!important;grid-row:22!important;margin:0 0 16px!important}
+  body.lp #tab-inicio .lpInicioMas:not([hidden]){grid-column:1!important;grid-row:22!important;display:grid!important;grid-template-columns:1fr!important}
+  body.lp #tab-inicio .lpInicioMas>*{grid-column:1!important}
+}
+@media (max-width:759px){
+  body.lp #tab-inicio #inTiles.nvMetrics{grid-template-columns:1fr 1fr!important}
+  body.lp #tab-inicio #inTiles .tile.nvMetric:nth-child(odd){border-left:0!important}body.lp #tab-inicio #inTiles .tile.nvMetric:nth-child(n+3){border-top:1px solid var(--line-soft)!important}
+  .lpBar .nvActions .heroAction:not(.nvPrimary){display:none!important}
+  .lpBar .nvActions .nvPrimary{width:44px!important;padding:0!important}.lpBar .nvActions .nvPrimary .heroActionCopy{display:none!important}
+  .lpBar .nvActions .nvPrimary::after{content:""!important;display:block!important;position:static!important;width:16px!important;height:16px!important;inset:auto!important;opacity:1!important;transform:none!important;border-radius:0!important;background:linear-gradient(currentColor,currentColor) center/100% 2px no-repeat,linear-gradient(currentColor,currentColor) center/2px 100% no-repeat!important}
+  body.lp:not([data-lp-vista="inicio"]) .lpBar .r27Dn{display:none!important}
+  body.lp .lpHoy .cxItem{grid-template-columns:minmax(0,1fr) auto!important;grid-template-areas:"area boton" "texto boton"!important;gap:2px 12px!important;padding:12px 16px!important}
+  body.lp .lpHoy .cxItemAcc{align-self:center}
+}
+
+/* ---------- Personal ---------- */
+body.lp .personalHub{background:none!important;border:0!important;overflow:visible!important}
+body.lp .card>header.personalHubHeader{margin:0 0 6px!important;padding:0!important;border:0!important}body.lp .personalHubHeader>div:first-child:not(.personalHubActions){display:none!important}
+body.lp .personalHubActions{display:flex;gap:10px;margin:0!important;padding:0!important}
+body.lp .personalHubTabs{display:flex!important;flex-wrap:nowrap!important;gap:22px!important;padding:0!important;margin:0 0 16px!important;border:0!important;border-bottom:1px solid var(--line)!important;background:none!important;overflow-x:auto;scrollbar-width:none}
+body.lp .personalHubTabs::-webkit-scrollbar{display:none}
+body.lp .personalHubTabs button{flex:none!important;border:0!important;border-bottom:2px solid transparent!important;border-radius:0!important;background:none!important;box-shadow:none!important;padding:9px 0 11px!important;font-size:14.5px!important;font-weight:600!important;color:var(--ink-2)!important;white-space:nowrap}
+body.lp .personalHubTabs button[aria-selected="true"]{color:var(--accent-text)!important;border-bottom-color:var(--accent)!important}
+body.lp .personalHubPanel{padding:0!important}
+body.lp .personalHubPanel>:is(.personalBlock,.pfBloque,section.personalBlock){border:1px solid var(--line)!important;border-radius:10px!important;background:var(--surface)!important;margin:0 0 16px!important;padding:0!important;box-shadow:none!important}
+body.lp .personalHubPanel>section.pfBloque{padding:16px 18px!important}
+body.lp #modalExp>.personalBlock,body.lp .personalHubColumns>div{border:1px solid var(--line)!important;border-radius:10px!important;background:var(--surface)!important;padding:16px 18px!important;margin:0 0 16px!important}
+body.lp .personalHubColumns{gap:16px!important}
+body.lp .personalBlock>header{padding:14px 18px!important;margin:0!important;border:0!important;border-bottom:1px solid var(--line-soft)!important;background:none!important}
+body.lp .personalBlock>header h2{font-size:16px!important;font-weight:650!important;margin:0!important}
+body.lp .personalBlock>.body{padding:16px 18px!important}
+body.lp .personalHubFooter{border:0!important;background:none!important;padding:0 0 8px!important;font-size:12.5px!important;color:var(--ink-3)!important}
+body.lp .pgGuia{margin:0 0 12px!important}
+body.lp .qrAdm{border:0!important;border-bottom:1px solid var(--line-soft)!important;border-radius:0!important;background:none!important;box-shadow:none!important;margin:0!important;padding:16px 18px!important}
+body.lp .qrAdm label:has(>input[type=checkbox]){display:flex!important;align-items:flex-start;gap:9px;margin:8px 0!important;font-size:14px!important;line-height:1.45}
+body.lp .qrAdm input[type=checkbox]{width:18px!important;height:18px!important;margin:1px 0 0!important;flex:none}
+@media (max-width:759px){body.lp .personalHubActions{width:100%}body.lp .personalHubActions .btn{flex:1;padding:0 10px!important}}
+
+@media (min-width:760px){
+  body.lp .card>header.personalHubHeader{display:none!important}
+  .lpBar .personalHubActions .btn{white-space:nowrap}
+}
+
+/* ---------- Ajustes ---------- */
+body.lp #tab-set .bntBloque>h3{font-size:16px!important;font-weight:650!important;letter-spacing:-.01em!important;text-transform:none!important;color:var(--ink)!important;margin:0 0 2px!important}
+body.lp #tab-set .bntBloque>p{font-size:13.5px!important;color:var(--ink-2)!important}
+body.lp #tab-set .bnt{border:1px solid var(--line)!important;border-radius:10px!important;background:var(--surface)!important;box-shadow:none!important;padding:16px 18px!important}
+body.lp #tab-set .bnt::before,body.lp #tab-set .bnt::after{display:none!important}
+body.lp #tab-set .bnt :is(.bntIco,.bntIcono){background:var(--surface-2)!important;color:var(--accent-text)!important;border-radius:8px!important;box-shadow:none!important}
+body.lp #tab-set .bntDatos :is(dt,small,span){letter-spacing:0!important;text-transform:none!important}
+body.lp #ajustesMenu .ajusteGrupo>h2{font-size:12.5px!important;font-weight:600!important;letter-spacing:0!important;text-transform:none!important;color:var(--ink-2)!important}
+body.lp #ajustesMenu .ajusteCuadricula{border:1px solid var(--line)!important;border-radius:10px!important;box-shadow:none!important;background:var(--surface)!important}
+body.lp #ajustesMenu .ajusteTarjeta{box-shadow:none!important}
+
+/* ---------- las demás pantallas: mismos paneles ---------- */
+body.lp #tab-costos>.fila:first-child{border:0!important;padding:0!important;margin:0 0 14px!important}body.lp #tab-costos>.fila:first-child>h2{display:none!important}
+body.lp #tab-cocina>.fila:first-child{border:0!important;padding:0!important;margin:0 0 12px!important}body.lp #tab-cocina #kdsResumen{display:none!important}
+body.lp .menuItemTitle input,body.lp .menuItemFields :is(label,select,input){min-width:0!important;max-width:100%}
+body.lp .menuItemFields{grid-template-columns:minmax(0,1fr)!important}
+body.lp .menuItemNumbers{background:none!important;grid-template-columns:repeat(auto-fit,minmax(112px,1fr))!important;align-items:end}
+body.lp :is(.menuItemFields,.menuSelectionBar,.menuItemCard,.menuSat,.menuMods) :is(span,label,b,small){letter-spacing:0!important;text-transform:none!important}
+body.lp .menuItemFields label>span{font-size:13px!important;font-weight:500!important;color:var(--ink-2)!important}
+body.lp .menuSelectionBar{border:0!important;background:none!important;padding:0 0 10px!important;box-shadow:none!important}
+body.lp .menuItemCard{border-radius:10px!important;box-shadow:none!important}
+body.lp .mesasPanel{border-radius:10px!important;box-shadow:none!important}
+body.lp .nbAviso{border:1px solid var(--line)!important;border-radius:10px!important;background:var(--surface)!important;box-shadow:none!important}
+body.lp .mesa{border-radius:10px!important;box-shadow:none!important;background:var(--surface)!important}
+body.lp .mesa::before,body.lp .mesa::after{display:none!important}
+body.lp .lpSubnav{display:flex!important;gap:22px!important;padding:0!important;margin:0 0 16px!important;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;background:none!important}
+body.lp .lpSubnav button{padding:9px 0 11px!important;min-height:0!important;border-radius:0!important;border-bottom:2px solid transparent!important;font-size:14.5px!important;font-weight:600!important;background:none!important;white-space:nowrap}
+body.lp .lpSubnav button[aria-pressed="true"]{color:var(--accent-text)!important;border-bottom-color:var(--accent)!important}
+body.lp #tab-caja{max-width:none!important;margin:0!important}
+body.lp .card>header .btn{white-space:nowrap}.lpTitulo small::first-letter,body.lp .card>header .hint::first-letter,body.lp .turnoChip b::first-letter{text-transform:uppercase}body.lp .turnoChip b,body.lp .card>header .hint{display:inline-block}
+body.lp .qrAdm :is(button,.btn){border-radius:8px!important}body.lp .qrAdm button:is(.pri,.primary,.p){background:var(--accent)!important;color:var(--accent-ink)!important;border-color:var(--accent)!important}
+/* letra mínima de 12 px: había textos de 9 a 11 que en una tableta de barra no se leían */
+body.lp .r27Dn b{font-size:13px!important;font-weight:600!important;letter-spacing:0!important}
+body.lp :is(.menuItemAdvanced>summary,.menuItemAdvanced>summary>small,.menuCount,.impPrinterHint,.menuSelectionBar small,.appEditorRow>span,.bntDato>span,.coverageStat>small,.coverageDate,.personalDay>strong,.personalHubMetric small,.personalHubMetric span,.personalHubPeriod>label,.personalMover>label,.promoIdeasHeader>small,.promoIdeasEyebrow,.menuOptionExtra>span,.salesInsightFootnote,#mesaComensalesCapacidad,#mesaComensalesEtiqueta,.acc,.androidApkCopy>small,.mesa .pers,.mesa .sello,#tab-menu label>span,.personalHub .btn.sm,.personalHub td>span,.personalHub span>small,.salesInsightCard small,.salesInsightCard span,.lpIconoTxt small,#e_logoFallback){font-size:12px!important}
+body.lp :is(.promoIdeasEyebrow,#mesaComensalesEtiqueta,.coverageDate,.personalHubPeriod>label,.personalHubMetric>span,.personalDay>strong,.mesa .sello,.salesInsightCard span){letter-spacing:0!important;text-transform:none!important}
+body.lp .av{background:color-mix(in srgb,var(--accent) 13%,transparent)!important;color:var(--accent-text)!important;border:0!important;border-radius:8px!important;box-shadow:none!important;font-weight:650!important}
+body.lp .personalHubStats{gap:0!important;border:1px solid var(--line)!important;border-radius:10px!important;background:var(--surface)!important;overflow:hidden;margin:0 0 16px!important}
+body.lp .personalHubMetric{border:0!important;border-radius:0!important;background:none!important;box-shadow:0 0 0 .5px var(--line-soft)!important;padding:14px 18px!important}
+/* avisos: el color va en el punto y la palabra, no en toda la caja */
+body.lp .semaforo{border:1px solid var(--line)!important;border-radius:8px!important;background:var(--surface-2)!important;box-shadow:none!important}
+body.lp .semaforo b{color:var(--ink)!important}body.lp .semaforo small{color:var(--ink-2)!important;font-size:13px!important}
+body.lp .semaforo .luz{width:9px!important;height:9px!important;box-shadow:none!important}
+body.lp .salesInsightCard{border:1px solid var(--line)!important;border-radius:8px!important;background:var(--surface)!important;box-shadow:none!important;color:var(--ink)!important}
+body.lp .salesInsightCard::before,body.lp .salesInsightCard::after{display:none!important}
+body.lp .salesInsightCard :is(b,strong,h3){color:var(--ink)!important}body.lp .salesInsightCard :is(small,span,p){color:var(--ink-2)!important}
+body.lp .bntSw button[aria-pressed="true"]{background:var(--accent)!important;color:var(--accent-ink)!important}
+body.lp #e_logoFallback{background:var(--accent)!important;color:var(--accent-ink)!important}
+/* salón: mesas planas */
+body.lp .cmesa,body.lp .cmesaCentro{box-shadow:none!important}
+body.lp .chPersona{border:1px solid var(--line)!important;border-radius:8px!important;background:var(--surface)!important;box-shadow:none!important;color:var(--ink)!important}
+body.lp .chPersona:hover{border-color:var(--accent)!important}
+body.lp .chPersona b{color:var(--ink)!important}body.lp .chPersona small{color:var(--ink-2)!important}body.lp .chPersona .acc{color:var(--accent-text)!important}
+body.lp :is(.salesInsightTop,#tab-personal .btn.sm,.menuAdvanced>summary small){font-size:12px!important;letter-spacing:0!important;text-transform:none!important}
+body.lp .menuSelectionBar>div>span{font-size:12px!important}
+body.lp #toast :is(button,a){pointer-events:auto}
+@media (min-width:1000px){body.lp:not(.sin-acceso) #toast{left:calc(50% + var(--r27-riel)/2)!important}}
+/* en el celular el aviso es una banda que ocupa justo la barra del título: nada queda tapado a medias */
+@media (max-width:759px){body.lp #toast{left:8px!important;right:8px!important;top:calc(6px + env(safe-area-inset-top,0px))!important;width:auto!important;max-width:none!important;min-height:50px;margin:0!important;transform:none!important;display:flex;align-items:center;justify-content:center;gap:12px}body.lp #toast[hidden]{display:none!important}}
+body.lp .av{display:inline-grid!important;place-items:center!important;flex:none;overflow:hidden;line-height:1!important}
+body.lp #tab-personal .av{width:36px!important;height:36px!important}
+/* en Caja los totales son renglones: el concepto a la izquierda y el dinero a la derecha */
+body.lp #cajaCuerpo .tiles{grid-template-columns:minmax(0,1fr)!important}body.lp #cajaCuerpo .tiles .tile{grid-template-columns:minmax(0,1fr) auto!important;gap:2px 16px;align-items:center;padding:12px 18px!important}body.lp #cajaCuerpo .tiles .tile .et{font-size:14.5px!important;color:var(--ink)!important}body.lp #cajaCuerpo .tiles .tile .v{font-size:18px!important}
+body.lp #cajaCuerpo .btn{text-transform:none!important;letter-spacing:0!important}
+body.lp #barra .turnoChip{white-space:nowrap;overflow:hidden;gap:8px}
+body.lp :is(#tab-set,#tab-menu,#tab-costos,#tab-eventos,.modal) label:has(>input[type=checkbox]){display:inline-flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:9px!important;width:auto;text-align:left!important}
+body.lp input[type=checkbox]{width:18px!important;height:18px!important;margin:0!important;flex:none;accent-color:var(--accent)}
+@media (max-width:759px){body.lp #tab-set .tbl-wrap :is(input:not([type=checkbox]),select){min-width:92px!important}}
+body.lp #barra .lpCajonTop{grid-template-columns:minmax(0,1fr)!important}body.lp #barra .turnoChip{max-width:100%;min-width:0}body.lp #barra .turnoChip>*{overflow:hidden;text-overflow:ellipsis}
+body.lp .pfDias button,body.lp .pfDias .btn{font-size:12px!important}
+}
