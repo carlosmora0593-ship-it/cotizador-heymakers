@@ -1,4 +1,4 @@
-/* La vista nueva de Imprenta con cada puesto y su propio acceso, contra la base de prueba. SIN=1: antes del SQL 120. PARTE=1 ventas y administrador, PARTE=2 diseño y producción. */
+/* La vista nueva de Imprenta con cada puesto y su propio acceso, contra la base de prueba. SIN=1: antes del SQL 120. PARTE=1 ventas y administrador, PARTE=2 diseño y producción. PARTE=3 Hoy, caja, ventas y clientes. */
 import {psql,DB} from '../pin-unico/negocios.mjs';
 import * as A from './app.mjs';
 const {T,zz,hasta,HOY,doc,docs,I}=A,SIN=!!process.env.SIN,PARTE=process.env.PARTE||'1';
@@ -38,6 +38,27 @@ if(PARTE==='1'){
   }
   const g=await ADM.e(()=>guardadas.filter(g=>!g.op).map(g=>g.folio).pop());const y=await paso(ADM,'confirma',g,{tipo:'anticipo',monto:50,forma:'Efectivo'});await hasta(()=>ven(g));
   T('el administrador confirma como siempre',y.ok&&!!cot(g).op&&ven(g).recibido===50&&ven(g).utilidad!==undefined,[y,ven(g)]);
+}else if(PARTE==='3'){
+  const [V,D,P,ADM]=Z=await Promise.all([entra(A.vend),entra(A.DIS),entra(A.TAL),entra(A.dI)]);
+  const pan=(z,v,q)=>z.f.evaluate(async(v,q)=>{IM.va(v,q||{});await new Promise(r=>setTimeout(r,500));return {v:IM.ui.vista,t:document.querySelector('#main').innerText,m:[...document.querySelectorAll('#navs [data-a=ir],#tabbar [data-a=ir]')].map(b=>b.dataset.x)}},v,q);
+  for(const [n,z] of [['Diseño',D],['Producción',P]]){const r=await pan(z,'hoy');T(n+' abre Hoy sin ver dinero',r.v==='hoy'&&r.t.length>60&&!/\$\s?\d/.test(r.t)&&!r.m.includes('dinero')&&!r.m.includes('clientes'),r);const w=await z.f.evaluate(()=>{IM.ui.vista='dinero';IM.pinta();return IM.ui.vista});T(n+' no llega a Dinero',w!=='dinero',w);}
+  const h=await pan(V,'hoy');T('Ventas abre Hoy con lo que cobró hoy y sin los totales del negocio',h.v==='hoy'&&/Cobrado hoy/.test(h.t)&&!/Vendido en|Por cobrar/.test(h.t)&&!h.m.includes('dinero'),h);
+  await V.f.evaluate(()=>IM.A['mov-visto']&&IM.A['mov-visto']());await zz(500);
+  const guarda=(z,d)=>z.e(async d=>{let c=d.id?clienteDe(d.id):nuevoCliente();Object.assign(c,d);if(!d.id)clientes.push(c);const r=await NuvoorVista.cliente.guarda(c);return {ok:!!r.ok,error:r.error||'',id:c.id}},d);
+  if(!SIN){const g=await guarda(V,{nombre:'Taller Ejemplo',tel:'4430000001'});await hasta(()=>doc('clientes',g.id));T('Ventas guarda un cliente',g.ok&&doc('clientes',g.id).cliente.nombre==='Taller Ejemplo',g);
+    const f=await pan(V,'clientes',{c:g.id});T('y ve su ficha sin lo que ha comprado',/Taller Ejemplo/i.test(f.t)&&!/Te ha comprado/.test(f.t)&&!/Autorizar/.test(f.t),f.t.slice(0,300));
+    const x=await V.e(async()=>[(await NuvoorVista.ponMeta(2026,5,[])).error||'',(await NuvoorVista.quitaVenta('x')).error||'',(await NuvoorVista.cliente.autoriza('x')).error||'']);T('meta, quitar ventas y autorizar crédito son del administrador',x.every(e=>/administrador/.test(e)),x);}
+  /* el administrador lleva la caja, la meta y el crédito */
+  const C=(k,...a)=>ADM.e(async(k,a)=>{const r=await NuvoorVista.caja[k](...a);return {ok:!!r.ok,error:r.error||''}},k,a),caj=()=>(doc('caja',HOY)||{}).caja;
+  const a=caj()&&(caj().abierta||caj().cierre)?{ok:true}:await C('abre',300);await hasta(()=>caj()&&caj().abierta);const s0=await ADM.e(()=>saldoCaja(cajaDe(hoyISO())));
+  const g1=await C('mueve','salida','Cinta de ejemplo',50);await hasta(()=>caj().movs.some(m=>m.concepto==='Cinta de ejemplo'));T('abre la caja y anota un gasto, y queda en la base',a.ok&&g1.ok&&caj().movs.filter(m=>m.concepto==='Cinta de ejemplo').length===1,[a,g1,caj()]);
+  const ci=await C('cierra',s0-50,'');await hasta(()=>caj().cierre);T('el corte cuadra y queda en la base',ci.ok&&Math.abs(caj().cierre.contado-caj().cierre.esperado)<.01,[ci,caj()?.cierre]);
+  const no=await ADM.e(async()=>{const v=ventas.find(v=>saldoDe(v)>1);return v?(await NuvoorVista.pedido.cobra(v.folio,1,'Efectivo')):{error:'caja cerrada'}});T('con la caja cerrada no cobra',!!no.error&&/caja/i.test(no.error),no);
+  const re=await C('reabre');await hasta(()=>caj().abierta&&!caj().cierre);T('la vuelve a abrir',re.ok&&caj().abierta,re);
+  const y=+HOY.slice(0,4),me=await ADM.e(async y=>{const r=await NuvoorVista.ponMeta(y,120000,new Array(12).fill(10000));return {ok:!!r.ok,error:r.error||''}},y);T('la meta del año queda en la base',me.ok&&doc('metas',String(y)).total===120000,[me,doc('metas',String(y))]);
+  const tb=await pan(ADM,'dinero',{t:'ventas',v:'tablero'});await zz(700);const t2=await pan(ADM,'dinero',{t:'ventas',v:'tablero'}),su=await ADM.e(y=>{const t=NuvoorVista.tablero(y);return {c:t.completo,n:t.nota,s:t.r.meses.filter(m=>m.k.startsWith(String(y))).reduce((s,m)=>s+m.total,0),l:ventas.filter(v=>v.fecha.startsWith(String(y))).reduce((s,v)=>s+v.total,0)}},y);
+  T('el tablero abre con lo que dice la base',/Meta/.test(t2.t)&&(su.c?Math.abs(su.s-su.l)<.05:!!su.n),su);
+  for(const q of [{t:'cobrar'},{t:'facturas'},{t:'ventas',v:'clientes'},{t:'ventas',v:'corte'},{t:'ventas',v:'analisis'},{t:'ventas',v:'anio'}]){const r=await pan(ADM,'dinero',q);if(r.v!=='dinero'||/undefined|NaN/.test(r.t))T('abre '+JSON.stringify(q),false,r.t.slice(0,300));}
 }else{
   const [D,P,D2]=Z=await Promise.all([entra(A.DIS),entra(A.TAL),entra(A.DIS)]);
   const s=await ve(D,F,'diseno');T('Diseño ve el pedido sin precios',!/\$\s?\d/.test(s.t)&&s.tabs.includes('Diseño'),s.t.slice(0,400));

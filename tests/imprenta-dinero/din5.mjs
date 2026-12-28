@@ -1,0 +1,7 @@
+// abre sola en Hoy, y cambia con cada persona
+import {abre,zz} from './rl.mjs';const {b,p,er,marco}=await abre(390,844);let bien=0;const mal=[];const di=(n,ok,x)=>ok?bien++:mal.push([n,x]);
+await zz(1200);di('abre sola',await p.evaluate(()=>NuvoorVista.abierta()));const f=await marco();di('en Hoy',await f.evaluate(()=>IM.ui.vista)==='hoy');
+await p.evaluate(()=>{window.__rolServidor=()=>usuarioActual().rol;equipo.push({id:'u2',nombre:'Diana Ejemplo',rol:'diseno',activo:true},{id:'u3',nombre:'Pepe Ejemplo',rol:'produccion',activo:true},{id:'u4',nombre:'Vero Ejemplo',rol:'ventas',activo:true});});
+for(const [u,no] of [['u2','dinero'],['u3','dinero'],['u4','dinero']]){await p.evaluate(()=>{$('#acceso').hidden=false});await zz(150);await p.evaluate(u=>{usuarioId=u;$('#acceso').hidden=true},u);await zz(400);const r=await f.evaluate(()=>({v:IM.ui.vista,n:[...document.querySelectorAll('#navs [data-a=ir]')].map(b=>b.dataset.x),t:document.querySelector('#main').innerText}));di(u,r.v==='hoy'&&!r.n.includes(no)&&!/undefined|NaN/.test(r.t)&&(u==='u4'||!/\$\s?\d/.test(r.t)),r);await p.screenshot({path:'/tmp/r-'+u+'.png'})}
+await p.evaluate(()=>{NuvoorVista.usaClasica(true)});await p.reload();await zz(4000);di('en este aparato se queda la de siempre',!(await p.evaluate(()=>window.NuvoorVista&&NuvoorVista.abierta())));
+console.log('bien',bien,'mal',JSON.stringify(mal).slice(0,900),er.slice(0,3));await b.close();process.exit(0);

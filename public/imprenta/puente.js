@@ -76,7 +76,7 @@ async function subeImagen(file, clase){
    La vista va debajo de las ventanas del cotizador (documento, envío, cobro, bloqueo): cuando una
    se abre desde aquí, se ve encima y al cerrarla se sigue donde estaba. */
 { const e = document.createElement("style"); e.textContent = "html.con-vista-nueva{overflow:hidden}html.nvdOn #vistaNueva{top:40px!important;height:calc(100% - 40px)!important}html.con-vista-nueva :is(.mcBar,.mcCajonBarra,.ayudaBtn,#nvNavFondo,nav.tabs,.nbAbajo,#nbNuevo,.armadoTab){visibility:hidden!important}"; document.head.appendChild(e); }
-const activa = () => { try{ return localStorage.getItem(LS_VISTA) !== "clasica"; }catch(e){ return true; } };
+const activa = () => { try{ return giroActual() === "taller" && localStorage.getItem(LS_VISTA) !== "clasica"; }catch(e){ return true; } };
 const abierta = () => !!marco && !marco.hidden;
 const temaClaro = () => { try{ return modoDe(TEMA.preset) === "papel"; }catch(e){ return true; } };
 /* Los huecos del teléfono (muesca y barra de inicio) no llegan a una página dentro de otra: se miden aquí. */
@@ -235,6 +235,14 @@ async function fin(folio, r){
 /* Cuando se cierra una ventana de siempre que se abrió desde aquí, la vista se vuelve a pintar. */
 { const ojo = new MutationObserver(L=>{ if(abierta() && dentro && L.some(m=>m.target.hidden)) setTimeout(()=>dentro.cambio(), 60); });
   ["modalFactura","modalAbono","modalCobro","modalAProd","docview","visor"].forEach(id=>{ const e = document.getElementById(id); if(e) ojo.observe(e, {attributes:true, attributeFilter:["hidden"]}); }); }
+
+/* Al abrir la app se llega a Hoy, cuando ya cargó el negocio y no hay nada encima (bloqueo, alta, recorrido o aviso de plan).
+   Si entra otra persona con su PIN, la vista empieza de nuevo con lo que a ella le toca. */
+{ const puerta = $("#acceso"), hay = s => [...document.querySelectorAll(s)].some(e=>!e.hidden && e.offsetParent !== null); let quien = "", llego = false;
+  const libre = () => window.__cargaLista === true && !window.__cargaIncompleta && !(puerta && !puerta.hidden) && !document.querySelector("#tourCapa:not([hidden])") && !hay("#arranque,.modal") && !(window.__estadoLicenciaNuvoor && window.__estadoLicenciaNuvoor().suspendida);
+  const entra = () => { if(llego || abierta() || !activa()) return; if($("#tab-inicio").hidden){ llego = true; return; } let nuevo = true; try{ nuevo = localStorage.getItem("cotizador_tour") !== "1"; }catch(e){} if(nuevo || !libre()) return; llego = true; quien = usuarioActual().id; abre({vista:"hoy"}); };
+  const reloj = setInterval(()=>{ entra(); if(llego) clearInterval(reloj); }, 500);
+  if(puerta) new MutationObserver(()=>{ if(!puerta.hidden){ quien = quien || usuarioActual().id; return; } const y = usuarioActual().id; if(abierta() && dentro){ if(quien && quien !== y) dentro.llega({vista:"hoy"}); else dentro.cambio(); } quien = y; }).observe(puerta, {attributes:true, attributeFilter:["hidden"]}); }
 
 window.NuvoorVista = {
   _interno: {oye, deAqui, cambio: ()=>{ if(abierta() && dentro) dentro.cambio(); }},      /* para puente-dinero.js */

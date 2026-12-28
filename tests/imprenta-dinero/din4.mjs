@@ -1,0 +1,7 @@
+// costo por máquina: se arma en la vista nueva, se guarda en el catálogo y la app de siempre da la misma hora
+import {abreD,zz} from './din0.mjs';const x=await abreD(1366,900,{siembra:false});const {f,di,va,ver,fin,rev,k}=x;let q=0;
+try{for(const t of await f.evaluate(()=>Object.keys(NCM.T))){await va('catalogo',{},60);const r=await f.evaluate(async t=>{const a0=new Set(NIM.NEG.maquinas().map(m=>m.id));IM.A.maq('',t);const c=NCM.cuenta(NCM.nueva(t),NIM.NEG.tarifaKwh());let i=0;while(i++<10){const b=document.querySelector('[data-a=mq-ok]');if(b&&b.offsetParent)break;const s=[...document.querySelectorAll('[data-a=mq-p],[data-a=mq-sig]')].pop();if(!s)break;s.click();await new Promise(r=>setTimeout(r,60))}IM.A['mq-ok']();await new Promise(r=>setTimeout(r,120));const m=NIM.NEG.maquinas().find(m=>!a0.has(m.id));return {c,id:m&&m.id,m}},t);
+ if(!r.id){di('guarda '+t,false,await f.evaluate(()=>document.querySelector('#toast').textContent));continue}
+ const d=await ver(id=>{const m=maqDe(id),d=desgloseMaq(m);return {d,k:Object.keys(m)}},r.id);const h=d.d.total!=null?d.d.total:d.d.hora;q++;const c=r.c.hora!=null?r.c.hora:r.c.total;di('hora '+t,Math.abs(h-c)<.011,[h,c,d.d,Object.keys(r.c)]);await rev('maq '+t);await f.evaluate(()=>{const c=document.querySelector('[data-a=cierra]');c&&c.click()});}
+ const n=await ver(async()=>{const s=lsGet&&JSON.stringify(cat.maquinas);return cat.maquinas.length});console.log('maquinas',n,'cuentas',q)
+}catch(e){x.S.mal.push(['FALLO',e.message])}await fin();

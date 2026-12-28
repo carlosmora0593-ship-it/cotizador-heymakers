@@ -107,12 +107,15 @@ function tablero(anio){
   return {r:r.q || NuvoorVentasTablero.agrega(ventas, anio, hoyISO(), veDetalle()), nota:r.nota||"", listo:!!r.t || !DB, completo:!!r.q};
 }
 const olvida = () => { Object.values(RES).forEach(r => { r.t = 0; }); };
-function meta(anio){ if(Object.prototype.hasOwnProperty.call(vtMetas, anio)) return vtMetas[anio]; if(!metasVan[anio]) metasVan[anio] = vtLeeMeta(anio).then(()=> cambio()); return null; }
+/* index.html ya trae las metas en vtMetas; taller.html no tiene ese tablero y las lee aquí. */
+const METAS = typeof vtMetas === "object" ? vtMetas : {};
+async function leeMeta(anio){ if(typeof vtLeeMeta === "function") return vtLeeMeta(anio); let m = null; try{ if(DB){ const r = await DB.collection("metas").doc(String(anio)).get(); m = r && r.exists ? r.data() || null : null; } else m = lsGet("meta_"+anio, null); }catch(e){} return (METAS[anio] = m); }
+function meta(anio){ if(Object.prototype.hasOwnProperty.call(METAS, anio)) return METAS[anio]; if(!metasVan[anio]) metasVan[anio] = leeMeta(anio).then(()=> cambio()); return null; }
 async function ponMeta(anio, total, meses){
   if(rolActual() !== "admin") return {error:"Sólo el administrador pone la meta."};
   const doc = {anio, total, meses, guardada:hoyISO()};
   try{ if(DB) await DB.collection("metas").doc(String(anio)).set(doc); else lsSet("meta_"+anio, doc); }catch(e){ return {error:"No se guardó la meta: " + ((e && e.message) || "revisa tu internet")}; }
-  vtMetas[anio] = doc; return {ok:true};
+  METAS[anio] = doc; return {ok:true};
 }
 const comision = {
   base: () => baseComision(), bases: BASES_COMISION, de: v => comisionDe(v), sobre: v => baseDeVenta(v), pct: u => pctDe(u),
@@ -121,7 +124,7 @@ const comision = {
   aplica: k => conPer({per:"mes", ref:k+"-01"}, ()=> aplicaComisionAlPeriodo()).then(cambio)
 };
 async function quitaVenta(folio){
-  if(rolActual() !== "admin") return {error:"Sólo el administrador quita ventas del registro."};
+  if(!puedeVer("ven")) return {error:"Las ventas las quita quien lleva Ventas. Pídeselo al administrador."};
   const va = ventas.find(v => v.folio === folio); if(!va) return {error:"Esa venta ya no está"};
   if(DB){ try{ await DB.collection("ventas").doc(folio).delete(); }catch(e){ return {error:"No se pudo quitar. Revisa tu internet y vuelve a intentarlo."}; } }
   sacaDeCola(va); ventas = ventas.filter(v => v.folio !== folio); if(!DB) lsSet("ventas", ventas); olvida(); return {ok:true};
