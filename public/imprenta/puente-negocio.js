@@ -127,8 +127,9 @@ const conNom = async (q, fn) => { const a = [nmPer, nmRef]; nmPer = q.per; nmRef
 NV.eq = {
   /* si el negocio usa Personal, las checadas del celular y del código viven en la nube: se leen de ahí */
   personal: () => !!(window.__personalImprentaActivo && window.__personalImprentaActivo() && PI() && PI().leer), gestor: () => !!(PI() && PI().gestor()),
-  async lee(semana){ try{ const r = await PI().leer(semana); return r && r.ok ? r : {error:(r && r.error) || "No se pudo cargar Personal."}; }catch(e){ return {error:/Confirma tu PIN/i.test(e.message||"") ? "Este aparato todavía no sabe quién eres. Abre Personal y escribe tu PIN de siempre." : e.message || "Sin conexión con Personal."}; } },
-  abre(parte){ NV.cierra("asi"); if(PI()) PI().abre(parte); }, puerta(){ if(typeof pideAcceso === "function") pideAcceso({bloqueo:true}); },
+  async lee(semana){ try{ const r = await PI().leer(semana); return r && r.ok ? r : {error:(r && r.error) || "No se pudo cargar Personal."}; }catch(e){ return {error:/Confirma tu PIN/i.test(e.message||"") ? "Este aparato todavía no sabe quién eres. Toca «Abrir el checador» y escribe tu PIN." : e.message || "Sin conexión con Personal."}; } },
+  abre(parte){ if(!PI()) return {error:"Personal no está disponible en este aparato."}; const p = {asistencias:["Asistencias y código", "Quién llegó, a qué hora y el código para checar"], horarios:["Horarios y turnos", "La semana de tu equipo"], prenomina:["Horas y pago de la semana", "Lo que trabajó cada quien"], equipo:["Acceso por correo", "Quién puede entrar desde su celular"]}[parte] || ["Personal", ""];
+    if(!NV.detras("asi", ()=> PI().abre(parte))) return {error:"No se pudo abrir Personal. Vuelve a intentarlo."}; return NV.presta("#tab-asi", {t:p[0], s:p[1]}); }, puerta(){ if(typeof pideAcceso === "function") pideAcceso({bloqueo:true}); },
   checa(id){ abreCheca(id); }, tieneClave: u => tieneClave(u), tienePin: u => tienePinNube(u), foto: e => e && e.foto && (e.foto.url || e.foto.data) || "", desde: id => desdeHace(id), min: (id, f) => minutosDia(id, f),
   borraChecada: async id => { if(rolActual() !== "admin") return {error:"Sólo el administrador puede borrar una checada"}; await oye(()=> borraChecada(id)); return asistencias.some(a => a.id === id) ? {error:"No se pudo borrar"} : {ok:true}; },
   /* las mismas cuentas de «Horas del periodo» */
@@ -209,7 +210,7 @@ NV.catalogo = {
   }),
   quita: id => conEditor(id, null, true),
   async ajusta(c, p, que){ if(soloAdmin()) return {error:soloAdmin()}; renderCatalogo(); $("#bulk_cat").value = c; $("#bulk_pct").value = p; $("#bulk_que").value = que; const r = await oye(()=> $("#bulk_go").click()); return /ajustado/.test(ult(r)) ? {ok:true, t:ult(r)} : {error:ult(r, "No se ajustó")}; },
-  async codigos(){ const r = await oye(()=> $("#catCodsTodos").click()); return {ok:true, t:ult(r)}; }, etiquetas(L){ hojaEtiquetas(L || cat.articulos, L && L.length === 1 ? "Etiqueta · " + L[0].nombre : "Etiquetas del catálogo"); }, importa(){ NV.cierra("cat"); $("#catImportar").click(); },
+  async codigos(){ const r = await oye(()=> $("#catCodsTodos").click()); return {ok:true, t:ult(r)}; }, etiquetas(L){ hojaEtiquetas(L || cat.articulos, L && L.length === 1 ? "Etiqueta · " + L[0].nombre : "Etiquetas del catálogo"); }, ejemplos(){ abreArranque("agregar"); }, async llena(){ const r = await oye(()=> $("#btnLlenarPrecios").click()); return {ok:true, t:ult(r)}; }, importa(){ NV.detras("cat"); $("#catImportar").click(); },
   log: (n, a, d) => { logPrecio(n, a, d); }, vaciaHist(){ $("#clearHist").click(); },
   /* técnicas */
   tec: {
@@ -238,7 +239,7 @@ NV.archivo = {
 };
 
 /* ================= AJUSTES ================= */
-const CTA = () => typeof CUENTA !== "undefined" ? CUENTA : null, enClasico = (sel, tab) => { NV.cierra(tab || "set"); setTimeout(()=>{ try{ window.abrePorAncla(sel); }catch(e){} const el = $(sel); if(el) el.scrollIntoView({block:"start"}); }, 120); };
+const CTA = () => typeof CUENTA !== "undefined" ? CUENTA : null, presta = (sel, tab, o) => { NV.detras(tab, ()=>{ try{ window.abrePorAncla(sel); }catch(e){} }); return NV.presta(sel, o); };
 let fiscalV = null;
 NV.ajustes = {
   guarda(){ persist(); }, logo: () => logoSrc(), subeLogo: async f => { const a = logoSrc(); f = await deAqui(f); const r = await oye(async d =>{ if(!ASSETS){ toast("Para cambiar el logo necesitas permiso de edición"); return; } pega("#logoFile", f); await hasta(()=> logoSrc() !== a || d.some(x => /no se pudo|menos de|pasa de/i.test(x)), 30000); }); return logoSrc() !== a ? {ok:true, t:ult(r)} : {error:ult(r, "No se pudo subir el logo")}; }, quitaLogo(){ $("#btnLogoDef").click(); }, marca(){ aplicaMarca(); },
@@ -250,14 +251,17 @@ NV.ajustes = {
   minutos: () => minutosBloqueo(), ponMinutos(n){ P.bloqueoMin = num(n); persist(); reiniciaInactividad(); pintaNotaBloqueo(); }, sinPin: () => equipo.filter(u => u.activo !== false && !tienePinNube(u)),
   /* el PIN único y el checador (personal/candado-imprenta.js): null mientras el negocio no lo tenga */
   candado: () => window.NuvoorCandado && window.NuvoorCandado.activo() ? window.NuvoorCandado : null,
-  /* facturación: datos en el mismo lugar; los sellos se suben sólo en la pantalla de siempre, que los manda directo al proveedor del SAT */
+  /* facturación: datos en el mismo lugar; los sellos se suben con la misma pieza del cotizador (prestado.js), que los manda directo al proveedor del SAT */
   fiscal: () => empresaFiscal(), puede: () => puedeFacturar(), regimenes: REGIMENES, folioFactura: () => folioFacturaTxt(), async constancia(f){ f = await deAqui(f); const a = JSON.stringify(P.empresa), r = await oye(async d =>{ pega("#csfEmpresaFile", f); await hasta(()=> d.length > 1, 25000); }); return JSON.stringify(P.empresa) !== a ? {ok:true, t:ult(r)} : {error:ult(r, "No pude leer esa constancia. Revisa que sea el PDF del SAT.")}; },
-  abreFactura(){ enClasico("#cardTimbrado"); }, abre(sel){ enClasico(sel); },
+  abreFactura(){ return presta("#cardTimbrado", "set", {t:"Conexión con el SAT", s:"Tus sellos van directo al proveedor autorizado; Nuvoor no los guarda", cierra: ()=>{ fiscalV = null; }}); },
   async nube(fresco){ if(fiscalV && !fresco && Date.now() - fiscalV.t < 45000) return fiscalV; const C = CTA(), v = {t:Date.now(), ficha:null, timbres:null}; if(typeof SB !== "undefined" && SB && C && C.id){ try{ const r = await SB.rpc("fiscal_emisor_ficha", {p_cuenta:C.id}); if(!r.error) v.ficha = r.data; }catch(e){} try{ let r = await SB.rpc("timbres_estado", {p_cuenta:C.id}); if(r.error || !r.data) r = await SB.rpc("mis_timbres"); if(!r.error && r.data && typeof r.data === "object") v.timbres = r.data; }catch(e){} } return fiscalV = v; },
   /* plan: lo que dice la cuenta; contratar, pagar o dar de baja se hace en «Mi plan» */
   plan: () => { const C = CTA(); if(!C) return null; const f = n => { try{ return n(); }catch(e){ return null; } }; return {nombre:f(()=> nombrePlan()) || "", vence:String(C.vence||"").slice(0, 10), prueba:!!f(()=> esPrueba()), sin:!!f(()=> sinPlan()), viva:!!f(()=> vigente()), ciclo:C.ciclo||"", paga:C.stripe_cliente ? "stripe" : C.mp_preapproval_id ? "mp" : "", dueno:!!f(()=> puedeGestionarPlan()), planes:f(()=> Object.keys(PLANES_NUVOOR).map(k => Object.assign({id:k, mio:plan() === k && vigente()}, PLANES_NUVOOR[k]))) || []}; },
   abrePlan(cual){ if(!CTA()) return {error:"Tu plan se ve cuando entras con tu cuenta."}; $("#btnPlanes").click(); const b = document.querySelector('[data-plantab="' + (cual || "susc") + '"]'); if(b) b.click(); return {ok:true}; },
-  exporta(){ $("#btnExport").click(); }
+  /* respaldo del catálogo: el mismo archivo que se copiaba en Ajustes, ahora se descarga */
+  exporta(){ if(window.__exigeVigenciaNuvoor && !window.__exigeVigenciaNuvoor()) return {error:"Tu plan está suspendido. Actualiza tu pago para descargarlo."}; const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify({cat, P}, null, 2)], {type:"application/json"})); a.download = "Catalogo_" + (P.empresa.nombre||"imprenta").replace(/[^\wáéíóúñÁÉÍÓÚÑ]+/g, "_") + "_" + hoyISO() + ".json"; a.click(); setTimeout(()=> URL.revokeObjectURL(a.href), 4000); return {ok:true, t:"Respaldo descargado"}; },
+  async importa(f){ f = await deAqui(f); let o = null; try{ o = JSON.parse(await f.text()); }catch(e){} if(!o || !o.cat || !Array.isArray(o.cat.articulos)) return {error:"Ese archivo no es un respaldo de tu catálogo."}; const r = await oye(async d =>{ pega("#fileIn", f); await hasta(()=> d.length > 0, 8000); }); return /importado/i.test(ult(r, "")) ? {ok:true, t:"Listo, tu catálogo quedó como en el respaldo"} : {error:ult(r, "No se pudo leer el respaldo")}; },
+  async ejemplo(){ const r = await oye(()=> $("#btnReset").click()); return {ok:true, t:ult(r)}; }
 };
 
 /* ================= AYUDA, NEGOCIOS Y CRM ================= */

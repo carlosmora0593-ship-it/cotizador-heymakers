@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" href="../marca/n-512.png">
-<link rel="stylesheet" href="vista.css?v=20261228-2105">
+<link rel="stylesheet" href="vista.css?v=20261228-2125">
 </head>
 <body>
 <div class="app">
@@ -18,7 +18,7 @@
     <div class="marca" style="padding-bottom:12px" ><div class="logo"><img src="../marca/n-512.png" alt=""></div><div><i class="pal" role="img" aria-label="Nuvoor"></i><small data-negocio></small></div></div>
     <nav id="navs"></nav>
     <div class="pie">
-      <button class="yo" data-a="elige-yo" data-quien aria-label="Cambiar de persona"></button>
+      <button class="yo" data-a="cuenta" data-quien aria-label="Tu cuenta"></button>
       <div class="fila" style="gap:8px;flex-wrap:nowrap"><button class="btn chico crece" data-a="bloquea"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3M12 15v2"/></svg><span>Bloquear</span></button></div>
       <button class="dn largo" data-a="tema" data-tema-i type="button"></button>
     </div>
@@ -28,7 +28,7 @@
       <div class="marca" ><div class="logo"><img src="../marca/n-512.png" alt=""></div><div><i class="pal" role="img" aria-label="Nuvoor"></i><small data-negocio></small></div></div>
       <button class="dn" data-a="tema" data-tema-i type="button"></button>
       <button class="redondo chico" data-a="bloquea" aria-label="Bloquear la pantalla"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3M12 15v2"/></svg></button>
-      <button class="yo" data-a="elige-yo" data-quien aria-label="Cambiar de persona"></button>
+      <button class="yo" data-a="cuenta" data-quien aria-label="Tu cuenta"></button>
     </header>
     <main id="main"></main>
   </div>
@@ -41,13 +41,13 @@
 /* Se abre desde el cotizador. Quien llegue directo a esta dirección va a la entrada. */
 if (window.parent === window || !window.parent.NuvoorVista) location.replace("../index.html"); else { window.NuvoorVentasTablero = window.parent.NuvoorVentasTablero; document.documentElement.dataset.tema = window.parent.NuvoorVista.temaClaro() ? "claro" : "oscuro"; }
 </script>
-<script src="../ventas-tablero.js?v=20261228-2105"></script>
-<script src="nucleo.js?v=20261228-2105"></script>
-<script src="precios.js?v=20261228-2105"></script>
-<script src="servicios.js?v=20261228-2105"></script>
-<script src="arte.js?v=20261228-2105"></script>
-<script src="dibujos.js?v=20261228-2105"></script>
-<script src="costos-motor.js?v=20261228-2105"></script>
-<script src="vista.js?v=20261228-2105"></script>
+<script src="../ventas-tablero.js?v=20261228-2125"></script>
+<script src="nucleo.js?v=20261228-2125"></script>
+<script src="precios.js?v=20261228-2125"></script>
+<script src="servicios.js?v=20261228-2125"></script>
+<script src="arte.js?v=20261228-2125"></script>
+<script src="dibujos.js?v=20261228-2125"></script>
+<script src="costos-motor.js?v=20261228-2125"></script>
+<script src="vista.js?v=20261228-2125"></script>
 </body>
 </html>

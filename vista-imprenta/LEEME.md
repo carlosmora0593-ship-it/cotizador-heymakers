@@ -6,7 +6,9 @@ La demo que Carlos aprobó el 26 dic 2026, montada en la app real por etapas. **
   `public/imprenta/puente.js` (se carga en `index.html` y `taller.html`) le presta las variables y funciones del cotizador.
 - `public/imprenta/vista.js` y `vista.css` se arman con `sh vista-imprenta/arma.sh` desde `partes/`. No se editan a mano.
 - `nucleo.js` son las reglas del pedido; `precios.js` las listas y precios fijos; `servicios.js` los servicios propios; `dibujos.js` y `arte.js` los dibujos.
-- `LISTAS` en `partes/1-base.js` dice qué secciones ya están aquí; las demás abren su pantalla de siempre.
+- `LISTAS` en `partes/1-base.js` dice qué secciones hay. Desde el 29 dic 2026 nadie llega a la pantalla de antes: no hay botones que la abran y el telón (`#nvTelon`) la tapa mientras entra la vista.
+- Lo que todavía es una pieza del cotizador (conexión con el SAT, Personal, solicitudes de Nexus) se abre aquí mismo con `NuvoorVista.presta(selector, {t, s, cierra})`, en `public/imprenta/prestado.js`: mueve la pieza a una hoja con el aspecto de la vista y la regresa a su lugar al volver. Las ventanas (facturar, plan, importar, pre-press) se abren encima.
+- `NuvoorVista.usaClasica(true)` existe sólo para las pruebas.
 - Un aparato se puede quedar con la vista de antes: `NuvoorVista.usaClasica(true)`.
 
 ## Dónde se guarda lo nuevo (sin SQL)

@@ -6,7 +6,8 @@
    Se carga después del cotizador porque usa sus funciones y sus variables. */
 (function(){
 "use strict";
-const LS_VISTA = "nuvoor_imprenta_vista";          /* "clasica" = este aparato se queda con la vista de antes */
+try{ localStorage.removeItem("nuvoor_imprenta_vista"); }catch(e){}      /* 29 dic 2026: ya nadie se queda con la pantalla de antes */
+let deTaller = false;                    /* sólo para las pruebas: deja ver el cotizador de abajo */
 let marco = null, dentro = null, enEspera = null, tab0 = "";
 
 /* ---------- las cuentas del cotizador, tal cual ---------- */
@@ -76,7 +77,7 @@ async function subeImagen(file, clase){
    La vista va debajo de las ventanas del cotizador (documento, envío, cobro, bloqueo): cuando una
    se abre desde aquí, se ve encima y al cerrarla se sigue donde estaba. */
 { const e = document.createElement("style"); e.textContent = "html.con-vista-nueva{overflow:hidden}html.nvdOn #vistaNueva{top:40px!important;height:calc(100% - 40px)!important}html.con-vista-nueva :is(.mcBar,.mcCajonBarra,.ayudaBtn,#nvNavFondo,nav.tabs,.nbAbajo,#nbNuevo,.armadoTab){visibility:hidden!important}"; document.head.appendChild(e); }
-const activa = () => { try{ return giroActual() === "taller" && localStorage.getItem(LS_VISTA) !== "clasica"; }catch(e){ return true; } };
+const activa = () => { try{ return giroActual() === "taller" && !deTaller; }catch(e){ return true; } };
 const abierta = () => !!marco && !marco.hidden;
 const temaClaro = () => { try{ return modoDe(TEMA.preset) === "papel"; }catch(e){ return true; } };
 /* Los huecos del teléfono (muesca y barra de inicio) no llegan a una página dentro de otra: se miden aquí. */
@@ -86,6 +87,7 @@ function huecos(){
 }
 function abre(que){
   if(!activa()) return false;
+  if(window.NuvoorVista && NuvoorVista.devuelve) NuvoorVista.devuelve();      /* si había una pieza prestada, regresa a su lugar */
   if(!marco){
     marco = document.createElement("iframe"); marco.id = "vistaNueva"; marco.title = "Nuvoor Imprenta";
     marco.setAttribute("allow", "camera; clipboard-write; geolocation");
@@ -104,6 +106,8 @@ function cierra(tab){
   try{ renderSaved(); }catch(e){}
 }
 let clasico = false;
+/* pone una sección del cotizador debajo, sin quitar la vista: la usa prestado.js para tomar una pieza */
+function detras(tab, fn){ const b = document.querySelector('#tabs [data-tab="' + tab + '"]'); clasico = true; try{ if(b) b.click(); return fn ? fn() : !!b; } finally{ clasico = false; } }
 const DE_TAB = {inicio:["hoy"], mos:["vender"], sav:["pedidos"], pro:["taller"], dis:["diseno"], cli:["clientes"], caj:["dinero",{t:"caja"}], ven:["dinero",{t:"ventas"}], inv:["materiales",{t:"inventario"}], com:["materiales",{t:"compras"}], val:["materiales",{t:"vales"}], asi:["equipo",{t:"asistencia"}], nom:["equipo",{t:"nomina"}], cat:["catalogo",{t:"art"}], arc:["archivo",{}], set:["ajustes",{}]};
 /* «Cotizar» abre la vista nueva; una orden ya confirmada se abre en su pedido. */
 document.addEventListener("click", e=>{
@@ -216,7 +220,7 @@ const pedido = {
     aplica: g => !!(window.NuvoorPliegoDis && NuvoorPliegoDis.aplica(g)), estado: g => NuvoorPliegoDis.estadoPliego(g), fila: g => NuvoorPliegoDis._x.filaDe(g), cotizadoCm: g => NuvoorPliegoDis._x.cotizadoCm(g),
     async calcula(folio, modo, giro){ const g = orden(folio), X = NuvoorPliegoDis._x, c = X.copia(g, X.filaDe(g)); if(modo){ c.pliegoModo = modo; c.giro = giro; if(!(g.op.pliego && g.op.pliego.modo === modo && (g.op.pliego.giro||"auto") === giro)) c.pliegoPins = {}; } const h = await NuvoorPliego._calcula(c); return {c, h}; },
     guarda: (folio, c, h) => enFila(async ()=>{ const g = await ordenAlDia(folio); c._g = g; const r = await oye(()=>NuvoorPliegoDis._guardaClon(g, c, h)); return NuvoorPliegoDis.estadoPliego(orden(folio)) === "ok" ? fin(folio, r) : {error:ultimo(r, "No se pudo guardar el pliego")}; }),
-    prepress(folio){ NuvoorPliegoDis.abrePliego(orden(folio)); }, abreProduccion(folio){ cierra("pro"); }
+    prepress(folio){ NuvoorPliegoDis.abrePliego(orden(folio)); }, abreProduccion(){ abre({vista:"taller"}); }
   }
 };
 const fallo = r => /No se pudo|No se guardó/.test(r.dicho.join(" ")) || !!r.error;
@@ -239,8 +243,12 @@ async function fin(folio, r){
 /* Al abrir la app se llega a Hoy, cuando ya cargó el negocio y no hay nada encima (bloqueo, alta, recorrido o aviso de plan).
    Si entra otra persona con su PIN, la vista empieza de nuevo con lo que a ella le toca. */
 { const puerta = $("#acceso"), hay = s => [...document.querySelectorAll(s)].some(e=>!e.hidden && e.offsetParent !== null); let quien = "", llego = false;
-  const libre = () => window.__cargaLista === true && !window.__cargaIncompleta && !(puerta && !puerta.hidden) && !document.querySelector("#tourCapa:not([hidden])") && !hay("#arranque,.modal") && !(window.__estadoLicenciaNuvoor && window.__estadoLicenciaNuvoor().suspendida);
-  const entra = () => { if(llego || abierta() || !activa()) return; if($("#tab-inicio").hidden){ llego = true; return; } let nuevo = true; try{ nuevo = localStorage.getItem("cotizador_tour") !== "1"; }catch(e){} if(nuevo || !libre()) return; llego = true; quien = usuarioActual().id; abre({vista:"hoy"}); };
+  const libre = () => window.__cargaLista === true && !(puerta && !puerta.hidden) && !document.querySelector("#tourCapa:not([hidden])") && !hay("#arranque,.modal");
+  const entra = () => { if(llego || abierta() || !activa()) return; if(!libre()) return; let nuevo = false; try{ nuevo = localStorage.getItem("cotizador_tour") !== "1"; }catch(e){}
+    /* el recorrido es el de esta vista, y sólo la primera vez de un negocio que empieza */
+    if(nuevo){ marcaTourVisto(); nuevo = typeof esPrimeraVez === "function" ? esPrimeraVez() : !guardadas.length; }
+    llego = true; quien = usuarioActual().id; abre({vista:"hoy", recorrido:nuevo}); };
+  const tour0 = window.abreTour; window.abreTour = function(){ if(!activa()) return tour0.apply(this, arguments); marcaTourVisto(); if(abierta() && dentro && dentro.recorrido) dentro.recorrido(); };
   const reloj = setInterval(()=>{ entra(); if(llego) clearInterval(reloj); }, 500);
   if(puerta) new MutationObserver(()=>{ if(!puerta.hidden){ quien = quien || usuarioActual().id; return; } const y = usuarioActual().id; if(abierta() && dentro){ if(quien && quien !== y) dentro.llega({vista:"hoy"}); else dentro.cambio(); } quien = y; }).observe(puerta, {attributes:true, attributeFilter:["hidden"]}); }
 
@@ -253,7 +261,19 @@ window.NuvoorVista = {
   png: async folio => { const g = await ordenAlDia(folio), r = await NuvoorPliegoProd._descarga(g); return r || {error:"No se pudo armar el PNG"}; }, avancePng: folio => (NuvoorPliegoProd._trabajos[folio]||{}).texto || "", paraPng: g => !!(window.NuvoorPliegoProd && NuvoorPliegoProd.aplica(g)),
   borra: folio => enFila(async ()=>{ const b = document.createElement("button"); b.dataset.delcot = folio; b.hidden = true; $("#tab-sav").appendChild(b); const g = orden(folio); if(g && g.op){ b.remove(); return {error:"Primero cancela la confirmación"}; } const r = await oye(async ()=>{ b.click(); }); b.remove(); return orden(folio) ? {error:ultimo(r, "No se pudo borrar")} : {ok:true}; }),
   NIM, V: window.NuvoorVariantes, abre, cierra, abierta, activa, temaClaro, huecos, subeImagen, guardaCotizacion, fichaPara, guardaCliente, guardaOrden,
-  usaClasica(si){ try{ if(si) localStorage.setItem(LS_VISTA, "clasica"); else localStorage.removeItem(LS_VISTA); }catch(e){} if(si) cierra("cot"); },
+  usaClasica(si){ deTaller = !!si; const t = document.getElementById("nvTelon"); if(t) t.hidden = !!si; if(si) cierra("cot"); },      /* sólo pruebas */
+  detras,
+  /* el plan: lo que dice el aviso de arriba del cotizador, para enseñarlo en la vista */
+  avisoPlan(){ const a = $("#avisoPago"), t = $("#avisoPagoTxt"); return a && !a.hidden && t && t.textContent.trim() && !document.body.classList.contains("sin-plan") ? {t:t.textContent.trim(), b:($("#avisoPagoBtn")||{}).textContent || "Ver planes"} : null; },
+  irPlan(){ $("#avisoPagoBtn").click(); },
+  /* tu sesión */
+  sesion(){ const L = $("#btnLab"), S1 = $("#btnSalir"); return {correo:(($("#cuentaMail")||{}).textContent||"").trim(), lab:!!L && !L.hidden, salir:!!S1 && !document.body.classList.contains("sin-sesion"), version:(($("#perfilVersion")||{}).textContent||"").trim()}; },
+  abreLab(){ $("#btnLab").click(); }, salir(){ $("#btnSalir").click(); },
+  /* cobros hechos sin internet que todavía no suben, y folios que cambiaron al subir */
+  porSubir(){ let l = [], o = []; try{ l = DB ? colaVentas() : []; o = DB ? crLee41(crContexto41(), "ventasOtroFolio", []) : []; }catch(e){} return {n:l.length, total:l.reduce((s, x)=> s + num(x.venta.total), 0), red:hayRed(), motivo:colaMem.length ? AVISO_SIN_GUARDAR : colaMotivo || "", otros:o}; },
+  subeYa(){ vaciaCola(); }, vistosOtros(){ crGuarda41(crContexto41(), "ventasOtroFolio", []); pintaSinSubir(); },
+  /* solicitudes que llegan de Nexus: sólo si hay */
+  nexus: { cuantas: () => typeof nexusCotRequests !== "undefined" && CUENTA && nexusCotAccount === CUENTA.id ? nexusCotRequests.filter(r=>!guardadas.some(g=>g.nexusRequestId === r.id)).length : 0, async trae(){ if(typeof nexusCotRefresh !== "function" || !CUENTA) return 0; await nexusCotRefresh(); return NuvoorVista.nexus.cuantas(); }, abre(){ return NuvoorVista.presta("#nexusCotPanel", {t:"Solicitudes de Nexus", s:"Crear borrador las deja en Pedidos, sin confirmar"}); }, async revisa(folio){ const g = orden(folio); await nexusCotReview(folio); return orden(folio) && orden(folio).nexusPricingStatus !== "pending" ? {ok:true} : {callado:true}; } },
   /* la vista avisa cuando ya cargó */
   lista(api){ dentro = api; const q = enEspera; enEspera = null; return q || {}; },
   toca(){ try{ reiniciaInactividad(); }catch(e){} },
@@ -261,8 +281,6 @@ window.NuvoorVista = {
   persist(){ persist("cat"); },
   ve: s => puedeVer(s) && !(window.__enElPlan && !window.__enElPlan(s)), rol: () => rolActual(), veCostos: () => veCostos(), veDetalle: () => veDetalle(), yo: () => usuarioActual(),
   abierta1: s => svSeccionAbierta(s),
-  /* abre una cotización en la pantalla de siempre; con «confirma» sigue directo a cobrar */
-  clasica(folio, confirma){ const g = guardadas.find(x=>x.folio === folio); if(!g) return cierra("sav"); cot = JSON.parse(JSON.stringify(g)); normalizaItems(cot); renderCot(); cierra("cot"); if(confirma) setTimeout(()=>{ const b = $("#btnConfirmar"); if(b) b.click(); }, 60); },
   bloquea(){ bloqueaPantalla(true); },
   envia(folio){ abreEnviar(folio); }, pdf(folio){ descargaCotizacion(folio); },
   pausa(sec){ const z = tpPausa(sec); return z ? TP_MOTIVO[z.motivo] || "Suspendido" : ""; }, tecPausada: t => !!tpTecPausada(t),

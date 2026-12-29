@@ -53,8 +53,8 @@ const guarda = () => N.guardaTodo();
 /* ---------- menú: cada quien ve lo de su puesto ---------- */
 const NAV = [["hoy", "Hoy", ["inicio"]], ["pedidos", "Pedidos", ["sav"]], ["taller", "Taller", ["pro"]], ["diseno", "Diseño", ["dis"]], ["vender", "Vender", ["mos"]], ["clientes", "Clientes", ["cli"]], ["crm", "Nuvoor CRM", ["cli"]],
   ["dinero", "Dinero", ["caj", "ven"]], ["materiales", "Materiales", ["inv", "com", "val"]], ["equipo", "Equipo", ["asi", "nom"]], ["catalogo", "Catálogo", ["cat"]], ["archivo", "Archivo", ["arc"]], ["ajustes", "Ajustes", ["set"]]];
-/* lo que ya está programado aquí; lo demás abre su pantalla de siempre */
-const LISTAS = ["hoy", "vender", "dinero", "materiales", "equipo", "clientes", "catalogo", "pedidos", "pedido", "taller", "diseno", "archivo", "ajustes", "ayuda", "crm"], CLASICA = { hoy: "inicio", pedidos: "sav", pedido: "sav", taller: "pro", diseno: "dis", vender: "mos", clientes: "cli", crm: "cli", dinero: "caj", materiales: "inv", equipo: "asi", catalogo: "cat", archivo: "arc", ajustes: "set", ayuda: "inicio" };
+/* las secciones de esta vista */
+const LISTAS = ["hoy", "vender", "dinero", "materiales", "equipo", "clientes", "catalogo", "pedidos", "pedido", "taller", "diseno", "archivo", "ajustes", "ayuda", "crm"];
 const puedo = (id) => { if (id === "crm" && !B.crm.hay()) return false; const x = NAV.find((k) => k[0] === id); return !!x && x[2].some((s) => N.ve(s)); };
 const deCelular = () => ({ diseno: ["hoy", "diseno", "taller", "mas"], produccion: ["hoy", "taller", "materiales", "mas"] }[N.rol()] || ["hoy", "pedidos", "cot", "taller", "mas"]);
 const cuantos = (id) => id === "taller" ? activos().filter((g) => N.sigue(g).de === "produccion").length : id === "diseno" ? activos().filter((g) => N.sigue(g).de === "diseno").length : id === "materiales" && N.ve("inv") ? B.inv.cuantos() : 0;
@@ -70,20 +70,30 @@ function menu() {
   const u = N.yo(); $$("[data-quien]").forEach((e) => { e.innerHTML = av(u) + '<span class="crece solo-riel"><b>' + esc(u.nombre) + "</b><small>" + M.ROLES[u.rol].nombre + "</small></span>"; });
   $$("[data-negocio]").forEach((e) => { e.textContent = S.P.empresa.nombre; });
 }
-A.mas = () => { const T = deCelular(); hoja('<h2>Todo lo demás</h2><div class="herr">' + NAV.filter((x) => puedo(x[0]) && !T.includes(x[0])).map((x) => '<button data-a="ir" data-x="' + x[0] + '">' + ic(x[0]) + "<span>" + x[1] + "</span></button>").join("") + '</div><button class="yo" data-a="elige-yo">' + av(N.yo()) + '<span class="crece"><b>' + esc(N.yo().nombre) + "</b><small>" + M.ROLES[N.rol()].nombre + " · cambiar de persona</small></span>" + ic("ve") + '</button><div class="fila">' + btn("bloquea", "Bloquear pantalla", { i: "candado" }) + btn("tema", S.tema === "claro" ? "Modo noche" : "Modo día", { i: S.tema === "claro" ? "luna" : "sol" }) + '</div>', { t: "Más" }); };
+A.mas = () => { const T = deCelular(); hoja('<h2>Todo lo demás</h2><div class="herr">' + NAV.filter((x) => puedo(x[0]) && !T.includes(x[0])).map((x) => '<button data-a="ir" data-x="' + x[0] + '">' + ic(x[0]) + "<span>" + x[1] + "</span></button>").join("") + '</div><button class="yo" data-a="cuenta">' + av(N.yo()) + '<span class="crece"><b>' + esc(N.yo().nombre) + "</b><small>" + M.ROLES[N.rol()].nombre + " · tu cuenta</small></span>" + ic("ve") + '</button><div class="fila">' + btn("bloquea", "Bloquear pantalla", { i: "candado" }) + btn("tema", S.tema === "claro" ? "Modo noche" : "Modo día", { i: S.tema === "claro" ? "luna" : "sol" }) + '</div>', { t: "Más" }); };
 A.ir = (x) => { cierraHoja(); va(x); };
-function va(v, p) { if (!LISTAS.includes(v)) { cierraHoja(); cierraFlujo(); return B.cierra(CLASICA[v] || "inicio"); } if (!$("#flujo").hidden) cierraFlujo(); if (ui.dentro) { ui.hist.push([ui.vista, ui.p, scrollY]); if (ui.hist.length > 20) ui.hist.shift(); } ui.dentro = true; ui.vista = v; ui.p = p || {}; ui.q = ""; scrollTo(0, 0); pinta(true); }
+function va(v, p) { if (!LISTAS.includes(v)) v = LISTAS0; if (!$("#flujo").hidden) cierraFlujo(); if (ui.dentro) { ui.hist.push([ui.vista, ui.p, scrollY]); if (ui.hist.length > 20) ui.hist.shift(); } ui.dentro = true; ui.vista = v; ui.p = p || {}; ui.q = ""; scrollTo(0, 0); pinta(true); }
 A.atras = () => { const h = ui.hist.pop(); if (!h) { ui.vista = LISTAS0; ui.p = {}; return pinta(true); } ui.vista = h[0]; ui.p = h[1]; pinta(true); scrollTo(0, h[2]); };
 function pinta(cambio) {
   N.fotoTodo(); if (ui.vista !== "pedido" && !puedo(ui.vista)) ui.vista = LISTAS0;
   const m = $("#main"); document.body.classList.toggle("en-crm", ui.vista === "crm");
   if (ui.vista === "crm" && $("#crmMarco")) { menu(); return; }
-  m.innerHTML = VISTAS[ui.vista](ui.p); if (cambio) { m.classList.remove("cambio"); void m.offsetWidth; m.classList.add("cambio"); }
+  m.innerHTML = avisosArriba() + VISTAS[ui.vista](ui.p); if (cambio) { m.classList.remove("cambio"); void m.offsetWidth; m.classList.add("cambio"); }
   $$(".entra", m).forEach((e, i) => e.style.setProperty("--i", Math.min(i, 9))); menu(); inclina(); $$(".tabs .tab[aria-selected=true]", m).forEach((t) => { const p = t.parentElement; if (p.scrollWidth > p.clientWidth) p.scrollLeft = t.offsetLeft - p.offsetLeft - 48; }); const f = VISTAS[ui.vista].luego; if (f) f(ui.p);
 }
 /* el héroe se inclina con el dedo o el mouse */
 function inclina() { const h = $(".heroe"); if (!h || !suave()) return; const mv = (x, y) => { const r = h.getBoundingClientRect(); h.style.setProperty("--mx", ((x - r.left) / r.width - 0.5).toFixed(3)); h.style.setProperty("--my", ((y - r.top) / r.height - 0.5).toFixed(3)); }; h.addEventListener("pointermove", (e) => mv(e.clientX, e.clientY)); h.addEventListener("pointerleave", () => { h.style.setProperty("--mx", 0); h.style.setProperty("--my", 0); }); }
 
+/* ---------- lo que tiene que verse en cualquier sección: tu plan y los cobros que faltan de subir ---------- */
+function avisosArriba() { const a = B.avisoPlan(), c = B.porSubir(); let h = "";
+  if (a) h += '<div class="aviso-a" role="status"><span class="crece">' + esc(a.t) + "</span>" + btn("plan-ir", esc(a.b), { c: "chico pri" }) + "</div>";
+  if (c.n) h += '<div class="aviso-a" role="status"><span class="crece"><b>' + (c.n === 1 ? "1 cobro guardado en este aparato" : c.n + " cobros guardados en este aparato") + " · " + mx(c.total) + "</b><br>" + esc(c.motivo || (c.red ? "Falta subirlo a la nube. Se manda solo; también puedes mandarlo ahora." : "No hay internet. Puedes seguir cobrando: sube solo al volver la conexión.")) + "</span>" + (c.red ? btn("sube-ya", "Subir ahora", { c: "chico pri" }) : "") + "</div>";
+  if (c.otros.length) h += '<div class="aviso-a" role="status"><span class="crece"><b>' + (c.otros.length === 1 ? "Un folio cambió al subir" : c.otros.length + " folios cambiaron al subir") + "</b><br>" + c.otros.map((o) => esc(o.antes) + " ahora es " + esc(o.ahora)).join(", ") + ". Otro aparato ya lo había usado.</span>" + btn("otros-ok", "Entendido", { c: "chico" }) + "</div>";
+  return h; }
+A["plan-ir"] = () => { cierraHoja(); B.irPlan(); }; A["sube-ya"] = () => { B.subeYa(); toast("Mandando tus cobros…"); setTimeout(() => { if (ui.dentro && $("#flujo").hidden && $("#velo").hidden) pinta(); }, 2500); }; A["otros-ok"] = () => { B.vistosOtros(); pinta(); };
+/* ---------- tu cuenta: cambiar de persona, plan, negocios y salir ---------- */
+A.cuenta = () => { const u = N.yo(), s = B.sesion(); hoja(hojaCab(esc(u.nombre || "Tu cuenta"), M.ROLES[u.rol].nombre + (N.rol() === "admin" && s.correo ? " · " + esc(s.correo) : "")) + '<div class="herr cta">' + [["elige-yo", "clientes", "Cambiar de persona"], ["bloquea", "candado", "Bloquear la pantalla"], N.ve("set") && ["cta-plan", "dinero", "Mi plan"], N.ve("set") && ["ir", "ajustes", "Ajustes", "ajustes"], (B.negocios.lista().length > 1 || B.negocios.otros()) && ["negocios", "negocio", "Mis negocios"], ["ir", "ayuda", "Ayuda y soporte", "ayuda"], s.lab && ["cta-lab", "ia", "Nuvoor Lab"]].filter(Boolean).map((x) => '<button data-a="' + x[0] + '" data-x="' + (x[3] || "") + '">' + ic(x[1]) + "<span>" + x[2] + "</span></button>").join("") + "</div>" + '<div class="fila">' + btn("tema", S.tema === "claro" ? "Modo noche" : "Modo día", { i: S.tema === "claro" ? "luna" : "sol" }) + (s.salir ? btn("cta-sale", "Cerrar sesión", { c: "peligro" }) : "") + "</div>" + (s.version ? '<p class="mini" style="margin:0">' + esc(s.version) + "</p>" : ""), { t: "Tu cuenta" }); };
+A["cta-plan"] = () => { cierraHoja(); va("ajustes", { t: "plan" }); }; A["cta-lab"] = () => { cierraHoja(); B.abreLab(); }; A["cta-sale"] = () => { cierraHoja(); pregunta("¿Cerrar la sesión?", "Para volver a entrar vas a necesitar tu correo y tu contraseña.", "Cerrar sesión", () => B.salir()); };
 /* ---------- cambiar de persona: es el bloqueo, cada quien entra con su clave ---------- */
 A["elige-yo"] = () => B.bloquea();
 
@@ -99,7 +109,7 @@ const dibujo = (g, o) => { try { return dibujoItem(N.itemsDe(g)[0], o); } catch 
 const mini = (g) => '<span class="mini-art">' + dibujo(g) + "</span>";
 const titulo = (g) => esc(g.ref || N.itemsDe(g).map((it) => it.modo === "impresion" && it.svc ? M.svNom(it.svc.pid, it.svc.st) : it.desc).join(" y "));
 const piezasT = (g) => { const its = N.itemsDe(g); return its.length > 1 ? its.length + " conceptos" : M.cantConUnidad(M.calcDe(g)).replace(" pza(s)", " piezas"); };
-const entregaT = (g) => dia(g.entrega) + (g.entregaHora ? ", " + h12(g.entregaHora) : "");
+const entregaT = (g) => dia(g.entrega) + (g.entrega && g.entregaHora ? ", " + h12(g.entregaHora) : "");
 const atrasado = (g) => g.op && g.op.estatus !== "Entregada" && g.entrega && g.entrega < N.hoy();
 const mcam = (g) => { const c = N.camino(g), k = c.indexOf(false); return '<div class="mcam">' + c.map((x, i) => '<i class="' + (x ? "si" : i === k ? "ya" : "") + '"></i>').join("") + "</div>"; };
 /* lo que sigue, por urgencia y fecha */

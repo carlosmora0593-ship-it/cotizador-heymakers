@@ -17,7 +17,7 @@ N.alGuardar.falla = (g, m) => { B.abre({ sigue: true }); pregunta("No se guardó
 addEventListener("online", () => N.reintenta());
 addEventListener("beforeunload", (e) => { if (Object.keys(N.porSubir).length) { e.preventDefault(); e.returnValue = ""; } });
 /* ---- quien la abre (puente.js) dice a dónde llegar ---- */
-function llega(q, ya) { if (q.sigue) return; quitaAviso(); tema(); huecos(); N.fotoTodo(); if (q.vista && LISTAS.includes(q.vista)) { if (!$("#flujo").hidden && C) { return; } ui.dentro = false; ui.hist = []; va(q.vista, q.p); B.traeCambios(); return; }
+function llega(q, ya) { if (q.recorrido) setTimeout(() => { if (ui.dentro && $("#flujo").hidden) A.tour(); }, 900); if (q.sigue) return; quitaAviso(); tema(); huecos(); N.fotoTodo(); if (q.vista && LISTAS.includes(q.vista)) { if (!$("#flujo").hidden && C) { return; } ui.dentro = false; ui.hist = []; va(q.vista, q.p); B.traeCambios(); return; }
   if (q.cot) { const g = N.de(q.cot); if (g) { ui.dentro = false; $("#main").innerHTML = ""; const c = N.copia(g); if (!c.items || !c.items.length) { c.items = [M.itemDeCot(c)]; c.itemId = c.items[0].id; c.iAct = 0; } return abreCot(c, "revisa"); } }
   if (!N.ve("cot")) { ui.dentro = false; ui.hist = []; return va(N.ve("dis") ? "diseno" : "taller"); }
   if (!ya || q.nueva) { ui.dentro = false; $("#main").innerHTML = ""; menu(); A.cotizar(); } }
@@ -25,5 +25,5 @@ function huecos() { const h = B.huecos(); ["t", "r", "b", "l"].forEach((k, i) =>
 addEventListener("resize", huecos);
 M.svDefs(); N.carga(); tema(); huecos();
 window.IM = { N, A, ui, pinta, va, ojillosEn, anunciosDe };
-llega(B.lista({ llega, toast, pendiente: (f) => !!N.porSubir[f], porSubir: (f) => { N.porSubir[f] = 2; }, cambio: () => { N.fotoTodo(); const f = document.activeElement; if (ui.dentro && !haciendo && $("#flujo").hidden && $("#velo").hidden && !(f && /^(INPUT|TEXTAREA)$/.test(f.tagName) && f.type !== "checkbox" && f.value)) pinta(); } }));
+llega(B.lista({ llega, toast, recorrido: () => { if ($("#flujo").hidden) A.tour(); }, pendiente: (f) => !!N.porSubir[f], porSubir: (f) => { N.porSubir[f] = 2; }, cambio: () => { N.fotoTodo(); const f = document.activeElement; if (ui.dentro && !haciendo && $("#flujo").hidden && $("#velo").hidden && !(f && /^(INPUT|TEXTAREA)$/.test(f.tagName) && f.type !== "checkbox" && f.value)) pinta(); } }));
 })();
