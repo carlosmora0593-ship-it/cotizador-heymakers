@@ -44,7 +44,7 @@ export async function local({pub='public',usuario=dR,cuenta=R,args=[]}={}){
     const p=await ctx.newPage();p.setDefaultTimeout(9000);p.t=t+(oscuro?'-noche':'');p.on('pageerror',e=>errores.push(p.t+': '+e.message));
     await p.goto(url+'/restaurante/index.html?cuenta='+cuenta);return p;
   }
-  return {abre,url,errores,nav,cierra:async()=>{await nav.close();srv.close();}};
+  return {abre,url,errores,nav,pon:d=>{pub=d;},cierra:async()=>{await nav.close();srv.close();}};
 }
 /* lo que está dentro de la app no es global: se llega a ello con los botones o con esto, sólo en las pruebas */
 export const sqlDespues=L=>L.forEach(f=>psql(DB,['-f','sql/'+f]));
