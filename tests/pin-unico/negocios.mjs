@@ -7,7 +7,7 @@ const hay=n=>psql('postgres',['-c',`select 1 from pg_database where datname='${n
 if(!hay(BASE)){
   try{psql('postgres',[],'create role anon nologin;create role authenticated nologin;create role service_role nologin bypassrls;');}catch{}
   psql('postgres',['-c',`create database ${BASE}`]);psql(BASE,['-f','tests/pin-unico/supabase-de-prueba.sql']);
-  for(const f of fs.readdirSync('sql').filter(f=>/^\d+.*\.sql$/.test(f)&&parseInt(f)<100&&!/^(11|74)-/.test(f)).sort((a,b)=>parseInt(a)-parseInt(b)||a.localeCompare(b)))psql(BASE,['-f','sql/'+f]);
+  for(const f of fs.readdirSync('sql').filter(f=>/^\d+.*\.sql$/.test(f)&&parseInt(f)<100&&!/^(11|73|74|94|96|97|99)-/.test(f)/* 74 pide pg_net; 73, 94, 96, 97 y 99 esperan a publicarse */).sort((a,b)=>parseInt(a)-parseInt(b)||a.localeCompare(b)))psql(BASE,['-f','sql/'+f]);
 }
 psql('postgres',['-c',`drop database if exists ${DB} with (force)`]);psql('postgres',['-c',`create database ${DB} template ${BASE}`]);
 export const q=s=>{const o=psql(DB,['-c',`select coalesce(json_agg(t),'[]') from (${s}) t`]).trim();return JSON.parse(o);},x=s=>psql(DB,[],s);
