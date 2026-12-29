@@ -1,4 +1,4 @@
-const CACHE_NAME = "nuvoor-store-v35-camara-al-checar";
+const CACHE_NAME = "nuvoor-store-v36-varios-aparatos";
 const APP_SCOPE = new URL(self.registration.scope);
 const APP_ASSETS = [
   new URL("../personal/panel.css?v=20261125-1552", APP_SCOPE).href,
@@ -22,6 +22,7 @@ const APP_ASSETS = [
   new URL("../menu-cajon.js?v=20261127-1900", APP_SCOPE).href,
   new URL("../nuvoor-telefono.css?v=20261205-2200", APP_SCOPE).href,
   new URL("../nuvoor-telefono.js?v=20261205-2200", APP_SCOPE).href,
+  new URL("nube-store.js?v=20261227-2200", APP_SCOPE).href,
   APP_SCOPE.href,
   new URL("index.html", APP_SCOPE).href,
   new URL("manifest.webmanifest", APP_SCOPE).href,
@@ -51,6 +52,16 @@ self.addEventListener("fetch", event => {
   const request = event.request;
   if (request.method !== "GET") return;
   const url = new URL(request.url);
+  /* La librería de la cuenta viene de fuera: sin ella, al abrir sin internet Store no reconocía el negocio. Se usa la guardada y se renueva por detrás. */
+  if (url.hostname === "cdn.jsdelivr.net" && url.pathname.includes("/@supabase/supabase-js")) {
+    event.respondWith(caches.open(CACHE_NAME).then(async cache => {
+      const guardada = await cache.match(url.href), nueva = fetch(new Request(url.href, {mode:"cors", credentials:"omit"})).then(async r => { if (r.ok) await cache.put(url.href, r.clone()); return r; });
+      if (!guardada) return nueva;
+      event.waitUntil(nueva.catch(() => {}));
+      return guardada;
+    }));
+    return;
+  }
   if (url.origin !== APP_SCOPE.origin) return;
   const inApp = url.pathname.startsWith(APP_SCOPE.pathname);
   const personal = APP_ASSETS.some(asset => new URL(asset).pathname === url.pathname);

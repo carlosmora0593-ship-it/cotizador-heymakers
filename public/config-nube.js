@@ -174,7 +174,32 @@
     const cuerpoDe = (r, campo) => r && r.exists && r.data() ? r.data()[campo] : undefined;
     const pendiente = () => op.docs.some(d => { const st = estado[d.path]; return !st.conocido || canon(d.lee()) !== st.cbase; });
 
+    /* 27 dic 2026 · Quien no es administrador sube sólo la parte que su puesto usa (existencias, vales,
+       requisiciones) y la base revisa cada cambio. Lo demás del catálogo ni se manda. */
+    async function guardaParte(d, parte, cambiados){
+      const st = estado[d.path]; if(!st.conocido) return;
+      const mio = clon(parte.toma(d.lee())), cmio = canon(mio);
+      if(cmio === canon(parte.toma(st.base))) return;
+      const ref = op.db.doc(d.path);
+      let res, nube;
+      for(let intento = 0; ; intento++){
+        const r = await ref.get(); if(r.error) throw r.error;
+        nube = clon(cuerpoDe(r, d.campo)); if(nube === undefined) return;
+        res = await ref.guardaParte(mezcla(parte.toma(st.base), mio, parte.toma(nube)), intento < 3 ? r.version : null);
+        if(res && res.conflicto) continue;
+        break;
+      }
+      base(d.path, parte.pon(nube, res.parte), res.version);
+      const ahora = clon(parte.toma(d.lee()));
+      const final = canon(ahora) === cmio ? res.parte : mezcla(mio, ahora, res.parte);
+      if(canon(final) !== canon(ahora)){ parte.pon(d.lee(), final); cambiados.push(d.campo); }
+      if(res.fuera && op.aviso) op.aviso("Una parte de ese cambio no se guardó: sólo la puede hacer el administrador.");
+    }
+
     async function guardaUno(d, cambiados){
+      const parte = op.parte && op.parte(d.path);
+      if(parte === null) return;            // este puesto no guarda nada de este documento
+      if(parte) return guardaParte(d, parte, cambiados);
       const st = estado[d.path];
       const mio = clon(d.lee()), cmio = canon(mio);
       if(st.conocido && cmio === st.cbase) return;
