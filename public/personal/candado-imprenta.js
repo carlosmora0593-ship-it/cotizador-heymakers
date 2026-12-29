@@ -114,6 +114,14 @@
   let ultimoToque=0;
   reiniciaInactividad=function(){antes.reinicia();if(vivo()&&!bloqueado&&Date.now()-ultimoToque>20000){ultimoToque=Date.now();const o=sigue();if(o&&o===usuarioActual().id)recuerda(o);}};
 
+  /* la publicidad puede llegar con la pantalla ya puesta, sobre todo al abrir la app */
+  const cargaAntes=cargaAnuncios;
+  cargaAnuncios=async function(){
+    await cargaAntes();if(!vivo()||!candado.abierta()||!anuncio||!anunciosDe('bloqueo').length)return;
+    const g=$('.npk .npk-g');if(!g||g.querySelector('.npk-an'))return;
+    const a=document.createElement('aside');a.className='npk-an';a.setAttribute('aria-label','Publicidad');g.append(a);g.closest('.npk').classList.remove('sin-an');a.append(anuncio);pintaAnuncioBloqueo();
+  };
+
   /* ---- poner, cambiar y quitar un PIN: lo revisa la base, que sabe si otra persona ya lo tiene ---- */
   async function ponPin(id,pin){
     const u=equipo.find(x=>x.id===id);if(!u)throw Error('No encontré a esa persona.');pin=String(pin||'').trim();
