@@ -39,6 +39,8 @@ await page.locator('.pdRec #rEnv').waitFor();await page.waitForFunction(()=>/•
 assert.match(await page.locator('.pdRec').innerText(),/d•••@ejemplo\.com/,'correo enmascarado');
 await page.click('#rEnv');await page.locator('#rCod').waitFor();
 assert.equal(await page.locator('#rOk').isDisabled(),true);
+await page.fill('#rCod','12345');assert.equal(await page.locator('#rOk').isDisabled(),true,'con menos de 6 no sigue');
+await page.fill('#rCod','87654321');assert.equal(await page.inputValue('#rCod'),'87654321','el código de 8 cabe completo');assert.ok(!/6 n/.test(await page.locator('.pdRec').innerText()),'no dice cuántos números son');
 await page.fill('#rCod','000000');await page.click('#rOk');
 await page.waitForFunction(()=>/no es válido/.test(document.querySelector('#rErr')?.textContent||''));
 await page.fill('#rCod','123456');await page.click('#rOk');await page.locator('#rP1').waitFor();

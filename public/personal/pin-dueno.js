@@ -27,7 +27,7 @@
 .pdBanner{position:fixed;z-index:2147482000;left:12px;right:12px;bottom:calc(90px + env(safe-area-inset-bottom,0px));max-width:480px;margin:0 auto;display:flex;gap:10px;align-items:center;justify-content:space-between;background:#fff7e6;color:#7a4b00;border:1px solid #f0c36a;border-radius:14px;padding:10px 12px;box-shadow:0 6px 20px rgba(10,14,26,.18);font:600 13px/1.35 system-ui,sans-serif}
 .pdBanner.pdUrg{background:#fde8e8;color:#8f1d1d;border-color:#f1a3a3}
 .pdBBtn{border:0;border-radius:10px;padding:9px 12px;background:#4458a4;color:#fff;font:700 13px system-ui;cursor:pointer;flex:none;min-height:38px}
-.pdNota{font-size:13px;color:var(--ink-3,#64738c);margin-top:12px}
+.pdNota a{color:inherit;text-underline-offset:3px}.pdNota{font-size:13px;color:var(--ink-3,#64738c);margin-top:12px}
 :root[data-theme=dark] .pdFondo,body.dark .pdFondo{--bg:#0b1220;--ink:#e8eefc;--ink-2:#b4c0d8;--ink-3:#8b99b3;--line:#2a3a5c;--surface:#111a2e;--accent-soft:#1c2748;--accent:#7c8fe0}
 `;
   const LOCK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
@@ -59,7 +59,7 @@
         '<div class="pdIco">'+LOCK+'</div><h1 id="pdTit">Crea tu PIN de dueño</h1>'+
         '<p>El PIN es la forma en que Nuvoor sabe <b>quién</b> está usando el sistema. Protege tus ventas, clientes y sueldos, y es el mismo en todos tus aparatos.</p>'+
         (suave?'<div class="pdAviso"><b>Te falta crear tu PIN.</b> Tienes hasta el '+fechaLarga()+' ('+diasQue()+(diasQue()===1?' día':' días')+'). Después, Nuvoor no se podrá usar hasta que lo crees. Aplica en todos los planes.</div>':'<div class="pdAviso"><b>Es obligatorio.</b> Sin PIN no se puede seguir usando Nuvoor, tampoco en el plan básico.</div>')+
-        '<form novalidate><label class="pdCampo" for="pdPin">Tu PIN (de 4 a 12 números)</label><input id="pdPin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12">'+
+        '<form novalidate><label class="pdCampo" for="pdPin">Tu PIN ('+(op.largo&&op.largo()||'de 4 a 12')+' números)</label><input id="pdPin" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12">'+
         '<label class="pdCampo" for="pdPin2">Repite tu PIN</label><input id="pdPin2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12">'+
         '<label class="pdChk"><input type="checkbox" id="pdOk"><span>Entiendo que sin mi PIN no puedo usar Nuvoor y que no debo compartirlo.</span></label>'+
         '<button class="pdBtn" type="submit" id="pdGo" disabled>Guardar mi PIN</button>'+(suave?'<button class="pdBtn pdSec" type="button" id="pdLuego">Recordármelo mañana</button>':'')+'<p class="pdErr" id="pdErr" role="alert"></p></form>'+
@@ -74,7 +74,7 @@
       $('form').addEventListener('submit',async e=>{
         e.preventDefault();err.textContent='';
         const a=pin.value,b=pin2.value;
-        if(!/^[0-9]{4,12}$/.test(a)){err.textContent='El PIN lleva de 4 a 12 números.';return;}
+        const largo=op.largo&&op.largo()||0;if(!/^[0-9]{4,12}$/.test(a)||largo&&a.length!==largo){err.textContent='El PIN lleva '+(largo?largo:'de 4 a 12')+' números.';return;}
         if(a!==b){err.textContent='Los dos PIN no coinciden. Escríbelos otra vez.';pin2.value='';pin2.focus();return;}
         if(debil(a)){err.textContent='Ese PIN es muy fácil de adivinar (como 1234 o 0000). Elige otro.';pin.value='';pin2.value='';pin.focus();return;}
         cargando=true;go.disabled=true;go.textContent='Guardando…';
@@ -128,7 +128,8 @@
     return {revisa};
   }
 
-  /* Olvidé mi PIN (12 dic 2026): código de 6 números al correo de la cuenta y PIN nuevo.
+  /* Olvidé mi PIN (12 dic 2026): código al correo de la cuenta y PIN nuevo.
+     28 dic 2026: el código trae los números que diga Supabase (6 a 10); la pantalla los cortaba a 6 y nunca era válido.
      Antes de aceptar el PIN nuevo la sesión se confirma de nuevo con el código; el servidor (SQL 58) lo comprueba. */
   function recuperar(){
     const op=OP;
@@ -143,7 +144,7 @@
     let correo='',espera=0,reloj=null;
     const mascara=e=>e.replace(/^(.).*(@.*)$/,(m,a,b)=>a+'•••'+b);
     function paso1(msg){
-      pon('<h1>Recupera tu PIN</h1><p>Te mandamos un código de 6 números al correo de tu cuenta'+(correo?': <b>'+esc(mascara(correo))+'</b>':'')+'. Con él creas un PIN nuevo; no necesitas el anterior.</p>'+
+      pon('<h1>Recupera tu PIN</h1><p>Te mandamos un código al correo de tu cuenta'+(correo?': <b>'+esc(mascara(correo))+'</b>':'')+'. Con él creas un PIN nuevo; no necesitas el anterior.</p>'+
         (msg?'<div class="pdAviso">'+esc(msg)+'</div>':'')+'<button class="pdBtn" id="rEnv" type="button">Enviar código</button><p class="pdErr" id="rErr" role="alert"></p><p class="pdNota"><a href="#" id="rNo">Cancelar</a></p>');
       f.querySelector('#rNo').onclick=e=>{e.preventDefault();cierra();};
       f.querySelector('#rEnv').onclick=envia;
@@ -166,10 +167,10 @@
     }
     function paso2(){
       pon('<h1>Escribe tu código</h1><p>Lo mandamos a <b>'+esc(mascara(correo))+'</b>. Puede tardar un minuto; revisa también el correo no deseado.</p>'+
-        '<form novalidate><label class="pdCampo" for="rCod">Código de 6 números</label><input id="rCod" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="6"><button class="pdBtn" id="rOk" type="submit" disabled style="margin-top:14px">Continuar</button><p class="pdErr" id="rErr" role="alert"></p></form>'+
+        '<form novalidate><label class="pdCampo" for="rCod">Código completo del correo</label><input id="rCod" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="14"><button class="pdBtn" id="rOk" type="submit" disabled style="margin-top:14px">Continuar</button><p class="pdErr" id="rErr" role="alert"></p></form>'+
         '<p class="pdNota"><a href="#" id="rRe">Reenviar código</a> · <a href="#" id="rNo">Cancelar</a></p>');
       const cod=f.querySelector('#rCod'),ok=f.querySelector('#rOk'),err=f.querySelector('#rErr');
-      cod.oninput=()=>{cod.value=cod.value.replace(/\D/g,'').slice(0,6);ok.disabled=cod.value.length!==6;};
+      cod.oninput=()=>{cod.value=cod.value.replace(/\D/g,'').slice(0,10);ok.disabled=cod.value.length<6;err.textContent='';};
       f.querySelector('#rNo').onclick=e=>{e.preventDefault();cierra();};
       f.querySelector('#rRe').onclick=async e=>{e.preventDefault();if(Date.now()<espera){err.textContent='Espera un minuto antes de pedir otro código.';return;}await envia();};
       f.querySelector('form').onsubmit=async e=>{
@@ -183,8 +184,9 @@
       setTimeout(()=>cod.focus(),50);
     }
     function paso3(){
+      const largo=op.largo&&op.largo()||0,cuantos=largo?largo+' números':'de 4 a 12 números';
       pon('<h1>Crea tu PIN nuevo</h1><p>Será el mismo en todos tus aparatos. Al cambiarlo, los demás aparatos te lo volverán a pedir.</p>'+
-        '<form novalidate><label class="pdCampo" for="rP1">PIN nuevo (de 4 a 12 números)</label><input id="rP1" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12">'+
+        '<form novalidate><label class="pdCampo" for="rP1">PIN nuevo ('+cuantos+')</label><input id="rP1" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12">'+
         '<label class="pdCampo" for="rP2">Repite tu PIN</label><input id="rP2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12">'+
         '<button class="pdBtn" id="rGo" type="submit" style="margin-top:14px">Guardar mi PIN nuevo</button><p class="pdErr" id="rErr" role="alert"></p></form>');
       const p1=f.querySelector('#rP1'),p2=f.querySelector('#rP2'),err=f.querySelector('#rErr'),go=f.querySelector('#rGo');
@@ -192,7 +194,7 @@
       f.querySelector('form').onsubmit=async e=>{
         e.preventDefault();err.textContent='';
         const a=p1.value,b=p2.value;
-        if(!/^[0-9]{4,12}$/.test(a)){err.textContent='El PIN lleva de 4 a 12 números.';return;}
+        if(!/^[0-9]{4,12}$/.test(a)||largo&&a.length!==largo){err.textContent='El PIN lleva '+cuantos+'.';return;}
         if(a!==b){err.textContent='Los dos PIN no coinciden. Escríbelos otra vez.';p2.value='';p2.focus();return;}
         if(debil(a)){err.textContent='Ese PIN es muy fácil de adivinar (como 1234 o 0000). Elige otro.';p1.value='';p2.value='';p1.focus();return;}
         go.disabled=true;go.textContent='Guardando…';

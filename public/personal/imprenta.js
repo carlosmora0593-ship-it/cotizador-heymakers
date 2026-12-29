@@ -274,6 +274,7 @@
     const duenoPerfil=()=>{const yo=usuarioActual();return yo&&yo.rol==='admin'&&yo.activo!==false?yo:equipo.find(x=>x.rol==='admin'&&x.activo!==false);};
     NuvoorPinDueno.montar({
       client:()=>getSession()?.cliente,
+      largo:()=>window.NuvoorCandado?.estado()?.largo||0,
       necesita:()=>{
         const auth=$('#auth');
         if(document.body.classList.contains('sin-sesion')||(auth&&!auth.hidden))return false;
@@ -287,6 +288,9 @@
         if(!u)throw Error('No encontré tu perfil de administrador.');
         if(equipo.some(x=>x.id!==u.id&&x.activo!==false&&String(x.pin||'')===pin))throw Error('Ese PIN ya lo usa otra persona. Elige otro.');
         /* Guarda y COMPRUEBA en el servidor; si no quedó, falla con aviso y el PIN no se da por creado. */
+        /* 28 dic 2026: con el PIN único lo guarda la base. Si aquí había quedado la sesión de otra persona, se cierra y el código del correo basta. */
+        const K=window.NuvoorCandado&&NuvoorCandado.activo()?NuvoorCandado:null;
+        if(K){await K.recupera(u.id,pin);toast('PIN guardado. Es el mismo para todos tus aparatos.');return;}
         await guardaPinEquipo(u.id,pin);
         try{aplicaRol();renderClaves();}catch(e){}
         /* Queda reconocido en este aparato de una vez, sin volver a pedirle el PIN que acaba de crear. */

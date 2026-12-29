@@ -168,6 +168,17 @@
     },
     activo:vivo,estado:()=>vivo()?candado.estado():null,equipo:()=>candado.equipo(),libre:()=>candado.libre(),ajustes:d=>candado.ajustes(d),refresca:()=>candado.refresca().catch(()=>{}),
     registra:si=>candado.registra(si,'Checador '+(String(P.empresa&&P.empresa.nombre||'').trim()||'del negocio')),pendientes:()=>candado.pendientes(),
+    /* el dueño confirmó su correo con un código: guarda su PIN nuevo y entra */
+    async recupera(id,pin){
+      const k=PI().llaves();
+      try{await ponPin(id,pin);}
+      catch(e){
+        if(!/gerencia/i.test(e.message||''))throw e;
+        await PI().cliente().rpc('rest_personal_fase1',{p_cuenta:k.cuenta,p_aparato:k.aparato,p_accion:'bloquear',p_datos:{}});await ponPin(id,pin);
+      }
+      try{await candado.refresca();}catch(e){}
+      PI().entraConPin(id);recuerda(id);
+    },
     ponPin,quitaPin,checar(){if(!vivo())return;pideAcceso({bloqueo:true});candado.checar();},_copia:copia
   };
 })();

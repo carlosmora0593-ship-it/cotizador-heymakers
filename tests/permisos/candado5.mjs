@@ -1,0 +1,21 @@
+/* «Soy el dueño, olvidé mi PIN» desde el bloqueo de Imprenta, con un código de 8 (o de 6: COD=123456), y la sesión de otra persona abierta en el aparato. */
+import {psql,DB} from '../pin-unico/negocios.mjs';
+import * as A from './app.mjs';
+const {T,zz,I,x,doc}=A,COD=process.env.COD||'12345678';
+x(`update documentos set cuerpo='${JSON.stringify({equipo:[{id:A.dI,nombre:'Dueña Demo',rol:'admin',activo:true,pin:'4826'},{id:A.vend,nombre:'Rosa Ventas',rol:'ventas',activo:true,pin:'1357'}]})}' where cuenta_id='${I}' and coleccion='config' and doc_id='equipo';`);
+psql(DB,['-f','sql/100-pin-unico.sql']);psql(DB,['-f','sql/120-permisos-por-puesto.sql']);
+const Z=await A.entra(A.dI,{W:+(process.env.W||1366),H:+(process.env.H||860)}),e=Z.e,cuando=async(fn,ms=9000)=>{const t=Date.now();while(Date.now()-t<ms){if(await fn())return true;await zz(150);}return false;};
+const puesta=()=>e(()=>{const n=document.querySelector('.npk');return !!n&&!n.hidden;}),txt=()=>e(()=>document.querySelector('.npk')?.innerText||''),pin=async(v,entra)=>{for(const k of v)await e(k=>document.querySelector('.npk .tec [data-x="'+k+'"]').click(),k);await e(()=>document.querySelector('.npk [data-a=listo]')?.click());await zz(900);if(entra)await e(()=>{const n=document.querySelector('.npk');if(n.dataset.f==='ofrece')[...n.querySelectorAll('[data-a]')].find(b=>/Ahora no/.test(b.innerText)).click();else if(n.dataset.f==='op')n.querySelector('[data-a=entrar]').click();});await zz(700);};
+await e(c=>{window.__codigo=c;},COD);await cuando(puesta);await pin('1357',1);await cuando(async()=>!await puesta());T('Rosa queda usando el aparato',await e(()=>usuarioActual().nombre==='Rosa Ventas'));
+await e(()=>bloqueaPantalla(true));await cuando(puesta);await pin('9999');T('al fallar ofrece recuperarlo',await e(()=>!!document.querySelector('.npk [data-a=olvide]')),await txt());
+await e(()=>document.querySelector('.npk [data-a=olvide]').click());await zz(500);T('la pantalla no dice cuántos números trae el código',await e(()=>!!document.querySelector('.pdRec')&&!/6 n/.test(document.querySelector('.pdRec').innerText)));
+await e(()=>document.querySelector('#rEnv').click());await zz(500);
+const cod=async v=>{await e(v=>{const i=document.querySelector('#rCod');i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}));},v);};
+await cod('11111111');await e(()=>document.querySelector('#rOk').click());await zz(400);T('un código equivocado no pasa',await e(()=>/no es válido/.test(document.querySelector('#rErr').innerText)));
+await cod(COD);T('el código de '+COD.length+' cabe completo',await e(()=>document.querySelector('#rCod').value)===COD);if(process.env.FO)await Z.p.screenshot({path:process.env.FO+'codigo.png'});await e(()=>document.querySelector('#rOk').click());await zz(500);
+T('pide el PIN del largo del negocio',await e(()=>/4 números/.test(document.querySelector('.pdRec').innerText)));
+const pon=v=>e(v=>{for(const s of ['#rP1','#rP2']){const i=document.querySelector(s);i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}));}document.querySelector('#rGo').click();},v);
+await pon('1357');await zz(1500);T('no toma el PIN de otra persona',await e(()=>/no se puede usar/.test(document.querySelector('#rErr')?.innerText||'')),await e(()=>document.querySelector('.pdRec')?.innerText));
+await pon('7305');T('guarda el PIN nuevo y entra como administrador',await cuando(()=>e(()=>!document.querySelector('.pdRec')&&(!document.querySelector('.npk')||document.querySelector('.npk').hidden)&&rolActual()==='admin')),await e(()=>[document.querySelector('.pdRec')?.innerText,rolActual()]));
+await e(()=>{window.__otp=0;bloqueaPantalla(true);});await cuando(puesta);await pin('4826');T('el de antes ya no sirve',/no es correcto/.test(await txt()),await txt());await pin('7305',1);T('el nuevo sí',await cuando(async()=>!await puesta())&&await e(()=>rolActual()==='admin'));
+T('el PIN no queda escrito en los datos',!JSON.stringify(doc('config','equipo')).includes('7305'));T('sin errores',!Z.er.length,Z.er);await Z.b.close();A.fin();

@@ -38,32 +38,32 @@ function arma(o){
   else{const l=[].concat(o.pay),k=Object.keys(l[0]);s=`insert into public.${id(o.t)}(${k.map(id).join(',')}) values ${l.map(r=>'('+k.map(c=>val(r[c])).join(',')+')').join(',')}`+(o.op==='upsert'?` on conflict (${o.con.split(',').map(id).join(',')}) do update set ${k.map(c=>id(c)+'=excluded.'+id(c)).join(',')}`:'')+(o.sel?R:'');}
   return o.op==='select'||o.sel||o.op!=='insert'&&o.op!=='upsert'?`with t as (${s}) select coalesce(json_agg(t),'[]') from t;`:s+";\nselect '[]';";
 }
-const corre=(quien,o)=>new Promise(res=>{
+const corre=(quien,o,otp)=>new Promise(res=>{
   let sql;try{sql=arma(o);}catch(e){return res({data:null,error:{code:'X',message:e.message}});}
   const p=spawn('psql',['-X','-q','-A','-t','-v','ON_ERROR_STOP=1','-v','VERBOSITY=verbose','-d',DB]);let a='',b='';p.stdout.on('data',d=>a+=d);p.stderr.on('data',d=>b+=d);
   p.on('close',c=>{if(c){const m=b.match(/ERROR:\s+(\w{5}): (.*)/)||[];return res({data:null,error:{code:/^42883$/.test(m[1])?'PGRST202':m[1]||'X',message:m[2]||b.slice(0,200)}});}
     let d;try{d=JSON.parse(a.split('===\n')[1]||'[]');}catch(e){return res({data:null,error:{code:'X',message:'json '+a.slice(0,200)}});}res({data:o.rpc?d[0]:d,error:null});});
-  p.stdin.end(`select set_config('request.jwt.claim.sub',${L(quien)},false),set_config('request.jwt.claims',${L({sub:quien,role:'authenticated'})},false);set role authenticated;\n\\echo ===\n${sql}`);
+  p.stdin.end(`select set_config('request.jwt.claim.sub',${L(quien)},false),set_config('request.jwt.claims',${L({sub:quien,role:'authenticated',...(otp?{amr:[{method:'otp',timestamp:Math.floor(Date.now()/1000)}]}:{})})},false);set role authenticated;\n\\echo ===\n${sql}`);
 });
 export const pedidos=[];
 const TIPO={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css',json:'application/json',png:'image/png',svg:'image/svg+xml',webp:'image/webp',woff2:'font/woff2',jpg:'image/jpeg'};
 const RAIZ=process.env.DE||'public';/* DE=otra carpeta public, para reproducir en la versión publicada */
 const srv=http.createServer((rq,rs)=>{
-  if(rq.url==='/__base'){let b='';rq.on('data',d=>b+=d);rq.on('end',async()=>{const o=JSON.parse(b),r=await corre(rq.headers['x-quien'],o);pedidos.push({quien:rq.headers['x-quien'],o,error:r.error});rs.setHeader('content-type','application/json');rs.end(JSON.stringify(r));});return;}
+  if(rq.url==='/__base'){let b='';rq.on('data',d=>b+=d);rq.on('end',async()=>{const o=JSON.parse(b),r=await corre(rq.headers['x-quien'],o,rq.headers['x-otp']);pedidos.push({quien:rq.headers['x-quien'],o,error:r.error});rs.setHeader('content-type','application/json');rs.end(JSON.stringify(r));});return;}
   const f=path.join(RAIZ,decodeURIComponent(rq.url.split('?')[0]));if(!f.startsWith(RAIZ)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){rs.statusCode=404;return rs.end();}
   rs.setHeader('content-type',TIPO[f.split('.').pop()]||'application/octet-stream');rs.end(fs.readFileSync(f));
 });await new Promise(r=>srv.listen(0,'127.0.0.1',r));
 export const U='http://127.0.0.1:'+srv.address().port;
 /* ---------- la librería de Supabase, con lo que usa la app ---------- */
 const LIB=quien=>`(function(){const Q=${JSON.stringify(quien)};
-const manda=async o=>{if(!navigator.onLine)return {data:null,error:{message:'TypeError: Failed to fetch'}};try{const r=await fetch('/__base',{method:'POST',headers:{'x-quien':Q},body:JSON.stringify(o)});return await r.json();}catch(e){return {data:null,error:{message:'TypeError: Failed to fetch'}};}};
+const manda=async o=>{if(!navigator.onLine)return {data:null,error:{message:'TypeError: Failed to fetch'}};try{const r=await fetch('/__base',{method:'POST',headers:{'x-quien':Q,...(window.__otp?{'x-otp':'1'}:{})},body:JSON.stringify(o)});return await r.json();}catch(e){return {data:null,error:{message:'TypeError: Failed to fetch'}};}};
 const de=t=>{const o={t,op:'select',f:[],sel:'*'};let uno=0;const a={select(s){o.sel=s||'*';return a;},order(c,x){o.ord=[c,!(x&&x.ascending===false)];return a;},limit(n){o.lim=n;return a;},single(){uno=1;return a;},maybeSingle(){uno=2;return a;},
  insert(p){o.op='insert';o.pay=p;o.sel='';return a;},upsert(p,c){o.op='upsert';o.pay=p;o.con=(c&&c.onConflict)||'id';o.sel='';return a;},update(p){o.op='update';o.pay=p;o.sel='';return a;},delete(){o.op='delete';o.sel='';return a;},
  then(si,no){return manda(o).then(r=>uno&&!r.error?{data:(r.data||[])[0]||null,error:null}:r).then(si,no);}};
  for(const k of ['eq','neq','gte','lte','gt','lt'])a[k]=(c,v)=>{o.f.push([k,c,v]);return a;};a.is=(c,v)=>{o.f.push(['eq',c,v]);return a;};a.in=(c,v)=>{o.f.push(['in',c,v]);return a;};return a;};
 const ses={user:{id:Q,email:'x@ejemplo.test',user_metadata:{}},access_token:'t'},canal={on(){return canal;},subscribe(){return canal;},unsubscribe(){}};
 window.supabase={createClient:()=>({from:de,rpc:(f,a)=>{const p=manda({rpc:f,args:a||{}});p.maybeSingle=p.single=()=>p;return p;},
- auth:{getSession:async()=>({data:{session:ses}}),getUser:async()=>({data:{user:ses.user}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:async()=>({})},
+ auth:{getSession:async()=>({data:{session:ses}}),getUser:async()=>({data:{user:ses.user}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:async()=>({}),signInWithOtp:async()=>({error:null}),verifyOtp:async o=>{if(o.token!==(window.__codigo||'12345678'))return {error:{message:'invalid'}};window.__otp=1;return {error:null,data:{session:ses}};}},
  storage:{from:()=>({upload:async(p)=>({data:{path:p},error:null}),createSignedUrl:async p=>({data:{signedUrl:'/marca/n-64.png?'+p},error:null}),createSignedUrls:async l=>({data:l.map(p=>({path:p,signedUrl:'/marca/n-64.png'})),error:null}),remove:async()=>({error:null}),download:async()=>({data:null,error:{message:'sin archivo'}})})},
  functions:{invoke:async()=>({data:null,error:{message:'sin función'}})},channel:()=>canal,removeChannel(){}})};})();`;
 export async function entra(quien,{W=1366,H=900,pag=process.env.PAG||'index.html',perfil=null,camara=false}={}){
