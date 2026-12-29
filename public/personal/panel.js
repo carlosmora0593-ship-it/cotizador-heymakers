@@ -460,7 +460,7 @@
       await rpc('guardar_pin',{persona:yo.id,pin,recordar:true});
       await mostrar({forzar:true});
     }
-    return {estado:()=>lastState,leer:semana=>rpc('leer',{semana,sucursal:'principal'}),lunes:()=>NuvoorSemana.monday(hoy()),activar,mostrar,seleccionar,reiniciar:reset,activo:active,duenoSinPin,asignaPinDueno,sinPin:()=>current()?.sinPin===true,compatibilidad:()=>current()?.compatibilidad,puerta};
+    return {estado:()=>lastState,llaves:()=>token?{cuenta:token.cuenta,aparato:token.aparato,terminal:token.terminal}:null,leer:semana=>rpc('leer',{semana,sucursal:'principal'}),lunes:()=>NuvoorSemana.monday(hoy()),activar,mostrar,seleccionar,reiniciar:reset,activo:active,duenoSinPin,asignaPinDueno,sinPin:()=>current()?.sinPin===true,compatibilidad:()=>current()?.compatibilidad,puerta};
   }
   window.NuvoorPersonalPanel={crear};
 })();

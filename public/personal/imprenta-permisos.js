@@ -31,7 +31,7 @@
   /* 1 dic 2026: el primer PIN del negocio cambia la puerta: desde ahí todos entran con PIN.
      Si el administrador no tiene el suyo, al bloquearse la pantalla se queda fuera. Por eso,
      mientras ningún administrador tenga PIN, el alta con PIN pide también el del administrador. */
-  const adminConPin=()=>equipo.some(x=>x.rol==='admin'&&x.activo!==false&&String(x.pin||'').trim());
+  const adminConPin=()=>equipo.some(x=>x.rol==='admin'&&x.activo!==false&&(String(x.pin||'').trim()||x.pinConfigurado===true));
   const adminSinPin=()=>{const yo=persona(usuarioId);return yo&&yo.rol==='admin'&&yo.activo!==false?yo:equipo.find(x=>x.rol==='admin'&&x.activo!==false);};
   const gestor=()=>!!window.__personalImprenta?.gestor?.();
   let abierto=null;

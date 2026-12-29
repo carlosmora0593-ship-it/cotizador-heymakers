@@ -225,9 +225,11 @@
   window.__arranca=function(){
     return Promise.resolve(start()).then(()=>{
       if(!$('#auth').hidden)return;
-      personal.activar().then(activo=>{
+      personal.activar().then(async activo=>{
         if(!activo)return;
-        const hayClaves=equipo.some(u=>u.activo!==false&&tieneClave(u));
+        /* PIN único (28 dic 2026): si la base ya lo tiene, la puerta es la pantalla común de personal/pin-unico.js. */
+        if(window.NuvoorCandado&&permisoBase()&&await window.NuvoorCandado.arranca())return;
+        const hayClaves=equipo.some(u=>u.activo!==false&&String(u.pin||'').trim());
         if(permisoBase()&&(hayClaves||!cajaPuerta.hidden)){
           rolPin=hayClaves;
           pideAcceso({bloqueo:bloqueado});
@@ -240,7 +242,10 @@
   window.__personalImprentaActivo=()=>personal.activo();
   window.__perfilConPin=()=>rolPin&&permisoBase();
   window.__personalImprenta={
-    gestor,
+    gestor,permisoBase,activo:()=>personal.activo(),llaves:()=>personal.llaves(),cliente:()=>getSession()?.cliente,sinPin:()=>personal.sinPin(),
+    /* quien ya puso su PIN en la pantalla común entra con su perfil y sus permisos */
+    entraConPin(id){rolPin=true;perfilEnNube=true;old.entrada(id,false);},
+    guardaRegistro:ev=>old.guardaChecada(ev),
     refresca:()=>personal.mostrar({forzar:true}),
     /* para la vista nueva: lo que ya sabe Personal de la semana, y abrir una de sus partes */
     leer:semana=>personal.leer(semana||personal.lunes()),

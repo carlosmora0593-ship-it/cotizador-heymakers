@@ -160,7 +160,15 @@ NV.eq = {
   /* permisos: los guarda el mismo formulario de Personal, con todas sus reglas */
   perm: {
     extras: () => EXTRAS_SEC, incluye: rol => (ROLES[rol]||ROLES.admin).ve, existe: t => puedeVer(t) && !(window.__enElPlan && !window.__enElPlan(t)), costos: () => hayControlDeCostos(), primerPin: () => !equipo.some(x => x.rol === "admin" && x.activo !== false && tienePinNube(x)),
+    /* con el PIN único, primero se guarda a la persona y luego su PIN: si ése no se puede usar, la persona ya quedó y se dice qué falta */
     async guarda(id, d){
+      const K = window.NuvoorCandado, pin = String(d.pin||"").trim(); if(id || !pin || !K || !K.activo()) return NV.eq.perm._guarda(id, d);
+      const largo = K.estado().largo, bien = p => new RegExp("^\\d{" + largo + "}$").test(p), jefe = NV.eq.perm.primerPin() && d.rol !== "admin" ? equipo.find(x => x.rol === "admin" && x.activo !== false) : null, suyo = String(d.pinAdmin||"").trim();
+      if(!bien(pin) || (jefe && !bien(suyo))) return {error:"El PIN lleva " + largo + " números."}; if(jefe && suyo === pin) return {error:"Tu PIN y el de " + d.nombre + " tienen que ser distintos."};
+      const antes = equipo.map(x => x.id), r = await NV.eq.perm._guarda(id, Object.assign({}, d, {pin:"", pinAdmin:""})); if(r.error) return r; const u = equipo.find(x => !antes.includes(x.id)); if(!u) return r;
+      try{ if(jefe) await K.ponPin(jefe.id, suyo); await K.ponPin(u.id, pin); renderClaves(); return r; }catch(e){ return {ok:true, t:(u.nombre||"Esa persona") + " ya está en tu equipo, pero sin PIN. " + e.message}; }
+    },
+    async _guarda(id, d){
       if(!window.__impPermisos) return {error:"Los permisos no cargaron. Recarga la página."};
       const sm = HTMLDialogElement.prototype.showModal; HTMLDialogElement.prototype.showModal = function(){ this.style.display = "none"; this.setAttribute("open", ""); };
       try{ window.__impPermisos.abre(id || null); } finally{ HTMLDialogElement.prototype.showModal = sm; }
@@ -171,9 +179,10 @@ NV.eq = {
     },
     async pin(id, pin){
       const u = persona(id); pin = String(pin||"").trim(); if(!/^[0-9]{4,12}$/.test(pin)) return {error:"El PIN lleva de 4 a 12 números."}; if(equipo.some(x => x.id !== id && x.activo !== false && String(x.pin||"") === pin)) return {error:"Ese PIN ya lo usa otra persona. Escoge otro."};
+      const K = window.NuvoorCandado; if(!(K && K.activo()) && DB && u.pinConfigurado === true && !String(u.pin||"").trim()) return {error:"Ya tiene un PIN y todavía no se puede cambiar desde aquí: a tu negocio le falta una actualización. Escríbenos en Ayuda."};
       let bloqueado0 = false; const r = await oye(async ()=>{ if(clvPrimeroAdmin(u)){ bloqueado0 = true; return; } await guardaPinEquipo(id, pin); renderClaves(); pintaNotaBloqueo(); }); return bloqueado0 ? {error:ult(r)} : r.error ? {error:r.error} : {ok:true};
     },
-    async quitaPin(id){ const u = persona(id); u.pin = ""; const r = await oye(async ()=>{ await guardaEquipo({estricto:true}); renderClaves(); pintaNotaBloqueo(); }); return r.error ? {error:r.error} : {ok:true}; }
+    async quitaPin(id){ const u = persona(id), K = window.NuvoorCandado; if(K && K.activo()){ try{ await K.quitaPin(id); renderClaves(); return {ok:true}; }catch(e){ return {error:e.message}; } } if(DB && u.pinConfigurado === true && !String(u.pin||"").trim()) return {error:"Todavía no se puede quitar desde aquí: a tu negocio le falta una actualización. Mientras, puedes desactivar a la persona."}; u.pin = ""; const r = await oye(async ()=>{ await guardaEquipo({estricto:true}); renderClaves(); pintaNotaBloqueo(); }); return r.error ? {error:r.error} : {ok:true}; }
   }
 };
 
@@ -239,6 +248,8 @@ NV.ajustes = {
   ponLetras(v){ foliosCfg().letras = String(v||"").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3); alineaSerieFactura(); persist(); reexpideFolioAbierto(); return letrasFolio(); }, ponDigitos(n){ foliosCfg().digitos = num(n, 6); persist(); reexpideFolioAbierto(); }, crece(){ creceSerie(true); alineaSerieFactura(); persist(); reexpideFolioAbierto(); },
   /* bloqueo */
   minutos: () => minutosBloqueo(), ponMinutos(n){ P.bloqueoMin = num(n); persist(); reiniciaInactividad(); pintaNotaBloqueo(); }, sinPin: () => equipo.filter(u => u.activo !== false && !tienePinNube(u)),
+  /* el PIN único y el checador (personal/candado-imprenta.js): null mientras el negocio no lo tenga */
+  candado: () => window.NuvoorCandado && window.NuvoorCandado.activo() ? window.NuvoorCandado : null,
   /* facturación: datos en el mismo lugar; los sellos se suben sólo en la pantalla de siempre, que los manda directo al proveedor del SAT */
   fiscal: () => empresaFiscal(), puede: () => puedeFacturar(), regimenes: REGIMENES, folioFactura: () => folioFacturaTxt(), async constancia(f){ f = await deAqui(f); const a = JSON.stringify(P.empresa), r = await oye(async d =>{ pega("#csfEmpresaFile", f); await hasta(()=> d.length > 1, 25000); }); return JSON.stringify(P.empresa) !== a ? {ok:true, t:ult(r)} : {error:ult(r, "No pude leer esa constancia. Revisa que sea el PDF del SAT.")}; },
   abreFactura(){ enClasico("#cardTimbrado"); }, abre(sel){ enClasico(sel); },

@@ -1,0 +1,8 @@
+/* Imprenta sobre la pantalla de bloqueo común (pin-unico.css) */
+body.con-candado #acceso{display:none!important}
+.npk-an .anunBloq{display:block;position:static;margin:0;padding:0;min-width:0;width:100%;max-width:none;border:0;background:none;box-shadow:none}.npk-an .anunBloq[hidden]{display:none}
+.npk-an .anunBloqSello{display:block;position:static;margin:0 0 8px;padding:0;background:none;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:none;color:var(--ti2)}
+.npk-an .anunBloqPieza{margin:0;overflow:hidden;border:1px solid var(--li);border-radius:10px;background:var(--pa);line-height:1.4;width:auto;height:auto;max-height:none;aspect-ratio:auto}
+.npk-an .anunBloqPieza a{display:block;color:inherit;text-decoration:none}.npk-an .anunBloqPieza img{display:block;position:static;width:100%;height:auto;max-height:240px;object-fit:cover}
+.npk-an .nvLockAdText{display:grid;gap:6px;position:static;padding:12px 14px 14px;background:none;font-size:14px;color:var(--ti)}.npk-an .nvLockAdText b{font-weight:600;color:inherit}.npk-an .nvLockAdText span{font-size:13px;color:var(--ma)}
+@media (max-width:1099px){.npk-an .anunBloqPieza a{display:grid;grid-template-columns:minmax(130px,44%) minmax(0,1fr);align-items:center}.npk-an .anunBloqPieza img{height:auto;max-height:none}}

@@ -1,4 +1,4 @@
-/* La vista nueva de Imprenta con cada puesto y su propio acceso, contra la base de prueba. SIN=1: antes del SQL 120. PARTE=1 ventas y administrador, PARTE=2 diseño y producción. PARTE=3 Hoy, caja, ventas y clientes. PARTE=4 mostrador, materiales, vales, equipo, catálogo, ajustes y ayuda. */
+/* La vista nueva de Imprenta con cada puesto y su propio acceso, contra la base de prueba. SIN=1: antes del SQL 120. PARTE=1 ventas y administrador, PARTE=2 diseño y producción. PARTE=3 Hoy, caja, ventas y clientes. PARTE=4 mostrador, materiales, vales, equipo, catálogo, ajustes y ayuda. El PIN único va en candado.mjs. */
 import {psql,DB} from '../pin-unico/negocios.mjs';
 import * as A from './app.mjs';
 const {T,zz,hasta,HOY,doc,docs,I}=A,SIN=!!process.env.SIN,PARTE=process.env.PARTE||'1';
