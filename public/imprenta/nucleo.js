@@ -31,8 +31,10 @@
   /* En una orden, las ubicaciones del concepto activo viven arriba (ahí las sube y revisa Diseño): se leen de ahí. */
   function itemsDe(g) { const L = M.itemsDe(g); if (!g || !g.op || !g.apps || !(g.items || []).length) return L; const i = L.findIndex((x) => x.id === g.itemId), k = i >= 0 ? i : Math.min(Math.max(0, Math.round(n(g.iAct))), L.length - 1);
     return L[k] && L[k].apps !== g.apps ? L.map((x, j) => (j === k ? Object.assign({}, x, { apps: g.apps }) : x)) : L; }
-  const appsDe = (g) => itemsDe(g).flatMap((it) => it.apps || []);
-  const appDe = (g, id) => { for (const it of itemsDe(g)) { const a = (it.apps || []).find((x) => x.id === id); if (a) return a; } return null; };
+  /* lo que pasa por Diseño: las ubicaciones de los artículos y el arte de los servicios de impresión */
+  const AS = B.arteSvc, appsDe = (g) => (AS.hay(g) ? AS.apps(g) : itemsDe(g).flatMap((it) => it.apps || []));
+  const appDe = (g, id) => { if (AS.hay(g)) { const x = AS.uno(g, id); return x ? x.a : null; } for (const it of itemsDe(g)) { const a = (it.apps || []).find((x) => x.id === id); if (a) return a; } return null; };
+  const faltaPP = (g) => (AS.hay(g) ? AS.lista(g).filter((x) => x.svc && !x.a.no && x.a.art && !AS.hecha(x.a)) : []);
   const piezasDe = (g) => { const r = M.calcDe(g); return r.qty; };
   /* el pliego de la orden: el mismo de la Mesa de diseño (uno por pedido, con el armado por pliegos prendido) */
   const pliego = (g) => { if (!g.op || !P2.aplica(g)) return null; const row = P2.fila(g), sv = g.op.pliego, svc = M.svcDe((sv && sv.servicioId) || row.servicioId) || M.svcDe(row.servicioId); return { row, svc, sv, est: P2.estado(g), cot: P2.cotizadoCm(g) }; };
@@ -51,7 +53,7 @@
   }
   /* guarda la cotización: se ve al momento y sube a la nube; si no pudo, avisa y se puede reintentar */
   function guarda(q) {
-    M.guardaItemActivo(q); if (!q.vendedor || !q.vendedor.nombre) q.vendedor = { id: yo().id || "", nombre: yo().nombre || "" };
+    M.guardaItemActivo(q); AS.materializa(q); if (!q.vendedor || !q.vendedor.nombre) q.vendedor = { id: yo().id || "", nombre: yo().nombre || "" };
     /* si ese folio ya es de otra cotización, ésta toma el que sigue */
     if (q.nid && S.guardadas.some((x) => x.folio === q.folio && x.nid !== q.nid)) q.folio = M.folioNuevo();
     const r = calcula(q), g = copia(q); g._total = r.total; g._unit = r.precioUnit; g.clienteFicha = B.fichaPara(g); if (window.NIP) window.NIP.congela(g);
@@ -111,9 +113,14 @@
   const llevaArte = (g) => appsDe(g).length > 0;
   const estDiseno = (g) => llevaArte(g) ? (g.op ? B.estadoDiseno(g) : appsDe(g).some((a) => !a.art) ? "sin" : "revision") : "noaplica";
   /* en una cotización sin confirmar el archivo se guarda con ella; en una orden, por la Mesa de diseño (versión, nota y aviso) */
-  async function ponArte(folio, appId, file) { const g = de(folio); if (g.op) return paso(folio, (f) => P1.arte(f, appId, file)); const r = await B.subeImagen(file, "diseno"); if (r.error || r.callado) return { error: r.error || "", callado: r.callado };
+  async function ponArte(folio, appId, file) { const g = de(folio), sv = AS.hay(g) && (AS.uno(g, appId) || {}).svc; if (g.op) return paso(folio, (f) => (sv ? P1.arteSv(f, appId, file) : P1.arte(f, appId, file)));
+    if (sv) { const s = await B.subeArte(file); if (!s.art) return s; const h = AS.materializa(de(folio)), x = AS.uno(h, appId); if (!x) return { error: "Esa cotización cambió" }; s.art.version = x.a.art ? n(x.a.art.version || 1) + 1 : 1; x.a.art = s.art; delete x.a.no; AS.materializa(h); sube(h); return { ok: true }; }
+    const r = await B.subeImagen(file, "diseno"); if (r.error || r.callado) return { error: r.error || "", callado: r.callado };
     const h = de(folio), art = Object.assign({ fecha: hoy() + " " + hora(), version: 1, por: yo().nombre }, r); (h.apps || []).concat(...(h.items || []).map((x) => x.apps || [])).forEach((a) => { if (a.id === appId) a.art = art; }); sube(h); return { ok: true }; }
   const revisa = (folio, appId, ok) => paso(folio, (f) => P1.revisado(f, appId, ok)), libera = (folio) => paso(folio, P1.libera), nota = (folio, t) => paso(folio, (f) => P1.nota(f, t));
+  const preprensa = (folio, id, pp, med, px) => paso(folio, (f) => P1.preprensa(f, id, pp, med, px));
+  /* un servicio que no lleva diseño (copias, corte por metro) no espera a nadie */
+  async function noLleva(folio, id, si) { const g = de(folio); if (g.op) return paso(folio, (f) => P1.noLleva(f, id, si)); const x = AS.uno(AS.materializa(g), id); if (!x) return { error: "Esa cotización cambió" }; if (si) x.a.no = true; else delete x.a.no; sube(g); return { ok: true }; }
   const faltaPliego = (g) => { const p = pliego(g); return !!p && p.est !== "ok"; };
 
   /* ---------- producción ---------- */
@@ -140,10 +147,11 @@
       if (v && (!v.factura || v.factura.estado !== "facturada")) return { k: "facturar", t: "Facturar", s: "Pagado y entregado · falta su factura si la pide", de: "ventas", paso: 6, suave: true }; return { k: "", t: "Pedido terminado", s: "Entregado, pagado y facturado", de: "", paso: 6 }; }
     if (e === "Detenida") return { k: "producir", t: sigEst(g) === "Pendiente" ? "Reanudar el pedido" : "Seguir en " + sigEst(g), s: "Está detenida" + porQue(g), de: "produccion", paso: 2 };
     if (["Pendiente", "En diseño"].includes(e) && llevaArte(g)) {
-      if (d === "sin") return { k: "artes", t: "Subir los archivos", s: "Falta el arte de " + appsDe(g).filter((a) => !a.art).map((a) => a.ubic.toLowerCase()).join(" y "), de: "diseno", paso: 2 };
+      if (d === "sin") return { k: "artes", t: "Subir los archivos", s: "Falta el arte de " + AS.junta(appsDe(g).filter((a) => !a.art)), de: "diseno", paso: 2 };
+      if (d === "revision" && faltaPP(g).length) { const L = faltaPP(g); return { k: "preprensa", id: L[0].a.id, t: "Hacer la pre prensa", s: "Falta la pre prensa de " + AS.junta(L.map((x) => x.a)), de: "diseno", paso: 2 }; }
       if (d === "revision") return { k: "artes", t: "Revisar los artes", s: appsDe(g).filter((a) => a.art && a.art.ok).length + " de " + appsDe(g).length + " revisados", de: "diseno", paso: 2 };
       if (d === "listo" && faltaPliego(g)) return { k: "pliego", t: "Armar el pliego", s: "Artes revisados · acomoda el material antes de liberar", de: "diseno", paso: 2 };
-      if (d === "listo") return { k: "liberar", t: "Liberar a producción", s: "Artes y pliego listos", de: "diseno", paso: 2 }; }
+      if (d === "listo") return { k: "liberar", t: "Liberar a producción", s: AS.hay(g) ? "Diseño revisado y pre prensa lista" : "Artes y pliego listos", de: "diseno", paso: 2 }; }
     if (e === "Lista para entregar") {
       if (!g.op.avisado) return { k: "avisar", t: "Avisar al cliente", s: saldo > 0.004 && !cred ? "Ya está listo · saldo pendiente " + M.mx(saldo) : "Ya está listo · WhatsApp o correo", de: "ventas", paso: 3 };
       if (saldo > 0.004 && !cred) return { k: "cobrar", t: "Cobrar " + M.mx(saldo), s: "Para entregar se liquida", de: "ventas", paso: 4 };
@@ -166,7 +174,7 @@
     S.clientes.forEach((c) => { if (cambio(c)) B.guardaCliente(c); });
     S.guardadas.forEach((g) => { if (cambio(g)) sube(g); });
   }
-  const H = { M, V, B, uid, n, r2, hoy, hora, suma, copia, yo, rol, ve, veCostos, veDinero, nueva, itemBlanco, activa, calcula, totalDe, itemsDe, appsDe, appDe, piezasDe, pliego, adm, faltaConfirmar, guarda, asegura, reintenta: () => S.guardadas.filter((g) => porSubir[g.folio] === 2).forEach(sube), porSubir, alGuardar: avisa, de, ventaDe, cajaCerrada, credito, motivoFiscal, motivoPago, yaDejo, porPagar, confirma, puedeCancelar, cancela, abona, debeParaEntregar, llevaArte, estDiseno, nota, ponArte, revisa, faltaPliego, libera, SECUENCIA, sinLiberar, produce, sigEst, puedeProducir, puedeEntregar, puedeAnotar, entrega, paso, foto, sube, sigue, PUESTO, meToca, camino, PASOS6, clienteDe, con, fotoTodo, guardaTodo,
+  const H = { AS, faltaPP, preprensa, noLleva, M, V, B, uid, n, r2, hoy, hora, suma, copia, yo, rol, ve, veCostos, veDinero, nueva, itemBlanco, activa, calcula, totalDe, itemsDe, appsDe, appDe, piezasDe, pliego, adm, faltaConfirmar, guarda, asegura, reintenta: () => S.guardadas.filter((g) => porSubir[g.folio] === 2).forEach(sube), porSubir, alGuardar: avisa, de, ventaDe, cajaCerrada, credito, motivoFiscal, motivoPago, yaDejo, porPagar, confirma, puedeCancelar, cancela, abona, debeParaEntregar, llevaArte, estDiseno, nota, ponArte, revisa, faltaPliego, libera, SECUENCIA, sinLiberar, produce, sigEst, puedeProducir, puedeEntregar, puedeAnotar, entrega, paso, foto, sube, sigue, PUESTO, meToca, camino, PASOS6, clienteDe, con, fotoTodo, guardaTodo,
     get S() { return S; }, carga() { if (window.NIP) window.NIP.asegura(); fotoTodo(); return S; } };
   window.NI = H;
 })();

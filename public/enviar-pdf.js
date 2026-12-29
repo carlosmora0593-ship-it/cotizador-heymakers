@@ -519,5 +519,5 @@ css.textContent =
   '@media (max-width:560px){.envDocs{grid-template-columns:1fr 1fr 1fr;gap:6px}.envDoc{padding:8px 9px}.envDoc b{font-size:12.5px}.envDoc small{white-space:normal;overflow-wrap:anywhere;font-size:11px;line-height:1.3}}';
 document.head.append(css);
 
-window.NuvoorEnviar = {abre, elige, whatsapp, descargar, htmlAPdf, modo, bajaNota, ofreceNota, pdfNota};
+window.NuvoorEnviar = {pdfLib: ()=>carga('pdf'), abre, elige, whatsapp, descargar, htmlAPdf, modo, bajaNota, ofreceNota, pdfNota};
 })();

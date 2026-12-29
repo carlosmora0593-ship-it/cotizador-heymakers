@@ -3912,7 +3912,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 </style>
 <script src="facturacion-cfdi.js?v=20261228-2030"></script><script src="factura-imprenta.js?v=20261218-1012"></script>
 <script src="caja-concilia.js"></script><link rel="stylesheet" href="caja-concilia.css">
-<link rel="stylesheet" href="personal/panel.css?v=20261219-2020"><link rel="stylesheet" href="personal/guias.css?v=20261212-1400"><link rel="stylesheet" href="personal/pin-unico.css?v=20261228-2125" id="npkCss"><link rel="stylesheet" href="personal/candado-imprenta.css?v=20261228-2125">
+<link rel="stylesheet" href="personal/panel.css?v=20261219-2020"><link rel="stylesheet" href="personal/guias.css?v=20261212-1400"><link rel="stylesheet" href="personal/pin-unico.css?v=20261228-2154" id="npkCss"><link rel="stylesheet" href="personal/candado-imprenta.css?v=20261228-2154">
 <script src="emisor-cfdi.js?v=20261217-1019"></script>
 <script src="ajustes-bento.js?v=20261215-0325"></script>
 <link rel="stylesheet" href="personal/imprenta-permisos.css?v=20261201-1230">
@@ -6259,7 +6259,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <script src="variantes.js?v=20261104-1712"></script>
 <script src="importar-articulos.js?v=20261219-2110"></script>
 <script src="conteo.js?v=20261104-1712"></script>
-<script src="config-nube.js?v=20261228-2125"></script>
+<script src="config-nube.js?v=20261228-2154"></script>
 <script src="tablero.js?v=20261104-1712"></script>
 <script src="inicio-caminos.js?v=20261220-1955"></script>
 <script src="pliego-motor.js?v=20261214-1735"></script>
@@ -12638,7 +12638,7 @@ function aplicaArranque(){
             cot.precioArt = a0.precio; cot.desc = a0.nombre; cot.descAuto = true; }
     else  { cot.articuloId = ""; cot.modo = "servicio"; }
     if(cot.apps && cot.apps.length){
-      if(t0) cot.apps.forEach(ap=>{ if(!cat.tecnicas.some(t=>t.id===ap.tecnicaId)) ap.tecnicaId = t0.id; });
+      if(t0) cot.apps.forEach(ap=>{ if(!ap.sv && !cat.tecnicas.some(t=>t.id===ap.tecnicaId)) ap.tecnicaId = t0.id; });
       else cot.apps = [];
     }
   }
@@ -15751,7 +15751,8 @@ function normalizaItems(q){
   if(!it.id) it.id = uid();
   /* En una orden confirmada Diseño sube y revisa los artes arriba (q.apps): el renglón toma el más nuevo antes de cargarse. */
   if(q.op && q.itemId === it.id && Array.isArray(q.apps) && it.apps !== q.apps)
-    (it.apps||[]).forEach(a=>{ const b = q.apps.find(x=>x.id === a.id); if(b && b.art) a.art = b.art; });
+    if(q.apps.some(a=>a.sv)) it.apps = q.apps;      /* el arte de un servicio va completo, con su pre prensa */
+    else (it.apps||[]).forEach(a=>{ const b = q.apps.find(x=>x.id === a.id); if(b && b.art) a.art = b.art; });
   const base = itemEnBlanco();
   CAMPOS_ITEM.forEach(k=>{ q[k] = (it[k] !== undefined ? it[k] : base[k]); });
   q.itemId = it.id;
@@ -15959,7 +15960,7 @@ function specPorArticulo(o){
         const a = [t.talla, t.color].map(x=>(x||"").trim()).filter(Boolean);
         return (a.length ? esc(a.join(" ")) : "Renglón") + ": " + Math.round(num(t.cant));
       }).join(" · ");
-    const apps = (q.apps||[]).map(a=>{
+    const apps = (q.apps||[]).filter(a=>!a.sv).map(a=>{
       const t = cat.tecnicas.find(t=>t.id===a.tecnicaId);
       const med = medidaApp(a, t);
       return '<div><span class="tag">'+esc(a.ubic||"Ubicación")+'</span> <b>'+esc(t?t.nombre:"—")+'</b> · '+med+'</div>';
@@ -19577,6 +19578,7 @@ const EST_DIS = {
 /* Las ubicaciones de todos los conceptos del pedido. Las del concepto activo viven arriba (g.apps);
    las de los demás, en su renglón. Antes sólo se veían las del activo y las otras se imprimían sin revisar. */
 function appsDelPedido(g){
+  if(window.NuvoorArteSvc && g && NuvoorArteSvc.hay(g)) return NuvoorArteSvc.apps(g);      /* los servicios de impresión también llevan arte */
   const its = (g && g.items) || [];
   if(its.length < 2) return (g && g.apps) || [];
   const i = its.findIndex(x=>x.id === g.itemId), act = i >= 0 ? i : Math.min(Math.max(0, Math.round(num(g.iAct))), its.length - 1);
@@ -19585,7 +19587,7 @@ function appsDelPedido(g){
 function estadoDiseno(g){
   const todas = appsDelPedido(g), lib0 = (g.op && g.op.diseno && g.op.diseno.liberado) || "";
   /* una orden que ya estaba liberada antes de este cambio se queda liberada */
-  const apps = todas.length > (g.apps||[]).length && lib0 && !(g.apps||[]).some(a=>!a.art) ? (g.apps||[]) : todas;
+  const apps = todas.length > (g.apps||[]).length && (g.apps||[]).length && lib0 && !(g.apps||[]).some(a=>!a.art) ? (g.apps||[]) : todas;
   if(!apps.length) return "sin";
   if(apps.some(a=>!a.art)) return "sin";
   const lib = (g.op && g.op.diseno && g.op.diseno.liberado) || "";
@@ -19651,16 +19653,18 @@ async function zipDisenos(folio, boton){
     for(const a of artes){
       i++;
       try{
-        const r = await fetch(a.art.url), b = await r.blob();
+        const r = await fetch((a.art.orig && a.art.orig.url) || a.art.url), b = await r.blob();
         const ext = (a.art.nombre.split(".").pop()||"png").toLowerCase();
         const t = cat.tecnicas.find(t=>t.id===a.tecnicaId);
-        const med = t && t.modo==="area" ? num(a.ancho)+"x"+num(a.alto)+"cm"
+        const med = a.sv ? red2(a.ancho)+"x"+red2(a.alto)+"cm"
+                  : t && t.modo==="area" ? num(a.ancho)+"x"+num(a.alto)+"cm"
                   : t && t.modo==="tintas" ? (a.tintas||1)+"tintas"
                   : t && t.modo==="tiempo" ? (a.minutos||0)+"min" : (a.puntadas||0)+"pts";
         zip.file(base + String(i).padStart(2,"0")+"-"+limpiaNombre(a.ubic||"ubicacion")+
-                 "-"+limpiaNombre(t?t.nombre:"tecnica")+"-"+med+"."+ext, b);
+                 (a.sv ? "" : "-"+limpiaNombre(t?t.nombre:"tecnica"))+"-"+med+"."+ext, b);
       }catch(e){ fallaron++; }
     }
+    if(window.NuvoorArteSvc && NuvoorArteSvc.hay(g)) try{ const L = NuvoorArteSvc.lista(g).filter(x=>x.a.sv && !x.a.no && NuvoorArteSvc.hecha(x.a)), f = L.length && await NuvoorArteSvc.pdf(g, L); if(f) zip.file(base+f.nombre, f.blob); }catch(e){ console.warn(e); fallaron++; }
     const d = (g.op && g.op.diseno) || {};
     zip.file(base+"leeme.txt",
       "Orden: "+(g.op? g.op.folio : g.folio)+"\r\nCliente: "+(g.cliente||"")+"\r\nTrabajo: "+(g.ref||"")+
@@ -21466,10 +21470,10 @@ async function bajaCarpeta(cliente, mes, boton){
           cuantos++;
         }catch(e){ fallaron++; }
       }
-      for(const a of (g.apps||[])){
+      for(const a of appsDelPedido(g)){
         if(!a.art) continue;
         try{
-          const r = await fetch(a.art.url); const b = await r.blob();
+          const r = await fetch((a.art.orig && a.art.orig.url) || a.art.url); const b = await r.blob();
           zip.file(ruta+"disenos/"+limpiaNombre(a.ubic||"diseno")+"-"+limpiaNombre(a.art.nombre), b);
           cuantos++;
         }catch(e){ fallaron++; }
@@ -21838,7 +21842,8 @@ document.addEventListener("keydown", e=>{
 function archivosDe(g){
   return appsDelPedido(g).filter(a=>a.art).map(a=>{
     const t = cat.tecnicas.find(t=>t.id===a.tecnicaId);
-    const medida = t && t.modo==="area" ? num(a.ancho)+" × "+num(a.alto)+" cm"
+    const medida = a.sv ? (num(a.ancho) > 0 ? red2(a.ancho)+" × "+red2(a.alto)+" cm" : "")
+                 : t && t.modo==="area" ? num(a.ancho)+" × "+num(a.alto)+" cm"
                  : t && t.modo==="tintas" ? (a.tintas||1)+" tinta(s)"
                  : (a.puntadas||0)+" puntadas";
     return Object.assign({}, a.art, {ubic:a.ubic||"Ubicación", tecnica:t?t.nombre:"", medida,
@@ -28204,7 +28209,7 @@ function cv2DisenosDoc(r){
   const L = [];
   r.partes.forEach((p,n)=>{
     (p.q.apps||[]).filter(a=>a.art).forEach(a=> L.push({t:a.ubic||"Aplicación", s: r.varios ? nombreItem(p.it, n+1) : "", art:a.art}));
-    if(p.q.modo === "impresion" && p.q.svc && p.q.svc.art){
+    if(p.q.modo === "impresion" && p.q.svc && p.q.svc.art && !(p.q.apps||[]).some(a=>a.sv && a.art)){
       const pr = svProd(p.q.svc.pid);
       L.push({t: pr ? pr.nom : "Servicio", s:"imagen de referencia", art:p.q.svc.art});
     }
@@ -28225,9 +28230,15 @@ function cv2BloqueOrdenSvc(p, n, varios, cuantos){
     '<h2>'+(varios ? 'Concepto '+(n+1)+' de '+cuantos : 'Servicio de impresión')+'</h2>' +
     '<p><b>'+esc(pr ? pr.nom : "Servicio")+'</b> · <b>'+esc(s ? svCantTxt(s.pid, s.st) : "")+'</b></p>' +
     (det.length ? '<table><tbody>' + det.map(x=>'<tr><th style="width:34%">'+esc(x.k)+'</th><td>'+esc(x.v)+'</td></tr>').join("") + '</tbody></table>' : '') +
-    (s && s.art ? '<h3>Imagen de referencia</h3>'+miniatura(s.art) : '') +
+    cv2ArteOrden(p, s) +
     (s && (s.st.notas||"").trim() ? '<h3>Notas</h3><p style="white-space:pre-line">'+esc(s.st.notas)+'</p>' : '') +
     (varios ? '</div>' : '');
+}
+/* El arte de un servicio en su orden: miniatura, medida y cómo quedó su pre prensa. */
+function cv2ArteOrden(p, s){
+  const L = (p.q.apps||[]).filter(a=>a.sv && a.art && !a.no), A = window.NuvoorArteSvc;
+  if(!L.length || !A) return s && s.art ? '<h3>Imagen de referencia</h3>'+miniatura(s.art) : '';
+  return '<h3>Diseño</h3>' + L.map(a=>'<p><b>'+esc(a.ubic)+'</b>'+(num(a.ancho) > 0 ? ' · '+red2(num(a.ancho))+' × '+red2(num(a.alto))+' cm' : '')+' · '+esc(a.art.nombre||"")+(A.hecha(a) ? '<br>'+esc(A.dice(a, a.pp, A.arma(s, a, a.pp))) : '<br>Falta su pre prensa')+'</p>'+miniatura(a.art)).join("");
 }
 /* La orden dice cómo quedó el pago, sin cantidades: producción no ve precios. */
 function cv2PagoOrden(g){
@@ -28284,7 +28295,7 @@ window.__arranca = () => initStore().then(async ()=>{
   if(typeof normalizaItems === "function") normalizaItems(cot);
   const a = cat.articulos.find(a=>a.id===cot.articuloId);
   if(a && !habia) cot.costoArt = a.costo;
-  if(cot.apps.length && (cat.tecnicas||[]).length && !cat.tecnicas.find(t=>t.id===cot.apps[0].tecnicaId))
+  if(cot.apps.length && !cot.apps[0].sv && (cat.tecnicas||[]).length && !cat.tecnicas.find(t=>t.id===cot.apps[0].tecnicaId))
     cot.apps[0].tecnicaId = cat.tecnicas[0].id;
   if(habia) setTimeout(()=>toast("Recuperé lo que estabas capturando"), 900);
   arrancaEquipo();
@@ -29508,10 +29519,10 @@ async function accionAyuda(e) {
 }
 </script>
 
-<script>window.BUILD="20261228-2125";</script>
+<script>window.BUILD="20261228-2154";</script>
 <script>
 (function(){
-  var mio = "20261228-2125";
+  var mio = "20261228-2154";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
@@ -29540,19 +29551,19 @@ async function accionAyuda(e) {
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
 <script src="suspension.js?v=20261104-1712"></script>
-<script src="nota-venta.js?v=20261228-2125"></script>
-<script src="enviar-pdf.js?v=20261228-2125"></script>
-<script src="reportes-excel.js?v=20261228-2125"></script>
+<script src="nota-venta.js?v=20261228-2154"></script>
+<script src="enviar-pdf.js?v=20261228-2154"></script>
+<script src="reportes-excel.js?v=20261228-2154"></script>
 <script src="personal/semana.js?v=20261212-1400"></script>
 <script src="personal/semana-ui.js?v=20261217-1019"></script>
 <script src="personal/actividades.js?v=20261217-1019"></script>
 <script src="personal/admin.js?v=20261217-1019"></script>
-<script src="personal/disputas.js?v=20261217-1019"></script><script src="personal/checkin.js?v=20261226-2020"></script><script src="personal/panel.js?v=20261228-2125"></script><script src="personal/guias.js?v=20261212-1400"></script>
-<script src="personal/pin-dueno.js?v=20261228-2125"></script><script src="personal/imprenta.js?v=20261228-2125"></script>
+<script src="personal/disputas.js?v=20261217-1019"></script><script src="personal/checkin.js?v=20261226-2020"></script><script src="personal/panel.js?v=20261228-2154"></script><script src="personal/guias.js?v=20261212-1400"></script>
+<script src="personal/pin-dueno.js?v=20261228-2154"></script><script src="personal/imprenta.js?v=20261228-2154"></script>
 <script src="personal/imprenta-permisos.js?v=20261201-1400"></script>
-<script src="personal/pin-unico.js?v=20261228-2125"></script><script src="personal/candado-imprenta.js?v=20261228-2125"></script>
-<script src="ventas-tablero.js?v=20261228-2125"></script><script src="imprenta/puente.js?v=20261228-2125"></script><script src="imprenta/puente-dinero.js?v=20261228-2125"></script><script src="imprenta/puente-negocio.js?v=20261228-2125"></script><script src="imprenta/prestado.js?v=20261228-2125"></script>
-<script src="cuenta.js?v=20261228-2125"></script>
+<script src="personal/pin-unico.js?v=20261228-2154"></script><script src="personal/candado-imprenta.js?v=20261228-2154"></script>
+<script src="ventas-tablero.js?v=20261228-2154"></script><script src="imprenta/arte-servicio.js?v=20261228-2154"></script><script src="imprenta/puente.js?v=20261228-2154"></script><script src="imprenta/puente-dinero.js?v=20261228-2154"></script><script src="imprenta/puente-negocio.js?v=20261228-2154"></script><script src="imprenta/prestado.js?v=20261228-2154"></script>
+<script src="cuenta.js?v=20261228-2154"></script>
 <script src="menu-cajon.js?v=20261127-1900"></script>
 <script src="nuvoor-telefono.js?v=20261217-1019"></script>
 <script src="diagnostico.js?v=20261026-2139"></script>

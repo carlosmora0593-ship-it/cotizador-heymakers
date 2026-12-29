@@ -201,6 +201,16 @@ const pedido = {
   estatus: (folio, est, motivo) => enFila(async ()=>{ const g = await ordenAlDia(folio); if(!g || !g.op) return {error:"Este pedido cambió en otro equipo", cambio:true}; const r = await oye(async ()=>{ await cambiaEstatus(folio, est, true); if(motivo){ await agregaNota(folio, "Se detuvo: " + motivo + "."); if(rolActual() === "admin") await guardaAdmin(folio, {alerta:motivo, alertaFecha:hoyISO()+" "+horaAhora(), alertaPor:usuarioActual().nombre||"Administración"}); } }); return fin(folio, r); }),
   arte: (folio, appId, file) => enFila(async ()=>{ file = await deAqui(file); await ordenAlDia(folio); if(!ASSETS) return {error:"La carga de archivos necesita permiso de edición"}; const a = appsDelPedido(orden(folio)).find(x=>x.id === appId), v = a && a.art && a.art.id; const r = await oye(()=>reemplazaDiseno(folio, appId, file)), b = appsDelPedido(orden(folio)).find(x=>x.id === appId); return b && b.art && b.art.id !== v ? fin(folio, r) : {error:ultimo(r, "No se pudo subir el archivo")}; }),
   revisado: (folio, appId, ok) => enFila(async ()=>{ await ordenAlDia(folio); return fin(folio, await oye(()=>marcaRevisado(folio, appId, ok))); }),
+  /* el arte de un servicio de impresión: se sube, se le hace su pre prensa o se marca que no lleva */
+  arteSv: (folio, appId, file) => enFila(async ()=>{ file = await deAqui(file); await ordenAlDia(folio); const s = await NuvoorArteSvc.sube(file); if(!s.art) return s;
+    const g = await ordenAlDia(folio); if(!g || !g.op) return {error:"Este pedido cambió en otro equipo", cambio:true}; NuvoorArteSvc.materializa(g); const x = NuvoorArteSvc.uno(g, appId); if(!x) return {error:"Este pedido cambió en otro equipo", cambio:true};
+    const a = x.a, antes = a.art; s.art.version = antes ? versionArt(a) + 1 : 1; a.art = s.art; delete a.no; NuvoorArteSvc.materializa(g); NuvoorArteSvc.nombra(a, x.svc, a.sv, NuvoorArteSvc.caras(x.svc).length > 1); if(antes) g.op.archivosCambiados = true;
+    quitaLiberacion(g, "se cambió el archivo de " + a.ubic); anotaSv(g, antes ? "Se cambió el archivo de " + a.ubic + ": ahora es " + s.art.nombre + " (versión " + s.art.version + "). El anterior era " + antes.nombre + "." : "Se cargó el archivo de " + a.ubic + ": " + s.art.nombre + "."); return fin(folio, await oye(()=>guardaOrden(folio))); }),
+  preprensa: (folio, appId, pp, med, px) => enFila(async ()=>{ const g = await ordenAlDia(folio); if(!g || !g.op) return {error:"Este pedido cambió en otro equipo", cambio:true}; NuvoorArteSvc.materializa(g); const x = NuvoorArteSvc.uno(g, appId), a = x && x.a; if(!a || !a.art || a.art.id !== pp.art) return {error:"Alguien cambió ese archivo. Revísalo otra vez.", cambio:true};
+    if(med) a.med = med; if(px && !a.art.px) a.art.px = px; a.ancho = pp.w; a.alto = pp.h; const q = Object.assign({}, pp, {quien:usuarioActual().nombre||"", fecha:hoyISO()+" "+horaAhora()}); delete q.w; delete q.h; a.pp = q; a.art.ok = true; a.art.revisoQuien = q.quien;
+    anotaSv(g, "Pre prensa lista de " + a.ubic + ": " + NuvoorArteSvc.dice(a, q, NuvoorArteSvc.arma(x.svc, a, q)) + "."); return fin(folio, await oye(()=>guardaOrden(folio))); }),
+  noLleva: (folio, appId, si) => enFila(async ()=>{ const g = await ordenAlDia(folio); if(!g || !g.op) return {error:"Este pedido cambió en otro equipo", cambio:true}; NuvoorArteSvc.materializa(g); const x = NuvoorArteSvc.uno(g, appId); if(!x) return {error:"Este pedido cambió en otro equipo", cambio:true}; if(si) x.a.no = true; else delete x.a.no;
+    if(!si) quitaLiberacion(g, x.a.ubic + " sí lleva diseño"); anotaSv(g, x.a.ubic + (si ? " no lleva diseño." : " sí lleva diseño.")); return fin(folio, await oye(()=>guardaOrden(folio))); }),
   libera: folio => enFila(async ()=>{ const g = await ordenAlDia(folio), era = estadoDiseno(g) === "liberado", r = await oye(()=>liberaDiseno(folio, true)), es = estadoDiseno(orden(folio)) === "liberado"; return es === era ? {error:ultimo(r, "No se pudo liberar"), cambio:true} : Object.assign(await fin(folio, r), {quito:era}); }),
   nota: (folio, t) => enFila(async ()=>{ await ordenAlDia(folio); return fin(folio, await oye(()=>agregaNota(folio, t))); }),
   admin: (folio, c) => enFila(async ()=>{ await ordenAlDia(folio); return fin(folio, await oye(()=>guardaAdmin(folio, c))); }),
@@ -223,6 +233,7 @@ const pedido = {
     prepress(folio){ NuvoorPliegoDis.abrePliego(orden(folio)); }, abreProduccion(){ abre({vista:"taller"}); }
   }
 };
+const anotaSv = (g, texto) => { (g.op.bitacora = g.op.bitacora||[]).push({id:uid(), rol:rolActual(), autor:usuarioActual().nombre||"", fecha:hoyISO(), hora:horaAhora(), texto}); };
 const fallo = r => /No se pudo|No se guardó/.test(r.dicho.join(" ")) || !!r.error;
 /* No llegó a la nube. Si la nube contesta, no la dejó guardar (permisos del puesto): se regresa a como estaba.
    Si no contesta, es el internet: la orden queda marcada y sube sola al volver la conexión. */
@@ -254,6 +265,9 @@ async function fin(folio, r){
 
 window.NuvoorVista = {
   _interno: {oye, deAqui, cambio: ()=>{ if(abierta() && dentro) dentro.cambio(); }},      /* para puente-dinero.js */
+  arteSvc: window.NuvoorArteSvc, async subeArte(f){ return NuvoorArteSvc.sube(await deAqui(f)); },
+  /* el archivo listo para imprimir de los servicios del pedido */
+  async imprimible(folio, id){ const A = NuvoorArteSvc, g = orden(folio); try{ const f = await A.pdf(g, A.lista(g).filter(x=>x.a.sv && !x.a.no && (!id || x.a.id === id))); if(!f) return {error:"Falta la pre prensa"}; await descargaBlob(f.blob, f.nombre); return f; }catch(e){ console.warn(e); return {error:"No se pudo armar el PDF. Revisa tu internet y vuelve a intentarlo."}; } },
   pedido, notasRapidas: NOTAS_RAPIDAS, traeCambios, estadoDiseno: g => estadoDiseno(g), cajaCerrada: () => crCajaPlan41() && !!cajaDe(hoyISO()).cierre, planFactura: () => planFactura(),
   puedeDiseno: () => !!ASSETS, archivos: g => archivosDe(g), visor(L, i){ abreVisor(L, i); }, artes(folio){ return zipDisenos(folio); }, expediente(folio){ abreExpPedido(folio); }, baja: (url, n) => descarga(url, n),
   orden(folio){ verOrdenDe(folio); }, notaPdf: folio => NuvoorEnviar.bajaNota(folio), manda(folio, doc){ abreEnviar(folio); if(doc && doc !== "cot") NuvoorEnviar.elige(doc); }, factura(folio){ return abreGeneraFactura(folio); },

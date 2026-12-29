@@ -1382,3 +1382,22 @@ label.btn{flex-direction:row;font-size:inherit;margin:0}
 .aviso-a .btn{flex:none}
 @media (max-width:560px){.aviso-a{flex-wrap:wrap}.aviso-a .btn{width:100%}}
 .fp-t small.fol{white-space:nowrap;overflow:visible;font-variant-numeric:tabular-nums}
+
+/* ---- el diseño de un servicio y su pre prensa ---- */
+.sv-arte{display:block;padding:14px 0;border-block:1px solid var(--linea)}
+.sv-caras{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-top:12px}
+.sv-cara{display:flex;flex-direction:column;gap:10px;min-width:0}
+label.arte-v{cursor:pointer;position:relative}label.arte-v:focus-within{outline:2px solid var(--marca);outline-offset:2px}
+.sv-cara.falta .arte-v.g,.sv-tar label.arte-v.g{height:132px;background:transparent;border:1.5px dashed var(--tinta3);color:var(--tinta)}
+.sv-sube{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}.sv-sube .ic{width:28px;height:28px;color:var(--marca)}
+label.arte-v.va{opacity:.6;pointer-events:none}
+.sv-tar{display:flex;flex-direction:column;gap:12px}
+.ana{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px}.ana li{display:flex;gap:9px;align-items:flex-start;font-size:14px;line-height:1.35}
+.ana .ic{width:18px;height:18px;flex:none;margin-top:1px}.ana small{display:block;color:var(--tinta3);font-size:13px}.ana .ok .ic{color:var(--verde)}.ana .pend .ic{color:var(--naranja)}.ana .no .ic{color:var(--rojo)}.ana .no b{color:var(--rojo)}
+.tarjeta .ana{margin-top:10px}
+.pp-e{display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px}.pp-e>p{margin:0;text-align:center}
+.pp-v{display:block;width:100%;max-height:min(58vh,560px)}
+.pp-h{fill:#fff;stroke:#9aa6c4;stroke-width:1.5}.pp-r{fill:#dfe6f7}.pp-s{fill:none;stroke:#2f7fd6;stroke-dasharray:7 5}.pp-c{fill:none;stroke:#d63a4a}.pp-m{stroke:#111;fill:none}
+@media(max-width:699px){.pp-v{max-height:44vh}}
+.estudio.pp>.pp-e{height:auto!important;min-height:0!important;max-height:none!important;aspect-ratio:auto!important;align-self:start;overflow:visible}
+.sv-cab{align-items:flex-start;gap:6px 10px}.sv-cab h2{min-width:min(100%,130px);flex:1 1 130px}.sv-cab .et{flex:none}

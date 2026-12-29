@@ -431,7 +431,8 @@ const REPORTES = {
     const ops = ordenesConfirmadas(), tallas = [], hist = [], notas = [];
     const filas = ops.map(o=>{
         const piezas = (o.tallas&&o.tallas.length)? sumaTallas(o) : Math.round(num(o.cantidad,1));
-        const apps = (o.apps||[]).map(a=>{ const t = cat.tecnicas.find(t=>t.id===a.tecnicaId);
+        const AP = appsDelPedido(o), apps = AP.map(a=>{ const t = cat.tecnicas.find(t=>t.id===a.tecnicaId);
+          if(a.sv) return a.ubic + (num(a.ancho) > 0 ? ": "+red2(num(a.ancho))+"x"+red2(num(a.alto))+"cm" : "");
           return (a.ubic||"")+": "+(t?t.nombre:"")+(t&&t.modo==="area"? " "+num(a.ancho)+"x"+num(a.alto)+"cm":""); }).join(" | ");
         const listos = CHECKS.filter((c,i)=> o.checklist && o.checklist[i]).length;
         const f = faltaPara(o);
@@ -444,7 +445,7 @@ const REPORTES = {
                 (PRIORIDADES.find(p=>p[0]===(ad.prioridad||"normal"))||["","Normal"])[1],
                 ad.alerta||"", ad.revisada? (ad.revisada.fecha+" "+ad.revisada.hora+" · "+ad.revisada.por) : "",
                 piezas, apps,
-                (o.apps||[]).filter(a=>a.art).length+" de "+(o.apps||[]).length,
+                AP.filter(a=>a.art).length+" de "+AP.length,
                 Math.round(listos/CHECKS.length*100)/100, o.resp||"", o.notas||""];
       });
     ops.forEach(o=> (o.tallas||[]).filter(t=>num(t.cant)>0).forEach(t=>
