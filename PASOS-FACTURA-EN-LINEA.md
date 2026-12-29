@@ -1,6 +1,6 @@
 # Factura en línea de Restaurant: pasos para publicarla
 
-Rama `restaurant-factura-en-linea` (sale de `restaurant-2027`, con sus cinco etapas, y ya trae los tres arreglos de `publica-tres-arreglos`). Carlos dijo que sí a publicarla el 28 dic 2026; sale después de esos tres arreglos y de los SQL 100, 131 y 140. Sello `20261228-0015`.
+**Publicada el 28 dic 2026, 8:11 pm (hora de México), junto con el Restaurant nuevo:** main `22ca00c`, sello `20261228-2030`. Para regresar: `0501a1c` (probado: mesas, turno y ventas siguen). SQL 100, 120, 131 y 140 puestos. Quedan los pasos 4 a 7.
 Nace apagada: aunque se publique, ningún ticket cambia hasta que cada negocio la prenda en Ventas → Facturas en línea → Ajustes.
 
 ## Orden
