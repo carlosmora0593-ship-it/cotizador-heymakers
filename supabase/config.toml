@@ -57,3 +57,9 @@ verify_jwt = false
 # sesión. Sólo suma visitas; no enseña ningún dato.
 [functions.visita]
 verify_jwt = false
+
+# Factura en línea de Restaurant (SQL 140). La llama la página pública con el
+# código del ticket, sin sesión. Las acciones del restaurante (atender y
+# reintentar) revisan la sesión y el rol dentro de la función.
+[functions.factura-en-linea]
+verify_jwt = false

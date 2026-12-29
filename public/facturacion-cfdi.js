@@ -172,7 +172,7 @@
   const v=vista(box),f=v.f,emisor=v.emisor;
   if(!preservarTexto){
    const mot=v.canc?v.canc.motivo:'';
-   box.state.textContent=box.busy?'Consultando el comprobante…':box.aviso?box.aviso:!box.result?'Comprobando conexión…':!emisor?'Emisor pendiente. Revísalo en Ajustes → Facturación electrónica.':!f?(v.real?'Todo listo para timbrar ante el SAT.':'Emisor conectado en modo pruebas. Revisa los datos del cliente antes de generar.'):
+   box.state.textContent=box.busy?'Consultando el comprobante…':box.aviso?box.aviso:!box.result?'Comprobando conexión…':box.result.rechazo?box.result.rechazo.texto:!emisor?'Emisor pendiente. Revísalo en Ajustes → Facturación electrónica.':!f?(v.real?'Todo listo para timbrar ante el SAT.':'Emisor conectado en modo pruebas. Revisa los datos del cliente antes de generar.'):
     f.estado==='timbrada'?(v.ant?'Factura nueva vigente · UUID '+f.uuid_sat+'. La anterior sigue vigente: completa la refacturación para cancelarla.':(v.real?'Factura timbrada ante el SAT':'Factura de prueba preparada, sin validez fiscal')+' · vigente · UUID '+f.uuid_sat+' · PDF y XML disponibles.'+(f.relacion==='04'?' Sustituye a una factura anterior (relación 04).':''))
     :f.estado==='cancelacion_pendiente'?'Cancelación en proceso (motivo '+mot+'). El cliente debe aceptarla; la factura sigue vigente hasta que responda. Usa Consultar cancelación.'
     :f.estado==='cancelada'?'Factura cancelada (motivo '+mot+').'+(v.puedeAcuse?' El acuse está disponible.':' El acuse todavía no está listo: usa Consultar cancelación.')+(v.canc&&v.canc.error?' '+v.canc.error:'')

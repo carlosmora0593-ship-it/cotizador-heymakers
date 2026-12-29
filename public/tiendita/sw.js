@@ -1,4 +1,4 @@
-const CACHE_NAME = "nuvoor-store-v36-varios-aparatos";
+const CACHE_NAME = "nuvoor-store-v37-caja-corrige-datos";
 const APP_SCOPE = new URL(self.registration.scope);
 const APP_ASSETS = [
   new URL("../personal/panel.css?v=20261125-1552", APP_SCOPE).href,
@@ -28,7 +28,7 @@ const APP_ASSETS = [
   new URL("manifest.webmanifest", APP_SCOPE).href,
   new URL("icons/tiendita.svg", APP_SCOPE).href,
   new URL("../config.js", APP_SCOPE).href,
-  new URL("../facturacion-pos.js?v=20261104-2206", APP_SCOPE).href,
+  new URL("../facturacion-pos.js?v=20261228-2030", APP_SCOPE).href,
   new URL("bloqueo-store.css?v=20261121-2100", APP_SCOPE).href,
   new URL("../bloqueo-pin.css?v=20261121-2100", APP_SCOPE).href,
   new URL("../bloqueo.css?v=20261104-1712", APP_SCOPE).href,

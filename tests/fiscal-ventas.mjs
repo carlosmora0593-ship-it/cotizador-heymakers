@@ -39,6 +39,8 @@ globalThis.fetch=async(input,opts={})=>{
  if(u.origin==='https://www.facturapi.io'){
   keys.push(opts.headers.Authorization);assert.equal(opts.headers.Authorization,'Bearer sk_test_FAKE_ONLY');
   if(path==='/v2/organizations/me')return json({id:'org_qa',name:'Negocio QA',legal:{tax_id:'ABC101010111',address:{zip:'85900'}}});
+  // Reintentar pregunta primero si la factura ya salió (27 dic 2026): Facturapi no repite la respuesta de una llave usada.
+  if(path==='/v2/invoices'&&(opts.method||'GET')==='GET')return json({data:providerDoc?[{...providerDoc,external_id:u.searchParams.get('external_id')}]:[]});
   if(path==='/v2/invoices'&&opts.method==='POST'){
    const body=JSON.parse(opts.body);assert.equal(body.customer.email,undefined);assert.ok(body.idempotency_key);assert.equal(body.payment_method,'PUE');
    if(!providerDoc){creates++;providerDoc={id:'doc_qa',uuid:randomUUID(),livemode:false,status:'valid',total:116};}

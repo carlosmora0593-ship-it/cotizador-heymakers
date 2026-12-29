@@ -1,6 +1,7 @@
 import {prepararFiscalVenta,validarComprobante,centavos,receptorFiscal,UUID} from '../_shared/fiscal-ventas.ts';
 import {PacError as FiscalError,crearPac,estadoCancelacion,MOTIVOS,PACS,type PacAdapter} from '../_shared/pac.ts';
 import {AUTOSERVICIO,llaveAutoservicio,realActivada} from '../_shared/emisor-cfdi.ts';
+import {buscaEmitida,emite,numeroCorto} from '../_shared/timbrar.ts';
 const SB=(Deno.env.get('SUPABASE_URL')||'').replace(/\/+$/,''),SERVICE=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||'';
 const cab={apikey:SERVICE,Authorization:'Bearer '+SERVICE,'Content-Type':'application/json'};
 const CORS={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type,apikey,x-client-info','Access-Control-Allow-Methods':'POST,OPTIONS'};
@@ -47,22 +48,36 @@ async function llaveReal(cuenta:string,organizacion:string){
  if(!k.startsWith('sk_live_'))throw new FiscalError('La conexión real de este negocio está incompleta. Revísala en Ajustes → Facturación electrónica',409);
  vivas.set(cuenta+'/'+organizacion,{k,hasta:Date.now()+5*60000});return k;
 }
-async function pacDe(nombreSecreto:string,organizacion:string,ambiente:'test'|'live'='test',cuenta=''){
+async function conexion(nombreSecreto:string,organizacion:string,ambiente:'test'|'live'='test',cuenta=''){
  // Real (SQL 65): la llave LIVE guardada del negocio. Prueba (SQL 55): la llave TEST que se pide con FACTURAPI_USER_KEY.
  const key=ambiente==='live'?await llaveReal(cuenta,organizacion):nombreSecreto===AUTOSERVICIO?await llaveAutoservicio(organizacion):llave(nombreSecreto);
  const pac=crearPac(PAC_ACTIVO,key),org=await pac.organizacion();
- if(org.id!==organizacion)throw Error('La conexión pertenece a otro emisor. Revisa Ajustes; no se operó con esta conexión');return pac;
+ if(org.id!==organizacion)throw Error('La conexión pertenece a otro emisor. Revisa Ajustes; no se operó con esta conexión');return {pac,key};
 }
-async function procesa(f:any,turno:string){
+const pacDe=async(...a:Parameters<typeof conexion>)=>(await conexion(...a)).pac;
+// Lo que se le dice a quien está en caja cuando el SAT dijo que no. No se timbró nada.
+const CAMPO:Record<string,string>={rfc:'el RFC',razon:'el nombre o razón social',cp:'el código postal',regimen:'el régimen fiscal',uso:'el uso del CFDI'};
+const textoRechazo=(r:any,f:any)=>(r.campos?.length?'El SAT no aceptó '+r.campos.map((c:string)=>CAMPO[c]).join(' ni ')+' del cliente. No se timbró nada: corrígelo como viene en su constancia y vuelve a generar la factura.':'No se timbró nada. '+sinDatos(r.mensaje||'El timbrador no aceptó la factura')+' Revisa los datos y vuelve a generarla.')+(f.reemplaza_id?' La factura anterior sigue vigente.':'');
+// Suelta la venta para corregir los datos (SQL 140). Sin ese SQL todo queda como antes: la solicitud sigue fija.
+const suelta=async(f:any,turno:string,fallida:boolean,r:any)=>{try{return await rpc('fiscal_pos_suelta',{p_id:f.id,p_token:turno,p_fallida:fallida,p_detalle:{campos:r.campos||[],mensaje:sinDatos(r.mensaje||'')}})===true;}catch{return false;}};
+// Cuántas veces se soltó esta venta: cada vuelta lleva su propio número ante el timbrador.
+const vueltas=async(cuenta:string,sistema:string,documento:string)=>{try{const n=Number(await rpc('fiscal_pos_vueltas',{p_cuenta:cuenta,p_sistema:sistema,p_documento:documento}));return n>0?'-r'+n:'';}catch{return '';}};
+// Regresa el rechazo del SAT, si lo hubo y la venta quedó suelta para corregirla.
+async function procesa(f:any,turno:string):Promise<any>{
  try{
-  const pac=await pacDe(f.secreto_nombre,f.organizacion,amb(f.ambiente),f.cuenta_id);
-  const d=f.proveedor_id?await pac.obtener(f.proveedor_id):await pac.emitir(f.solicitud);
+  const {pac,key}=await conexion(f.secreto_nombre,f.organizacion,amb(f.ambiente),f.cuenta_id);
+  const d=f.proveedor_id?await pac.obtener(f.proveedor_id):(Number(f.intentos)>1?await buscaEmitida(key,f):null)||await emite(key,f);
+  if(d.status==='failed'){const r={campos:[],mensaje:'El SAT no la aceptó.'};if(await suelta(f,turno,true,r))return {campos:[],texto:textoRechazo(r,f)};throw Error('El SAT no aceptó la factura y no se timbró');}
   const v=validarComprobante(d,Number(f.total_centavos),amb(f.ambiente));
   await rpc('fiscal_pos_resultado',{p_id:f.id,p_token:turno,p_datos:{proveedor_id:v.id,uuid_sat:v.uuid},p_final:false});f.proveedor_id=v.id;
   if(!v.uuid)throw Error('El proveedor está preparando el comprobante. Consulta o reintenta el mismo documento');
   const pdf=await guardarOriginal(pac,f,'pdf',v.uuid),xml=await guardarOriginal(pac,f,'xml',v.uuid);
   await rpc('fiscal_pos_resultado',{p_id:f.id,p_token:turno,p_datos:{pdf_ref:pdf.ref,xml_ref:xml.ref,pdf_sha256:pdf.sha,xml_sha256:xml.sha},p_final:true});
- }catch(e){await rpc('fiscal_pos_resultado',{p_id:f.id,p_token:turno,p_datos:{error:mensaje(e,'No se pudo completar el comprobante')},p_final:true});}
+ }catch(e){
+  const r=(e as any).rechazo;if(r&&await suelta(f,turno,false,r))return {campos:r.campos,texto:textoRechazo(r,f)};
+  await rpc('fiscal_pos_resultado',{p_id:f.id,p_token:turno,p_datos:{error:mensaje(e,'No se pudo completar el comprobante')},p_final:true});
+ }
+ return null;
 }
 // Cancela (o consulta) una factura y guarda el acuse. Idempotente: primero pregunta al proveedor el estado real.
 async function procesaCancelacion(job:any,turno:string,pedida:boolean){
@@ -124,7 +139,8 @@ Deno.serve(async(req:Request)=>{
   }
   if(!ctx.emisor)throw new FiscalError('Configura el emisor del negocio en Ajustes → Facturación electrónica antes de generar',409);
   if(!body.documento)throw new FiscalError('Elige una venta');
-  const recarga=async()=>respuesta(200,RESPUESTA(await rpc('fiscal_pos_contexto',{...params,p_escritura:false},token)));
+  let rechazo:any=null;
+  const recarga=async()=>respuesta(200,{...RESPUESTA(await rpc('fiscal_pos_contexto',{...params,p_escritura:false},token)),...(rechazo?{rechazo}:{})});
 
   if(body.accion==='enviar'){
    const f=ctx.factura;if(!f||!['timbrada','cancelacion_pendiente'].includes(f.estado))throw new FiscalError('Primero timbra la factura',409);
@@ -161,12 +177,13 @@ Deno.serve(async(req:Request)=>{
     if(!nueva){
      let r;try{r=receptorFiscal(body.receptor);}catch(e){throw new FiscalError((e as Error).message);}
      if(!UUID.test(original.uuid_sat||''))throw new FiscalError('La factura anterior no tiene UUID para relacionar',409);
-     const idNueva='nuvoor-pos-'+amb(original.ambiente)+'-refact-'+original.id,origen=original.solicitud;
+     const idNueva='nuvoor-pos-'+amb(original.ambiente)+'-refact-'+original.id+await vueltas(body.cuenta,body.sistema,body.documento),origen=original.solicitud;
      if(!origen)throw new FiscalError('No se encontró la solicitud original',409);
      solicitud={...origen,...r,external_id:idNueva,idempotency_key:idNueva,related_documents:[{relationship:'04',documents:[original.uuid_sat]}]};
     }
     const turno=crypto.randomUUID(),job=await rpc('fiscal_pos_refactura_reserva',{p_actor:user.id,p_cuenta:body.cuenta,p_original:original.id,p_solicitud:solicitud,p_token:turno});
-    if(job.adquirido)await procesa(job.factura,turno);
+    if(job.adquirido)rechazo=await procesa(job.factura,turno);
+    if(rechazo)return recarga();
     nueva=(await rpc('fiscal_pos_contexto',{...params,p_escritura:false},token)).factura;
    }
    if(nueva?.estado==='timbrada'&&nueva.reemplaza_id===original.id&&original.estado==='timbrada')await ejecutaCancelacion(user,body.cuenta,original,'01',nueva.uuid_sat);
@@ -180,9 +197,10 @@ Deno.serve(async(req:Request)=>{
   const ambiente=ambienteDe(ctx);
   if(ambiente==='live'&&!realActivada())throw new FiscalError('La facturación real de Nuvoor está apagada en este momento. Avísale a Nuvoor.',503);
   const requestId='nuvoor-pos-'+ambiente+'-'+body.cuenta+'-'+body.sistema+'-'+body.documento+((ctx.historial||[]).length+(ctx.factura?.estado==='cancelada'?1:0)?'-n'+((ctx.historial||[]).length+(ctx.factura?.estado==='cancelada'?1:0)):'');
-  let normalized:any=null;if(!existing)try{normalized=prepararFiscalVenta(body.sistema,ctx.documento,body.receptor,requestId,ambiente);}catch(e){throw new FiscalError((e as Error).message);}
+  // El número cabe en lo que acepta el timbrador. Los cortos salen igual que siempre; el de Restaurant medía 107 letras.
+  let normalized:any=null;if(!existing)try{normalized=prepararFiscalVenta(body.sistema,ctx.documento,body.receptor,await numeroCorto(requestId+await vueltas(body.cuenta,body.sistema,body.documento)),ambiente);}catch(e){throw new FiscalError((e as Error).message);}
   const turno=crypto.randomUUID(),job=await rpc('fiscal_pos_reserva',{p_actor:user.id,p_cuenta:body.cuenta,p_sistema:body.sistema,p_documento:body.documento,p_firma:ctx.firma,p_solicitud:normalized?.body||null,p_total:normalized?.total||0,p_token:turno});
-  if(job.adquirido)await procesa(job.factura,turno);
+  if(job.adquirido)rechazo=await procesa(job.factura,turno);
   return recarga();
  }catch(e){const err=e as FiscalError;return respuesta(err.status||400,{error:err.status?err.message:'No se pudo preparar la factura. Revisa el desglose de la venta y los datos fiscales'});}
 });

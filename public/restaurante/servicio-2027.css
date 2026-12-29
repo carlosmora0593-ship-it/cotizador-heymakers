@@ -1,0 +1,174 @@
+/* Restaurant 2027 · etapa 3: mesas, comanda y cobro (26 dic 2026). Misma capa que estilo-2027.css. */
+@layer r27{
+.r27Est{display:inline-flex;align-items:center;gap:6px;font-style:normal;font-size:12.5px;font-weight:500;color:var(--ink-2);white-space:nowrap}
+.r27Est::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ink-3);flex:none}
+.r27Est.azul::before{background:var(--accent)}.r27Est.lista::before{background:var(--good)}.r27Est.ambar::before{background:var(--warn)}.r27Est.rojo{color:var(--mal)}.r27Est.rojo::before{background:var(--mal)}
+.r27Pasos{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:8px;background:var(--surface)}.r27Pasos button{border:0;background:none;width:44px;height:42px;font-size:20px;color:var(--accent-text);cursor:pointer}.r27Pasos output{min-width:30px;text-align:center;font-weight:650}
+
+/* ---------- mesas ---------- */
+.r27Salon{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+body.lpEditandoSalon .r27Salon{grid-template-columns:minmax(0,1fr)}body.lpEditandoSalon #llevarFila{display:none!important}
+body.lp .mesasPanel{border:1px solid var(--line)!important;background:var(--surface)!important;padding:16px!important;margin:0!important}
+body.lp .croqBarra{gap:10px!important;margin:0 0 14px!important}
+body.lp #mesaZonas{display:inline-flex!important;gap:0!important;padding:3px!important;border:1px solid var(--line)!important;border-radius:8px!important;background:var(--surface-2)!important;flex-wrap:nowrap!important;overflow-x:auto;scrollbar-width:none;max-width:100%}
+body.lp #mesaZonas button{border:0!important;border-radius:6px!important;background:none!important;box-shadow:none!important;color:var(--ink-2)!important;min-height:34px;padding:0 14px!important;font-size:14px!important;font-weight:600!important;white-space:nowrap}
+body.lp #mesaZonas button[aria-pressed="true"]{background:var(--surface)!important;color:var(--accent-text)!important;box-shadow:0 0 0 1px var(--line)!important}
+body.lp #tab-mesas .croquis{--cuadro:color-mix(in srgb,var(--line) 45%,transparent);height:min(66vh,640px)!important;min-height:440px!important;border:1px solid var(--line)!important;border-radius:8px!important;background:linear-gradient(var(--cuadro) 1px,transparent 1px) 0 0/48px 48px,linear-gradient(90deg,var(--cuadro) 1px,transparent 1px) 0 0/48px 48px,var(--surface)!important;overflow:hidden}
+body.lp .cmesa,body.lp .cmesa.cuadrada,body.lp .cmesa.redonda{border:1.5px solid color-mix(in srgb,var(--ink-3) 45%,var(--line))!important;background:var(--surface)!important;box-shadow:none!important;filter:none!important;cursor:pointer}
+body.lp .cmesa.cuadrada{border-radius:9px!important}body.lp .cmesa::before,body.lp .cmesa::after{display:none!important}
+body.lp .cmesa:hover{border-color:var(--accent)!important}body.lp .cmesa:focus-visible{outline:3px solid var(--accent)!important;outline-offset:18px!important}
+body.lp .cmesaCentro{inset:2px!important;gap:1px!important;align-content:center!important;grid-template-columns:minmax(0,1fr)!important;background:none!important;overflow:hidden}
+body.lp .cmesaCentro>*{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;line-height:1.22!important;letter-spacing:0!important}
+body.lp .cmesaCentro b{font-size:max(12px,calc(13px/var(--k,1)))!important;font-weight:650!important;color:var(--ink)!important}
+body.lp .cmesaCentro .cmesaConteo{font-size:max(10px,calc(12px/var(--k,1)))!important;font-weight:500!important;color:var(--ink-2)!important}
+body.lp .cmesaCentro .tot{position:static!important;transform:none!important;padding:0!important;border:0!important;background:none!important;color:var(--ink-2)!important;font-size:max(10px,calc(12px/var(--k,1)))!important;font-weight:500!important}
+body.lp .cmesaCentro .mesaResponsable{padding:0!important;background:none!important;color:var(--ink-3)!important;font-size:max(9.5px,calc(11.500px/var(--k,1)))!important;font-weight:500!important;justify-self:center}
+body.lp .cmesa.mini b{font-size:calc(15px/var(--k,1))!important}body.lp .cmesa.mini .cmesaConteo{font-size:calc(11px/var(--k,1))!important}
+body.lp .silla,body.lp .cmesa .silla{width:24px!important;height:13px!important;border:0!important;border-radius:4px!important;background:color-mix(in srgb,var(--ink-3) 24%,var(--surface))!important;box-shadow:none!important;z-index:-1!important}
+body.lp .silla svg{display:none!important}
+body.lp .cmesa.ocupada{border-color:var(--accent)!important;background:color-mix(in srgb,var(--accent) 9%,var(--surface))!important}
+body.lp .cmesa.ocupada .silla.ocupada{background:color-mix(in srgb,var(--accent) 52%,var(--surface))!important}
+body.lp .cmesa.cuenta{border:2px solid var(--warn)!important;background:color-mix(in srgb,var(--warn) 10%,var(--surface))!important}body.lp .cmesa.cuenta .silla.ocupada{background:color-mix(in srgb,var(--warn) 50%,var(--surface))!important}
+body.lp .cmesa.cuenta .cmesaConteo{color:var(--warn)!important;font-weight:650!important}
+body.lp .cmesa.tarde{border:2px solid var(--mal)!important}body.lp .cmesa.tarde .cmesaConteo{color:var(--mal)!important;font-weight:650!important}
+body.lp .cmesa.servir{border:2px solid var(--good)!important}body.lp .cmesa.servir .cmesaConteo{color:var(--good)!important;font-weight:650!important}
+body.lp .cmesa:is(.elegida,.sel){outline:3px solid var(--accent)!important;outline-offset:20px!important}
+body.lp .decor{border:1px solid var(--line)!important;border-radius:4px!important;background:var(--surface-2)!important;color:var(--ink-3)!important;font-size:12px!important;font-weight:500!important;letter-spacing:0!important;text-transform:none!important}
+body.lp .decor.pared{background:color-mix(in srgb,var(--ink-3) 60%,transparent)!important;color:transparent!important}
+body.lp .decor.planta{border:0!important;background:none!important;color:var(--good)!important;font-size:24px!important}
+body.lp .decor.entrada{border-style:dashed!important}
+body.lp .mesaGesto,body.lp .croqPista{font-size:12.5px!important;color:var(--ink-3)!important}
+body.lp #mesaEstados{display:flex!important;flex-wrap:wrap;gap:6px 18px!important;margin:14px 0 0!important;padding:0!important;border:0!important;background:none!important}
+body.lp .mesaEstado{display:inline-flex!important;align-items:center;gap:6px!important;padding:0!important;border:0!important;background:none!important;color:var(--ink-2)!important;font-size:13px!important;font-weight:500!important}
+body.lp .mesaEstado::before{content:""!important;width:8px!important;height:8px!important;border-radius:50%!important;background:var(--ink-3)!important;display:block!important;box-shadow:none!important}
+body.lp .mesaEstado.ocupada::before{background:var(--accent)!important}body.lp .mesaEstado.cuenta::before{background:var(--warn)!important}
+body.lp .mesaEstado b{font-size:13px!important;font-weight:650!important;color:var(--ink)!important}
+/* para llevar y reparto */
+body.lp #llevarFila{display:block!important;margin:0!important;padding:0!important;border:1px solid var(--line)!important;border-radius:10px!important;background:var(--surface)!important;overflow:hidden}
+#llevarFila>header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line-soft)}#llevarFila>header h2{margin:0;font-size:16px!important;font-weight:650}#llevarFila>header span,#llevarFila>p{color:var(--ink-3);font-size:13.5px}#llevarFila>p{margin:0;padding:14px 16px}
+body.lp .llevarCard{display:grid!important;grid-template-columns:36px minmax(0,1fr) auto!important;gap:11px!important;align-items:center;width:100%!important;max-width:none!important;padding:11px 16px!important;border:0!important;border-top:1px solid var(--line-soft)!important;border-radius:0!important;background:none!important;box-shadow:none!important;color:var(--ink)!important;text-align:left}
+#llevarFila>header+.llevarCard{border-top:0!important}body.lp .llevarCard:hover{background:var(--surface-2)!important}
+.llevarCard>i{display:grid;place-items:center;width:36px;height:36px;border-radius:8px;background:var(--surface-2);color:var(--ink-2)}.llevarCard>i svg{width:19px;height:19px}
+body.lp .llevarCard b,body.lp .llevarCard small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}body.lp .llevarCard b{font-size:14.5px!important;font-weight:600!important;color:var(--ink)!important}body.lp .llevarCard small{font-size:12.5px!important;color:var(--ink-3)!important}
+body.lp .llevarCard .mnt{display:grid;gap:3px;justify-items:end;font-family:inherit!important;font-size:14px!important;font-weight:600!important;color:var(--ink)!important}
+/* la lista */
+body.lp #mesaRejilla{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(168px,1fr))!important;gap:10px!important}body.lp #mesaRejilla[hidden]{display:none!important}
+body.lp .mesa{display:flex!important;flex-direction:column;gap:3px!important;min-height:104px!important;padding:12px 14px!important;border:1px solid var(--line)!important;text-align:left}
+body.lp .mesa :is(b,small,.pers,.tot,.sello,.cocinaReloj){position:static!important;margin:0!important;padding:0!important;border:0!important;background:none!important;max-width:100%!important;white-space:normal!important;letter-spacing:0!important;text-transform:none!important;text-align:left}
+body.lp .mesa b{font-size:16px!important;font-weight:650!important;color:var(--ink)!important}body.lp .mesa :is(small,.pers){font-size:13px!important;font-weight:400!important;color:var(--ink-2)!important;min-height:0!important}
+body.lp .mesa .tot{order:3;font-size:15px!important;font-weight:650!important;color:var(--ink)!important}body.lp .mesa .tot:empty{display:none!important}
+body.lp .mesa .sello,body.lp .mesa .cocinaReloj{order:4;display:inline-flex!important;align-items:center;gap:6px;font-size:12.5px!important;font-weight:500!important;color:var(--ink-2)!important}body.lp .mesa .sello{margin-top:auto!important;padding-top:4px!important}
+body.lp .mesa .sello::before,body.lp .mesa .cocinaReloj::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ink-3)}
+body.lp .mesa.ocupada{border-color:var(--accent)!important}body.lp .mesa.ocupada .sello::before,body.lp .mesa .cocinaReloj.verde::before{background:var(--accent)}body.lp .mesa.cuenta{border-color:var(--warn)!important}body.lp .mesa.cuenta .sello{color:var(--warn)!important}body.lp .mesa.cuenta .sello::before,body.lp .mesa .cocinaReloj.ambar::before{background:var(--warn)}
+body.lp .mesa .cocinaReloj.rojo{color:var(--mal)!important}body.lp .mesa .cocinaReloj.rojo::before{background:var(--mal)}body.lp .mesa .cocinaReloj.lista::before{background:var(--good)}
+body.lp .mesa .mesaAgarre{color:var(--ink-3)!important;opacity:.6;top:10px!important;bottom:auto!important;right:10px!important}
+/* En tableta el croquis usa todo el ancho: mesas grandes para el dedo. Lo de llevar va arriba, en tira, sólo si hay. */
+body.lp .modChip>i{font-size:12.5px!important}
+@media (max-width:1279px){.r27Salon{grid-template-columns:minmax(0,1fr)!important}body.lp #llevarFila:has(>p){display:none!important}}
+@media (min-width:760px) and (max-width:1279px){
+  body.lp #llevarFila{order:-1;display:flex!important;align-items:stretch;overflow-x:auto!important;scrollbar-width:none}#llevarFila>header{flex:none;gap:10px;border:0;border-right:1px solid var(--line-soft)}#llevarFila>header h2{font-size:14.5px!important;white-space:nowrap}
+  body.lp .llevarCard{flex:0 0 250px!important;width:250px!important;border-top:0!important;border-right:1px solid var(--line-soft)!important}
+}
+@media (max-width:759px){body.lp .mesasPanel{padding:12px!important}body.lp #mesaRejilla{grid-template-columns:1fr 1fr!important}body.lp #tab-mesas .croquis{height:62vh!important;min-height:380px!important;background-size:34px 34px,34px 34px,auto!important}body.lp .silla,body.lp .cmesa .silla{width:26px!important}body.lp #mesaVista{margin-left:0!important}}
+
+/* Con el menú lateral a la vista, «Nueva comanda» ya está ahí: no se repite. */
+@media (min-width:1000px){body.lp:has(.r27Nueva:not([hidden])) #mesaRapida{display:none!important}}
+
+/* ---------- nueva comanda ---------- */
+#nuevaCuerpo{display:grid;gap:10px}#nuevaCuerpo h3{margin:8px 0 0;font-size:13px;font-weight:500;color:var(--ink-2)}
+.nuevaLlevar{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);text-align:left;cursor:pointer}.nuevaLlevar svg{width:24px;height:24px;color:var(--accent-text)}.nuevaLlevar b,.nuevaLlevar small{display:block}.nuevaLlevar b{font-size:15px;font-weight:600}.nuevaLlevar small{font-size:13px;color:var(--ink-2)}
+.nuevaChips{display:flex;flex-wrap:wrap;gap:8px}.nuevaChips button{display:inline-flex;align-items:baseline;gap:8px;min-height:44px;align-items:center;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:14.5px;font-weight:600;cursor:pointer}.nuevaChips small{font-size:12.5px;font-weight:400;color:var(--ink-2)}
+.nuevaLlevar:hover,.nuevaChips button:hover{border-color:var(--accent)}
+
+/* ---------- comanda ---------- */
+body.lp #comComensales{display:flex!important;flex:1 1 100%;align-items:center;gap:8px!important;flex-wrap:nowrap!important;overflow-x:auto!important;scrollbar-width:none;margin:0!important;padding:0!important}body.lp #comComensales::-webkit-scrollbar{display:none}body.lp #comComensales button{flex:none}body.lp #comComensales[hidden]{display:none!important}
+body.lp #comComensales .et{flex:none;margin-right:2px;font-size:13.5px!important;font-weight:500!important;letter-spacing:0!important;text-transform:none!important;color:var(--ink-2)!important}
+body.lp #comComensales button{min-width:46px;min-height:42px;padding:0 13px!important;border:1px solid var(--line)!important;border-radius:8px!important;background:var(--surface)!important;color:var(--ink)!important;font-size:14.5px!important;font-weight:600!important;box-shadow:none!important}
+body.lp #comComensales button[aria-pressed="true"]{border-color:var(--accent)!important;background:var(--accent)!important;color:var(--accent-ink)!important}
+.lpCartaBarra{flex-wrap:wrap;gap:12px!important;padding:12px 18px!important;border:0!important}.lpCartaBarra .lpBusca{flex:1 1 100%!important}
+.lpBusca{border:1px solid var(--line)!important;border-radius:8px!important;background:var(--surface)!important}.lpBusca input{border:0!important;font-size:16px!important;min-height:44px;outline:0!important}
+.r27Cats{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;flex:1 1 100%;min-width:0;margin:0 -2px;padding:2px}.r27Cats::-webkit-scrollbar{display:none}
+.r27Cats button{flex:none;display:flex;align-items:center;gap:8px;height:46px;padding:0 14px 0 6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer}.r27Cats .sola{padding-left:14px}
+.r27Cats :is(.dib,img){width:34px;height:34px;border-radius:6px;object-fit:cover}
+.r27Cats button[aria-pressed="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--surface));color:var(--accent-text)}
+body.lp #tab-comanda .platillos{grid-template-columns:repeat(auto-fill,minmax(148px,1fr))!important;gap:12px!important}
+body.lp #tab-comanda .platillos>h3{grid-column:1/-1;margin:8px 0 -2px;font-size:16px;font-weight:650;color:var(--ink)}body.lp #tab-comanda .platillos>h3:first-child{margin-top:0}
+body.lp #tab-comanda .lpFicha{display:grid!important;grid-template:auto auto 1fr/minmax(0,1fr)!important;justify-content:stretch!important;justify-items:stretch!important;align-items:start;gap:2px!important;aspect-ratio:auto!important;min-height:0!important;padding:0 0 11px!important;border:1px solid var(--line)!important;border-radius:10px!important;background:var(--surface)!important;color:var(--ink)!important;box-shadow:none!important;overflow:hidden;text-align:left;filter:none!important;transition:border-color .12s var(--r27-curva)!important}
+body.lp #tab-comanda .lpFicha:hover{border-color:var(--accent)!important}body.lp #tab-comanda .lpFicha:active{transform:none!important;background:var(--surface-2)!important}
+body.lp #tab-comanda .lpFicha.conFoto::after{display:none!important}
+.r27Dib{display:grid;place-items:center;height:104px;margin-bottom:7px;background:color-mix(in srgb,var(--surface-2) 55%,var(--surface));border-bottom:1px solid var(--line-soft)}.r27Dib .dib{width:92px;height:92px}
+body.lp #tab-comanda .lpFicha.conFoto .r27Dib img{position:static!important;width:100%!important;height:104px!important;object-fit:cover}
+body.lp #tab-comanda .lpFicha b{padding:0 12px!important;font-size:14px!important;font-weight:600!important;line-height:1.3!important;color:var(--ink)!important}
+body.lp #tab-comanda .lpFicha>span{padding:0 12px!important;font-size:13.5px!important;color:var(--ink-2)!important;align-self:end}
+body.lp #tab-comanda .lpFicha.agotado{background:var(--surface)!important;opacity:.62}body.lp #tab-comanda .lpFicha.agotado .dib{filter:grayscale(1)}
+body.lp #tab-comanda .lpFicha .cxAgotadoTag{border-radius:6px!important}
+.r27N{position:absolute;top:8px;right:8px;min-width:26px;height:26px;padding:0 7px;border-radius:8px;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);font-style:normal;font-size:13px;font-weight:650}
+body.lp #tab-comanda .ticket{background:var(--surface)!important;border-left:1px solid var(--line)!important;box-shadow:none!important}
+body.lp #tab-comanda .ticket .lpComensal{display:none!important}
+body.lp #tab-comanda .ticket>header h2{font-size:16px!important;font-weight:650!important}
+body.lp #tab-comanda .ticket .empty{margin:16px 18px!important}
+body.lp #tab-comanda .linGrupo{display:flex;justify-content:space-between;padding:12px 18px 2px!important}
+body.lp #tab-comanda .lin b{font-weight:600!important;font-size:14.5px!important}body.lp #tab-comanda .lin .imp{font-size:14.5px!important}
+body.lp #tab-comanda .lin .edo{display:inline-flex!important;align-items:center;gap:6px;padding:0!important;border:0!important;background:none!important;font-size:12.5px!important;font-weight:500!important;color:var(--ink-2)!important}
+body.lp #tab-comanda .lin .edo::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ink-3)}
+body.lp #tab-comanda .lin .edo.nueva{color:var(--accent-text)!important}body.lp #tab-comanda .lin .edo:is(.nueva,.preparando)::before{background:var(--accent)}body.lp #tab-comanda .lin .edo.listo::before{background:var(--good)}
+body.lp #tab-comanda .lin.lpAbierta .acc{margin-right:-66px!important}
+body.lp #tab-comanda .lin.lpAbierta .acc button{flex:none!important;width:auto!important;border-radius:8px!important;font-size:13.5px!important;white-space:nowrap!important}
+body.lp #comAcciones{display:flex!important;gap:10px!important;padding:0 18px calc(18px + env(safe-area-inset-bottom,0px))!important;margin:0!important;border:0!important}
+body.lp #comAcciones .btn{flex:1 1 0!important;height:auto!important;min-height:50px!important;margin:0!important;padding:0 12px!important;border:1px solid var(--accent)!important;border-radius:8px!important;background:var(--accent)!important;color:var(--accent-ink)!important;font-size:15px!important;font-weight:600!important}
+body.lp #comAcciones #comEnviar{flex:1.7 1 auto!important;white-space:nowrap}#cobroImprime{gap:.28em!important}body.lp #comAcciones .btn.r27Dos{border-color:var(--line)!important;background:var(--surface)!important;color:var(--ink)!important}
+body.lp #comAcciones .btn[hidden]{display:none!important}body.lp #comAcciones .btn:disabled{opacity:.45}
+@media (min-width:1000px){body.lp #tab-comanda .comanda{grid-template-columns:minmax(0,1fr) 372px!important}body.lp #tab-comanda .comanda>div:first-child,.lpCartaBarra{padding-left:clamp(20px,2.6vw,36px)!important}.lpCartaBarra{margin-left:calc(-1*clamp(20px,2.6vw,36px))!important}}
+@media (min-width:760px) and (max-width:1023px){body.lp #tab-comanda .platillos{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))!important}}
+@media (max-width:759px){
+  body.lp #tab-comanda .comanda{margin:-14px -14px -32px!important}body.lp #tab-comanda .comanda>div:first-child{padding:0 14px 110px!important}
+  .lpCartaBarra{top:calc(var(--lp-alto) - 58px)!important;gap:10px!important;margin:0 -14px 6px!important;padding:12px 14px 10px!important}   /* al bajar, el buscador se va y se quedan categorías y comensales */
+  body.lp #tab-comanda .platillos{grid-template-columns:1fr 1fr!important;gap:10px!important}
+  body.lp #tab-comanda .lpFicha{padding:0 0 11px!important}body.lp #tab-comanda .lpFicha b{font-size:14px!important}body.lp #tab-comanda .lpFicha>span{font-size:13.5px!important}
+  .lpTicketBarra{display:flex!important;align-items:center;gap:12px;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px))!important}body.lpVerCuenta .lpTicketBarra{display:none!important}
+  body.lp .lpVerCuenta{flex:1;display:grid!important;justify-items:start;height:auto!important;min-height:48px;width:auto!important;padding:0!important;border:0!important;background:none!important;color:var(--ink)!important;text-align:left}
+  .lpVerCuenta b{font-size:19px!important;font-weight:700!important}.lpVerCuenta span{font-size:13px!important;color:var(--ink-2)}
+  #lpTicketHaz{flex:none;min-width:148px;min-height:50px!important;font-size:15px!important}
+}
+
+/* ---------- cobro ---------- */
+body.lp #modalCobro .card{width:min(980px,100%)!important;max-width:none!important}
+#modalCobro .card>header{display:flex;align-items:center;gap:10px}#modalCobro .card>header>div{flex:1;min-width:0}#modalCobro .card>header small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--ink-2)}
+body.lp #modalCobro .card>header h2{font:italic 800 28px/1.05 var(--r27-display)!important;text-transform:uppercase;letter-spacing:.002em!important}
+#modalCobro .body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px;align-items:start;background:var(--bg)}
+.cobroIzq{display:grid;gap:16px;min-width:0}.cobroCaja{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:16px 18px;min-width:0}
+.cobroCaja .et{display:block;font-size:13px;color:var(--ink-2)}#cobroTotal{display:block;font-size:44px;font-weight:700;letter-spacing:-.03em;line-height:1.12;color:var(--ink)}.cobroCaja .de{display:block;margin:4px 0 14px;font-size:13.5px;color:var(--ink-3)}
+body.lp #modalCobro label.f{display:block;margin:0 0 7px!important}
+.seg.todo{display:flex!important;width:100%}.seg.todo button{flex:1 1 0;min-height:38px;padding:0 6px!important;font-size:14px!important}.seg button:disabled{opacity:.5}
+#cobroPropCaja{margin-top:12px}.cobroCaja summary{cursor:pointer;font-weight:650;font-size:15px}
+#cobroLineas{display:grid;gap:7px;margin-top:12px;font-size:14px}#cobroLineas div{display:flex;justify-content:space-between;gap:12px}
+.cobroWhatsAppFila{display:flex;gap:8px;margin:12px 0 8px!important}.cobroWhatsAppFila input{flex:1;min-width:0}
+.cobroDer{display:grid;gap:14px}.cobroDer label.f{margin-bottom:-7px!important}.cobroEntre{display:flex;align-items:center;justify-content:space-between}.cobroEntre[hidden]{display:none}
+.cobroPartes{margin:0 -18px;border-bottom:1px solid var(--line-soft)}.cobroPartes:empty{display:none}
+.cobroPartes>*{display:grid!important;grid-template-columns:minmax(0,1fr) auto 104px;align-items:center;gap:12px;width:100%;min-height:48px;padding:6px 18px!important;border:0;border-top:1px solid var(--line-soft);background:none;color:var(--ink);font-size:14.5px;text-align:left}.cobroPartes>div .btn{justify-self:end}
+.cobroPartes b{font-weight:600}.cobroPartes span{font-weight:600;font-variant-numeric:tabular-nums}.cobroPartes>button[aria-pressed="true"]{background:color-mix(in srgb,var(--accent) 8%,transparent)}.cobroPartes>button:not(:disabled){cursor:pointer}
+#cobroToma{display:grid;gap:14px}#cobroToma[hidden]{display:none}
+.cobroFormas{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.cobroFormas button{display:grid;place-items:center;align-content:center;gap:4px;height:66px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:13.5px;font-weight:600;cursor:pointer}.cobroFormas svg{width:21px;height:21px}
+.cobroFormas button[aria-pressed="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface));color:var(--accent-text)}
+body.lp #cobroRecibe{height:56px!important;font-size:22px!important;font-weight:650!important;letter-spacing:-.01em}
+.cobroBilletes{display:flex;flex-wrap:wrap;gap:8px}.cobroBilletes:empty{display:none}.cobroBilletes button{min-height:40px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font-size:14px;font-weight:600;cursor:pointer}.cobroBilletes button[aria-pressed="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface));color:var(--accent-text)}
+.cobroCambio{display:flex;align-items:baseline;justify-content:space-between;gap:12px;min-height:34px}.cobroCambio span{color:var(--ink-2);font-size:14px}.cobroCambio b{font-size:24px;font-weight:700;letter-spacing:-.02em}.cobroCambio.falta b{color:var(--warn)}
+#cobroOk{width:100%;min-height:54px!important;font-size:16px!important}.cobroLimpia{justify-self:center;border:0;background:none;color:var(--accent-text);font-size:13.5px;font-weight:600;cursor:pointer;padding:4px 8px}
+@media (max-width:560px){.seg.todo button{font-size:12.5px!important;white-space:nowrap;padding:0 2px!important}#cobroImprime span{display:none}.nuevaChips{display:grid;grid-template-columns:1fr 1fr}.nuevaChips button{justify-content:space-between;padding:0 12px}}
+@media (max-width:899px){
+  body.lp #modalCobro{padding:0!important;align-items:stretch!important}body.lp #modalCobro .card{width:100%!important;min-height:100%;border:0!important;border-radius:0!important}
+  #modalCobro .body{display:flex!important;flex-direction:column;align-items:stretch;padding:14px 14px 96px!important}.cobroIzq{display:contents}.cobroDer{order:1}.cobroIzq>details{order:2}
+  body.lp #modalCobro .card>header{position:sticky;top:0;z-index:3;background:var(--surface)!important;padding-top:calc(12px + env(safe-area-inset-top,0px))!important}
+  #cobroOk{position:fixed;left:14px;right:14px;bottom:calc(12px + env(safe-area-inset-bottom,0px));width:auto;z-index:4;box-shadow:0 0 0 14px var(--bg)!important}
+}
+body.lp #modalCobroFin .card{width:min(440px,100%)!important}.cobroFin .body{display:grid;justify-items:center;gap:6px;padding:26px 24px 22px!important;text-align:center}
+.cobroFin .body>i{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:color-mix(in srgb,var(--good) 14%,transparent);color:var(--good)}.cobroFin i svg{width:30px;height:30px}
+body.lp .cobroFin h2{margin:8px 0 0!important;font-size:22px!important;font-weight:700!important}.cobroFin p{margin:0;color:var(--ink-2)}
+.cobroFin dl{width:100%;margin:14px 0 8px;display:grid}.cobroFin dl div{display:flex;justify-content:space-between;align-items:baseline;padding:9px 2px;border-top:1px solid var(--line-soft)}.cobroFin dt{color:var(--ink-2)}.cobroFin dd{margin:0;font-weight:600}.cobroFin .g dd{font-size:30px;font-weight:700;letter-spacing:-.02em}
+.cobroFin .fila{display:flex;gap:10px;width:100%;margin-top:8px}.cobroFin .fila .btn{flex:1;min-height:48px}
+
+/* ---------- ¿cuántos comensales? ---------- */
+body.lp #modalComensales .guestPickerTable{border:0!important;background:none!important;padding:0!important}body.lp #modalComensales .guestPickerTableIcon{display:none!important}body.lp #modalComensales .guestPickerIntro,body.lp #modalComensales .guestPickerHint{display:none!important}
+body.lp #modalComensales .guestPickerValue strong{color:var(--ink)!important}body.lp #modalComensales .guestPicker{border:1px solid var(--line)!important;border-radius:10px!important;background:var(--surface)!important}
+body.lp #modalComensales .guestPicker button{border-radius:8px!important;background:var(--surface-2)!important;color:var(--accent-text)!important;border:1px solid var(--line)!important;box-shadow:none!important}
+}
