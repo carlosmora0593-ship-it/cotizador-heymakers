@@ -15,3 +15,5 @@ Sirve `public` en un puerto (`python3 -m http.server 8765`) y corre `PTO=8765 no
 - `din11-ajustes`: ajustes, folios, facturación, plan, archivo, ayuda, buscador y recorrido.
 
 Los puestos con su propio acceso se prueban con `tests/permisos/vista.mjs` (PARTE=3).
+
+El bloqueo y el checador con un solo PIN: `tests/permisos/candado.mjs` (entrar, checar, deshacer, sin internet, cambiar y quitar), `candado2.mjs` (Ajustes y Equipo; `SIN=1` sin el SQL 100), `candado3.mjs` (que la pantalla sí se bloquee; `DE=` otra carpeta para compararla) y `candado4.mjs` (de corrido, como el dueño).
