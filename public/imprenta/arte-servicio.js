@@ -55,11 +55,13 @@ function vive(g){
 function nombra(a, svc, cara, dos){
   const pr = svProd(svc.pid), nom = pr ? pr.nom : "Servicio", m = medida(svc);
   a.de = nom; a.ubic = nom + (dos ? ", " + CARAS[cara] : "");
-  if(m){ const suya = a.med && (!m.fija || m.largo); if(m.largo){ a.ancho = m.w; a.alto = suya ? a.med.h : largoDe(a, m.w); } else if(suya){ a.ancho = a.med.w; a.alto = a.med.h; } else { a.ancho = m.w; a.alto = m.h; if(m.libre && a.art && a.art.px){ const [pw,ph] = a.art.px; if((pw > ph) !== (m.w > m.h) && pw !== ph && m.w !== m.h){ a.ancho = m.h; a.alto = m.w; } } } }
+  if(m){ const suya = a.med && (!m.fija || m.largo); if(m.largo){ a.ancho = m.w; a.alto = suya ? a.med.h : largoDe(a, m.w); } else if(suya){ a.ancho = a.med.w; a.alto = a.med.h; } else { a.ancho = m.w; a.alto = m.h; const F = m.libre && forma(a.art); if(F){ const [pw,ph] = F; if((pw > ph) !== (m.w > m.h) && pw !== ph && m.w !== m.h){ a.ancho = m.h; a.alto = m.w; } } } }
   else { a.ancho = a.med ? a.med.w : 0; a.alto = a.med ? a.med.h : 0; }
   return a;
 }
-const largoDe = (a, w) => a.art && a.art.px && a.art.px[0] ? r1(w*a.art.px[1]/a.art.px[0]) : 0;
+/* proporción de la pieza que trae el archivo: en un PDF es su corte, sin el sangrado; de un archivo que no se abre no se sabe */
+const forma = (art, px) => !art || art.cerrado ? null : art.pdf ? [art.pdf.w, art.pdf.h] : art.px || px || null;
+const largoDe = (a, w) => { const f = forma(a.art); return f && f[0] ? r1(w*f[1]/f[0]) : 0; };
 function virtual(it, k, cara, dos){
   const svc = it.svc, a = {id:"sv-" + (it.id || k) + "-" + cara, sv:cara, sinArmado:true, tecnicaId:"", art:null};
   if(!llevaSolo(svc.pid)) a.no = true;
@@ -94,34 +96,27 @@ function abierto(q){ const it = {id:q.itemId, modo:q.modo, svc:q.svc, apps:q.app
 function cambia(q){ (q.apps||[]).filter(a=>a.sv).forEach(a=>{ delete a.med; delete a.pp; if(llevaSolo(q.svc.pid) || a.art) delete a.no; else a.no = true; }); }
 
 /* ---------- subir: la copia ligera para verla y el archivo como llegó para imprimirlo ---------- */
-function mide(file){ return new Promise(ok=>{ const u = URL.createObjectURL(file), im = new Image(), fin = r=>{ try{ URL.revokeObjectURL(u); }catch(e){} ok(r); }; const t = setTimeout(()=>fin({}), 9000);
-  im.onerror = ()=>{ clearTimeout(t); fin({}); }; im.onload = ()=>{ clearTimeout(t); const r = {px:[im.naturalWidth, im.naturalHeight]};
-    if(/png|webp/.test(file.type)) try{ const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"); x.drawImage(im, 0, 0, 64, 64); const d = x.getImageData(0, 0, 64, 64).data; let k = 0; for(let i = 3; i < d.length; i += 4) if(d[i] < 250) k++; r.alfa = k > 20; }catch(e){}
-    fin(r); }; im.src = u; }); }
-async function sube(file){
-  if(!ASSETS) return {error:"La carga de archivos no está disponible en esta vista"};
-  if(!revisaArchivo(file, "diseno")) return {callado:true};
-  try{
-    const m = await mide(file); if(!m.px) return {error:"Ese archivo no se pudo leer. Prueba con otro PNG o JPG."};
-    const f = await aligera(file), a = await ASSETS.upload(f), art = {id:a.id, url:a.url, nombre:file.name, tipo:f.type||a.contentType||"", kb:Math.round(f.size/1024), fecha:hoyISO()+" "+horaAhora(), version:1, por:usuarioActual().nombre||"", px:m.px};
-    if(m.alfa) art.alfa = true;
-    if(f !== file){ const o = await ASSETS.upload(file); art.orig = {id:o.id, url:o.url, tipo:file.type, kb:Math.round(file.size/1024)}; }
-    return {art};
-  }catch(e){ const c = e && e.code; return {error: c === "not_granted" ? "Falta permiso para guardar archivos" : c === "quota_exceeded" ? "Ya no hay espacio de archivos" : "No se pudo subir el archivo"}; }
-}
+/* lo hace archivo-cliente.js: imagen, PDF, Illustrator o un archivo que sólo se guarda */
+const sube = (file, o) => NuvoorArchivo.sube(file, o);
+/* el archivo nuevo toma el lugar del anterior; si el anterior era el del cliente y no se podía abrir, se conserva para bajarlo */
+function sigueDe(art, antes){ const c = antes && (antes.cerrado && antes.orig ? {id:antes.orig.id, url:antes.orig.url, tipo:antes.orig.tipo, kb:antes.orig.kb, nombre:antes.nombre} : antes.cliente); if(c && !art.cerrado) art.cliente = c; art.version = antes ? (antes.version || 1) + 1 : 1; return art; }
 
 /* ---------- el análisis: qué tan nítido sale a su medida, si tiene la misma forma y si trae fondo ---------- */
 const metas = (w, h) => { const m = Math.max(w, h); return m >= 100 ? [100, 60] : m >= 45 ? [150, 100] : [250, 150]; };
 function analiza(a, o){
-  o = o || {}; const px = (a.art && a.art.px) || o.px, w = n(a.ancho), h = n(a.alto), V = [], pp = o.pp || a.pp || {};
-  if(!a.art) return {est:"sin", V}; if(!px) return {est:"mide", V}; if(!(w > 0 && h > 0)) return {est:"medida", V, px};
-  const gira = n(pp.giro) % 180 === 90, pw = gira ? px[1] : px[0], ph = gira ? px[0] : px[1], ll = (pp.aj || "llenar") === "llenar", k = ll ? Math.max(w/pw, h/ph) : Math.min(w/pw, h/ph), ppp = Math.round(2.54/k), [bien, pasa] = metas(w, h), R = {px, w, h, ppp, bien, pasa, V};
-  R.nit = ppp >= bien ? "ok" : ppp >= pasa ? "pend" : "no";
-  V.push({k:R.nit, t:R.nit === "ok" ? "Sale nítido" : R.nit === "pend" ? "Pasa, pero conviene pedir uno más grande" : "Se va a ver borroso", s:ppp + " puntos por pulgada a esta medida" + (R.nit === "ok" ? "" : "; lo ideal son " + bien + ": un archivo de " + Math.ceil(w/2.54*bien).toLocaleString("es-MX") + " × " + Math.ceil(h/2.54*bien).toLocaleString("es-MX") + " px")});
+  o = o || {}; const art = a.art || null, D = art && art.pdf, px = forma(art, o.px), w = n(a.ancho), h = n(a.alto), V = [], pp = o.pp || a.pp || {};
+  if(!art) return {est:"sin", V}; if(art.cerrado){ V.push({k:"pend", t:(art.porque || "Es un archivo " + art.cerrado) + ": aquí no se puede ver", s:"Ya está guardado como llegó. Diseño lo baja, lo abre en su programa y sube la versión lista"}); return {est:"cerrado", V}; }
+  if(!px) return {est:"mide", V}; const mas = ()=>{ if(D && D.sinLetra) V.push({k:"pend", t:"Trae letras sin incluir", s:"Pueden cambiar al imprimir: pídelo con las letras en curvas"}); if(D && D.plano) V.push({k:"ok", t:"Viene protegido", s:"Se imprime como imagen a 300 puntos por pulgada"}); if(art.sinOrig) V.push({k:"pend", t:"Quedó sólo la copia ligera", s:"No había espacio para el original: pídelo otra vez antes de imprimir en grande"}); };
+  if(!(w > 0 && h > 0)){ mas(); return {est:"medida", V, px}; }
+  const gira = n(pp.giro) % 180 === 90, pw = gira ? px[1] : px[0], ph = gira ? px[0] : px[1], ll = (pp.aj || "llenar") === "llenar", k = ll ? Math.max(w/pw, h/ph) : Math.min(w/pw, h/ph), vector = !!(art.svg || (D && D.ppi === null)), ppp = vector ? 0 : Math.round(D ? D.ppi/k : 2.54/k), [bien, pasa] = metas(w, h), R = {px, w, h, ppp, bien, pasa, V, vector};
+  R.nit = vector || ppp >= bien ? "ok" : ppp >= pasa ? "pend" : "no";
+  if(vector) V.push({k:"ok", t:"Sale nítido a cualquier medida", s:"Es un dibujo de líneas, no una foto"});
+  else if(D) V.push({k:R.nit, t:R.nit === "ok" ? "Sale nítido" : R.nit === "pend" ? "Pasa, pero conviene pedir fotos más grandes" : "Las fotos que trae se van a ver borrosas", s:"Sus fotos quedan a " + ppp + " puntos por pulgada a esta medida" + (R.nit === "ok" ? "; las letras y líneas salen perfectas" : "; lo ideal son " + bien)});
+  else V.push({k:R.nit, t:R.nit === "ok" ? "Sale nítido" : R.nit === "pend" ? "Pasa, pero conviene pedir uno más grande" : "Se va a ver borroso", s:ppp + " puntos por pulgada a esta medida" + (R.nit === "ok" ? "" : "; lo ideal son " + bien + ": un archivo de " + Math.ceil(w/2.54*bien).toLocaleString("es-MX") + " × " + Math.ceil(h/2.54*bien).toLocaleString("es-MX") + " px")});
   const f = (pw/ph)/(w/h), dif = Math.abs(1 - Math.min(f, 1/f));
   R.forma = dif <= .025 ? "ok" : Math.abs(1 - Math.min((ph/pw)/(w/h), (w/h)/(ph/pw))) < dif - .05 ? "girar" : "otra"; R.corta = ll ? Math.round(dif*100) : 0;
-  V.push(R.forma === "ok" ? {k:"ok", t:"Tiene la misma forma que la pieza", s:px[0].toLocaleString("es-MX") + " × " + px[1].toLocaleString("es-MX") + " px"} : R.forma === "girar" ? {k:"pend", t:"Viene al revés que la pieza", s:"Gíralo para que quede como se pidió"} : {k:"pend", t:"No tiene la misma forma que la pieza", s:ll ? "Al llenarla se recorta " + R.corta + "% del diseño" : "Sin recortar quedan orillas en blanco"});
-  if(a.art.alfa) V.push({k:"ok", t:"Trae el fondo transparente", s:"Sólo se imprime el dibujo"});
+  V.push(R.forma === "ok" ? {k:"ok", t:"Tiene la misma forma que la pieza", s:D ? "El archivo mide " + r1(D.w) + " × " + r1(D.h) + " cm" + (D.bl ? " y ya trae " + r1(D.bl*10) + " mm de sangrado" : "") : art.svg ? "Se acomoda a la medida pedida" : px[0].toLocaleString("es-MX") + " × " + px[1].toLocaleString("es-MX") + " px"} : R.forma === "girar" ? {k:"pend", t:"Viene al revés que la pieza", s:"Gíralo para que quede como se pidió"} : {k:"pend", t:"No tiene la misma forma que la pieza", s:ll ? "Al llenarla se recorta " + R.corta + "% del diseño" : "Sin recortar quedan orillas en blanco"});
+  if(art.alfa) V.push({k:"ok", t:"Trae el fondo transparente", s:"Sólo se imprime el dibujo"}); mas();
   R.est = V.some(x=>x.k === "no") ? "no" : V.some(x=>x.k === "pend") ? "pend" : "ok"; return R;
 }
 
@@ -161,36 +156,51 @@ function arma(svc, a, pp){
 }
 /* ajuste de la imagen dentro de una caja con su sangrado: medidas en cm desde el centro, antes de girar la pieza en la hoja */
 function encaja(a, pp, px){
-  const sg = n(pp.sang)/10, w = n(a.ancho) + (pp.aj === "llenar" ? 2*sg : 0), h = n(a.alto) + (pp.aj === "llenar" ? 2*sg : 0), g = n(pp.giro) % 180 === 90, pw = g ? px[1] : px[0], ph = g ? px[0] : px[1], k = pp.aj === "llenar" ? Math.max(w/pw, h/ph) : Math.min(w/pw, h/ph);
-  return {cw:w, ch:h, iw:px[0]*k, ih:px[1]*k, giro:n(pp.giro)};       /* iw,ih: la imagen sin girar */
+  const sg = n(pp.sang)/10, ll = pp.aj === "llenar", w0 = n(a.ancho), h0 = n(a.alto), w = w0 + (ll ? 2*sg : 0), h = h0 + (ll ? 2*sg : 0), g = n(pp.giro) % 180 === 90, D = a.art && a.art.pdf, bl = D ? n(D.bl) : 0, F = forma(a.art, px) || px, T = [F[0] + 2*bl, F[1] + 2*bl], ver = x=>g ? [x[1], x[0]] : x, [pw, ph] = ver(F), [tw, th] = ver(T);
+  /* si el archivo ya trae su sangrado y alcanza, la pieza se queda a su tamaño y sólo se deja ver; si no, se agranda para cubrirlo */
+  let k = ll ? Math.max(w0/pw, h0/ph) : Math.min(w0/pw, h0/ph); if(ll && sg && (tw*k < w - .02 || th*k < h - .02)) k = Math.max(w/tw, h/th);
+  return {cw:w, ch:h, iw:T[0]*k, ih:T[1]*k, giro:n(pp.giro)};       /* iw,ih: el archivo completo sin girar */
 }
 /* marcas de corte: por fuera del sangrado, en la orilla de la rejilla */
 function marcas(z, pp){
   if(!pp.marcas || !z.C.length) return []; const sg = n(pp.sang)/10, d = sg + .15, L = .5, xs = [...new Set(z.C.flatMap(c=>[r2(c.x), r2(c.x + c.w)]))], ys = [...new Set(z.C.flatMap(c=>[r2(c.y), r2(c.y + c.h)]))], x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), M = [];
   xs.forEach(x=>{ M.push([x, y0 - d, x, y0 - d - L], [x, y1 + d, x, y1 + d + L]); }); ys.forEach(y=>{ M.push([x0 - d, y, x0 - d - L, y], [x1 + d, y, x1 + d + L, y]); }); return M;
 }
-function dice(a, pp, z){ pp = pp || a.pp || {}; const T = []; if(!z) return ""; T.push(z.unaSola ? (z.n > 1 ? "Una por página, " + z.n.toLocaleString("es-MX") + " copias" : "Una pieza a su tamaño") : z.rollo ? z.n + (z.n === 1 ? " pieza" : " piezas") + " en " + (z.H >= 100 ? r2(z.H/100) + " m" : r1(z.H) + " cm") + " de rollo" : z.por + " por hoja de " + r1(z.W) + " × " + r1(z.H) + " cm, " + z.hojas + (z.hojas === 1 ? " hoja" : " hojas")); if(n(pp.sang)) T.push("sangrado de " + (n(pp.sang) >= 10 ? n(pp.sang)/10 + " cm" : n(pp.sang) + " mm")); if(pp.marcas) T.push("marcas de corte"); if(pp.espejo) T.push("en espejo"); return T.join(" · "); }
+function dice(a, pp, z){ pp = pp || a.pp || {}; const T = []; if(pp.directo) return "Se usa el archivo tal cual"; if(!z) return ""; T.push(z.unaSola ? (z.n > 1 ? "Una por página, " + z.n.toLocaleString("es-MX") + " copias" : "Una pieza a su tamaño") : z.rollo ? z.n + (z.n === 1 ? " pieza" : " piezas") + " en " + (z.H >= 100 ? r2(z.H/100) + " m" : r1(z.H) + " cm") + " de rollo" : z.por + " por hoja de " + r1(z.W) + " × " + r1(z.H) + " cm, " + z.hojas + (z.hojas === 1 ? " hoja" : " hojas")); if(n(pp.sang)) T.push("sangrado de " + (n(pp.sang) >= 10 ? n(pp.sang)/10 + " cm" : n(pp.sang) + " mm")); if(pp.marcas) T.push("marcas de corte"); if(pp.espejo) T.push("en espejo"); return T.join(" · "); }
+/* lo que Diseño decidió usar como llegó (un bordado, un archivo de corte) no lleva PDF: se baja el archivo */
+const conPdf = a => lista1(a) && !a.pp.directo;
 const lista1 = a => !!(a && a.art && a.art.ok && a.pp && a.pp.art === a.art.id);
 
 /* ---------- el PDF para imprimir: a su tamaño, con el archivo como llegó ---------- */
 const PT = 72/2.54, TOPE = 14000;          /* un PDF llega a 5 m por lado: más grande va a escala 1:10 y el nombre lo dice */
 /* las fotos de teléfono traen sus datos acostados y una seña (EXIF) que dice cómo enderezarlas: el PDF no la lee */
 function acostada(b){ const v = new DataView(b.buffer); let i = 2; try{ while(i < Math.min(b.length, 200000)){ const m = v.getUint16(i), l = v.getUint16(i + 2); if(m === 0xFFE1 && v.getUint32(i + 4) === 0x45786966){ const t = i + 10, le = v.getUint16(t) === 0x4949, d = t + v.getUint32(t + 4, le), k = v.getUint16(d, le); for(let j = 0; j < k; j++) if(v.getUint16(d + 2 + j*12, le) === 0x112) return v.getUint16(d + 10 + j*12, le) !== 1; return false; } if((m & 0xFF00) !== 0xFF00 || m === 0xFFDA) return false; i += 2 + l; } }catch(e){} return false; }
-async function trae(art){ const u = (art.orig && art.orig.url) || art.url, r = await fetch(u); if(!r.ok) throw Error("archivo"); const b = await r.blob(); let t = (b.type || (art.orig && art.orig.tipo) || art.tipo || ""); const by = new Uint8Array(await b.arrayBuffer()); t = by[0] === 0x89 && by[1] === 0x50 ? "png" : by[0] === 0xFF && by[1] === 0xD8 ? "jpg" : "otro";
-  if(t !== "otro" && !(t === "jpg" && acostada(by))) return {t, by}; const im = await createImageBitmap(b), c = document.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").drawImage(im, 0, 0); const p = await new Promise(k=>c.toBlob(k, t === "jpg" ? "image/jpeg" : "image/png", .95)); return {t:t === "jpg" ? "jpg" : "png", by:new Uint8Array(await p.arrayBuffer())}; }
+async function trae(art){ const b = await NuvoorArchivo.baja(NuvoorArchivo.original(art)), by = new Uint8Array(await b.arrayBuffer()), t = by[0] === 0x89 && by[1] === 0x50 ? "png" : by[0] === 0xFF && by[1] === 0xD8 ? "jpg" : "otro";
+  if(t !== "otro" && !(t === "jpg" && acostada(by))) return {t, by}; const im = await createImageBitmap(b); return enBytes(im, t === "jpg"); }
+async function enBytes(im, jpg){ let c = im; if(!c.toBlob){ c = document.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").drawImage(im, 0, 0); } const p = await new Promise(k=>c.toBlob(k, jpg ? "image/jpeg" : "image/png", .95)); return {t:jpg ? "jpg" : "png", by:new Uint8Array(await p.arrayBuffer())}; }
+/* mete el archivo al PDF y dice cómo dibujarlo ocupando un cuadro de 1 × 1. Un PDF entra como PDF: sus líneas, letras y colores no se tocan. */
+async function mete(Q, D, a, e, caja){
+  const art = a.art, d = art.pdf, O = Q;
+  if(d && art.orig && !d.plano) try{ const k = art.orig.id, S = caja[k] || (caja[k] = await Q.PDFDocument.load(await NuvoorArchivo.bytes(art), {updateMetadata:false})), c = d.caja, w = c[2] - c[0], h = c[3] - c[1], im = await D.embedPage(S.getPage(d.pag - 1), {left:c[0], bottom:c[1], right:c[2], top:c[3]}), g = d.rot % 180 !== 0, t = -d.rot*Math.PI/180, W = g ? h : w, H = g ? w : h;
+    return {im, ops:[O.concatTransformationMatrix(1/W, 0, 0, 1/H, 0, 0), O.concatTransformationMatrix(Math.cos(t), Math.sin(t), -Math.sin(t), Math.cos(t), 0, 0), O.concatTransformationMatrix(1, 0, 0, 1, -w/2, -h/2)]}; }catch(x){ console.warn("pdf como imagen", x); }
+  let f; if(art.orig && (d || art.svg)) f = await enBytes(await NuvoorArchivo.fuente(art, Math.max(e.iw, e.ih)/2.54*300), !art.alfa); else f = await trae(art);
+  return {im: f.t === "png" ? await D.embedPng(f.by) : await D.embedJpg(f.by), ops:[O.concatTransformationMatrix(1, 0, 0, 1, -.5, -.5)]};
+}
 async function pdf(g, LL){
-  const L = LL.filter(x=>x.svc && lista1(x.a)); if(!L.length) return null; const Q = await NuvoorEnviar.pdfLib(), D = await Q.PDFDocument.create(); let esc = 1;
+  const L = LL.filter(x=>x.svc && conPdf(x.a)); if(!L.length) return null; const Q = await NuvoorEnviar.pdfLib(), D = await Q.PDFDocument.create(), abiertos = {}; let esc = 1;
   const Z = L.map(x=>arma(x.svc, x.a, x.a.pp)); if(Z.some(z=>Math.max(z.W, z.H)*PT > TOPE)) esc = 10;
-  for(let i = 0; i < L.length; i++){ const a = L[i].a, pp = a.pp, z = Z[i], f = await trae(a.art), im = f.t === "png" ? await D.embedPng(f.by) : await D.embedJpg(f.by), px = [im.width, im.height], e = encaja(a, pp, px), u = PT/esc, P = D.addPage([z.W*u, z.H*u]), ops = [];
-    /* si la imagen viene acostada en sus datos (cámara), se respeta como se vio en pantalla */
+  for(let i = 0; i < L.length; i++){ const a = L[i].a, pp = a.pp, z = Z[i], e = encaja(a, pp, a.art.px), F = await mete(Q, D, a, e, abiertos), im = F.im, u = PT/esc, P = D.addPage([z.W*u, z.H*u]), ops = [];
     const nombre = P.node.newXObject("Arte", im.ref), O = Q;
     for(const c of z.C){ const cx = (c.x + c.w/2)*u, cy = (z.H - c.y - c.h/2)*u, W = e.cw*u, H = e.ch*u, m = pp.espejo ? -1 : 1, q = -Math.PI/2*c.r, t = -e.giro*Math.PI/180;
-      ops.push(O.pushGraphicsState(), O.concatTransformationMatrix(m, 0, 0, 1, cx, cy), O.concatTransformationMatrix(Math.cos(q), Math.sin(q), -Math.sin(q), Math.cos(q), 0, 0), O.rectangle(-W/2, -H/2, W, H), O.clip(), O.endPath(), O.concatTransformationMatrix(Math.cos(t), Math.sin(t), -Math.sin(t), Math.cos(t), 0, 0), O.concatTransformationMatrix(e.iw*u, 0, 0, e.ih*u, -e.iw*u/2, -e.ih*u/2), O.drawObject(nombre), O.popGraphicsState()); }
+      ops.push(O.pushGraphicsState(), O.concatTransformationMatrix(m, 0, 0, 1, cx, cy), O.concatTransformationMatrix(Math.cos(q), Math.sin(q), -Math.sin(q), Math.cos(q), 0, 0), O.rectangle(-W/2, -H/2, W, H), O.clip(), O.endPath(), O.concatTransformationMatrix(Math.cos(t), Math.sin(t), -Math.sin(t), Math.cos(t), 0, 0), O.concatTransformationMatrix(e.iw*u, 0, 0, e.ih*u, 0, 0), ...F.ops, O.drawObject(nombre), O.popGraphicsState()); }
     P.pushOperators(...ops);
     marcas(z, pp).forEach(k=>P.drawLine({start:{x:k[0]*u, y:(z.H - k[1])*u}, end:{x:k[2]*u, y:(z.H - k[3])*u}, thickness:Math.max(.12, .4/esc), color:Q.rgb(0, 0, 0)})); }
   D.setTitle((g.op ? g.op.folio : g.folio) + " para imprimir"); const by = await D.save(); return {blob:new Blob([by], {type:"application/pdf"}), esc, nombre:limpiaNombre("imprimir " + (g.op ? g.op.folio : g.folio) + (esc > 1 ? " escala 1 a 10" : "")) + ".pdf"};
 }
 /* «tarjetas (frente y vuelta) y lona» */
 function junta(L){ const G = []; L.forEach(a=>{ const k = a.de || a.ubic, g = G.find(x=>x.k === k); if(g) g.c.push(CARAS[a.sv]); else G.push({k, u:a.ubic, c:[CARAS[a.sv]]}); }); const T = G.map(g=>(g.c.length > 1 ? g.k + " (" + [...new Set(g.c)].join(" y ") + ")" : g.u || "").toLowerCase()); return T.length > 1 ? T.slice(0, -1).join(", ") + " y " + T[T.length-1] : T[0] || ""; }
-window.NuvoorArteSvc = {junta, svcDe, raiz, llevaSolo, caras, medida, piezas, vive, lista, apps, hay, uno, materializa, abierto, cambia, sube, analiza, metas, lugares, propone, SANG, arma, encaja, marcas, dice, hecha:lista1, pdf, nombra};
+window.NuvoorArteSvc = {junta, svcDe, raiz, llevaSolo, caras, medida, piezas, vive, lista, apps, hay, uno, materializa, abierto, cambia, sube, analiza, metas, lugares, propone, SANG, arma, encaja, marcas, dice, hecha:lista1, conPdf, pdf, nombra, forma, sigueDe,
+  otraPagina:(art, p)=>NuvoorArchivo.otraPagina(art, p), acepta:()=>NuvoorArchivo.ACEPTA, topeMb:()=>NuvoorArchivo.TOPE_MB,
+  /* puntos por pulgada de un diseño a cierta medida: 0 = de líneas, nítido siempre; null = no se sabe */
+  ppp(art, w, h){ if(!art || art.cerrado || !(w > 0 && h > 0)) return null; const D = art.pdf; if(art.svg || (D && D.ppi === null)) return 0; const f = forma(art); if(!f) return null; return Math.round(D ? D.ppi*Math.min(D.w/w, D.h/h) : Math.min(f[0]/(w/2.54), f[1]/(h/2.54))); }};
 })();

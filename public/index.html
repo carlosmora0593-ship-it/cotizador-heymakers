@@ -3915,7 +3915,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 </style>
 <script src="facturacion-cfdi.js?v=20261228-2030"></script><script src="factura-imprenta.js?v=20261218-1012"></script>
 <script src="caja-concilia.js"></script><link rel="stylesheet" href="caja-concilia.css">
-<link rel="stylesheet" href="personal/panel.css?v=20261219-2020"><link rel="stylesheet" href="personal/guias.css?v=20261212-1400"><link rel="stylesheet" href="personal/pin-unico.css?v=20261228-2154" id="npkCss"><link rel="stylesheet" href="personal/candado-imprenta.css?v=20261228-2154">
+<link rel="stylesheet" href="personal/panel.css?v=20261219-2020"><link rel="stylesheet" href="personal/guias.css?v=20261212-1400"><link rel="stylesheet" href="personal/pin-unico.css?v=20261228-2245" id="npkCss"><link rel="stylesheet" href="personal/candado-imprenta.css?v=20261228-2245">
 <script src="emisor-cfdi.js?v=20261217-1019"></script>
 <script src="ajustes-bento.js?v=20261215-0325"></script>
 <link rel="stylesheet" href="personal/imprenta-permisos.css?v=20261201-1230">
@@ -6270,15 +6270,15 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <script src="variantes.js?v=20261104-1712"></script>
 <script src="importar-articulos.js?v=20261219-2110"></script>
 <script src="conteo.js?v=20261104-1712"></script>
-<script src="config-nube.js?v=20261228-2154"></script>
+<script src="config-nube.js?v=20261228-2245"></script>
 <script src="tablero.js?v=20261104-1712"></script>
 <script src="ventas-tablero.js?v=20261223-1230"></script>
 <script src="inicio-caminos.js?v=20261220-1955"></script>
 <script src="pliego-motor.js?v=20261214-1735"></script>
-<script src="pliego.js?v=20261214-1735"></script>
+<script src="pliego.js?v=20261228-2245"></script>
 <script src="pliego-prepress.js?v=20261214-1735"></script>
 <script src="pliego-diseno.js?v=20261214-1735"></script>
-<script src="pliego-prod.js?v=20261214-1735"></script>
+<script src="pliego-prod.js?v=20261228-2245"></script>
 <script>
 "use strict";
 const $ = s => document.querySelector(s);
@@ -7134,10 +7134,8 @@ function lsSet(k,v){ try{ localStorage.setItem(LS+"_"+k,JSON.stringify(v)); }cat
 
 
 /* ---------- qué archivos se pueden subir ----------
-   Aquí solo viven referencias ligeras: la foto que manda el cliente y el PNG de
-   vista previa. Los archivos de preprensa (AI, PSD, PDF de impresión, TIFF, EPS,
-   CDR, bordado) pesan decenas de megas y se quedan en la computadora del taller
-   o en su nube; subirlos aquí encarece la cuenta sin darle nada a nadie. */
+   Esto es para logotipos, fotos de artículos y papeles. Los diseños del cliente (PDF, Illustrator,
+   PSD, CDR, bordado…) no pasan por aquí: los recibe imprenta/archivo-cliente.js, que guarda el original. */
 const ARCHIVOS = {
   diseno: {tipos:["image/png","image/jpeg","image/webp"], mb:5,
            que:"fotos de referencia o un PNG de vista previa"},
@@ -7152,7 +7150,7 @@ function revisaArchivo(file, clase){
   const nombre = (file && file.name) || "el archivo";
   if(r.tipos.indexOf(file.type) < 0){
     if(clase === "diseno" && PREPRENSA.test(nombre))
-      toast("Los archivos de preprensa no se suben aquí porque pesan demasiado. Sube " + r.que + " y deja el original en tu computadora.");
+      toast("Aquí va una imagen PNG, JPG o WEBP. El diseño del cliente se sube en su cotización o en su pedido.");
     else
       toast("Aquí solo se admiten " + r.que + ".");
     return false;
@@ -8531,7 +8529,7 @@ function artBox(a){
   const prev = !f ? '<div class="thumb ph">SIN<br>REFERENCIA</div>'
     : (f.tipo||"").indexOf("image")===0 ? '<img class="thumb clic" src="'+esc(f.url)+'" alt="'+esc(f.nombre)+'" data-baja="'+esc(a.id)+'" title="Clic para ver en grande">'
     : '<div class="thumb ph">'+esc((f.nombre.split(".").pop()||"DOC").toUpperCase().slice(0,4))+'</div>';
-  const meta = !f ? '<div class="artmeta"><b>Referencia del diseño</b><small>PNG o foto · máx. 5 MB · el archivo de preprensa no se sube</small></div>'
+  const meta = !f ? '<div class="artmeta"><b>Referencia del diseño</b><small>PNG o foto · máx. 5 MB</small></div>'
     : '<div class="artmeta"><b>'+esc(f.nombre)+'</b><small>'+(f.kb?f.kb+" KB · ":"")+'referencia para producción</small></div>';
   const btns = ASSETS
     ? '<div class="upwrap"><button class="btn sm" data-up="'+a.id+'">'+(f?"Reemplazar":"Subir referencia")+'</button>'+
@@ -19527,7 +19525,7 @@ async function zipPedido(folio, boton){
     }
     for(const a of disenosDe(g)){
       try{
-        const r = await fetch(a.art.url), b = await r.blob();
+        const r = await fetch((a.art.orig && a.art.orig.url) || a.art.url), b = await r.blob();
         zip.file(base+"3-disenos/"+limpiaNombre(a.ubic||"diseno")+"-"+limpiaNombre(a.art.nombre), b);
       }catch(e){ fallaron++; }
     }
@@ -19683,7 +19681,7 @@ async function zipDisenos(folio, boton){
                  (a.sv ? "" : "-"+limpiaNombre(t?t.nombre:"tecnica"))+"-"+med+"."+ext, b);
       }catch(e){ fallaron++; }
     }
-    if(window.NuvoorArteSvc && NuvoorArteSvc.hay(g)) try{ const L = NuvoorArteSvc.lista(g).filter(x=>x.a.sv && !x.a.no && NuvoorArteSvc.hecha(x.a)), f = L.length && await NuvoorArteSvc.pdf(g, L); if(f) zip.file(base+f.nombre, f.blob); }catch(e){ console.warn(e); fallaron++; }
+    if(window.NuvoorArteSvc && NuvoorArteSvc.hay(g)) try{ const L = NuvoorArteSvc.lista(g).filter(x=>x.a.sv && !x.a.no && NuvoorArteSvc.conPdf(x.a)), f = L.length && await NuvoorArteSvc.pdf(g, L); if(f) zip.file(base+f.nombre, f.blob); }catch(e){ console.warn(e); fallaron++; }
     const d = (g.op && g.op.diseno) || {};
     zip.file(base+"leeme.txt",
       "Orden: "+(g.op? g.op.folio : g.folio)+"\r\nCliente: "+(g.cliente||"")+"\r\nTrabajo: "+(g.ref||"")+
@@ -21846,7 +21844,7 @@ $("#visorZoomMas").addEventListener("click", ()=> zoom(visorZoom*1.4));
 $("#visorZoomMenos").addEventListener("click", ()=> zoom(visorZoom/1.4));
 $("#visorZoom100").addEventListener("click", ()=> zoom(1));
 $("#visorBajar").addEventListener("click", ()=>{
-  const f = visorLista[visorPos]; if(f) descarga(f.url, f.nombre);
+  const f = visorLista[visorPos]; if(f) descarga((f.orig||f).url, f.nombre);
 });
 $("#visorCentro").addEventListener("click", e=>{ if(e.target === e.currentTarget) cierraVisor(); });
 document.addEventListener("keydown", e=>{
@@ -22075,7 +22073,7 @@ $("#tab-dis").addEventListener("click", async e=>{
     const [folio, appId] = bj.dataset.disbaja.split("|");
     const g = guardadas.find(g=>g.folio===folio); if(!g) return;
     const a = appsDelPedido(g).find(a=>a.id===appId);
-    if(a && a.art) descarga(a.art.url, a.art.nombre);
+    if(a && a.art) descarga((a.art.orig||a.art).url, a.art.nombre);
     return;
   }
 });
@@ -22086,18 +22084,14 @@ $("#tab-dis").addEventListener("change", async e=>{
   await reemplazaDiseno(folio, appId, fi.files[0]);
   fi.value = ""; disSubiendo = null;
 });
-async function reemplazaDiseno(folio, appId, file){
+/* «hecho»: el archivo ya subido (la vista nueva lo sube antes) */
+async function reemplazaDiseno(folio, appId, file, hecho){
   const g = guardadas.find(g=>g.folio===folio); if(!g) return;
   const a = appsDelPedido(g).find(a=>a.id===appId); if(!a) return;
-  if(!revisaArchivo(file, "diseno")) return;
   const previo = a.art ? a.art.nombre : null;
-  toast("Subiendo "+file.name+"…");
-  file = await aligera(file);
+  if(!hecho){ toast("Subiendo "+file.name+"…"); const s = await NuvoorArteSvc.sube(file); if(!s.art){ toast(s.error||"No se pudo subir el archivo"); return; } hecho = s.art; }
   try{
-    const res = await ASSETS.upload(file);
-    a.art = {id:res.id, url:res.url, nombre:file.name, tipo:file.type||res.contentType||"",
-             kb:Math.round(file.size/1024), fecha:hoyISO()+" "+horaAhora(),
-             version: (previo ? versionArt(a)+1 : 1), por: usuarioActual().nombre||""};
+    a.art = NuvoorArteSvc.sigueDe(hecho, a.art);      /* trae la copia para verla y el archivo como llegó */
     g.op.archivosCambiados = true;
     if(typeof quitaLiberacion === "function")
       quitaLiberacion(g, "se cambió el archivo de "+(a.ubic||"una ubicación"));
@@ -22105,8 +22099,8 @@ async function reemplazaDiseno(folio, appId, file){
     g.op.bitacora.push({id:uid(), rol: rolActual(), autor: usuarioActual().nombre||"Diseño",
       fecha: hoyISO(), hora: horaAhora(),
       texto: previo
-        ? "Se cambió el archivo de "+(a.ubic||"una ubicación")+": ahora es "+file.name+" (versión "+a.art.version+"). El anterior era "+previo+". El folio no cambia."
-        : "Se cargó el archivo de "+(a.ubic||"una ubicación")+": "+file.name+"."});
+        ? "Se cambió el archivo de "+(a.ubic||"una ubicación")+": ahora es "+a.art.nombre+" (versión "+a.art.version+"). El anterior era "+previo+". El folio no cambia."
+        : "Se cargó el archivo de "+(a.ubic||"una ubicación")+": "+a.art.nombre+"."});
     if(await guardaOrden(folio) === false) return;
     renderDiseno(); if(!$("#tab-pro").hidden) renderProduccion();
     toast(previo ? "Archivo reemplazado · quedó la nota en la orden" : "Archivo cargado");
@@ -29397,7 +29391,7 @@ let ayudaVista = "inicio", ticketAbierto = null, erroresSesion = [], soporte = [
 const AYUDA_PANTALLA = {
   cot: { nombre: "Cotizar", txt: "El paso 3 de tallas solo aparece si el artículo es textil. Si el precio no te cuadra, revisa en Ajustes tu utilidad y tu merma: son las que mueven todo." },
   sav: { nombre: "Cotizaciones / Pedidos", txt: "Una cotización se vuelve orden de producción hasta que la confirmas, y ahí nace su folio OP. El botón Avisar arma el mensaje para el cliente." },
-  dis: { nombre: "Diseño", txt: "Aquí solo van referencias: PNG o foto de hasta 5 MB. Cambiar el archivo no cambia el folio, pero sí deja nota en la bitácora." },
+  dis: { nombre: "Diseño", txt: "Aquí va el archivo del cliente: PDF, Illustrator, PNG, JPG y otros, de hasta 20 MB. Cambiar el archivo no cambia el folio, pero sí deja nota en la bitácora." },
   pro: { nombre: "Producción", txt: "Producción mueve el estatus y deja notas; no ve precios. La cuenta regresiva sale de la fecha de entrega que puso ventas." },
   cli: { nombre: "Clientes", txt: "Aquí vive el expediente: constancia de situación fiscal, domicilio y documentos. Se pueden ver y descargar después de subirlos." },
   arc: { nombre: "Archivo", txt: "Junta por cliente y por mes las órdenes con sus facturas, y las baja en un solo archivo comprimido." },
@@ -29408,7 +29402,7 @@ const AYUDA_PANTALLA = {
 };
 
 const PREGUNTAS = [
-  { t: "No me deja subir un archivo", s: "Diseño", r: "Aquí solo se suben referencias ligeras: PNG, JPG o WebP de hasta 5 MB. Los archivos de preprensa (AI, PSD, PDF de impresión, TIFF, CDR) se rechazan a propósito porque pesan demasiado; ésos se quedan en tu computadora. Si tu PNG pasa de 5 MB, bájale la resolución." },
+  { t: "No me deja subir un archivo", s: "Diseño", r: "El diseño del cliente puede ser PDF, Illustrator, PNG, JPG, WebP o SVG, de hasta 20 MB. También se guardan PSD, CDR, EPS, TIFF y bordado: aquí no se pueden ver, Diseño los baja y sube la versión lista. Logotipos y fotos de artículos van en PNG o JPG de hasta 5 MB." },
   { t: "No se genera la orden de producción", s: "Cotizaciones", r: "La orden nace solo cuando confirmas el pedido, no al guardar la cotización. Ve a Cotizaciones / Pedidos, abre el folio y dale Confirmar pedido: ahí se crea el folio OP." },
   { t: "El precio no me cuadra", s: "Cotizar", r: "Revisa tres cosas en Ajustes: la utilidad (y si está en margen o en markup), la merma y la mano de obra por aplicación. En el Catálogo, revisa el costo del artículo y el mínimo de la técnica. El resumen del paso 5 desglosa de dónde sale cada peso." },
   { t: "No aparece el paso de tallas", s: "Cotizar", r: "Es a propósito: el paso 3 solo sale cuando el artículo es textil (playera, sudadera, etcétera). Para tazas o gorras sin tallas, la cantidad se captura en el paso 2." },
@@ -29759,10 +29753,10 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 
 </script>
 
-<script>window.BUILD="20261228-2154";</script>
+<script>window.BUILD="20261228-2245";</script>
 <script>
 (function(){
-  var mio = "20261228-2154";
+  var mio = "20261228-2245";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
@@ -29791,19 +29785,19 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
 <script src="suspension.js?v=20261104-1712"></script>
-<script src="nota-venta.js?v=20261228-2154"></script>
-<script src="enviar-pdf.js?v=20261228-2154"></script>
-<script src="reportes-excel.js?v=20261228-2154"></script>
+<script src="nota-venta.js?v=20261228-2245"></script>
+<script src="enviar-pdf.js?v=20261228-2245"></script>
+<script src="reportes-excel.js?v=20261228-2245"></script>
 <script src="personal/semana.js?v=20261212-1400"></script>
 <script src="personal/semana-ui.js?v=20261217-1019"></script>
 <script src="personal/actividades.js?v=20261217-1019"></script>
 <script src="personal/admin.js?v=20261217-1019"></script>
-<script src="personal/disputas.js?v=20261217-1019"></script><script src="personal/checkin.js?v=20261226-2020"></script><script src="personal/panel.js?v=20261228-2154"></script><script src="personal/guias.js?v=20261212-1400"></script>
-<script src="personal/pin-dueno.js?v=20261228-2154"></script><script src="personal/imprenta.js?v=20261228-2154"></script>
+<script src="personal/disputas.js?v=20261217-1019"></script><script src="personal/checkin.js?v=20261226-2020"></script><script src="personal/panel.js?v=20261228-2245"></script><script src="personal/guias.js?v=20261212-1400"></script>
+<script src="personal/pin-dueno.js?v=20261228-2245"></script><script src="personal/imprenta.js?v=20261228-2245"></script>
 <script src="personal/imprenta-permisos.js?v=20261201-1400"></script>
-<script src="personal/pin-unico.js?v=20261228-2154"></script><script src="personal/candado-imprenta.js?v=20261228-2154"></script>
-<script src="imprenta/arte-servicio.js?v=20261228-2154"></script><script src="imprenta/puente.js?v=20261228-2154"></script><script src="imprenta/puente-dinero.js?v=20261228-2154"></script><script src="imprenta/puente-negocio.js?v=20261228-2154"></script><script src="imprenta/prestado.js?v=20261228-2154"></script>
-<script src="cuenta.js?v=20261228-2154"></script>
+<script src="personal/pin-unico.js?v=20261228-2245"></script><script src="personal/candado-imprenta.js?v=20261228-2245"></script>
+<script src="imprenta/archivo-cliente.js?v=20261228-2245"></script><script src="imprenta/arte-servicio.js?v=20261228-2245"></script><script src="imprenta/puente.js?v=20261228-2245"></script><script src="imprenta/puente-dinero.js?v=20261228-2245"></script><script src="imprenta/puente-negocio.js?v=20261228-2245"></script><script src="imprenta/prestado.js?v=20261228-2245"></script>
+<script src="cuenta.js?v=20261228-2245"></script>
 <script src="menu-cajon.js?v=20261127-1900"></script>
 <script src="nuvoor-telefono.js?v=20261217-1019"></script>
 <script src="diagnostico.js?v=20261026-2139"></script>

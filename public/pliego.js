@@ -58,7 +58,7 @@
   const RECT = { id: 'rect', alfa: { w: 8, h: 8, datos: new Uint8Array(64).fill(255) }, fx: 1, fy: 1, canvas: null, sinArte: true };
   function alfaDe(app) {
     const art = app && app.art;
-    if (!art || (art.tipo || '').indexOf('image') !== 0 || !art.url) return Promise.resolve(RECT);
+    if (!art || art.cerrado || (art.tipo || '').indexOf('image') !== 0 || !art.url) return Promise.resolve(RECT);   // un CDR o un bordado no se puede ver: va su rectángulo
     const k = String(art.id || art.url);
     if (cacheAlfa.has(k)) return cacheAlfa.get(k);
     const p = (async () => {

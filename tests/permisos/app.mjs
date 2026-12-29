@@ -45,11 +45,14 @@ const corre=(quien,o,otp)=>new Promise(res=>{
     let d;try{d=JSON.parse(a.split('===\n')[1]||'[]');}catch(e){return res({data:null,error:{code:'X',message:'json '+a.slice(0,200)}});}res({data:o.rpc?d[0]:d,error:null});});
   p.stdin.end(`select set_config('request.jwt.claim.sub',${L(quien)},false),set_config('request.jwt.claims',${L({sub:quien,role:'authenticated',...(otp?{amr:[{method:'otp',timestamp:Math.floor(Date.now()/1000)}]}:{})})},false);set role authenticated;\n\\echo ===\n${sql}`);
 });
-export const pedidos=[];
+export const pedidos=[],archivos=new Map();
 const TIPO={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css',json:'application/json',png:'image/png',svg:'image/svg+xml',webp:'image/webp',woff2:'font/woff2',jpg:'image/jpeg'};
 const RAIZ=process.env.DE||'public';/* DE=otra carpeta public, para reproducir en la versión publicada */
 const srv=http.createServer((rq,rs)=>{
   if(rq.url==='/__base'){let b='';rq.on('data',d=>b+=d);rq.on('end',async()=>{const o=JSON.parse(b),r=await corre(rq.headers['x-quien'],o,rq.headers['x-otp']);pedidos.push({quien:rq.headers['x-quien'],o,error:r.error});rs.setHeader('content-type','application/json');rs.end(JSON.stringify(r));});return;}
+  /* el almacén de archivos: cada quien sube a la carpeta de su negocio y se baja con su liga */
+  if(rq.url.startsWith('/__arch?')){const p=decodeURIComponent(rq.url.slice(8));if(rq.method==='POST'){const B=[];rq.on('data',d=>B.push(d));rq.on('end',()=>{archivos.set(p,{b:Buffer.concat(B),t:rq.headers['x-tipo']||'',quien:rq.headers['x-quien']});rs.end('ok')});return;}const a=archivos.get(p);if(!a){rs.statusCode=404;return rs.end();}rs.setHeader('content-type',a.t||'application/octet-stream');return rs.end(a.b);}
+  if(rq.url.startsWith('/__lista?')){const c=decodeURIComponent(rq.url.slice(9));rs.setHeader('content-type','application/json');return rs.end(JSON.stringify([...archivos].filter(([k])=>k.startsWith(c+'/')).map(([k,v])=>({name:k.slice(c.length+1),metadata:{size:v.b.length}}))));}
   const f=path.join(RAIZ,decodeURIComponent(rq.url.split('?')[0]));if(!f.startsWith(RAIZ)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){rs.statusCode=404;return rs.end();}
   rs.setHeader('content-type',TIPO[f.split('.').pop()]||'application/octet-stream');rs.end(fs.readFileSync(f));
 });await new Promise(r=>srv.listen(0,'127.0.0.1',r));
@@ -64,7 +67,7 @@ const de=t=>{const o={t,op:'select',f:[],sel:'*'};let uno=0;const a={select(s){o
 const ses={user:{id:Q,email:'x@ejemplo.test',user_metadata:{}},access_token:'t'},canal={on(){return canal;},subscribe(){return canal;},unsubscribe(){}};
 window.supabase={createClient:()=>({from:de,rpc:(f,a)=>{const p=manda({rpc:f,args:a||{}});p.maybeSingle=p.single=()=>p;return p;},
  auth:{getSession:async()=>({data:{session:ses}}),getUser:async()=>({data:{user:ses.user}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),signOut:async()=>({}),signInWithOtp:async()=>({error:null}),verifyOtp:async o=>{if(o.token!==(window.__codigo||'12345678'))return {error:{message:'invalid'}};window.__otp=1;return {error:null,data:{session:ses}};}},
- storage:{from:()=>({upload:async(p)=>({data:{path:p},error:null}),createSignedUrl:async p=>({data:{signedUrl:'/marca/n-64.png?'+p},error:null}),createSignedUrls:async l=>({data:l.map(p=>({path:p,signedUrl:'/marca/n-64.png'})),error:null}),remove:async()=>({error:null}),download:async()=>({data:null,error:{message:'sin archivo'}})})},
+ storage:{from:()=>({upload:async(p,f)=>{try{await fetch('/__arch?'+encodeURIComponent(p),{method:'POST',headers:{'x-quien':Q,'x-tipo':(f&&f.type)||''},body:f});return {data:{path:p},error:null}}catch(e){return {data:null,error:{message:'TypeError: Failed to fetch'}}}},createSignedUrl:async p=>({data:{signedUrl:location.origin+'/__arch?'+encodeURIComponent(p)},error:null}),createSignedUrls:async l=>({data:l.map(p=>({path:p,signedUrl:location.origin+'/__arch?'+encodeURIComponent(p)})),error:null}),list:async(c,o)=>({data:o&&o.offset?[]:await (await fetch('/__lista?'+encodeURIComponent(c))).json(),error:null}),remove:async()=>({error:null}),download:async()=>({data:null,error:{message:'sin archivo'}})})},
  functions:{invoke:async()=>({data:null,error:{message:'sin función'}})},channel:()=>canal,removeChannel(){}})};})();`;
 export async function entra(quien,{W=1366,H=900,pag=process.env.PAG||'index.html',perfil=null,camara=false}={}){
   const b=await puppeteer.launch({args:camara?[...chromium.args,'--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']:chromium.args,executablePath:await chromium.executablePath(),headless:true,userDataDir:perfil||undefined});

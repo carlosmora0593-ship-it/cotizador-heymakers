@@ -411,6 +411,21 @@ const PUENTE_ASSETS = {
     }catch(e){ return {}; }
   },
   async list(){ return {assets:[], usage:{}}; },
+  /* Cuánto lugar queda para archivos, en bytes. Con el SQL 122 lo dice la base, contando lo de todos; sin él
+     se suma sólo la carpeta de este negocio, con un tope menor. */
+  async espacio(){
+    if(!CUENTA) return null;
+    const r = await SB.rpc("nuvoor_espacio_archivos");
+    if(!r.error && r.data && isFinite(r.data.queda)) return {queda:+r.data.queda, usado:+r.data.usado || 0};
+    let usado = 0;
+    for(let i = 0; i < 20; i++){
+      const {data, error} = await SB.storage.from("disenos").list(CUENTA.id, {limit:1000, offset:i*1000});
+      if(error) return null;
+      (data||[]).forEach(x=>{ usado += +((x.metadata||{}).size) || 0; });
+      if(!data || data.length < 1000) break;
+    }
+    return {queda: Math.max(0, 200*1048576 - usado), usado};
+  },
   async delete(id){ exigeEscrituraNuvoor(); await SB.storage.from("disenos").remove([id]); }
 };
 

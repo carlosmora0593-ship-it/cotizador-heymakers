@@ -102,7 +102,12 @@
     for (const u of uids) {
       if (cancelado()) return null; prog('Preparando diseños (' + (++i) + '/' + uids.length + ')', 2 + 18 * i / uids.length);
       const info = h.info[u], d = h.designs.find((z) => z.uid === u), app = d && d.app && (g.apps || []).find((a) => a.id === d.app);
-      if (info && !info.sinArte && app && app.art && app.art.url) { try { bmps[u] = await createImageBitmap(await (await fetch(app.art.url)).blob()); } catch (e) { /* sin arte */ } }
+      if (info && !info.sinArte && app && app.art && app.art.url) {
+        /* con el archivo como llegó: la copia ligera es sólo para la pantalla. Un PDF se dibuja a la medida que se necesita. */
+        const cr = info.crop || { w: 1, h: 1 }, lado = placed.reduce((m, p) => (String(p.key).split(':')[0] === u ? Math.max(m, p.wcm / cr.w, p.hcm / cr.h) : m), 0) * k;
+        try { bmps[u] = window.NuvoorArchivo ? await NuvoorArchivo.fuente(app.art, lado) : await createImageBitmap(await (await fetch(app.art.url)).blob()); }
+        catch (e) { if (app.art.orig) throw new Error('No se pudo traer el archivo de ' + (app.ubic || 'una ubicación') + '. Revisa tu internet y vuelve a intentarlo.'); }
+      }
     }
     placed.forEach((p) => { if (!bmps[String(p.key).split(':')[0]]) omitidas++; });
     // 2) franjas -> PNG

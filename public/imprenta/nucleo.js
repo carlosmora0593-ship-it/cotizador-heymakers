@@ -113,10 +113,11 @@
   const llevaArte = (g) => appsDe(g).length > 0;
   const estDiseno = (g) => llevaArte(g) ? (g.op ? B.estadoDiseno(g) : appsDe(g).some((a) => !a.art) ? "sin" : "revision") : "noaplica";
   /* en una cotización sin confirmar el archivo se guarda con ella; en una orden, por la Mesa de diseño (versión, nota y aviso) */
-  async function ponArte(folio, appId, file) { const g = de(folio), sv = AS.hay(g) && (AS.uno(g, appId) || {}).svc; if (g.op) return paso(folio, (f) => (sv ? P1.arteSv(f, appId, file) : P1.arte(f, appId, file)));
-    if (sv) { const s = await B.subeArte(file); if (!s.art) return s; const h = AS.materializa(de(folio)), x = AS.uno(h, appId); if (!x) return { error: "Esa cotización cambió" }; s.art.version = x.a.art ? n(x.a.art.version || 1) + 1 : 1; x.a.art = s.art; delete x.a.no; AS.materializa(h); sube(h); return { ok: true }; }
-    const r = await B.subeImagen(file, "diseno"); if (r.error || r.callado) return { error: r.error || "", callado: r.callado };
-    const h = de(folio), art = Object.assign({ fecha: hoy() + " " + hora(), version: 1, por: yo().nombre }, r); (h.apps || []).concat(...(h.items || []).map((x) => x.apps || [])).forEach((a) => { if (a.id === appId) a.art = art; }); sube(h); return { ok: true }; }
+  /* sube el archivo; si es el frente de algo con vuelta y es un PDF de dos páginas, de una vez trae la vuelta */
+  function subeArte(folio, appId, file) { const g = de(folio), x = AS.hay(g) ? AS.uno(g, appId) : null; return B.subeArte(file, { dos: !!(x && x.svc && x.a.sv === "f" && AS.lista(g).some((z) => z.k === x.k && z.a.sv === "v" && !z.a.art && !z.a.no)) }); }
+  async function ponArte(folio, appId, s) { const g = de(folio); if (!g) return { error: "Este pedido cambió en otro equipo" }; const sv = AS.hay(g) && (AS.uno(g, appId) || {}).svc; if (g.op) return paso(folio, (f) => (sv ? P1.arteSv(f, appId, s) : P1.arte(f, appId, s)));
+    if (sv) { const h = AS.materializa(de(folio)), x = AS.uno(h, appId); if (!x) return { error: "Esa cotización cambió" }; x.a.art = AS.sigueDe(s.art, x.a.art); delete x.a.no; const y = s.vuelta && x.a.sv === "f" && AS.lista(h).find((z) => z.k === x.k && z.a.sv === "v" && !z.a.art && !z.a.no); if (y) y.a.art = s.vuelta; AS.materializa(h); sube(h); return { ok: true }; }
+    const h = de(folio); (h.apps || []).concat(...(h.items || []).map((x) => x.apps || [])).forEach((a) => { if (a.id === appId && a.art !== s.art) a.art = AS.sigueDe(s.art, a.art); }); sube(h); return { ok: true }; }
   const revisa = (folio, appId, ok) => paso(folio, (f) => P1.revisado(f, appId, ok)), libera = (folio) => paso(folio, P1.libera), nota = (folio, t) => paso(folio, (f) => P1.nota(f, t));
   const preprensa = (folio, id, pp, med, px) => paso(folio, (f) => P1.preprensa(f, id, pp, med, px));
   /* un servicio que no lleva diseño (copias, corte por metro) no espera a nadie */
@@ -148,7 +149,7 @@
     if (e === "Detenida") return { k: "producir", t: sigEst(g) === "Pendiente" ? "Reanudar el pedido" : "Seguir en " + sigEst(g), s: "Está detenida" + porQue(g), de: "produccion", paso: 2 };
     if (["Pendiente", "En diseño"].includes(e) && llevaArte(g)) {
       if (d === "sin") return { k: "artes", t: "Subir los archivos", s: "Falta el arte de " + AS.junta(appsDe(g).filter((a) => !a.art)), de: "diseno", paso: 2 };
-      if (d === "revision" && faltaPP(g).length) { const L = faltaPP(g); return { k: "preprensa", id: L[0].a.id, t: "Hacer la pre prensa", s: "Falta la pre prensa de " + AS.junta(L.map((x) => x.a)), de: "diseno", paso: 2 }; }
+      if (d === "revision" && faltaPP(g).length) { const L = faltaPP(g), c = L[0].a.art.cerrado; return { k: "preprensa", id: L[0].a.id, t: c ? "Preparar el archivo" : "Hacer la pre prensa", s: (c ? "Falta la versión lista de " : "Falta la pre prensa de ") + AS.junta(L.map((x) => x.a)), de: "diseno", paso: 2 }; }
       if (d === "revision") return { k: "artes", t: "Revisar los artes", s: appsDe(g).filter((a) => a.art && a.art.ok).length + " de " + appsDe(g).length + " revisados", de: "diseno", paso: 2 };
       if (d === "listo" && faltaPliego(g)) return { k: "pliego", t: "Armar el pliego", s: "Artes revisados · acomoda el material antes de liberar", de: "diseno", paso: 2 };
       if (d === "listo") return { k: "liberar", t: "Liberar a producción", s: AS.hay(g) ? "Diseño revisado y pre prensa lista" : "Artes y pliego listos", de: "diseno", paso: 2 }; }
@@ -174,7 +175,7 @@
     S.clientes.forEach((c) => { if (cambio(c)) B.guardaCliente(c); });
     S.guardadas.forEach((g) => { if (cambio(g)) sube(g); });
   }
-  const H = { AS, faltaPP, preprensa, noLleva, M, V, B, uid, n, r2, hoy, hora, suma, copia, yo, rol, ve, veCostos, veDinero, nueva, itemBlanco, activa, calcula, totalDe, itemsDe, appsDe, appDe, piezasDe, pliego, adm, faltaConfirmar, guarda, asegura, reintenta: () => S.guardadas.filter((g) => porSubir[g.folio] === 2).forEach(sube), porSubir, alGuardar: avisa, de, ventaDe, cajaCerrada, credito, motivoFiscal, motivoPago, yaDejo, porPagar, confirma, puedeCancelar, cancela, abona, debeParaEntregar, llevaArte, estDiseno, nota, ponArte, revisa, faltaPliego, libera, SECUENCIA, sinLiberar, produce, sigEst, puedeProducir, puedeEntregar, puedeAnotar, entrega, paso, foto, sube, sigue, PUESTO, meToca, camino, PASOS6, clienteDe, con, fotoTodo, guardaTodo,
+  const H = { AS, faltaPP, preprensa, noLleva, M, V, B, uid, n, r2, hoy, hora, suma, copia, yo, rol, ve, veCostos, veDinero, nueva, itemBlanco, activa, calcula, totalDe, itemsDe, appsDe, appDe, piezasDe, pliego, adm, faltaConfirmar, guarda, asegura, reintenta: () => S.guardadas.filter((g) => porSubir[g.folio] === 2).forEach(sube), porSubir, alGuardar: avisa, de, ventaDe, cajaCerrada, credito, motivoFiscal, motivoPago, yaDejo, porPagar, confirma, puedeCancelar, cancela, abona, debeParaEntregar, llevaArte, estDiseno, nota, subeArte, ponArte, revisa, faltaPliego, libera, SECUENCIA, sinLiberar, produce, sigEst, puedeProducir, puedeEntregar, puedeAnotar, entrega, paso, foto, sube, sigue, PUESTO, meToca, camino, PASOS6, clienteDe, con, fotoTodo, guardaTodo,
     get S() { return S; }, carga() { if (window.NIP) window.NIP.asegura(); fotoTodo(); return S; } };
   window.NI = H;
 })();

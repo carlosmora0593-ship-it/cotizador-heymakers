@@ -1401,3 +1401,4 @@ label.arte-v.va{opacity:.6;pointer-events:none}
 @media(max-width:699px){.pp-v{max-height:44vh}}
 .estudio.pp>.pp-e{height:auto!important;min-height:0!important;max-height:none!important;aspect-ratio:auto!important;align-self:start;overflow:visible}
 .sv-cab{align-items:flex-start;gap:6px 10px}.sv-cab h2{min-width:min(100%,130px);flex:1 1 130px}.sv-cab .et{flex:none}
+.pag-s{flex-direction:row!important;align-items:center;gap:8px;font-weight:600}.pag-s select{width:auto;min-width:76px;min-height:44px}

@@ -8,3 +8,4 @@ Sirve `public` en un puerto y corre `PTO=8765 node <prueba>.mjs [ancho alto pref
 - `sv4`: PDF en rollo, en hoja, girado y en espejo; carpeta y foto de teléfono (`JSZIP=ruta de jszip.min.js`).
 - `sv5`: servicios propios, editar la cotización y cambiar de servicio.
 - Con cada puesto contra la base: `tests/permisos/servicios.mjs`.
+- `ar1`, `ar2`, `ar3`: los archivos del cliente (PDF, Illustrator, SVG, CDR, bordado, el tope, sin espacio) y el original en playeras y en su pliego. `EJ=carpeta` con los ejemplos que hace `ejemplos.py carpeta` (necesita reportlab, pypdf, numpy y Pillow).

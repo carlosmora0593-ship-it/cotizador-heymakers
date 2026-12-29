@@ -1,0 +1,27 @@
+// Playeras y demás artículos: se guarda el original, y el pliego y la impresión lo usan. EJ=carpeta de ejemplos
+import {b,p,f,er,k,pone,sube,ver,tx,foto,rev,di,mal,zz,fin} from './sv.mjs';import fs from 'fs';
+const EJ=process.env.EJ+'/',dis=async F=>{await f.evaluate(F=>IM.va('pedido',{f:F,t:'diseno'}),F);await zz(600)},arts=F=>ver(F=>appsDelPedido(guardadas.find(x=>x.folio===F)).map(a=>[a.id,a.art&&JSON.parse(JSON.stringify(a.art)),a.ancho,a.alto]),F);
+await ver(()=>{window.VIO=[];const f0=window.fetch;window.fetch=(u,...r)=>{VIO.push(String(u));return f0(u,...r)};window.BAJO=[];window.descarga=(u,n)=>BAJO.push([n,u])});
+try{
+const F=await ver(()=>guardadas.find(g=>/-05$/.test(g.folio)).folio);di('lleva pliego',await ver(F=>NuvoorPliegoDis.aplica(guardadas.find(g=>g.folio===F)),F));
+const total=()=>f.evaluate(F=>IM.N.totalDe(IM.N.de(F)),F),t0=await total();
+const png=async nom=>{const r=await ver(async F=>{const g=guardadas.find(x=>x.folio===F);VIO.length=0;const r=await NuvoorPliegoProd._genera(g,{dpi:60});const im=await createImageBitmap(r.blob);const c=document.createElement('canvas'),k=1400/Math.max(im.width,im.height);c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);const d=document.createElement('canvas');d.width=d.height=700;d.getContext('2d').drawImage(im,im.width*.02,im.height*.02,700,700,0,0,700,700);return {W:r.W,H:r.H,om:r.omitidas,n:r.copias,vio:VIO.slice(),v:c.toDataURL().split(',')[1],z:d.toDataURL().split(',')[1]}},F);fs.writeFileSync('/tmp/ar3-'+nom+'.png',Buffer.from(r.v,'base64'));fs.writeFileSync('/tmp/ar3-'+nom+'-z.png',Buffer.from(r.z,'base64'));return r};
+const arma=async()=>{const r=await ver(async F=>{const z=await NuvoorVista.pedido.pliego.calcula(F,'sil','auto');return NuvoorVista.pedido.pliego.guarda(F,z.c,z.h)},F);return r};
+// como quedaba antes: sólo la copia
+await ver(async F=>{const g=guardadas.find(x=>x.folio===F),c=document.createElement('canvas');c.width=1200;c.height=900;const x=c.getContext('2d');x.fillStyle='#1f3a8a';x.arc(600,450,400,0,7);x.fill();const bl=await new Promise(r=>c.toBlob(r)),o=await ASSETS.upload(new File([bl],'viejo.png',{type:'image/png'}));for(const a of appsDelPedido(g))a.art={id:o.id,url:o.url,nombre:'viejo.png',tipo:'image/png',kb:40,fecha:'2026-12-01 10:00',version:1,por:'Diseño'};await guardaOrden(F)},F);
+await dis(F);await rev('viejo');await arma();let r=await png('viejo'),A=await arts(F);di('pedido de antes se imprime igual',r.om===0&&r.vio.includes(A[0][1].url),r.vio);
+for(const [n,q] of [['playera.png','png'],['logo.ai','ai'],['logo.svg','svg']]){for(const [id] of A)await sube('[data-c=arte-sube][data-x="'+id+'"]',EJ+n,3200);await rev(n);A=await arts(F);di(n+': original guardado',A.every(a=>a[1].nombre===n&&a[1].orig&&a[1].orig.url!==a[1].url),A.map(a=>a[1]));if(A.length>1)di(n+': una sola vez',A[0][1].orig.id===A[1][1].orig.id);
+ const t=await f.evaluate(()=>[...document.querySelectorAll('[data-ppp]')].map(e=>e.textContent).join('|'));di(n+': nitidez con el original',q==='png'?/\d+ ppp/.test(t):/cualquier medida/.test(t),t);await zz(2600);await f.evaluate(()=>document.querySelector('[data-c=arte-sube]').closest('section').scrollIntoView({block:'center'}));await foto('art-'+q);await arma();r=await png(q);di(n+': se imprime con el original',r.om===0&&r.vio.some(u=>u===A[0][1].orig.url)&&!r.vio.includes(A[0][1].url),r.vio);console.log(n,t,r.W,r.H,r.n)}
+di('el precio no cambió',t0===await total(),[t0,await total()]);
+// revisar, liberar y bajar
+for(const id of await f.evaluate(()=>[...document.querySelectorAll('[data-c=arte-ok]')].map(e=>e.dataset.x))){await f.evaluate(id=>document.querySelector('[data-c=arte-ok][data-x="'+id+'"]').click(),id);await zz(600)}
+di('listo',await ver(F=>estadoDiseno(guardadas.find(x=>x.folio===F))==='listo',F));await k('[data-a=arte-baja]',300);di('baja el original',await ver(u=>BAJO.at(-1)[1]===u,A[0][1].orig.url));
+// un CDR en una playera: no se imprime la ficha
+await sube('[data-c=arte-sube][data-x="'+A[0][0]+'"]',EJ+'cliente.cdr',2500);await rev('cdr en playera');await foto('art-cdr');di('dice que falta la versión lista',/aquí no se puede ver/.test(await tx('#main')));await arma();r=await png('cdr');di('no se imprime la ficha',r.om>0,r);
+// cotizar una playera con PDF
+await f.evaluate(()=>IM.va('hoy'));await zz(200);await f.evaluate(()=>document.querySelector('[data-a=cotizar]').click());await zz(300);await k('[data-a=cot-que][data-x=articulo]');await pone('[data-c=cot-cli]','Escuela Lázaro');await k('[data-a=cot-sig]');
+await f.evaluate(()=>{const e=document.querySelector('#flujo [data-a=cot-art]');e.click()});await zz(500);for(let i=0;i<3&&!(await f.$('[data-a=cot-zona]'));i++){await f.evaluate(()=>{const e=document.querySelector('#flujo .masmen button:last-of-type,#flujo [data-a=mas]');if(e)e.click()});await k('[data-a=cot-sig]',500)}
+if(!(await f.$('[data-c=cot-logo]')))await k('[data-a=cot-zona]',600);const p1=await f.evaluate(()=>document.querySelector('.flujo-pie')?.innerText);await sube('[data-c=cot-logo]',EJ+'logo.ai',3200);await rev('cotizar playera');await foto('art-cotiza');
+const q=await f.evaluate(()=>JSON.parse(parent.localStorage.nuvoor_vista_borrador||'{}').q);const ca=q&&q.apps.find(a=>a.art);di('cotización con original',ca&&ca.art.orig&&ca.art.pdf&&ca.art.nombre==='logo.ai',ca);di('mismo precio al cotizar',p1===await f.evaluate(()=>document.querySelector('.flujo-pie')?.innerText),p1);
+}catch(e){mal.push(['EXC',e.stack.slice(0,500)]);await foto('exc')}
+await fin();
