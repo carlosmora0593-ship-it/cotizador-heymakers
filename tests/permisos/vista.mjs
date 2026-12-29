@@ -1,8 +1,8 @@
-/* La vista nueva de Imprenta con cada puesto y su propio acceso, contra la base de prueba. SIN=1: antes del SQL 120. PARTE=1 ventas y administrador, PARTE=2 diseño y producción. PARTE=3 Hoy, caja, ventas y clientes. */
+/* La vista nueva de Imprenta con cada puesto y su propio acceso, contra la base de prueba. SIN=1: antes del SQL 120. PARTE=1 ventas y administrador, PARTE=2 diseño y producción. PARTE=3 Hoy, caja, ventas y clientes. PARTE=4 mostrador, materiales, vales, equipo, catálogo, ajustes y ayuda. */
 import {psql,DB} from '../pin-unico/negocios.mjs';
 import * as A from './app.mjs';
 const {T,zz,hasta,HOY,doc,docs,I}=A,SIN=!!process.env.SIN,PARTE=process.env.PARTE||'1';
-if(!SIN)psql(DB,['-f','sql/120-permisos-por-puesto.sql']);
+if(!SIN){psql(DB,['-f','sql/120-permisos-por-puesto.sql']);psql(DB,['-f','sql/121-soporte-para-el-equipo.sql']);}
 const cot=f=>doc('cotizaciones',f).cot,ven=f=>(doc('ventas',f)||{}).venta;
 const F=A.q(`select doc_id f from documentos where cuenta_id='${I}' and coleccion='cotizaciones' and cuerpo->'cot'->>'estado'='confirmada' and jsonb_array_length(cuerpo->'cot'->'apps')>0 order by doc_id desc`)[0].f;
 A.x(`update documentos set cuerpo=jsonb_set(jsonb_set(cuerpo,'{cot,op,estatus}','"Pendiente"'),'{cot,op,diseno}','null') where cuenta_id='${I}' and coleccion='cotizaciones' and doc_id='${F}';`);
@@ -59,6 +59,33 @@ if(PARTE==='1'){
   const tb=await pan(ADM,'dinero',{t:'ventas',v:'tablero'});await zz(700);const t2=await pan(ADM,'dinero',{t:'ventas',v:'tablero'}),su=await ADM.e(y=>{const t=NuvoorVista.tablero(y);return {c:t.completo,n:t.nota,s:t.r.meses.filter(m=>m.k.startsWith(String(y))).reduce((s,m)=>s+m.total,0),l:ventas.filter(v=>v.fecha.startsWith(String(y))).reduce((s,v)=>s+v.total,0)}},y);
   T('el tablero abre con lo que dice la base',/Meta/.test(t2.t)&&(su.c?Math.abs(su.s-su.l)<.05:!!su.n),su);
   for(const q of [{t:'cobrar'},{t:'facturas'},{t:'ventas',v:'clientes'},{t:'ventas',v:'corte'},{t:'ventas',v:'analisis'},{t:'ventas',v:'anio'}]){const r=await pan(ADM,'dinero',q);if(r.v!=='dinero'||/undefined|NaN/.test(r.t))T('abre '+JSON.stringify(q),false,r.t.slice(0,300));}
+}else if(PARTE==='4'){
+  const [V,D,P,ADM]=Z=await Promise.all([entra(A.vend),entra(A.DIS),entra(A.TAL),entra(A.dI)]);
+  const pan=(z,v,q)=>z.f.evaluate(async(v,q)=>{IM.va(v,q||{});await new Promise(r=>setTimeout(r,500));return {v:IM.ui.vista,t:document.querySelector('#main').innerText,m:[...document.querySelectorAll('#navs [data-a=ir]')].map(b=>b.dataset.x)}},v,q);
+  const C=(z,g,k,...a)=>z.e(async(g,k,a)=>{const r=await NuvoorVista[g][k](...a);return r&&typeof r==='object'?{ok:!!r.ok,error:r.error||'',id:r.id||(r.v&&r.v.folio)||'',t:r.t||r.nota||''}:{ok:true}},g,k,a);
+  const caT=()=>doc('config','catalogo').cat,pa=()=>doc('config','parametros').P;
+  /* qué ve cada quien */
+  for(const [n,z,no] of [['Ventas',V,['ajustes','catalogo','dinero']],['Diseño',D,['ajustes','catalogo','dinero','vender','clientes']],['Producción',P,['ajustes','catalogo','dinero','vender','clientes']]]){const r=await pan(z,'hoy');T(n+' no tiene en su menú lo del administrador',!r.m.some(x=>no.includes(x)),r.m);
+    const y=await pan(z,'ayuda');const eq=await pan(z,'equipo');T(n+' en Equipo sólo checa: sin nómina ni sueldos',!/\$\s?\d/.test(eq.t)&&!/Nómina|Expedientes/.test(eq.t),eq.t.slice(0,300));T(n+' abre Ayuda',y.v==='ayuda'&&/soporte/i.test(y.t),y.t.slice(0,200));}
+  /* mostrador */
+  await V.e(()=>{mosTicket={lineas:[],clienteId:''}});await C(V,'mos','agrega','tz',2);const h0=caT().articulos.find(a=>a.id==='tz').existencia,mo=await C(V,'mos','cobra','Transferencia');await hasta(()=>ven(mo.id));
+  if(SIN)T('sin el SQL, la venta de mostrador de Ventas no queda en la base',!ven(mo.id),mo);
+  else{await hasta(()=>caT().articulos.find(a=>a.id==='tz').existencia===h0-2);T('Ventas vende en mostrador: queda la venta y bajan las piezas',mo.ok&&ven(mo.id).mostrador===true&&ven(mo.id).autorUid===A.vend&&caT().articulos.find(a=>a.id==='tz').existencia===h0-2,[mo,ven(mo.id),caT().articulos.find(a=>a.id==='tz')]);}
+  /* material y vales, desde el taller */
+  if(!SIN){
+    const m=await pan(P,'materiales');T('Producción abre Materiales sin ver costos',m.v==='materiales'&&!/\$\s?\d/.test(m.t),m.t.slice(0,300));
+    const pi=await P.e(async()=>{const L=NuvoorVista.inv.otros().slice(0,1).map(x=>({k:x.k,cant:3,pide:3}));const r=await NuvoorVista.inv.pide(L,'Se ocupa el lunes',false);return {ok:!!r.ok,error:r.error||'',L}});T('Producción pide material',pi.ok,pi);
+    const va=await P.e(async()=>{const r=await NuvoorVista.val.pide('dinero',{tipo:NuvoorVista.val.tipos()[0].id||NuvoorVista.val.tipos()[0][0],para:'Cinta para el taller',monto:80});return {ok:!!r.ok,error:r.error||'',n:NuvoorVista.val.lista().length}});T('Producción pide un vale',va.ok,va);
+  }
+  /* catálogo, ajustes y equipo: sólo el administrador */
+  for(const [n,z] of [['Ventas',V],['Producción',P]]){const r=await z.e(async()=>{const a=cat.articulos.find(a=>a.id==='tz'),x=await NuvoorVista.catalogo.guarda('tz',Object.assign({},a,{precio:1}),{});return {ok:!!x.ok,error:x.error||''}});T(n+' no cambia precios del catálogo',!r.ok&&caT().articulos.find(a=>a.id==='tz').precio===90,[r,caT().articulos.find(a=>a.id==='tz').precio]);
+    await z.e(()=>{P.empresa.nombre='Otro nombre';NuvoorVista.ajustes.guarda()});await zz(1500);T(n+' no cambia los ajustes en la base',pa().empresa.nombre!=='Otro nombre',pa().empresa.nombre);}
+  const g=await ADM.e(async()=>{const a=cat.articulos.find(a=>a.id==='tz'),x=await NuvoorVista.catalogo.guarda('tz',Object.assign({},a,{precio:95}),{});return {ok:!!x.ok,error:x.error||''}});await hasta(()=>caT().articulos.find(a=>a.id==='tz').precio===95);const tz=caT().articulos.find(a=>a.id==='tz');T('el administrador cambia un precio y no regresa las piezas que ya vendió Ventas',g.ok&&tz.precio===95&&(SIN||tz.existencia===h0-2),[g,tz]);
+  await ADM.f.evaluate(async()=>{IM.va('ajustes',{t:'neg'});await new Promise(r=>setTimeout(r,300));const e=document.querySelector('[data-c=emp][data-k=eslogan]');e.value='Imprimimos tu idea';e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))});await hasta(()=>pa().empresa.eslogan==='Imprimimos tu idea');T('el administrador guarda Ajustes',pa().empresa.eslogan==='Imprimimos tu idea',pa().empresa);
+  await C(ADM,'ajustes','ponMinutos',20);await hasta(()=>pa().bloqueoMin===20);T('y los minutos del bloqueo',pa().bloqueoMin===20,pa().bloqueoMin);
+  for(const q of [['equipo',{t:'asistencia'}],['equipo',{t:'nomina'}],['equipo',{t:'gente'}],['catalogo',{t:'tec'}],['ajustes',{t:'fac'}],['ajustes',{t:'plan'}],['archivo',{}]]){const r=await pan(ADM,...q);if(r.v!==q[0]||/undefined|NaN/.test(r.t))T('abre '+JSON.stringify(q),false,r.t.slice(0,300));}
+  /* soporte: cualquiera puede pedir ayuda */
+  for(const [n,z] of [['Ventas',V],['Diseño',D],['Producción',P],['Administrador',ADM]]){const r=await C(z,'ayuda','manda',{donde:'Pedidos',texto:'Reporte de ejemplo de '+n,detenido:false});const hay=docs('soporte').some(d=>d.cuerpo.asunto==='Reporte de ejemplo de '+n);T(SIN&&z!==ADM?n+' sin el SQL 121: la vista dice que su reporte no salió':n+' manda su reporte',SIN&&z!==ADM?!r.ok&&!hay:r.ok&&hay,[r,hay]);}
 }else{
   const [D,P,D2]=Z=await Promise.all([entra(A.DIS),entra(A.TAL),entra(A.DIS)]);
   const s=await ve(D,F,'diseno');T('Diseño ve el pedido sin precios',!/\$\s?\d/.test(s.t)&&s.tabs.includes('Diseño'),s.t.slice(0,400));

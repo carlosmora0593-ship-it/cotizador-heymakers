@@ -250,10 +250,14 @@ NV.ajustes = {
 };
 
 /* ================= AYUDA, NEGOCIOS Y CRM ================= */
+/* igual que guardaTicket, pero si la base no lo recibió lo dice: un reporte que no salió no puede decir «enviado» */
+async function subeTicket(t){ const i = soporte.findIndex(x => x.id === t.id), a = i >= 0 ? soporte[i] : null; if(i >= 0) soporte[i] = t; else soporte.unshift(t);
+  if(!DB){ lsSet("soporte", soporte); return {ok:true}; }
+  try{ if(navigator.onLine === false) throw 0; const c = JSON.parse(JSON.stringify(t)); delete c.id; await DB.collection("soporte").doc(t.id).set(c); return {ok:true}; }catch(e){ if(a) soporte[i] = a; else soporte = soporte.filter(x => x.id !== t.id); return {error:"No salió. Revisa tu internet y vuelve a intentarlo."}; } }
 NV.ayuda = {
   async trae(){ await cargaSoporte(); return soporte; }, lista: () => soporte, estado: t => textoEstado(t), pantallas: AYUDA_PANTALLA,
-  async manda({donde, texto, detenido}){ const t = {id:uid(), folio:"AY-" + hoyISO().replace(/-/g, "").slice(2) + "-" + String(soporte.length + 1).padStart(2, "0"), asunto:texto.split("\n")[0].slice(0, 70), estado:"enviado", bloquea:!!detenido, pantalla:donde, creado:hoyISO() + " " + horaAhora(), sinLeer:false, contexto:Object.assign(contextoAhora(), {pantalla:donde + " (vista nueva)"}), errores:erroresSesion.slice(0, 8), mensajes:[{de:"cliente", txt:texto, hora:horaAhora()}]}; await guardaTicket(t); return t; },
-  async contesta(id, txt, como){ const t = soporte.find(x => x.id === id); if(!t) return; t.mensajes.push({de:"cliente", txt, hora:horaAhora()}); if(como === "si") t.estado = "cerrado"; else if(como === "no"){ t.estado = "enviado"; t.reabierto = (t.reabierto||0) + 1; } else if(t.estado === "esperando") t.estado = "enviado"; await guardaTicket(t); },
+  async manda({donde, texto, detenido}){ const t = {id:uid(), folio:"AY-" + hoyISO().replace(/-/g, "").slice(2) + "-" + String(soporte.length + 1).padStart(2, "0"), asunto:texto.split("\n")[0].slice(0, 70), estado:"enviado", bloquea:!!detenido, pantalla:donde, creado:hoyISO() + " " + horaAhora(), sinLeer:false, contexto:Object.assign(contextoAhora(), {pantalla:donde + " (vista nueva)"}), errores:erroresSesion.slice(0, 8), mensajes:[{de:"cliente", txt:texto, hora:horaAhora()}]}; const r = await subeTicket(t); return r.error ? r : {ok:true, id:t.id}; },
+  async contesta(id, txt, como){ const o = soporte.find(x => x.id === id); if(!o) return {error:"No encuentro ese reporte."}; const t = JSON.parse(JSON.stringify(o)); t.mensajes.push({de:"cliente", txt, hora:horaAhora()}); if(como === "si") t.estado = "cerrado"; else if(como === "no"){ t.estado = "enviado"; t.reabierto = (t.reabierto||0) + 1; } else if(t.estado === "esperando") t.estado = "enviado"; return await subeTicket(t); },
   async leido(id){ const t = soporte.find(x => x.id === id); if(t && t.sinLeer){ t.sinLeer = false; await guardaTicket(t); const p = $("#ayudaPin"); if(p) p.hidden = true; } }
 };
 NV.negocios = { lista: () => [...document.querySelectorAll("#empresaSel option")].map(o => ({id:o.value, nombre:o.textContent, aqui:o.selected})), otros: () => typeof EMPRESAS !== "undefined" && EMPRESAS.some(e => productosEmpresa(e).some(p => p !== "taller")), cambia(id){ const s = $("#empresaSel"); s.value = id; s.dispatchEvent(new Event("change", {bubbles:true})); }, irOtros(){ location.href = "acceso.html"; } };

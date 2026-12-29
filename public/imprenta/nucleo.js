@@ -155,26 +155,6 @@
   function camino(g) { const conf = !!(g.estado === "confirmada" && g.op), v = ventaDe(g.folio), e = conf ? g.op.estatus : ""; return [true, conf, conf && ["Empacada", "Lista para entregar", "Entregada"].includes(e), conf && (!!g.op.avisado || e === "Entregada"), conf && (v ? M.saldoDe(v) <= 0.004 : e === "Entregada" && rol() !== "admin"), e === "Entregada"]; }
   const PASOS6 = ["Guardar", "Confirmar", "Taller", "Avisar", "Cobrar", "Entregar"];
 
-  /* ---------- mostrador ---------- */
-  function vende(ticket, pago, cliente, forma) { if (!ticket.length) return { error: "El ticket está vacío." }; if (!forma) return { error: "Escoge la forma de pago." }; if (cajaCerrada()) return { error: "La caja del día está cerrada. Abre caja para seguir cobrando." };
-    const sub = ticket.reduce((s, x) => s + x.precio * x.cant, 0), iva = S.P.ivaOn ? sub * n(S.P.iva) / 100 : 0, total = r2(sub + iva), costo = ticket.reduce((s, x) => s + x.costo * x.cant, 0);
-    const v = { folio: M.siguienteFolio("mos"), fecha: hoy(), cliente: cliente ? cliente.nombre : "Público en general", clienteId: cliente ? cliente.id : "", articulo: ticket.map((x) => x.cant + " " + x.nombre).join(" · "), piezas: ticket.reduce((s, x) => s + x.cant, 0), total, iva: r2(iva), costo: r2(costo), utilidad: r2(sub - costo), pago: forma, estado: "pagado", recibido: total, factura: { requiere: false }, abonos: [{ fecha: hoy(), hora: hora(), monto: total, pago: forma, nota: "Mostrador" }], origen: "mostrador", vendedor: { id: yo().id, nombre: yo().nombre }, comisionPct: n(yo().comision) };
-    S.ventas.push(v); ticket.forEach((x) => { const a = S.cat.articulos.find((y) => y.id === x.id); if (a) try { V.mueve(a, "salida", x.cant, x.variante || null); } catch (e) { a.existencia = n(a.existencia) - x.cant; } });
-    cobroDia(v.folio, total, forma, v.cliente); if (forma === "Efectivo") mov("venta", "Mostrador " + v.folio, total, v.folio); return { ok: true, v }; }
-
-  /* ---------- material: lo que falta, requisiciones ---------- */
-  const bajoMinimo = () => S.cat.articulos.filter((a) => n(a.minimo_inv) > 0 && n(a.existencia) <= n(a.minimo_inv)).map((a) => ({ tipo: "art", id: a.id, nombre: a.nombre, hay: n(a.existencia), min: n(a.minimo_inv), u: "pza", costo: n(a.costo) }))
-    .concat(S.cat.insumos.filter((i) => n(i.minimo) > 0 && n(i.existencia) <= n(i.minimo)).map((i) => ({ tipo: "ins", id: i.id, nombre: i.nombre, hay: n(i.existencia), min: n(i.minimo), u: i.unidad, costo: n(i.costo) })));
-  const totalReq = (r) => r2(r.partidas.reduce((s, x) => s + n(x.cant) * n(x.costo), 0));
-  function requisicion(provId, partidas, notaT, urge) { if (!partidas.length) return { error: "Agrega al menos una cosa." }; const pide = S.equipo.length > 1 || totalReq({ partidas }) >= n(S.P.compras.tope);
-    const r = { id: uid(), folio: M.siguienteFolio("req"), fecha: hoy(), provId, partidas: partidas.map((x) => Object.assign({ id: uid(), recibido: 0 }, x)), nota: notaT || "", urge: urge ? "urge" : "normal", solicita: yo().nombre, estado: pide ? "porAutorizar" : "autorizada", hist: [{ t: "La pidió " + yo().nombre, f: hoy() + " " + hora() }] }; S.cat.compras.push(r); return { ok: true, r }; }
-  function mueveReq(r, a) { const h = (t) => r.hist.push({ t, f: hoy() + " " + hora() });
-    if (a === "autoriza" || a === "rechaza") { if (rol() !== "admin") return { error: "Sólo el administrador puede autorizarlas." }; r.estado = a === "autoriza" ? "autorizada" : "rechazada"; h((a === "autoriza" ? "La autorizó " : "La rechazó ") + yo().nombre); }
-    if (a === "manda") { r.estado = "enviada"; r.oc = { folio: M.siguienteFolio("oc"), fecha: hoy() }; h("Se mandó al proveedor con la orden " + r.oc.folio); }
-    if (a === "llega") { r.partidas.forEach((x) => { const falta = n(x.cant) - n(x.recibido); if (x.tipo === "art") { const y = S.cat.articulos.find((k) => k.id === x.ref); if (y) y.existencia = n(y.existencia) + falta; } else { const y = S.cat.insumos.find((k) => k.id === x.ref); if (y) y.existencia = r2(n(y.existencia) + falta); } x.recibido = n(x.cant); }); r.estado = "recibida"; h("Llegó completa y entró al inventario"); }
-    if (a === "paga") { if (rol() !== "admin") return { error: "Los pagos a proveedor los hace el administrador." }; if (cajaCerrada()) return { error: "La caja del día está cerrada." }; if (enCaja() < totalReq(r)) return { error: "En caja hay " + M.mx(enCaja()) + " y la compra es de " + M.mx(totalReq(r)) + "." }; r.estado = "pagada"; mov("salida", "Pago a proveedor " + r.folio, totalReq(r), r.folio); h("Pagada, salió de la caja del día"); }
-    return { ok: true }; }
-
   /* ---------- guardar lo que cambió: catálogo, ajustes, clientes y pedidos ----------
      Se compara cada ficha con su última foto y sólo sube la que cambió. */
   const fotos = new WeakMap(), quieta = (x) => JSON.stringify(x, (k, v) => (k === "_it" || k === "_t" || k === "_cae" ? undefined : v));
@@ -186,7 +166,7 @@
     S.clientes.forEach((c) => { if (cambio(c)) B.guardaCliente(c); });
     S.guardadas.forEach((g) => { if (cambio(g)) sube(g); });
   }
-  const H = { M, V, B, uid, n, r2, hoy, hora, suma, copia, yo, rol, ve, veCostos, veDinero, nueva, itemBlanco, activa, calcula, totalDe, itemsDe, appsDe, appDe, piezasDe, pliego, adm, faltaConfirmar, guarda, asegura, reintenta: () => S.guardadas.filter((g) => porSubir[g.folio] === 2).forEach(sube), porSubir, alGuardar: avisa, de, ventaDe, cajaCerrada, credito, motivoFiscal, motivoPago, yaDejo, porPagar, confirma, puedeCancelar, cancela, abona, debeParaEntregar, llevaArte, estDiseno, nota, ponArte, revisa, faltaPliego, libera, SECUENCIA, sinLiberar, produce, sigEst, puedeProducir, puedeEntregar, puedeAnotar, entrega, paso, foto, sube, sigue, PUESTO, meToca, camino, PASOS6, vende, bajoMinimo, totalReq, requisicion, mueveReq, clienteDe, con, fotoTodo, guardaTodo,
+  const H = { M, V, B, uid, n, r2, hoy, hora, suma, copia, yo, rol, ve, veCostos, veDinero, nueva, itemBlanco, activa, calcula, totalDe, itemsDe, appsDe, appDe, piezasDe, pliego, adm, faltaConfirmar, guarda, asegura, reintenta: () => S.guardadas.filter((g) => porSubir[g.folio] === 2).forEach(sube), porSubir, alGuardar: avisa, de, ventaDe, cajaCerrada, credito, motivoFiscal, motivoPago, yaDejo, porPagar, confirma, puedeCancelar, cancela, abona, debeParaEntregar, llevaArte, estDiseno, nota, ponArte, revisa, faltaPliego, libera, SECUENCIA, sinLiberar, produce, sigEst, puedeProducir, puedeEntregar, puedeAnotar, entrega, paso, foto, sube, sigue, PUESTO, meToca, camino, PASOS6, clienteDe, con, fotoTodo, guardaTodo,
     get S() { return S; }, carga() { if (window.NIP) window.NIP.asegura(); fotoTodo(); return S; } };
   window.NI = H;
 })();
