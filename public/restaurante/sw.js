@@ -1,5 +1,5 @@
-// Sello Restaurant: 20261228-2030
-const CACHE_NAME = "nuvoor-restaurant-v95-factura-en-linea";
+// Sello Restaurant: 20261228-2110
+const CACHE_NAME = "nuvoor-restaurant-v96-codigo-completo";
 const MEDIOS_CACHE = "nuvoor-restaurant-medios-v1";
 const APP_SCOPE = new URL(self.registration.scope);
 const APP_ASSETS = [
@@ -9,7 +9,7 @@ const APP_ASSETS = [
   new URL("pantalla-cocina.css?v=20261227-0600", APP_SCOPE).href,
   new URL("../personal/semana.js?v=20261212-1400", APP_SCOPE).href,
   new URL("../personal/guias.css?v=20261212-1400", APP_SCOPE).href,
-  new URL("../personal/pin-dueno.js?v=20261212-1400", APP_SCOPE).href,
+  new URL("../personal/pin-dueno.js?v=20261228-2110", APP_SCOPE).href,
   new URL("../personal/disputas.js?v=20261212-1400", APP_SCOPE).href,
   new URL("../personal/checkin.js?v=20261226-2020", APP_SCOPE).href,
   new URL("../personal/guias.js?v=20261212-1400", APP_SCOPE).href,

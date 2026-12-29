@@ -596,8 +596,8 @@ async function usaCodigo(e,reenviar=false){
   if(codigoOcupado)return;
   const verificar=!!correoCodigo&&!reenviar;
   const email=correoCodigo||$("#codeEmail").value.trim().toLowerCase();
-  const token=$("#emailCode").value.trim();
-  if(verificar&&!/^[0-9]{6}$/.test(token)){mensajeCodigo("Escribe los 6 dígitos del código.","error");return;}
+  const token=$("#emailCode").value.replace(/\D/g,"");   /* el correo trae de 6 a 10 números, según Supabase */
+  if(verificar&&!/^[0-9]{6,10}$/.test(token)){mensajeCodigo("Escribe el código completo del correo.","error");return;}
   if(!verificar&&Date.now()-ultimoEnvioCodigo<60000){mensajeCodigo("Espera un minuto antes de pedir otro código.","error");return;}
   codigoOcupado=true;
   const botones=$$("#emailCodeForm button");
@@ -617,7 +617,7 @@ async function usaCodigo(e,reenviar=false){
       if(error&&error.code!=="otp_disabled"&&error.code!=="signup_disabled")throw error;
       ultimoEnvioCodigo=Date.now();
       pasoCodigo(email);
-      mensajeCodigo("Si ese correo ya tiene cuenta en Nuvoor, te llegará un código de 6 números (o un enlace). Si todavía no tienes cuenta, crea una con tu código de invitación.","good");
+      mensajeCodigo("Si ese correo ya tiene cuenta en Nuvoor, te llegará un código (o un enlace). Si todavía no tienes cuenta, crea una con tu código de invitación.","good");
       $("#emailCode").focus();
     }
   }catch(error){
@@ -632,7 +632,7 @@ function conectaAccesoCodigo(){
     setMode("entrar");$("#email").focus();
   });
   $("#emailCodeChange").addEventListener("click",()=>{pasoCodigo();mensajeCodigo("");$("#codeEmail").focus();});
-  /* El código de invitación (letras) va en «Crea una cuenta», no en el código de 6 números del correo (28 nov 2026). */
+  /* El código de invitación (letras) va en «Crea una cuenta», no en el código de números del correo (28 nov 2026). */
   const aInvitacion=$("#emailCodeToInvite");
   if(aInvitacion)aInvitacion.addEventListener("click",()=>{
     $("#email").value=$("#codeEmail").value;

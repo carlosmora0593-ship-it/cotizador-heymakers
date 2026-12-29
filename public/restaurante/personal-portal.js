@@ -55,7 +55,7 @@
       if(/signup|not allowed|otp_disabled|user_not_found|422/i.test(t))throw new Error('No hay un acceso de trabajo con ese correo. Usa el correo al que te llegó la invitación de tu administrador.');
       throw new Error('No se pudo mandar el código. Revisa tu conexión y vuelve a intentar.');}
     recupera=true;try{sessionStorage.setItem(recKey,'1');}catch(_){}
-    show('confirm','Escribe tu código','Te mandamos un código de 6 números a '+email+'. Si no lo ves, revisa «Correo no deseado».');
+    show('confirm','Escribe tu código','Te mandamos un código a '+email+'. Si no lo ves, revisa «Correo no deseado».');
     $('#email').value=email;$('#confirmEmail').hidden=true;$('#resend').hidden=false;document.querySelectorAll('#confirm [data-volver]').forEach(b=>b.hidden=false);$('#confirmBtn').textContent='Continuar';setTimeout(()=>$('#code').focus(),50);
   }
   $('#forgot').onclick=()=>{show('olvido','¿Olvidaste tu contraseña?','Escribe tu correo y te mandamos un código para crear una nueva.');$('#olvidoEmail').value=$('#loginEmail').value.trim();setTimeout(()=>$('#olvidoEmail').focus(),50);};

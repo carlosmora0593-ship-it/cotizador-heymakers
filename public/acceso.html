@@ -99,7 +99,7 @@
           </div>
           <div class="field" id="emailCodeField" hidden>
             <label for="emailCode">Código de verificación</label>
-            <span class="inputShell"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10" width="15" height="10" rx="2.5"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v2"></path></svg><input id="emailCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="6 dígitos" disabled></span>
+            <span class="inputShell"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10" width="15" height="10" rx="2.5"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v2"></path></svg><input id="emailCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="14" pattern="[0-9 ]{6,14}" placeholder="Código del correo" disabled></span>
           </div>
           <p class="msg" id="emailCodeMessage" role="status" aria-live="polite"></p>
           <button class="btn" id="emailCodeSubmit" type="submit">Enviar código</button>
@@ -323,6 +323,6 @@
 </script>
 <script defer src="./config.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
-<script defer src="./acceso.js?v=20261220-2042"></script>
+<script defer src="./acceso.js?v=20261228-2110"></script>
 </body>
 </html>
