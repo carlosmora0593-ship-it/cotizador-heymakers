@@ -16,6 +16,10 @@
 -- ============================================================
 begin;
 
+do $$ begin
+ if to_regprocedure('public.rest_compras_guarda(uuid,text,text,jsonb,integer)') is null then raise exception 'Corre primero el SQL 111 (compras de Restaurant) y vuelve a correr este.';end if;
+end $$;
+
 -- Encuentra más rápido los platillos de un periodo. No cambia ningún dato.
 create index if not exists rest_lineas_inventario_idx on public.documentos(cuenta_id,actualizado) where coleccion='rest_lineas';
 
@@ -69,7 +73,8 @@ begin
  ), ver as (
   -- cada receta con sus versiones: lo que ya se vendió se queda con la receta de ese momento
   select a.c->>'id' plat,v.x->'ings' ings,coalesce(public.rest_inv_num(v.x->>'hasta')::bigint,9000000000000000) hasta
-  from ab a cross join lateral jsonb_array_elements(case when jsonb_typeof(a.c->'antes')='array' then a.c->'antes' else '[]' end||jsonb_build_array(jsonb_build_object('ings',a.c->'ings'))) v(x) where a.c->>'tipo'='receta'
+  from ab a left join ab h on h.doc_id='ver_'||(a.c->>'id') and h.c->>'tipo'='version'
+  cross join lateral jsonb_array_elements(case when jsonb_typeof(h.c->'antes')='array' then h.c->'antes' else '[]' end||jsonb_build_array(jsonb_build_object('ings',a.c->'ings'))) v(x) where a.c->>'tipo'='receta'
  ), ver2 as (
   select plat,ings,hasta,coalesce(lag(hasta) over (partition by plat order by hasta),0) desde from ver
  ), rec as materialized (
@@ -190,7 +195,7 @@ do $$ declare d text:=pg_get_functiondef('public.rest_compras_guarda(uuid,text,t
 begin
  if d not like '%''opcion''%' then
   if position(v_tipos in d)=0 or position(v_rec in d)=0 then raise exception 'Corre primero el SQL 111 (compras de Restaurant) y vuelve a correr este.';end if;
-  d:=replace(d,v_tipos,'''compra'',''fijos'',''opcion'',''conteo'',''merma'',''base'')');
+  d:=replace(d,v_tipos,'''compra'',''fijos'',''opcion'',''conteo'',''merma'',''base'',''version'')');
   d:=replace(d,v_rec,'''quien'',v_ctx->''nombre''))||public.rest_inv_llegada(p_cuenta,v_o->''partidas'',v_x))');
   execute d;
  end if;

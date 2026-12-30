@@ -1568,11 +1568,11 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 <link rel="stylesheet" href="./puerta-imprenta.css">
 <link rel="stylesheet" href="../bloqueo-pin.css?v=20261121-2100">
 <link rel="stylesheet" href="./actividades.css">
-<link rel="stylesheet" href="./estilo-2027.css?v=20261227-0230">
+<link rel="stylesheet" href="./estilo-2027.css?v=20261229-2159">
 <link rel="stylesheet" href="./servicio-2027.css?v=20261227-0230">
 <link rel="stylesheet" href="./cocina-2027.css?v=20261227-0600">
 <link rel="stylesheet" href="./administracion-2027.css?v=20261227-0900">
-<link rel="stylesheet" href="./compras-2027.css?v=20261229-2050"><link rel="stylesheet" href="./inventario-2027.css?v=20261229-2050">
+<link rel="stylesheet" href="./compras-2027.css?v=20261229-2159"><link rel="stylesheet" href="./inventario-2027.css?v=20261229-2159">
 <link rel="stylesheet" href="./factura-en-linea.css?v=20261228-2030">
 <link rel="stylesheet" href="../nuvoor-letra.css?v=20261207-1400">
 </head>
@@ -2705,7 +2705,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 <script src="./catalogo-alimentos.js?v=1"></script>
 <script src="./personal-api.js?v=20261228-2030"></script>
 <script src="./personal-admin.js?v=1"></script>
-<script src="../personal/disputas.js?v=20261212-1400"></script><script src="../personal/checkin.js?v=20261226-2020"></script><script src="../personal/pin-dueno.js?v=20261228-2110"></script><script src="../personal/pin-unico.js?v=20261226-1800"></script><script src="./personal-panel.js?v=20261227-0900"></script><script src="./dibujos-platillos.js?v=20261227-0230"></script><script src="./dibujos-insumos.js?v=20261229-2050"></script><script src="./compras-datos.js?v=20261229-2050"></script><script src="./inventario-datos.js?v=20261229-2050"></script><script src="./inventario.js?v=20261229-2050"></script><script src="./compras.js?v=20261229-2050"></script><script src="../personal/guias.js?v=20261212-1400"></script>
+<script src="../personal/disputas.js?v=20261212-1400"></script><script src="../personal/checkin.js?v=20261226-2020"></script><script src="../personal/pin-dueno.js?v=20261228-2110"></script><script src="../personal/pin-unico.js?v=20261226-1800"></script><script src="./personal-panel.js?v=20261227-0900"></script><script src="./dibujos-platillos.js?v=20261227-0230"></script><script src="./dibujos-insumos.js?v=20261229-2159"></script><script src="./compras-datos.js?v=20261229-2159"></script><script src="./inventario-datos.js?v=20261229-2159"></script><script src="./inventario.js?v=20261229-2159"></script><script src="./compras.js?v=20261229-2159"></script><script src="../personal/guias.js?v=20261212-1400"></script>
 <script src="../bloqueo.js?v=20261104-1712"></script>
 <script src="../personal/semana.js?v=20261212-1400"></script>
 <script src="./red-local.js?v=20261128-0930"></script>
@@ -13007,7 +13007,7 @@ const comRed = {
     if(r.error) throw comSinSql(r.error); return r.data;
   },
   async guarda(id,cuerpo,base){
-    if(comPersonal() && /^(con|mer)_/.test(id) && !cuerpo._borrado){ const r = await comRaw().rpc("rest_inventario_apunta",{p_cuenta:RESTAURANT_ACCOUNT.accountId,p_aparato:RESTAURANT_SB.personal.device,p_id:id,p_cuerpo:cuerpo}); if(r.error) throw comSinSql(r.error); return r.data; }
+    if(comPersonal() && /^(con|mer)_/.test(id) && !cuerpo._borrado){ const r = await comRaw().rpc("rest_inventario_apunta",{p_cuenta:RESTAURANT_ACCOUNT.accountId,p_aparato:RESTAURANT_SB.personal.device,p_id:id,p_cuerpo:cuerpo}); if(r.error) throw r.error; return r.data; }
     if(comPersonal()){ const r = await comRaw().rpc("rest_compras_guarda",{p_cuenta:RESTAURANT_ACCOUNT.accountId,p_aparato:RESTAURANT_SB.personal.device,p_id:id,p_cuerpo:cuerpo,p_base:base}); if(r.error) throw comSinSql(r.error); return r.data; }
     if(cuerpo.tipo === "pedido" && !cuerpo.folio){ const f = await comRaw().rpc("rest_siguiente_folio",{p_cuenta:RESTAURANT_ACCOUNT.accountId,p_serie:"compras"}); if(f.error) throw f.error; cuerpo.folio = "OC-"+String(f.data).padStart(4,"0"); }
     const fila = {cuenta_id:RESTAURANT_ACCOUNT.accountId,coleccion:"abasto_v1",doc_id:id,cuerpo};
@@ -13034,19 +13034,27 @@ function comMapa(){
   const f = {gastos:nubeClona(P.gastos||{}),diasMes:num(P.diasMes,26),porcionesDia:num(P.porcionesDia,120),margenMeta:num(P.margenMeta,70)}; if(comSuma(f.gastos) || f.diasMes !== 26 || f.porcionesDia !== 120 || f.margenMeta !== 70) M.fijos = Object.assign({tipo:"fijos",id:"fijos"},f);
   return M;
 }
-const comSinRev = d => { const z = Object.assign({},d); ["rev","antes","desde","ts"].forEach(k=>delete z[k]); return z; }, comPuede = () => comprasApp && !comAplicando && !POS_EVENTO && esGerente() && !restaurando && !window.NuvoorRedLocal?.unida();
-/* al cambiar una receta se guarda la anterior: lo que ya se vendió se queda descontado con la de ese momento */
-function comVersion(x,n){
-  if(n.tipo !== "receta" || x._borrado){ if(x._borrado) delete x.antes; return; } const t = Date.now(), que = L=>nubeCanon((L||[]).filter(i=>num(i.cant)).map(i=>[i.insId||"",comprasApp.D.llano(i.nombre),num(i.cant),i.unidad,num(i.merma)]));
-  if(!(x.ings||[]).length || que(x.ings) === que(n.ings)) return;
-  if(num(x.desde) < t-600000){ x.antes = (x.antes||[]).filter(v=>v.hasta > t-120*864e5).slice(-11).concat([{id:"v"+t,hasta:t,ings:x.ings}]); }
-  x.desde = t;
+const comSinRev = d => { const z = Object.assign({},d); ["rev","ts"].forEach(k=>delete z[k]); return z; }, comPuede = () => comprasApp && !comAplicando && !POS_EVENTO && esGerente() && !restaurando && !window.NuvoorRedLocal?.unida();
+/* Al cambiar una receta se guarda la anterior, para que lo ya vendido se quede descontado con la de ese momento. Va en su propio
+   documento («ver_»): un equipo que siga abierto con la versión pasada reescribe las recetas y borraría lo que no conoce. */
+let comBaseVer = false; const comQue = L=>nubeCanon((L||[]).filter(i=>num(i.cant)).map(i=>[i.insId||"",comprasApp.D.llano(i.nombre),num(i.cant),i.unidad,num(i.merma)]));
+function comVersion(rec,ings){
+  if(comPersonal()) return; const A = comprasApp.A, k = "ver_"+rec.slice(4), v = A.toma(k), t = Date.now(); if(v && comQue(v.ings) === comQue(ings)) return;
+  A.cambia(k, x=>{ if(!x.tipo || x._borrado){ delete x._borrado; Object.assign(x,{tipo:"version",id:rec.slice(4),desde:comBaseVer ? t : 0,antes:[],ings:nubeClona(ings)}); return; }
+    /* los cambios seguidos cuentan como uno; pasados 10 minutos, la receta de antes se guarda con su fecha */
+    if(num(x.desde) < t-600000 && comQue(x.ings) !== comQue([])) x.antes = (x.antes||[]).filter(z=>z.hasta > t-120*864e5).slice(-11).concat([{id:"v"+t,hasta:t,ings:x.ings}]);
+    x.desde = t; x.ings = nubeClona(ings); });
 }
+/* un ingrediente escrito antes de que llegaran los insumos (equipo nuevo o internet lento) se liga en cuanto llegan */
+const comPorLigar = new Map();
+function comLigaTarde(){ if(!comPorLigar.size || !comprasApp.A.S.leido) return; const D = comprasApp.D, L = comprasApp.insumos(); let n = 0; comPorLigar.forEach((plat,id)=>{ const i = (RECETAS[plat]?.ings||[]).find(z=>z.id === id), x = i && !i.insId && L.find(z=>D.llano(z.nombre) === D.llano(i.nombre)); if(!x) return; i.insId = x.id; if(!num(i.cant) && D.convierte(1,x.unidad,i.unidad) == null) i.unidad = x.unidad; n++; }); comPorLigar.clear(); if(n) comProximo(300); }
+/* también las que cambió otro equipo */
+function comVersiones(){ if(!comPuede() || comPersonal() || !comprasApp.A.S.leido) return; const D = comprasApp.A.S.docs; Object.keys(D).forEach(id=>{ const d = D[id]; if(d.tipo === "receta" && !d._borrado) comVersion(id,d.ings); }); comBaseVer = true; }
 function comComparte(){
   if(!comPuede() || !comprasApp.A.listo()) return; const A = comprasApp.A, M = comMapa(), mios = new Set(["receta","compra","fijos"]);
   if(!comUnido){ comTrae(); return; }
   /* sólo sube lo que se cambió aquí: lo que cambió otro equipo no se regresa a como estaba */
-  Object.keys(M).forEach(id=>{ const h = comHuella(M[id]), d = A.toma(id); if(id in A.S.docs && h === comVisto[id] || d && comHuella(d) === h) return; A.cambia(id, x=>{ comVersion(x,M[id]); Object.keys(x).forEach(k=>{ if(!["rev","antes","desde","ts"].includes(k)) delete x[k]; }); Object.assign(x,M[id]); if(x.tipo === "compra" && x.ts && comprasApp.INV && window.NuvoorInventarioDatos.fechaEn(x.ts) !== x.fecha) delete x.ts; }); });
+  Object.keys(M).forEach(id=>{ const h = comHuella(M[id]), d = A.toma(id); if(id in A.S.docs && h === comVisto[id] || d && comHuella(d) === h) return; if(M[id].tipo === "receta") comVersion(id,M[id].ings); A.cambia(id, x=>{ Object.keys(x).forEach(k=>{ if(!["rev","ts"].includes(k)) delete x[k]; }); Object.assign(x,M[id]); if(x.tipo === "compra" && x.ts && comprasApp.INV && window.NuvoorInventarioDatos.fechaEn(x.ts) !== x.fecha) delete x.ts; }); });
   Object.keys(A.S.docs).forEach(id=>{ const d = A.S.docs[id]; if(mios.has(d.tipo) && !d._borrado && !M[id] && id !== "fijos" && comVistos.has(id)) A.cambia(id, x=>{ x._borrado = true; }); });
   comRecuerda();
 }
@@ -13068,7 +13076,7 @@ function comTrae(){
   Object.keys(RECETAS||{}).forEach(k=>{ if(!R[k] && (!suyo.has("rec_"+k)) && (!comUnido || !comVistos.has("rec_"+k) || !(RECETAS[k].ings||[]).length)) R[k] = RECETAS[k]; }); (COMPRAS||[]).forEach(c=>{ if(!suyo.has("cmp_"+c.id)) C.push(c); });
   C.sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))); RECETAS = R; COMPRAS = C; if(f){ P.gastos = Object.assign({},P.gastos,f.gastos); P.diasMes = f.diasMes; P.porcionesDia = f.porcionesDia; P.margenMeta = f.margenMeta; }
   const primera = !comUnido; comUnido = true; if(nubeCanon(comMapa()) !== antes){ comAplicando = true; try{ guardaEstadoLocal(); if(lpVista() === "costos") renderCostos(); }finally{ comAplicando = false; } } comRecuerda();
-  comPrecios(); if(primera && esGerente()) comProximo(300);
+  comLigaTarde(); comVersiones(); comPrecios(); if(primera && esGerente()) comProximo(300);
 }
 /* lo que se apartó: gerencia escoge con cuál se queda */
 const comOtraReceta = id => esGerente() && comOtras["rec_"+id];
@@ -13126,7 +13134,7 @@ const comRecetaOtra = pintaReceta; pintaReceta = function(){ comRecetaOtra(); co
 lpEl("tab-costos").addEventListener("click", e=>{ const b = e.target.closest("[data-otra]"); if(b) comUsaOtra(b.dataset.otra, !!b.dataset.usar); });
 lpEl("tab-costos").addEventListener("change", e=>{
   const tr = e.target.closest("[data-ing]"), k = e.target.dataset.ik; if(!tr || !comprasApp || !["nombre","unidad"].includes(k)) return; const i = (RECETAS[recPlatId]?.ings||[]).find(x=>x.id === tr.dataset.ing); if(!i) return; i[k] = e.target.value;
-  const n = comprasApp.D.llano(i.nombre), x = comprasApp.insumos().find(z=>comprasApp.D.llano(z.nombre) === n); if(k === "nombre"){ if(x){ i.insId = x.id; if(!num(i.cant) && x.unidad && comprasApp.D.convierte(1,x.unidad,i.unidad) == null) i.unidad = x.unidad; } else delete i.insId; }
+  const n = comprasApp.D.llano(i.nombre), x = comprasApp.insumos().find(z=>comprasApp.D.llano(z.nombre) === n); if(k === "nombre"){ if(x){ i.insId = x.id; if(!num(i.cant) && x.unidad && comprasApp.D.convierte(1,x.unidad,i.unidad) == null) i.unidad = x.unidad; } else{ delete i.insId; if(!comprasApp.A.S.leido) comPorLigar.set(i.id,recPlatId); } }
   if(i.insId){ clearTimeout(window._tc3); comPrecios(); persist(); setTimeout(()=>{ if(!document.activeElement?.closest?.("#t_receta input")) pintaReceta(); },0); }
 });
 /* END COMPRAS 2027 */

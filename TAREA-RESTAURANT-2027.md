@@ -88,13 +88,13 @@ Se conserva la forma de trabajar y lo guardado: cuentas, mesas, cortes, menús y
 
 ## Inventario (rama `restaurant-inventario`, 30 dic 2026)
 
-Pedido por Carlos: «La 1 y la 2» (1: inventario que baja solo; 2: pedido sugerido). Publicar necesita otro sí.
+Pedido por Carlos: «La 1 y la 2» (1: inventario que baja solo; 2: pedido sugerido). Publicado con su sí («Sí, publica los dos»), sello 20261229-2159. Para regresar: 988e042.
 
 - **Cuándo descuenta.** Al mandar a cocina, que es cuando el ingrediente se usa. Lo que nunca se mandó cuenta al cobrarse. Cancelado antes de prepararse regresa; ya preparado (preparando, listo, entregado) se queda como merma de cocina.
 - **Por qué no se descuenta dos veces.** No hay un contador que se vaya restando: lo que queda se calcula de cero cada vez = último conteo + lo que llegó − lo que llevan los platillos vendidos − merma. Cada platillo es un solo documento, lo suba quien lo suba.
 - **No toca la venta.** El código de mesas, comanda y caja no cambió. Si el inventario fallara, se sigue cobrando.
 - **Archivos.** `inventario-datos.js` (la cuenta, sin pantalla), `inventario.js` (pantalla y hojas, dentro de Compras), `inventario-2027.css`, `sql/112-restaurant-inventario.sql` (la misma cuenta en la nube).
-- **Datos** (todos en `abasto_v1`): `con_` conteo, `mer_` merma, `opc_` lo que quita o agrega una opción del menú, `base_` corte automático de hace una semana cuando el último conteo pasa de 45 días. Las recetas guardan `antes` (versiones con fecha) y las recepciones `ts` y `trae`.
+- **Datos** (todos en `abasto_v1`): `con_` conteo, `mer_` merma, `opc_` lo que quita o agrega una opción del menú, `base_` corte automático de hace una semana cuando el último conteo pasa de 45 días. `ver_` las recetas anteriores con su fecha (documento aparte, porque un equipo abierto con la versión pasada reescribe las recetas y borra lo que no conoce); y las recepciones `ts` y `trae`.
 - **Unidades.** kg/g y L/ml se convierten; la unidad de compra usa lo que trae la caja; para lo demás se pregunta «1 pieza son…» (`equi` en el insumo). Lo que no se puede convertir no se inventa: se avisa.
 - **Sin el SQL 112** la pantalla lo dice y todo lo demás funciona. Sin nube, la cuenta se hace en el aparato.
 - **Pruebas.** `tests/restaurant/inventario-cuentas.mjs [n]` (SQL contra app con negocios al azar y 30,000 platillos) y `tests/restaurant/inventario.mjs flujo|dos|recetas|cocina|orillas|sin|vista|fotos` (`sin` va con `SIN112=1`).
@@ -107,3 +107,8 @@ Pedido por Carlos: «La 1 y la 2» (1: inventario que baja solo; 2: pedido suger
 - **Se cambia todo antes de pedir**: cantidad, qué va, para cuántos días (`alcanza` en el proveedor) y si la semana viene tranquila (−20%) o fuerte (+30%). Al aceptar pasa a «Qué falta», de donde salen los pedidos como siempre.
 - **Inicio** avisa un día antes de que entregue un proveedor con días fijos si falta pedirle.
 - **Pruebas**: `sugerido-cuentas.mjs` y `inventario.mjs sugerido`.
+
+### Equipos en versiones distintas y SQL sin correr
+
+- `inventario.mjs mezcla` abre el mismo negocio con la versión anterior (`VIEJA=carpeta/public`) y la nueva a la vez. `inventario.mjs telefono` es el personal con su correo; con `SIN111=1` y `SIN112=1` prueba lo que pasa sin cada uno. `actualiza.mjs` actualiza en pleno servicio y regresa.
+- Sin el 111: el personal no ve Compras en su propio teléfono; los equipos del negocio sí. Sin el 112: el inventario no baja ni hay pedido sugerido; el conteo que se haga en un equipo del negocio se guarda y cuenta al correrlo.

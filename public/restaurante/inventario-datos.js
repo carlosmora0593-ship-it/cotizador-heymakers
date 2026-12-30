@@ -23,7 +23,8 @@
     const H = num(ahora) || Date.now(), A = docs.filter((d) => !d._borrado), I = A.filter((d) => d.tipo === 'insumo' && d.id), ins = new Map(I.map((i) => [i.id, i])), de = busca(I), ult = new Map();
     A.filter((d) => (d.tipo === 'conteo' || d.tipo === 'base') && num(d.ts) <= H).forEach((d) => Object.keys(d.items || {}).forEach((k) => { const i = ins.get(k), f = i && factor(d.items[k].u, i), v = ult.get(k); if (f == null || !Number.isFinite(parseFloat(d.items[k].n))) return; if (!v || d.ts > v.ts || (d.ts === v.ts && d._id > v._id)) ult.set(k, { ts: num(d.ts), n: num(d.items[k].n) * f, tipo: d.tipo, _id: d._id }); }));
     const V = H - Math.min(120, num(dias)) * DIA, rec = new Map(), opc = new Map(), usa = [];
-    A.filter((d) => d.tipo === 'receta').forEach((d) => { const L = (d.antes || []).map((x) => ({ h: num(x.hasta), M: lleva(x.ings, de).M })).sort((a, b) => a.h - b.h); L.push({ h: Infinity, M: lleva(d.ings, de).M }); rec.set(d.id, L); });
+    const ver = new Map(A.filter((d) => d.tipo === 'version').map((d) => [d.id, d.antes || []]));
+    A.filter((d) => d.tipo === 'receta').forEach((d) => { const L = (ver.get(d.id) || []).map((x) => ({ h: num(x.hasta), M: lleva(x.ings, de).M })).sort((a, b) => a.h - b.h); L.push({ h: Infinity, M: lleva(d.ings, de).M }); rec.set(d.id, L); });
     A.filter((d) => d.tipo === 'opcion').forEach((d) => opc.set(d.id, { quita: new Set(d.quita || []), M: lleva((d.ings || []).filter((g) => ins.has(g.insId)).map((g) => Object.assign({}, g, { merma: 0 })), de).M }));
     const cuando = (l) => num(l.enviadaTs) || num(l.ts), por = new Map(lineas.map((l) => [l.id, l]));
     lineas.forEach((l) => { if (l.platId && !l.cancelada && (l.enviada || l.cobrada)) usa.push([l, num(l.cant), false]); });
