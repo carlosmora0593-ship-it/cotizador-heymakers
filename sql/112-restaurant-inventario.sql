@@ -194,6 +194,12 @@ begin
   d:=replace(d,v_rec,'''quien'',v_ctx->''nombre''))||public.rest_inv_llegada(p_cuenta,v_o->''partidas'',v_x))');
   execute d;
  end if;
+ -- El personal en su teléfono también sabe para cuántos días se le compra a cada proveedor.
+ d:=pg_get_functiondef('public.rest_compras_cuerpo(jsonb,text)'::regprocedure);
+ if d not like '%''alcanza''%' then
+  if position('''dias'',p_cuerpo->''dias'',' in d)=0 then raise exception 'Corre primero el SQL 111 (compras de Restaurant) y vuelve a correr este.';end if;
+  execute replace(d,'''dias'',p_cuerpo->''dias'',','''dias'',p_cuerpo->''dias'',''alcanza'',p_cuerpo->''alcanza'',');
+ end if;
 end $$;
 
 -- El Lab detecta con esto si ya quedó puesto.
