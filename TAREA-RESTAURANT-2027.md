@@ -72,3 +72,15 @@ Se conserva la forma de trabajar y lo guardado: cuentas, mesas, cortes, menús y
 ## Orden para publicar
 1. `restaurant-envios` va encima de `revision-restaurant` (9b554e4, SQL 131). Esta rama ya trae los dos arreglos.
 2. Sin conexión, el tablero de Ventas avisa que sólo tiene las últimas cuentas: el aparato guarda las 200 últimas y el año completo está en la nube.
+
+## Compras: proveedores, pedidos, recibir y pagar (30 dic 2026, rama `restaurant-proveedores`, sin publicar)
+- Pestaña **Compras**: Qué falta, Pedidos, Por pagar, Proveedores e Insumos. La lógica está en `compras-datos.js`, la pantalla en `compras.js`, los dibujos en `dibujos-insumos.js`, el estilo en `compras-2027.css` y la conexión con caja, recetas y nube en el bloque «COMPRAS 2027» de `index.html`.
+- **Camino:** se marca lo que falta → un pedido por proveedor con folio OC → gerencia autoriza lo que pide cocina o caja → se manda por WhatsApp o correo desde el teléfono de quien pide → se apunta lo que llegó → se paga. Un pedido cancelado conserva su folio y su motivo.
+- **Recibir** actualiza el precio del insumo, el costo de las recetas que lo llevan (por nombre igual) y Compras del día en Costos. Avisa qué platillos dejan menos.
+- **Pagar** con efectivo de la caja abierta apunta la salida en el turno; las otras formas no tocan la caja.
+- **Datos:** colección `abasto_v1` de `documentos` (los XML en `abasto_xml_v1`). No empieza con `rest_` a propósito: las versiones anteriores de la app borran lo `rest_` que no conocen. Cada documento lleva `rev`; si dos equipos cambian lo mismo se juntan, y si los dos apuntan la misma entrega cuenta una vez.
+- Recetas, compras a mano y gastos fijos vivían en un solo aparato: ahora se comparten por ahí mismo.
+- **Quién ve qué:** gerencia todo; caja y cocina marcan, piden y reciben sin ver precios; mesero nada.
+- **SQL 111** sólo hace falta para el personal que entra con su propio correo. En Lab, marcado «Todavía no lo corras».
+- Prueba: `tests/restaurant/compras.mjs flujo|dos|costos|personal|orillas|vista [l|ta|tp|c|k] [dia|noche]`.
+- Falta: probarlo en equipos de verdad. El inventario no baja solo con cada venta. Costos sigue comparando contra el precio con IVA.
