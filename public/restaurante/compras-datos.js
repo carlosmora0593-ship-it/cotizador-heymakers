@@ -98,7 +98,7 @@
     const S = Object.assign({ docs: {}, base: {}, cursor: '', leido: false }, lee() || {}); let subiendo = null, reloj = null, intentos = 0, leyendo = null;
     const est = { error: '', sinSql: false }, pend = () => Object.keys(S.base).length;
     /* en el aparato se quedan los pedidos abiertos, los que se deben y los de los últimos 90 días; los demás están en la nube */
-    const cabe = (id, d) => id in S.base || d.tipo !== 'pedido' || d.fecha >= mas(hoy(), -90) || abierto(d) || saldo(d) > 0;
+    const cabe = (id, d) => id in S.base || (/^(conteo|merma|base)$/.test(d.tipo) ? num(d.ts) > Date.now() - 90 * 864e5 : d.tipo !== 'pedido' || d.fecha >= mas(hoy(), -90) || abierto(d) || saldo(d) > 0);
     function escribe() { const docs = {}; Object.keys(S.docs).forEach((id) => { const d = S.docs[id]; if (cabe(id, d) && !(d._borrado && !(id in S.base))) docs[id] = d; }); est.lleno = guarda({ docs, base: S.base, cursor: S.cursor, leido: S.leido }) === false; }
     function llega(row) {
       const id = row.doc_id, c = row.cuerpo; if (!c) return false; const m = S.docs[id];

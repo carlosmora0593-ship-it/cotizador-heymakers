@@ -1572,7 +1572,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 <link rel="stylesheet" href="./servicio-2027.css?v=20261227-0230">
 <link rel="stylesheet" href="./cocina-2027.css?v=20261227-0600">
 <link rel="stylesheet" href="./administracion-2027.css?v=20261227-0900">
-<link rel="stylesheet" href="./compras-2027.css?v=20261229-2050">
+<link rel="stylesheet" href="./compras-2027.css?v=20261229-2050"><link rel="stylesheet" href="./inventario-2027.css?v=20261229-2050">
 <link rel="stylesheet" href="./factura-en-linea.css?v=20261228-2030">
 <link rel="stylesheet" href="../nuvoor-letra.css?v=20261207-1400">
 </head>
@@ -2705,7 +2705,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 <script src="./catalogo-alimentos.js?v=1"></script>
 <script src="./personal-api.js?v=20261228-2030"></script>
 <script src="./personal-admin.js?v=1"></script>
-<script src="../personal/disputas.js?v=20261212-1400"></script><script src="../personal/checkin.js?v=20261226-2020"></script><script src="../personal/pin-dueno.js?v=20261228-2110"></script><script src="../personal/pin-unico.js?v=20261226-1800"></script><script src="./personal-panel.js?v=20261227-0900"></script><script src="./dibujos-platillos.js?v=20261227-0230"></script><script src="./dibujos-insumos.js?v=20261229-2050"></script><script src="./compras-datos.js?v=20261229-2050"></script><script src="./compras.js?v=20261229-2050"></script><script src="../personal/guias.js?v=20261212-1400"></script>
+<script src="../personal/disputas.js?v=20261212-1400"></script><script src="../personal/checkin.js?v=20261226-2020"></script><script src="../personal/pin-dueno.js?v=20261228-2110"></script><script src="../personal/pin-unico.js?v=20261226-1800"></script><script src="./personal-panel.js?v=20261227-0900"></script><script src="./dibujos-platillos.js?v=20261227-0230"></script><script src="./dibujos-insumos.js?v=20261229-2050"></script><script src="./compras-datos.js?v=20261229-2050"></script><script src="./inventario-datos.js?v=20261229-2050"></script><script src="./inventario.js?v=20261229-2050"></script><script src="./compras.js?v=20261229-2050"></script><script src="../personal/guias.js?v=20261212-1400"></script>
 <script src="../bloqueo.js?v=20261104-1712"></script>
 <script src="../personal/semana.js?v=20261212-1400"></script>
 <script src="./red-local.js?v=20261128-0930"></script>
@@ -9220,7 +9220,7 @@ function renderSimple(){
     'Apunta una compra y aquí verás cuánto te cuesta cada porción.</div></td></tr></tbody>';
 }
 $("#compraNueva").addEventListener("click", ()=>{
-  COMPRAS.unshift({id:uid(), fecha:hoyISO(), insumo:"", prov:"", cant:0, unidad:"kg", importe:0, porciones:0});
+  COMPRAS.unshift({id:uid(), ts:Date.now(), fecha:hoyISO(), insumo:"", prov:"", cant:0, unidad:"kg", importe:0, porciones:0});
   persist(); renderSimple();
 });
 
@@ -13002,7 +13002,12 @@ const comRed = {
     for(;;){ let q = comTabla("abasto_v1"); if(d) q = q.gt("actualizado",d); const r = await q.order("actualizado",{ascending:true}).order("doc_id",{ascending:true}).range(a,a+999); if(r.error) throw r.error; if(!(r.data||[]).length) break; r.data.forEach(x=>L.set(x.doc_id,x)); a += r.data.length; }
     return [...L.values()];
   },
+  async inv(dias,hasta){
+    const r = await comRaw().rpc("rest_inventario_lee",Object.assign({p_cuenta:RESTAURANT_ACCOUNT.accountId,p_dias:dias||0,p_zona:Intl.DateTimeFormat().resolvedOptions().timeZone||"America/Mexico_City"},comPersonal() ? {p_aparato:RESTAURANT_SB.personal.device} : {},hasta ? {p_hasta:new Date(hasta).toISOString()} : {}));
+    if(r.error) throw comSinSql(r.error); return r.data;
+  },
   async guarda(id,cuerpo,base){
+    if(comPersonal() && /^(con|mer)_/.test(id) && !cuerpo._borrado){ const r = await comRaw().rpc("rest_inventario_apunta",{p_cuenta:RESTAURANT_ACCOUNT.accountId,p_aparato:RESTAURANT_SB.personal.device,p_id:id,p_cuerpo:cuerpo}); if(r.error) throw comSinSql(r.error); return r.data; }
     if(comPersonal()){ const r = await comRaw().rpc("rest_compras_guarda",{p_cuenta:RESTAURANT_ACCOUNT.accountId,p_aparato:RESTAURANT_SB.personal.device,p_id:id,p_cuerpo:cuerpo,p_base:base}); if(r.error) throw comSinSql(r.error); return r.data; }
     if(cuerpo.tipo === "pedido" && !cuerpo.folio){ const f = await comRaw().rpc("rest_siguiente_folio",{p_cuenta:RESTAURANT_ACCOUNT.accountId,p_serie:"compras"}); if(f.error) throw f.error; cuerpo.folio = "OC-"+String(f.data).padStart(4,"0"); }
     const fila = {cuenta_id:RESTAURANT_ACCOUNT.accountId,coleccion:"abasto_v1",doc_id:id,cuerpo};
@@ -13029,12 +13034,19 @@ function comMapa(){
   const f = {gastos:nubeClona(P.gastos||{}),diasMes:num(P.diasMes,26),porcionesDia:num(P.porcionesDia,120),margenMeta:num(P.margenMeta,70)}; if(comSuma(f.gastos) || f.diasMes !== 26 || f.porcionesDia !== 120 || f.margenMeta !== 70) M.fijos = Object.assign({tipo:"fijos",id:"fijos"},f);
   return M;
 }
-const comSinRev = d => { const z = Object.assign({},d); delete z.rev; return z; }, comPuede = () => comprasApp && !comAplicando && !POS_EVENTO && esGerente() && !restaurando && !window.NuvoorRedLocal?.unida();
+const comSinRev = d => { const z = Object.assign({},d); ["rev","antes","desde","ts"].forEach(k=>delete z[k]); return z; }, comPuede = () => comprasApp && !comAplicando && !POS_EVENTO && esGerente() && !restaurando && !window.NuvoorRedLocal?.unida();
+/* al cambiar una receta se guarda la anterior: lo que ya se vendió se queda descontado con la de ese momento */
+function comVersion(x,n){
+  if(n.tipo !== "receta" || x._borrado){ if(x._borrado) delete x.antes; return; } const t = Date.now(), que = L=>nubeCanon((L||[]).filter(i=>num(i.cant)).map(i=>[i.insId||"",comprasApp.D.llano(i.nombre),num(i.cant),i.unidad,num(i.merma)]));
+  if(!(x.ings||[]).length || que(x.ings) === que(n.ings)) return;
+  if(num(x.desde) < t-600000){ x.antes = (x.antes||[]).filter(v=>v.hasta > t-120*864e5).slice(-11).concat([{id:"v"+t,hasta:t,ings:x.ings}]); }
+  x.desde = t;
+}
 function comComparte(){
   if(!comPuede() || !comprasApp.A.listo()) return; const A = comprasApp.A, M = comMapa(), mios = new Set(["receta","compra","fijos"]);
   if(!comUnido){ comTrae(); return; }
   /* sólo sube lo que se cambió aquí: lo que cambió otro equipo no se regresa a como estaba */
-  Object.keys(M).forEach(id=>{ const h = comHuella(M[id]), d = A.toma(id); if(id in A.S.docs && h === comVisto[id] || d && comHuella(d) === h) return; A.cambia(id, x=>{ Object.keys(x).forEach(k=>{ if(k !== "rev") delete x[k]; }); Object.assign(x,M[id]); }); });
+  Object.keys(M).forEach(id=>{ const h = comHuella(M[id]), d = A.toma(id); if(id in A.S.docs && h === comVisto[id] || d && comHuella(d) === h) return; A.cambia(id, x=>{ comVersion(x,M[id]); Object.keys(x).forEach(k=>{ if(!["rev","antes","desde","ts"].includes(k)) delete x[k]; }); Object.assign(x,M[id]); if(x.tipo === "compra" && x.ts && comprasApp.INV && window.NuvoorInventarioDatos.fechaEn(x.ts) !== x.fecha) delete x.ts; }); });
   Object.keys(A.S.docs).forEach(id=>{ const d = A.S.docs[id]; if(mios.has(d.tipo) && !d._borrado && !M[id] && id !== "fijos" && comVistos.has(id)) A.cambia(id, x=>{ x._borrado = true; }); });
   comRecuerda();
 }
@@ -13080,13 +13092,16 @@ function comImprime(titulo,html){
   d.open(); d.write('<!doctype html><meta charset="utf-8"><title>'+esc(titulo)+'</title><style>body{font:14px/1.5 system-ui,sans-serif;color:#111a2e;margin:28px}h1{font-size:22px;margin:0}h2{font-size:16px;margin:4px 0 16px;color:#46536c}table{width:100%;border-collapse:collapse;margin:14px 0}th,td{padding:8px 6px;border-bottom:1px solid #d5dce8;text-align:left}.d{text-align:right}</style>'+html); d.close();
   setTimeout(()=>{ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(_){ toast("Tu equipo no dejó imprimirlo."); } setTimeout(()=>f.remove(),60000); },150);
 }
+/* sin nube, las ventas salen de este mismo aparato */
+function comVentas(){ const C = COMANDAS||[], L = [], X = []; C.forEach(c=>{ (c.lineas||[]).forEach(l=>L.push(Object.assign({},l,{comandaId:c.id,cobrada:c.estado === "cerrada" && !c.cancelada}))); (c.cancelaciones||[]).forEach(x=>X.push(x)); }); return {lineas:L,cancela:X}; }
 try{
   comprasApp = window.NuvoorCompras.crea({
     esc, mx, svg:r27Svg, toast, uid, hoy:hoyISO, hora:horaAhora, gerente:esGerente, usuario:usuarioActual, personal:comPersonal, puede:()=>puedeVer("compras") && !POS_EVENTO && !document.body.classList.contains("sin-acceso"),
     lee:()=>nubeLee(LS_BASE+"_abasto_v1",null), guarda:v=>nubeGuarda(LS_BASE+"_abasto_v1",v), red:()=>REST_NUBE.localOnly || RESTAURANT_ACCOUNT.localOnly ? null : comRed,
     negocio:()=>P.negocio?.nombre || "nuestro restaurante", usos:id=>(MENU.plats||[]).filter(p=>(RECETAS[p.id]?.ings||[]).some(i=>i.insId === id)), precios:comPrecios, margenes:comMargenes, dibPlatillo:admDib,
     alCambiar:id=>{ if(!id || id === "*" || /^(rec_|cmp_|fijos)/.test(id)) setTimeout(comTrae,0); if(id === "*" || /^ins_/.test(id)) setTimeout(comPrecios,0); if(lpVista() === "inicio") lpPintaHoy(); if(lpVista() === "costos" && /^(ped_|\*)/.test(id) && !document.activeElement?.closest?.("#tab-costos input")) renderCostos(); comBurbuja(); },
-    cajaAbierta:()=>puedeVer("caja") && !!turnoAbierto(), sacaDeCaja:comSacaDeCaja, va:k=>vaA(k), barra:()=>lpPintaBarra(), confirma:t=>confirm(t), imprime:comImprime,
+    cajaAbierta:()=>puedeVer("caja") && !!turnoAbierto(), sacaDeCaja:comSacaDeCaja, va:k=>vaA(k), barra:()=>lpPintaBarra(), inv:(d,h)=>comRed.inv(d,h), leeInv:()=>nubeLee(LS_BASE+"_inventario_v1",null), guardaInv:v=>nubeGuarda(LS_BASE+"_inventario_v1",v), leeConteo:()=>nubeLee(LS_BASE+"_conteo_v1",null), guardaConteo:v=>nubeGuarda(LS_BASE+"_conteo_v1",v), enInicio:()=>lpVista() === "inicio", alInventario:()=>{ if(lpVista() === "inicio") lpPintaHoy(); else if(lpVista() === "compras") lpPintaBarra(); },
+    ventas:comVentas, mapa:comMapa, recetas:()=>RECETAS||{}, platos:()=>MENU.plats||[], grupos:()=>MENU.grupos||[], irReceta:id=>{ recPlatId = id; admCos = "platillo"; vaA("costos"); }, ponReceta:(id,ings)=>{ const r = recetaDe(id); r.ings = ings; persist(); }, confirma:t=>confirm(t), imprime:comImprime,
     guardaXml:async(id,xml)=>{ if(!comRed.lista()) return false; const r = await comRaw().from("documentos").upsert([{cuenta_id:RESTAURANT_ACCOUNT.accountId,coleccion:"abasto_xml_v1",doc_id:id,cuerpo:{xml}}],{onConflict:"cuenta_id,coleccion,doc_id"}); return !r.error; },
     leeXml:async id=>{ if(!comRed.lista()) return ""; const r = await comTabla("abasto_xml_v1").eq("doc_id",id).limit(1); return r.data?.[0]?.cuerpo?.xml || ""; },
     descarga:(n,t,tipo)=>{ const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([t],{type:tipo})); a.download = n; document.body.append(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000); }
