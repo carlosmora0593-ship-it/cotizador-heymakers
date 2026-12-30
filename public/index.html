@@ -3913,16 +3913,16 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 @media(max-width:600px){.fclBasicos{grid-template-columns:1fr;gap:14px}.fclAncho{grid-column:auto}.fclBody .azRej{grid-template-columns:repeat(2,minmax(0,1fr))}.fclFiscal>summary{padding:13px 12px;gap:9px}.fclFiscal summary small{font-size:10px}.fclBadge{font-size:9px;padding:4px 6px}.fclFiscalCampos{padding:15px 12px}.fclPie{align-items:stretch;flex-direction:column;gap:12px}.fclPie .btn{justify-content:center;width:100%;min-height:42px}.fclResumenFilas{grid-template-columns:1fr}.fclResumenFilas .ancho{grid-column:auto}#fclLectura{padding:18px}}
 
 </style>
-<script src="facturacion-cfdi.js?v=20261228-2030"></script><script src="factura-imprenta.js?v=20261229-2100"></script>
-<script src="caja-concilia.js"></script><link rel="stylesheet" href="caja-concilia.css">
-<link rel="stylesheet" href="personal/panel.css?v=20261219-2020"><link rel="stylesheet" href="personal/guias.css?v=20261212-1400"><link rel="stylesheet" href="personal/pin-unico.css?v=20261229-2100" id="npkCss"><link rel="stylesheet" href="personal/candado-imprenta.css?v=20261229-2100">
+<script src="facturacion-cfdi.js?v=20261228-2030"></script><script src="factura-imprenta.js?v=20261229-2135"></script>
+<script src="caja-concilia.js?v=20261229-2135"></script><link rel="stylesheet" href="caja-concilia.css">
+<link rel="stylesheet" href="personal/panel.css?v=20261219-2020"><link rel="stylesheet" href="personal/guias.css?v=20261212-1400"><link rel="stylesheet" href="personal/pin-unico.css?v=20261229-2135" id="npkCss"><link rel="stylesheet" href="personal/candado-imprenta.css?v=20261229-2135">
 <script src="emisor-cfdi.js?v=20261217-1019"></script>
 <script src="ajustes-bento.js?v=20261215-0325"></script>
 <link rel="stylesheet" href="personal/imprenta-permisos.css?v=20261201-1230">
 <link rel="stylesheet" href="menu-cajon.css?v=20261212-0100">
 <link rel="stylesheet" href="nuvoor-telefono.css?v=20261214-1735">
 <link rel="stylesheet" href="nuvoor-letra.css?v=20261207-1400">
-<link rel="stylesheet" href="factura-imprenta.css?v=20261229-2100">
+<link rel="stylesheet" href="factura-imprenta.css?v=20261229-2135">
 <link rel="stylesheet" href="nuvoor-2027.css?v=20261217-1019">
 <link rel="stylesheet" href="importar-articulos.css?v=20261219-2110">
 <link rel="stylesheet" href="nota-venta.css?v=20261220-2045">
@@ -6270,15 +6270,15 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <script src="variantes.js?v=20261104-1712"></script>
 <script src="importar-articulos.js?v=20261219-2110"></script>
 <script src="conteo.js?v=20261104-1712"></script>
-<script src="config-nube.js?v=20261229-2100"></script>
+<script src="config-nube.js?v=20261229-2135"></script>
 <script src="tablero.js?v=20261104-1712"></script>
 <script src="ventas-tablero.js?v=20261223-1230"></script>
 <script src="inicio-caminos.js?v=20261220-1955"></script>
 <script src="pliego-motor.js?v=20261214-1735"></script>
-<script src="pliego.js?v=20261229-2100"></script>
+<script src="pliego.js?v=20261229-2135"></script>
 <script src="pliego-prepress.js?v=20261214-1735"></script>
 <script src="pliego-diseno.js?v=20261214-1735"></script>
-<script src="pliego-prod.js?v=20261229-2100"></script>
+<script src="pliego-prod.js?v=20261229-2135"></script>
 <script>
 "use strict";
 const $ = s => document.querySelector(s);
@@ -6979,7 +6979,7 @@ function mezclaVenta(nube, mia){
     v.abonos = (nube.abonos||[]).concat(faltan);
     v.recibido = Math.round((num(nube.recibido) + faltan.reduce((s,a)=>s+num(a.monto),0))*100)/100;
     v.estado = saldoDe(v) <= 0 ? "pagado" : "anticipo";
-  } else if(!(nube.abonos||[]).length && num(mia.recibido) > num(nube.recibido)){ v.recibido = mia.recibido; v.estado = mia.estado; }
+  } else if(!(nube.abonos||[]).length && !(nube.devoluciones||[]).length && num(mia.recibido) > num(nube.recibido)){ v.recibido = mia.recibido; v.estado = mia.estado; }
   /* si el pedido ya se canceló, lo que se cobró sin internet se anota, pero no vuelve a haber deuda */
   if(nube.cancelada){ v.cancelada = nube.cancelada; v.total = num(v.recibido); v.estado = "pagado"; v.utilidad = Math.round((v.total - num(v.costo))*100)/100; }
   return v;
@@ -17494,6 +17494,7 @@ function baseDeVenta(v){
 function comisionDe(v){
   const pct = num(v.comisionPct);
   if(!pct) return 0;
+  if(v.cancelada && baseDeVenta(v) <= 0) return 0;   // un pedido cancelado no le cobra al vendedor el material perdido
   return Math.round(baseDeVenta(v) * pct / 100 * 100) / 100;
 }
 function vendedorDe(v){
@@ -24102,7 +24103,7 @@ function renderMovs(c){
   return ms.map(m=>'<div class="mov '+esc(m.tipo)+'"><span class="hora">'+esc(m.hora)+'</span>'+
     '<span>'+esc(m.concepto)+(m.folio?' <small>'+esc(m.folio)+'</small>':'')+(m.antesDeAbrir?' <small class="cajaAntes">antes de abrir la caja</small>':'')+'</span>'+
     '<span class="monto">'+(resta(m.tipo)?"−":"+")+mx(m.monto)+'</span>'+
-    '<button class="btn icon sm" data-delmov="'+m.id+'" title="Quitar">✕</button></div>').join("");
+    (m.dev ? '' : '<button class="btn icon sm" data-delmov="'+m.id+'" title="Quitar">✕</button>')+'</div>').join("");
 }
 $("#tab-caj").addEventListener("click", async e=>{
   const c = cajaDe(cajaFecha);
@@ -24183,11 +24184,14 @@ function renderCortes(){
 }
 function hojaCorte(c){
   const esperado = c.cierre?num(c.cierre.esperado):saldoCaja(c), contado = c.cierre? num(c.cierre.contado) : esperado, d = contado-esperado;
-  const ent = (c.movs||[]).filter(m=>m.tipo!=="salida").reduce((s,m)=>s+num(m.monto),0);
-  const sal = (c.movs||[]).filter(m=>m.tipo==="salida").reduce((s,m)=>s+num(m.monto),0);
+  const sale = m => m.tipo==="salida" || m.tipo==="retiro";
+  const ent = (c.movs||[]).filter(m=>!sale(m)).reduce((s,m)=>s+num(m.monto),0);
+  const sal = (c.movs||[]).filter(sale).reduce((s,m)=>s+num(m.monto),0);
+  const devs = (c.cobros||[]).filter(x=>x.dev);
   const vtas = ventas.filter(v=>v.fecha===c.fecha);
   const porPago = {};
-  vtas.forEach(v=>{ porPago[v.pago] = (porPago[v.pago]||0) + num(v.recibido); });
+  /* lo cobrado va completo; lo que se regresó ese día se dice aparte */
+  vtas.forEach(v=>{ porPago[v.pago] = (porPago[v.pago]||0) + num(v.recibido) + (v.devoluciones||[]).reduce((s,d)=>s+num(d.monto),0); });
   $("#hoja").innerHTML = membrete()+
    '<div class="hoja-head"><div><h1>CORTE DE CAJA</h1><div>'+esc(P.empresa.nombre)+'</div></div>'+
    '<div style="text-align:right"><b>'+esc(c.fecha)+'</b><br>Apertura: '+esc(c.hora||"—")+
@@ -24203,9 +24207,11 @@ function hojaCorte(c){
    '</div>'+
    (Object.keys(porPago).length ? '<h2>Ventas del día por forma de pago</h2><table><thead><tr><th>Forma de pago</th><th>Cobrado</th></tr></thead><tbody>'+
      Object.keys(porPago).map(k=>'<tr><td>'+esc(k)+'</td><td>'+mx(porPago[k])+'</td></tr>').join("")+'</tbody></table>' : '')+
+   (devs.length ? '<h2>Devoluciones del día</h2><table><thead><tr><th>Pedido</th><th>Cómo se regresó</th><th>Monto</th></tr></thead><tbody>'+
+     devs.map(x=>'<tr><td>'+esc(x.folio||"")+'</td><td>'+esc(x.method||"")+(x.method==="Efectivo"?"":" (no salió del efectivo)")+'</td><td>−'+mx(-num(x.total))+'</td></tr>').join("")+'</tbody></table>' : '')+
    '<h2>Movimientos</h2><table><thead><tr><th>Hora</th><th>Concepto</th><th>Tipo</th><th>Monto</th></tr></thead><tbody>'+
    ((c.movs||[]).map(m=>'<tr><td>'+esc(m.hora)+'</td><td>'+esc(m.concepto)+(m.folio?" ("+esc(m.folio)+")":"")+'</td><td>'+
-     (m.tipo==="salida"?"Salida":m.tipo==="venta"?"Venta":"Entrada")+'</td><td>'+(m.tipo==="salida"?"−":"")+mx(m.monto)+'</td></tr>').join("")
+     (m.dev?"Devolución":m.tipo==="salida"?"Salida":m.tipo==="retiro"?"Retiro":m.tipo==="venta"?"Venta":"Entrada")+'</td><td>'+(sale(m)?"−":"")+mx(m.monto)+'</td></tr>').join("")
      || '<tr><td colspan="4">Sin movimientos</td></tr>')+'</tbody></table>'+
    (c.cierre&&c.cierre.nota ? '<p><b>Nota:</b> '+esc(c.cierre.nota)+'</p>' : '')+
    '<p style="margin-top:26px;font-size:11px">Entregó: ____________________&nbsp;&nbsp;&nbsp;Recibió: ____________________</p>';
@@ -28367,7 +28373,7 @@ function cv2PagoOrden(g){
   let t = "sin pago registrado";
   if(v){
     const s = saldoDe(v);
-    t = v.cancelada ? (num(v.recibido) > 0 ? "dejó pago registrado antes de cancelarse" : "sin pago") : (v.pago === "Crédito" && !num(v.recibido)) ? "a crédito" : s <= 0.004 ? "pagado completo" : "anticipo registrado";
+    t = v.cancelada ? ((v.devoluciones||[]).length ? (num(v.recibido) > 0.004 ? "se le regresó una parte" : "se le regresó todo") : num(v.recibido) > 0 ? "dejó pago registrado antes de cancelarse" : "sin pago") : (v.pago === "Crédito" && !num(v.recibido)) ? "a crédito" : s <= 0.004 ? "pagado completo" : "anticipo registrado";
   } else if(g.pago){
     t = g.pago.tipo === "credito" ? "a crédito" : g.pago.tipo === "total" ? "pagado completo" : "anticipo registrado";
   }
@@ -29767,10 +29773,10 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 
 </script>
 
-<script>window.BUILD="20261229-2100";</script>
+<script>window.BUILD="20261229-2135";</script>
 <script>
 (function(){
-  var mio = "20261229-2100";
+  var mio = "20261229-2135";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
@@ -29799,19 +29805,19 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
 <script src="suspension.js?v=20261104-1712"></script>
-<script src="nota-venta.js?v=20261229-2100"></script>
-<script src="enviar-pdf.js?v=20261229-2100"></script>
-<script src="reportes-excel.js?v=20261229-2100"></script>
+<script src="nota-venta.js?v=20261229-2135"></script>
+<script src="enviar-pdf.js?v=20261229-2135"></script>
+<script src="reportes-excel.js?v=20261229-2135"></script>
 <script src="personal/semana.js?v=20261212-1400"></script>
 <script src="personal/semana-ui.js?v=20261217-1019"></script>
 <script src="personal/actividades.js?v=20261217-1019"></script>
 <script src="personal/admin.js?v=20261217-1019"></script>
-<script src="personal/disputas.js?v=20261217-1019"></script><script src="personal/checkin.js?v=20261226-2020"></script><script src="personal/panel.js?v=20261229-2100"></script><script src="personal/guias.js?v=20261212-1400"></script>
-<script src="personal/pin-dueno.js?v=20261229-2100"></script><script src="personal/imprenta.js?v=20261229-2100"></script>
-<script src="personal/imprenta-permisos.js?v=20261229-2100"></script>
-<script src="personal/pin-unico.js?v=20261229-2100"></script><script src="personal/candado-imprenta.js?v=20261229-2100"></script><script>if(!window.NuvoorCandado)document.body.classList.add("acceso-antes");</script>
-<script src="imprenta/archivo-cliente.js?v=20261229-2100"></script><script src="imprenta/arte-servicio.js?v=20261229-2100"></script><script src="imprenta/cancelar-pedido.js?v=20261229-2100"></script><script src="imprenta/puente.js?v=20261229-2100"></script><script src="imprenta/puente-dinero.js?v=20261229-2100"></script><script src="imprenta/puente-negocio.js?v=20261229-2100"></script><script src="imprenta/prestado.js?v=20261229-2100"></script>
-<script src="cuenta.js?v=20261229-2100"></script>
+<script src="personal/disputas.js?v=20261217-1019"></script><script src="personal/checkin.js?v=20261226-2020"></script><script src="personal/panel.js?v=20261229-2135"></script><script src="personal/guias.js?v=20261212-1400"></script>
+<script src="personal/pin-dueno.js?v=20261229-2135"></script><script src="personal/imprenta.js?v=20261229-2135"></script>
+<script src="personal/imprenta-permisos.js?v=20261229-2135"></script>
+<script src="personal/pin-unico.js?v=20261229-2135"></script><script src="personal/candado-imprenta.js?v=20261229-2135"></script><script>if(!window.NuvoorCandado)document.body.classList.add("acceso-antes");</script>
+<script src="imprenta/archivo-cliente.js?v=20261229-2135"></script><script src="imprenta/arte-servicio.js?v=20261229-2135"></script><script src="imprenta/cancelar-pedido.js?v=20261229-2135"></script><script src="imprenta/puente.js?v=20261229-2135"></script><script src="imprenta/puente-dinero.js?v=20261229-2135"></script><script src="imprenta/puente-negocio.js?v=20261229-2135"></script><script src="imprenta/prestado.js?v=20261229-2135"></script>
+<script src="cuenta.js?v=20261229-2135"></script>
 <script src="menu-cajon.js?v=20261127-1900"></script>
 <script src="nuvoor-telefono.js?v=20261217-1019"></script>
 <script src="diagnostico.js?v=20261026-2139"></script>

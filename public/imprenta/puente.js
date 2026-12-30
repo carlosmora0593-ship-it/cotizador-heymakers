@@ -187,7 +187,9 @@ const pedido = {
   }),
   /* el pedido no vuelve a cotización: se queda cancelado, con su folio y su motivo (cancelar-pedido.js) */
   cancela: (folio, d) => enFila(async ()=>{ const g = await ordenAlDia(folio); if(!g || !g.op) return {error:"Este pedido cambió en otro equipo", cambio:true}; await ventaAlDia(folio); let x; await oye(async ()=>{ x = await NuvoorCancela.cancela(orden(folio), d || {}); }); if(x && x.cot) ponOrden(x.cot); return x || {error:"No se pudo cancelar. Vuelve a intentarlo."}; }),
-  cancelaPide: folio => ({usado:NuvoorCancela.gastado(orden(folio)||{}), pin:NuvoorCancela.pidePin(), nombres:NuvoorCancela.nombres()}),
+  cancelaPide: folio => ({usado:NuvoorCancela.gastado(orden(folio)||{}), pin:NuvoorCancela.pidePin(), nombres:NuvoorCancela.nombres(), pagos:NuvoorCancela.pagos(venta(folio)), formas:NuvoorCancela.formas, cerrada:NuvoorCancela.cajaCerrada()}),
+  puedeDevolver: () => NuvoorCancela.puedeDevolver(), pagosDe: v => NuvoorCancela.pagos(v), devueltoDe: v => NuvoorCancela.devuelto(v),
+  devuelve: (folio, d) => enFila(async ()=>{ const g = await ordenAlDia(folio); if(!g || !g.op) return {error:"Este pedido cambió en otro equipo", cambio:true}; await ventaAlDia(folio); let x; await oye(async ()=>{ x = await NuvoorCancela.devuelve(orden(folio), d || {}); }); if(x && x.cot) ponOrden(x.cot); return x || {error:"No se pudo registrar. Vuelve a intentarlo."}; }),
   cobra: (folio, monto, forma) => enFila(async ()=>{
     const v0 = await ventaAlDia(folio); if(!v0) return {error:"Todavía no hay venta de este pedido"}; if(num(monto) > saldoDe(v0) + 0.004) return {error:"Es más de lo que debe: faltan " + mx(saldoDe(v0)), cambio:true};
     const antes = num(v0.recibido); abonando = folio; $("#ab_monto").value = monto; $("#ab_fecha").value = hoyISO(); $("#ab_pago").value = forma;

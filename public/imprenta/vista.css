@@ -1409,4 +1409,6 @@ label.arte-v.va{opacity:.6;pointer-events:none}
 .cancela .cn-t{display:block;margin-bottom:8px}.cancela textarea{width:100%;margin-top:10px}.cancela .chips{gap:8px}.cn-pin{display:block}.cn-pin .mini{display:block;margin-top:6px}
 .pin-in.tapado{-webkit-text-security:disc;text-security:disc;letter-spacing:.3em}.cn-err{margin:0;color:var(--rojo);font-weight:600}
 .pasocosas.quietas .c{animation:none;opacity:1;transform:none}.btn.pri.peligro-l{background:#c0262d!important;border-color:#c0262d!important;color:#fff!important}
+.dvs{display:grid;gap:14px;margin-top:12px}.dv{border:1px solid var(--linea);border-radius:12px;padding:12px 14px}.dv-t{margin-bottom:10px}.dv .campos{margin:0;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)!important}
+.dv-caja{margin-top:16px;padding-top:14px;border-top:1px solid var(--linea);display:grid;gap:8px}
 .cancelado{border-left:4px solid var(--rojo)!important}.cancelado .est-ic{color:var(--rojo)}
