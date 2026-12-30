@@ -22,10 +22,10 @@ body.lp #tab-compras .invTile{font:inherit;text-align:left;cursor:pointer;color:
 /* merma, recetas y extras */
 .invMot{display:flex;flex-wrap:wrap;gap:8px}.invMot button{min-height:42px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink-2);font:inherit;font-size:14px;font-weight:600;cursor:pointer}.invMot button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-text)}
 .invSinFila>div{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}body.lp .invSinFila .btn{min-height:40px!important}
-.invOpcs{display:grid;gap:10px}.invOpcs>div{display:grid;grid-template-columns:104px minmax(0,1fr) 34px;gap:8px;align-items:center}.invOpcs>div:has([data-oc]){grid-template-columns:104px minmax(0,1fr) 78px 88px 34px}.invOpcs .cocX{margin:0;width:34px}
+#modalCompras .comIns>button>svg{flex:none;width:18px;height:18px;color:var(--ink-3)}.invOpcs{display:grid;gap:10px}.invOpcs>div{display:grid;grid-template-columns:104px minmax(0,1fr) 34px;gap:8px;align-items:center}.invOpcs>div:has([data-oc]){grid-template-columns:104px minmax(0,1fr) 78px 88px 34px}.invOpcs .cocX{margin:0;width:34px}
 @media (max-width:759px){.invBot{width:100%;margin:0}.invBot .btn{flex:1}.invIntro .body{align-items:flex-start;gap:14px}.invIntro svg{width:54px;height:54px}.invLista>button{flex-wrap:wrap}.invLista>button>span{flex:1 1 0}.invBarra{order:9;flex:0 0 calc(100% - 58px);margin:-4px 0 4px 58px;height:6px}.invLista .comSube{display:none}.invLista>button>strong{min-width:84px}
 .invFila{flex-wrap:wrap}.invCampos{grid-template-columns:128px}.invFila:has(.dos) .invCampos{flex:0 0 100%;grid-template-columns:1fr 1fr;padding-left:56px}.invPie{padding:10px 16px;gap:10px;justify-content:space-between}body.lp .invPie .btn{padding:0 14px!important}.invPie .btn:first-child{order:0}.invPie span{font-size:13px;text-align:center}
 .invSinFila{flex-wrap:wrap}.invSinFila>div{flex:0 0 100%;padding-left:56px;justify-content:flex-start}.invOpcs>div:has([data-oc]){grid-template-columns:minmax(0,1fr) minmax(0,1fr) 34px}.invOpcs>div:has([data-oc]) [data-oi]{grid-column:2/4}.invOpcs>div:has([data-oc]) .cocX{grid-column:3;grid-row:2}}
 @media (max-width:760px){body.nbOn.lp .invPie{bottom:calc(58px + env(safe-area-inset-bottom,0px));padding-bottom:30px}}
-@media (max-width:359px){.invDias small{font-size:10px}.invPie span{display:none}.invFila .invCampos{padding-left:0!important}}
+@media (max-width:359px){.invPie span{display:none}.invFila .invCampos{padding-left:0!important}}
 }

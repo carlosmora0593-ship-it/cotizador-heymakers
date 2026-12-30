@@ -164,7 +164,7 @@ body.lp .lpHoy .cxArea,body.lp .lpHoy .cxItem.warn .cxArea{background:none!impor
 body.lp .lpHoy .cxArea::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none}
 body.lp .lpHoy .cxItem.warn .cxArea::before{background:var(--warn)}
 body.lp .lpHoy .cxTexto b{font-size:14.5px!important;font-weight:600!important}body.lp .lpHoy .cxTexto small{font-size:13px!important}
-body.lp .lpHoy .cxItem .btn{background:none!important;border:1px solid var(--line)!important;color:var(--ink)!important;min-height:36px}
+body.lp .lpHoy .cxItem .btn{background:none!important;border:1px solid var(--line)!important;color:var(--ink)!important;min-height:36px}body.lp .lpHoy .cxItem .btn:hover:not(:disabled){background:var(--surface-2)!important}
 body.lp .lpHoy .cxItem.warn .btn{border-color:var(--accent)!important;color:var(--accent-text)!important}
 body.lp .lpAnuncios{border:1px solid var(--line)!important;border-radius:10px!important;box-shadow:none!important;background:var(--surface)!important;overflow:hidden}
 body.lp .lpAnuncios .anunTop{padding:12px 16px!important}body.lp .lpAnuncios .anunSello{font-size:12.5px!important;font-weight:500!important;letter-spacing:0!important;text-transform:none!important;color:var(--ink-2)!important}

@@ -85,3 +85,16 @@ Se conserva la forma de trabajar y lo guardado: cuentas, mesas, cortes, menús y
 - Prueba: `tests/restaurant/compras.mjs flujo|dos|costos|personal|orillas|vista [l|ta|tp|c|k] [dia|noche]`.
 - **Al llegar esta versión** (`compras.mjs llega`): lo que cada equipo ya tenía se junta. Si dos equipos tenían otra receta del mismo platillo u otros gastos fijos, manda lo de la nube y lo de ese equipo se guarda aparte hasta que gerencia escoge en Costos. `_abasto_visto` guarda lo último que estuvo igual, para no regresar lo que cambió otro equipo.
 - Falta: probarlo en equipos de verdad. El inventario no baja solo con cada venta. Costos sigue comparando contra el precio con IVA.
+
+## Inventario (rama `restaurant-inventario`, 30 dic 2026)
+
+Pedido por Carlos: «La 1 y la 2» (1: inventario que baja solo; 2: pedido sugerido). Publicar necesita otro sí.
+
+- **Cuándo descuenta.** Al mandar a cocina, que es cuando el ingrediente se usa. Lo que nunca se mandó cuenta al cobrarse. Cancelado antes de prepararse regresa; ya preparado (preparando, listo, entregado) se queda como merma de cocina.
+- **Por qué no se descuenta dos veces.** No hay un contador que se vaya restando: lo que queda se calcula de cero cada vez = último conteo + lo que llegó − lo que llevan los platillos vendidos − merma. Cada platillo es un solo documento, lo suba quien lo suba.
+- **No toca la venta.** El código de mesas, comanda y caja no cambió. Si el inventario fallara, se sigue cobrando.
+- **Archivos.** `inventario-datos.js` (la cuenta, sin pantalla), `inventario.js` (pantalla y hojas, dentro de Compras), `inventario-2027.css`, `sql/112-restaurant-inventario.sql` (la misma cuenta en la nube).
+- **Datos** (todos en `abasto_v1`): `con_` conteo, `mer_` merma, `opc_` lo que quita o agrega una opción del menú, `base_` corte automático de hace una semana cuando el último conteo pasa de 45 días. Las recetas guardan `antes` (versiones con fecha) y las recepciones `ts` y `trae`.
+- **Unidades.** kg/g y L/ml se convierten; la unidad de compra usa lo que trae la caja; para lo demás se pregunta «1 pieza son…» (`equi` en el insumo). Lo que no se puede convertir no se inventa: se avisa.
+- **Sin el SQL 112** la pantalla lo dice y todo lo demás funciona. Sin nube, la cuenta se hace en el aparato.
+- **Pruebas.** `tests/restaurant/inventario-cuentas.mjs [n]` (SQL contra app con negocios al azar y 30,000 platillos) y `tests/restaurant/inventario.mjs flujo|dos|recetas|cocina|orillas|sin|vista|fotos` (`sin` va con `SIN112=1`).
