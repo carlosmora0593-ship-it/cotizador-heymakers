@@ -1,0 +1,51 @@
+/* SQL 123 en un Postgres de verdad: cancelar un pedido sólo con autorización, sin perder el folio. No usa la base real. PIN_DB=nombre de la base de prueba */
+import assert from 'node:assert/strict';
+import {q,x,psql,DB,L,I,R,dR,vend,dI,ajeno,rpc,falla,uid} from '../pin-unico/negocios.mjs';
+let bien=0;const ok=(t,f)=>{f();bien++;console.log('✓ '+t);};
+const V2=uid(),TAL=uid(),AD2=uid();
+x(`alter table auth.users disable trigger user;`+[V2,TAL,AD2].map((u,i)=>`insert into auth.users(id,email) values('${u}','p${i}@ejemplo.test');`).join('')+
+ `insert into perfiles(id,cuenta_id,nombre,correo,rol) values('${AD2}','${I}','Otra administradora','p2@ejemplo.test','admin') on conflict do nothing;
+  insert into membresias(usuario_id,cuenta_id,rol) values('${V2}','${I}','ventas'),('${TAL}','${I}','produccion'),('${AD2}','${I}','admin');`);
+for(const f of ['100-pin-unico','120-permisos-por-puesto','123-cancelar-pedido','123-cancelar-pedido'])psql(DB,['-f','sql/'+f+'.sql']);
+const como=(u,s)=>psql(DB,[],`select set_config('request.jwt.claim.sub',${L(u)},false),set_config('request.jwt.claims',${L({sub:u,role:'authenticated'})},false);set role authenticated;\n\\echo ===\n${s}`).split('===\n')[1].trim();
+const mete=(col,id,b,c=I)=>x(`insert into documentos(cuenta_id,coleccion,doc_id,cuerpo,fecha,total) values('${c}','${col}',${L(id)},${L(b)},'2026-12-29',${b.total||0}) on conflict(cuenta_id,coleccion,doc_id) do update set cuerpo=excluded.cuerpo;`);
+const cot=id=>q(`select cuerpo from documentos where cuenta_id='${I}' and coleccion='cotizaciones' and doc_id=${L(id)}`)[0]?.cuerpo.cot,ven=id=>q(`select cuerpo,total from documentos where cuenta_id='${I}' and coleccion='ventas' and doc_id=${L(id)}`)[0];
+const pedido=(n,est='Pendiente',ex={},v={recibido:300})=>{const f='COT-'+n,op={folio:'OP-'+n,estatus:est,historial:[{estatus:'Pendiente'}].concat(est==='Pendiente'?[]:[{estatus:est}]),bitacora:[{id:'b1',texto:'nota'}]};
+  mete('cotizaciones',f,{cot:{folio:f,cliente:'Cliente',estado:'confirmada',_total:1000,op,...ex}});if(v)mete('ventas',f,{venta:{folio:f,total:1000,costo:400,utilidad:600,estado:'anticipo',abonos:[{id:'a',monto:v.recibido}],factura:{requiere:true},...v},total:1000});return f;};
+const can=(u,f,ex={})=>rpc(u,'nuvoor_imprenta_cancela_pedido',{p_cuenta:I,p_folio:f,p_motivo:'El cliente ya no lo quiso',p_aparato:'ap-1',...ex});
+const pon=(u,f,b)=>como(u,`update documentos set cuerpo=${L(b)} where cuenta_id='${I}' and coleccion='cotizaciones' and doc_id=${L(f)} returning 'ok';`);
+
+ok('sin motivo no se cancela',()=>{const f=pedido(1);assert.equal(can(dI,f,{p_motivo:'  ',p_pin:'3141'}).codigo,'motivo');assert.equal(cot(f).estado,'confirmada');});
+ok('en el aparato del negocio pide el PIN aunque la sesión sea la del dueño',()=>assert.equal(can(dI,'COT-1').codigo,'falta_pin'));
+ok('un PIN que no es de nadie no autoriza',()=>assert.equal(can(dI,'COT-1',{p_pin:'9999'}).codigo,'pin'));
+ok('el PIN de Producción no autoriza',()=>{assert.equal(can(dI,'COT-1',{p_pin:'taller7'}).codigo,'puesto');assert.equal(cot('COT-1').estado,'confirmada');});
+ok('un vendedor lo pide con su sesión y lo autoriza el dueño con su PIN (aunque Rosa tenga el mismo)',()=>{
+  const r=can(vend,'COT-1',{p_pin:'3141',p_por:'Rosa Díaz'});assert.equal(r.ok,true,JSON.stringify(r));assert.equal(r.autorizo,'Memo Ruiz');const c=cot('COT-1');
+  assert.deepEqual([c.estado,c.op.folio,c.op.estatus,c.cancelado.motivo,c.cancelado.por,c.cancelado.autorizo,c.cancelado.empezado,c.cancelado.dejo],['cancelada','OP-1','Pendiente','El cliente ya no lo quiso','Rosa Díaz','Memo Ruiz',false,300]);
+  assert.equal(c.op.bitacora.length,2);assert.match(c.op.bitacora[1].texto,/Se canceló el pedido: El cliente ya no lo quiso\. Lo autorizó Memo Ruiz/);assert.equal(c.op.historial.at(-1).estatus,'Cancelado');
+  assert.equal(r.venta.costo,undefined,'el vendedor no ve costos');});
+ok('lo que ya pagó se queda; lo que faltaba deja de deberse',()=>{const v=ven('COT-1');assert.deepEqual([v.cuerpo.venta.recibido,v.cuerpo.venta.total,Number(v.total),v.cuerpo.venta.costo,v.cuerpo.venta.utilidad,v.cuerpo.venta.cancelada.totalAntes,v.cuerpo.venta.abonos.length],[300,300,300,0,300,1000,1]);});
+ok('no se cancela dos veces',()=>assert.equal(can(dI,'COT-1',{p_pin:'3141'}).codigo,'ya'));
+ok('un pedido empezado conserva su costo de material',()=>{const f=pedido(2,'En impresión');const r=can(dI,f,{p_pin:'3141'});assert.equal(r.empezado,true);assert.deepEqual([ven(f).cuerpo.venta.costo,ven(f).cuerpo.venta.utilidad,cot(f).cancelado.etapa],[400,-100,'En impresión']);});
+ok('uno entregado ya no',()=>{const f=pedido(3,'Entregada');assert.equal(can(dI,f,{p_pin:'3141'}).codigo,'entregada');});
+ok('a crédito sin pagos: se cancela y no queda deuda ni factura pendiente',()=>{const f=pedido(4,'Pendiente',{},{recibido:0,abonos:[]});can(dI,f,{p_pin:'3141'});const v=ven(f).cuerpo.venta;assert.deepEqual([v.total,v.recibido,v.factura.requiere],[0,0,false]);});
+ok('una factura timbrada no se toca',()=>{const f=pedido(5,'Pendiente',{},{recibido:1000,factura:{requiere:true,estado:'facturada',folioFiscal:'X'}});can(dI,f,{p_pin:'3141'});assert.equal(ven(f).cuerpo.venta.factura.estado,'facturada');});
+ok('sin venta registrada también se cancela',()=>{const f=pedido(6,'Pendiente',{},null);assert.equal(can(dI,f,{p_pin:'3141'}).ok,true);assert.equal(ven(f),undefined);});
+ok('el gerente marcado en Personal autoriza con su PIN',()=>{const f=pedido(7);const e=q(`select cuerpo from documentos where cuenta_id='${I}' and coleccion='config' and doc_id='equipo'`)[0].cuerpo;
+  como(dI,`update documentos set cuerpo=${L({equipo:e.equipo.map(p=>p.id==='i-pepe'?{...p,gerente:true}:p)})} where cuenta_id='${I}' and coleccion='config' and doc_id='equipo' returning 'ok';`);
+  assert.equal(q(`select cuerpo from documentos where cuenta_id='${I}' and coleccion='config' and doc_id='equipo'`)[0].cuerpo.equipo.find(p=>p.id==='i-pepe').gerente,true);assert.equal(can(dI,f,{p_pin:'taller7'}).autorizo,'Pepe Sanz');});
+ok('un vendedor no se puede marcar gerente',()=>{const e=q(`select cuerpo from documentos where cuenta_id='${I}' and coleccion='config' and doc_id='equipo'`)[0].cuerpo;assert.equal(como(vend,`update documentos set cuerpo=${L({equipo:e.equipo.map(p=>({...p,gerente:true}))})} where cuenta_id='${I}' and coleccion='config' and doc_id='equipo' returning 'ok';`),'');});
+ok('otra administradora con su propio correo también pone un PIN',()=>{const f=pedido(8);assert.equal(can(AD2,f).codigo,'falta_pin');assert.equal(can(AD2,f,{p_pin:'3141'}).autorizo,'Memo Ruiz');});
+ok('Producción y otro negocio no cancelan',()=>{const f=pedido(9);falla(()=>can(TAL,f,{p_pin:'3141'}),/permiso/);falla(()=>can(ajeno,f,{p_pin:'3141'}),/permiso/);falla(()=>can(dR,f,{p_pin:'4826'}),/permiso/);});
+ok('nadie se salta la autorización escribiendo directo, ni el dueño',()=>{const c=cot('COT-9');for(const u of [dI,vend]){falla(()=>pon(u,'COT-9',{cot:{...c,estado:'cancelada',cancelado:{}}}),/CANCELA_CON_AUTORIZACION/);falla(()=>pon(u,'COT-9',{cot:{...c,estado:'borrador',op:null}}),/CANCELA_CON_AUTORIZACION/);falla(()=>pon(u,'COT-9',{cot:{...c,op:{...c.op,folio:'OP-99'}}}),/CANCELA_CON_AUTORIZACION/);
+  falla(()=>como(u,`delete from documentos where cuenta_id='${I}' and coleccion='cotizaciones' and doc_id='COT-9';`),/PEDIDO_NO_SE_BORRA/);}});
+ok('un cancelado no se reabre, no se cambia y no se borra; sí se le agregan notas',()=>{const c=cot('COT-1');falla(()=>pon(dI,'COT-1',{cot:{...c,estado:'confirmada'}}),/PEDIDO_CANCELADO/);falla(()=>pon(dI,'COT-1',{cot:{...c,cancelado:{...c.cancelado,motivo:'otro'}}}),/PEDIDO_CANCELADO/);
+  falla(()=>como(dI,`delete from documentos where cuenta_id='${I}' and coleccion='cotizaciones' and doc_id='COT-1';`),/PEDIDO_NO_SE_BORRA/);falla(()=>como(dI,`delete from documentos where cuenta_id='${I}' and coleccion='ventas' and doc_id='COT-1';`),/PEDIDO_CANCELADO/);
+  const v=ven('COT-1').cuerpo;falla(()=>como(dI,`update documentos set cuerpo=${L({...v,venta:{...v.venta,recibido:900}})} where cuenta_id='${I}' and coleccion='ventas' and doc_id='COT-1';`),/PEDIDO_CANCELADO/);
+  assert.equal(pon(dI,'COT-1',{cot:{...c,op:{...c.op,bitacora:c.op.bitacora.concat({id:'n',texto:'Se le avisó'})}}}),'ok');});
+ok('lo demás sigue igual: producir, editar un borrador y borrarlo',()=>{const c=cot('COT-9');assert.equal(pon(dI,'COT-9',{cot:{...c,op:{...c.op,estatus:'En diseño'}}}),'ok');mete('cotizaciones','COT-B',{cot:{folio:'COT-B',estado:'borrador'}});assert.equal(pon(vend,'COT-B',{cot:{folio:'COT-B',estado:'borrador',ref:'x'}}),'ok');assert.equal(como(dI,`delete from documentos where cuenta_id='${I}' and coleccion='cotizaciones' and doc_id='COT-B' returning 'ok';`),'ok');});
+ok('cinco PIN malos hacen esperar',()=>{let r;for(let i=0;i<5;i++)r=can(dI,'COT-9',{p_pin:'000'+i});assert.equal(r.codigo,'espera');assert.equal(can(dI,'COT-9',{p_pin:'3141'}).codigo,'espera');});
+ok('si nadie que autorice tiene PIN, basta la sesión de administración, no la de ventas',()=>{x(`delete from nuvoor_pines where cuenta_id='${I}';delete from nuvoor_pin_intentos;`);const f=pedido(10);assert.equal(can(vend,f).codigo,'falta_pin');assert.equal(can(AD2,f).autorizo,'Otra administradora');});
+ok('borrar el negocio completo sigue funcionando',()=>{x(`delete from cuentas where id='${I}';`);assert.equal(q(`select count(*)::int n from documentos where cuenta_id='${I}'`)[0].n,0);});
+ok('nadie sin sesión la llama',()=>falla(()=>psql(DB,[],`set role anon;select public.nuvoor_imprenta_cancela_pedido('${R}','x','motivo','ap');`),/permission denied/));
+console.log(bien+' bien');

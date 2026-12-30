@@ -19,7 +19,7 @@ const NIM = {
   saldoDe, creditoDe, puedeFacturar, autorizacionVigente, plazoDeCliente, ventasDeCliente, vencidaDe, diasDe, textoCobro, facturaDe, baseComision,
   estadoCot, estadoDiseno, opEmpezada, faltaPara, limiteEntrega, mensajeListo, siguienteFolio, folioNuevo, serieFolio, abrevUni: u => u === "m2" ? "m²" : u === "ml" ? "m" : u,
   cv2Ubicaciones, cv2TamPorUbi, svCat, svProd, svSecDe, svStDefault, svNormaliza, svGruposVis, svOpsVis, svCalc, svDetalle, svDesc, svNom, svTramoDe, svConsumoServicio, svCantTxt, svIco, svDefs, svRigidos, svMatSel,
-  svArmable, svBaseDe, svCongela, svCostoMaq, svFmtRollo, svInvDe, svLamina, svMaquina, svMejorRollo, svNoCabe, svResumen, svRollos
+  svArmable, svBaseDe, svCongela, svCostoMaq, svFmtRollo, svInvDe, svLamina, svMaquina, svMejorRollo, svNoCabe, svResumen, svRollos, svCobroNuevo, svConRollo, svN4
 };
 
 /* las del negocio: ventas, horas, nómina, costos y compras */

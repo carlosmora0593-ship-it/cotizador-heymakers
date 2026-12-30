@@ -223,12 +223,14 @@
   btnAsi.addEventListener('click',()=>setTimeout(()=>personal.mostrar(),0));
   const start=window.__arranca;
   window.__arranca=function(){
+    if(window.NuvoorCandado)window.NuvoorCandado.empieza();
     return Promise.resolve(start()).then(()=>{
       if(!$('#auth').hidden)return;
       personal.activar().then(async activo=>{
-        if(!activo)return;
+        /* sin red Personal no contesta, pero el candado guarda en el aparato lo que necesita: se intenta igual */
+        if(!activo){if(window.NuvoorCandado){if(personal.porComprobar())await window.NuvoorCandado.arranca();else window.NuvoorCandado.sin();}return;}
         /* PIN único (28 dic 2026): si la base ya lo tiene, la puerta es la pantalla común de personal/pin-unico.js. */
-        if(window.NuvoorCandado&&permisoBase()&&await window.NuvoorCandado.arranca())return;
+        if(window.NuvoorCandado&&await window.NuvoorCandado.arranca())return;
         const hayClaves=equipo.some(u=>u.activo!==false&&String(u.pin||'').trim());
         if(permisoBase()&&(hayClaves||!cajaPuerta.hidden)){
           rolPin=hayClaves;
