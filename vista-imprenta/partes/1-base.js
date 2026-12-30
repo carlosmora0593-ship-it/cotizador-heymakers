@@ -110,8 +110,8 @@ const mini = (g) => '<span class="mini-art">' + dibujo(g) + "</span>";
 const titulo = (g) => esc(g.ref || N.itemsDe(g).map((it) => it.modo === "impresion" && it.svc ? M.svNom(it.svc.pid, it.svc.st) : it.desc).join(" y "));
 const piezasT = (g) => { const its = N.itemsDe(g); return its.length > 1 ? its.length + " conceptos" : M.cantConUnidad(M.calcDe(g)).replace(" pza(s)", " piezas"); };
 const entregaT = (g) => dia(g.entrega) + (g.entrega && g.entregaHora ? ", " + h12(g.entregaHora) : "");
-const atrasado = (g) => g.op && g.op.estatus !== "Entregada" && g.entrega && g.entrega < N.hoy();
+const atrasado = (g) => g.op && !N.cancelado(g) && g.op.estatus !== "Entregada" && g.entrega && g.entrega < N.hoy();
 const mcam = (g) => { const c = N.camino(g), k = c.indexOf(false); return '<div class="mcam">' + c.map((x, i) => '<i class="' + (x ? "si" : i === k ? "ya" : "") + '"></i>').join("") + "</div>"; };
 /* lo que sigue, por urgencia y fecha */
-const peso = (g) => (g.op && g.op.estatus === "Entregada" ? 40 : 0) + (N.adm(g).prioridad === "urgente" ? -3 : 0) + (g.op ? 0 : 6) + Math.min(20, Math.round((new Date(g.entrega || "2099-01-01") - new Date(N.hoy())) / 864e5));
+const peso = (g) => (g.op && (g.op.estatus === "Entregada" || N.cancelado(g)) ? 40 : 0) + (N.adm(g).prioridad === "urgente" ? -3 : 0) + (g.op ? 0 : 6) + Math.min(20, Math.round((new Date(g.entrega || "2099-01-01") - new Date(N.hoy())) / 864e5));
 const pendientes = () => S.guardadas.map((g) => ({ g, s: N.sigue(g) })).filter((x) => x.s.k && !x.s.suave && N.meToca(x.s)).sort((a, b) => peso(a.g) - peso(b.g));

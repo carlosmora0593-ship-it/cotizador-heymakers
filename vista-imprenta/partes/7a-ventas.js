@@ -10,7 +10,7 @@ const VT = [["corte", "Corte"], ["analisis", "Análisis"], ["anio", "Meta y comi
 A["ven-v"] = (x) => { ui.p.v = x; pinta(); };
 
 /* corte del periodo */
-const EST = (v) => (v.estado === "pagado" ? "Pagada" : v.estado === "anticipo" ? "Con anticipo" : "Pendiente");
+const EST = (v) => (v.cancelada ? "Cancelada" : v.estado === "pagado" ? "Pagada" : v.estado === "anticipo" ? "Con anticipo" : "Pendiente");
 const PERS = [["dia", "Día"], ["semana", "Semana"], ["mes", "Mes"], ["anio", "Año"], ["rango", "Fechas"]];
 function vCorte(p) { p.per = p.per || "mes"; p.ref = p.ref || N.hoy(); if (p.per === "rango") { p.de = p.de || N.suma(N.hoy(), -14); p.a = p.a || N.hoy(); } const C2 = NG.corte(p.per, p.ref, p.de, p.a), $u = N.veCostos(), q = (p.vq || "").toLowerCase(), fp = p.vp || "", fe = p.ve || "", L = C2.en.filter((v) => (!q || [v.cliente, v.folio, v.articulo, v.ref, (v.nota || {}).folio].join(" ").toLowerCase().includes(q)) && (!fp || (v.pago || "Otro") === fp) && (!fe || EST(v) === fe)).sort((a, b) => (a.fecha + (a.hora || "") < b.fecha + (b.hora || "") ? 1 : -1)), k = p.mas || 12, FP = [...new Set(C2.en.map((v) => v.pago || "Otro"))];
   return '<div class="chips">' + PERS.map((x) => chip("cor-p", x[0], x[1], x[0] === p.per)).join("") + "</div>" + (p.per === "rango" ? '<div class="campos dosf"><label>Del<input type="date" data-c="cor-f" data-k="de" value="' + p.de + '" max="' + N.hoy() + '"></label><label>Al<input type="date" data-c="cor-f" data-k="a" value="' + p.a + '" max="' + N.hoy() + '"></label></div>' : pasoP("cor-m", C2.et, C2.R.fin >= N.hoy())) +

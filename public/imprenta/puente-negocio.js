@@ -70,7 +70,7 @@ NV.com = {
   lista: () => compras(), de: req, estado: r => ESTADO_REQ[r.estado] || ESTADO_REQ.borrador, puede: () => puedeAutorizar(), provs: () => proveedores(), pideAut: t => pideAutorizacion(t), conAviso: () => conAviso(), texto: r => textoReq(r), reclamo: r => textoReclamo(r),
   solicitudes: () => solicitudes().filter(s => s.estado === "pendiente"), deSolicitud(f){ const s = solicitudes().find(x => x.folio === f); return {partidas:(s.partidas||[]).map(p => ({id:uid(), artId:p.artId||"", desc:p.desc, cant:num(p.cant), costo:0})), nota:(s.nota ? s.nota + " · " : "") + "Solicitud " + s.folio + " de " + (s.quien||"producción"), urge:s.urge||"normal", sol:f}; },
   noSePide: async (f, porque) => { const r = await conRespuesta(async ()=>{ clic("#tab-com", {solno:f}); await hasta(()=> (solicitudes().find(s => s.folio === f)||{}).estado !== "pendiente", 2000); }, porque); return (solicitudes().find(s => s.folio === f)||{}).estado === "cancelada" ? {ok:true} : {error:ult(r)}; },
-  pedidos: () => guardadas.filter(g => g.op && (g.op.estatus||"Pendiente") !== "Entregada").concat(guardadas.filter(g => g.op && g.op.estatus === "Entregada").slice(-10)).map(g => [g.folio, g.op.folio + " · " + (g.cliente||"sin cliente") + (g.ref ? " · " + g.ref : "")]),
+  pedidos: () => guardadas.filter(g => g.op && g.estado !== "cancelada" && (g.op.estatus||"Pendiente") !== "Entregada").concat(guardadas.filter(g => g.op && g.op.estatus === "Entregada").slice(-10)).map(g => [g.folio, g.op.folio + " · " + (g.cliente||"sin cliente") + (g.ref ? " · " + g.ref : "")]),
   /* nueva o corregida: se llena la forma de siempre y se guarda con su botón */
   async guarda(d){
     if(!d.folio && !proveedores().length) return {error:"Primero da de alta un proveedor"};
@@ -175,7 +175,7 @@ NV.eq = {
       try{ window.__impPermisos.abre(id || null); } finally{ HTMLDialogElement.prototype.showModal = sm; }
       const dlg = document.querySelector("dialog.impPerm[open]"); if(!dlg) return {error:"Entra con tu PIN de administrador para cambiar permisos."};
       const f = dlg.querySelector("form"), E = f.elements; E.nombre.value = d.nombre; if(!E.rol.disabled){ E.rol.value = d.rol; E.rol.dispatchEvent(new Event("change")); }
-      f.querySelectorAll("[name=extra]").forEach(x => { x.checked = (d.extra||[]).includes(x.value); }); if(E.veCostos) E.veCostos.checked = !!d.veCostos; E.cotiza.checked = !!d.cotiza; E.comision.value = num(d.comision) ? d.comision : ""; if(!E.activo.disabled) E.activo.checked = !!d.activo; if(E.pin) E.pin.value = d.pin || ""; if(E.pinAdmin) E.pinAdmin.value = d.pinAdmin || "";
+      f.querySelectorAll("[name=extra]").forEach(x => { x.checked = (d.extra||[]).includes(x.value); }); if(E.veCostos) E.veCostos.checked = !!d.veCostos; E.cotiza.checked = !!d.cotiza; if(E.gerente) E.gerente.checked = !!d.gerente; E.comision.value = num(d.comision) ? d.comision : ""; if(!E.activo.disabled) E.activo.checked = !!d.activo; if(E.pin) E.pin.value = d.pin || ""; if(E.pinAdmin) E.pinAdmin.value = d.pinAdmin || "";
       const er = dlg.querySelector(".impPermError"), r = await oye(async ()=>{ f.requestSubmit(); await hasta(()=> !dlg.isConnected || !er.hidden, 20000); }), mal = dlg.isConnected ? er.textContent || "No se pudo guardar." : ""; if(dlg.isConnected) dlg.close(); return mal ? {error:mal} : {ok:true, t:ult(r)};
     },
     async pin(id, pin){

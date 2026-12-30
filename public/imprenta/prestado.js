@@ -46,6 +46,8 @@ html[data-np=oscuro] #nvTelon{background:#0c1120!important;color:#a5b0d0!importa
 #nvTelon[hidden]{display:none}`; document.head.appendChild(css);
 
 const tono = () => { document.documentElement.dataset.np = NV.temaClaro() ? "claro" : "oscuro"; }; tono(); setTimeout(tono, 800);
+/* al cambiar entre día y noche, las ventanas de siempre cambian también */
+new MutationObserver(tono).observe(document.documentElement, {attributes:true, attributeFilter:["data-theme"]});
 
 let caja = null, ahora = null;
 function arma(){

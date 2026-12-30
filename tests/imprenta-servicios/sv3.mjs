@@ -20,8 +20,8 @@ for(const e of ['En impresión','En aplicación','Control de calidad','Empacada'
  const ids=await f.evaluate(F=>IM.N.appsDe(IM.N.de(F)).map(a=>a.id),F);di('ids distintos',new Set(ids).size===3,ids);await subeA(F,ids[0],A3);await subeA(F,ids[1],A1);await subeA(F,ids[2],A2);let s2=await S(F);di('sigue pre prensa',s2.k==='preprensa',s2);await rev('varios');await foto('v-diseno');
  for(let i=0;i<3;i++){await f.evaluate(F=>{const N=IM.N;IM.va('pedido',{f:F,t:'diseno'});document.querySelector('[data-a=sigue]').click()},F);await zz(600);await rev('pp '+i);if(i===0)await foto('v-lona');await k('[data-a=pp-ok]',500);if(await f.evaluate(()=>!document.querySelector('#velo').hidden))await k('[data-a=preg-si]',900);await zz(900)}
  s2=await S(F);di('para liberar',s2.k==='liberar',s2);
- // cancelar y volver a confirmar conserva todo
- let r=await f.evaluate(F=>IM.N.cancela(F),F);di('cancela',!r.error,r);r=await f.evaluate(F=>IM.N.confirma(F,{tipo:'anticipo',monto:5,forma:'Efectivo'}),F);di('reconfirma',!r.error,r);s2=await S(F);di('conserva pre prensa',s2.k==='liberar',s2);
+ // guardar otra vez el pedido conserva la pre prensa
+ let r=await f.evaluate(F=>IM.N.nota(F,'Nota de ejemplo'),F);di('nota',!r.error,r);s2=await S(F);di('conserva pre prensa',s2.k==='liberar',s2);
  r=await f.evaluate(F=>IM.N.libera(F),F);s2=await S(F);di('liberado',s2.est==='liberado'&&s2.k==='producir'&&s2.sig==='En impresión',s2);
  // reemplazar después de liberar
  await subeA(F,ids[0],A4);s2=await S(F);di('reemplazar quita liberación y pide pre prensa',s2.est==='revision'&&s2.k==='preprensa',s2);

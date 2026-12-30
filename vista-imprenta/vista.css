@@ -1404,3 +1404,9 @@ label.arte-v.va{opacity:.6;pointer-events:none}
 .estudio.pp>.pp-e{height:auto!important;min-height:0!important;max-height:none!important;aspect-ratio:auto!important;align-self:start;overflow:visible}
 .sv-cab{align-items:flex-start;gap:6px 10px}.sv-cab h2{min-width:min(100%,130px);flex:1 1 130px}.sv-cab .et{flex:none}
 .pag-s{flex-direction:row!important;align-items:center;gap:8px;font-weight:600}.pag-s select{width:auto;min-width:76px;min-height:44px}
+/* cancelar un pedido */
+.tachado{text-decoration:line-through;text-decoration-thickness:2px;color:var(--tinta2)}
+.cancela .cn-t{display:block;margin-bottom:8px}.cancela textarea{width:100%;margin-top:10px}.cancela .chips{gap:8px}.cn-pin{display:block}.cn-pin .mini{display:block;margin-top:6px}
+.pin-in.tapado{-webkit-text-security:disc;text-security:disc;letter-spacing:.3em}.cn-err{margin:0;color:var(--rojo);font-weight:600}
+.pasocosas.quietas .c{animation:none;opacity:1;transform:none}.btn.pri.peligro-l{background:#c0262d!important;border-color:#c0262d!important;color:#fff!important}
+.cancelado{border-left:4px solid var(--rojo)!important}.cancelado .est-ic{color:var(--rojo)}

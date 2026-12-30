@@ -542,7 +542,7 @@ const REPORTES = {
     const filas = guardadas.slice().sort((a,b)=>a.fecha<b.fecha?1:-1).map(g=>[
         g.folio, g.fecha, g.cliente||"", g.ref||"", g.desc||"",
         (g.tallas&&g.tallas.length)? sumaTallas(g) : Math.round(num(g.cantidad,1)),
-        num(g._total), g.estado==="confirmada"?"Pedido confirmado":"Borrador",
+        num(g._total), g.estado==="cancelada"?"Pedido cancelado":g.estado==="confirmada"?"Pedido confirmado":"Borrador",
         g.op? g.op.folio : "", g.op? (g.op.estatus||"Pendiente") : "", g.entrega||""]);
     const conf = filas.filter(f=>f[7]==="Pedido confirmado");
     return {archivo:"Cotizaciones_"+hoy, hojas:[

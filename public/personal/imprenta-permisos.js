@@ -104,6 +104,7 @@
         '<section class="impPermSec"><h3>Dinero</h3><div class="impPermDinero">'+
           '<div data-imp-costos></div>'+
           '<label class="sw"><input type="checkbox" name="cotiza"'+(u.cotiza!==false?' checked':'')+'> Puede cotizar</label>'+
+          '<label class="sw" data-imp-gerente><input type="checkbox" name="gerente"'+(u.gerente===true?' checked':'')+'> Es gerente: su PIN autoriza cancelar pedidos</label>'+
           '<div class="impPermCom"><label class="f" for="impPermCom">Comisión</label><span><input id="impPermCom" name="comision" type="number" min="0" max="100" step="0.5" placeholder="—" value="'+(Number(u.comision)>0?safe(u.comision):'')+'"> %</span></div>'+
         '</div></section>'+
         '<label class="sw"><input type="checkbox" name="activo"'+(u.activo!==false?' checked':'')+(yo?' disabled':'')+'> Activo: puede entrar y checar</label>'+
@@ -160,6 +161,7 @@
       if(extra.length)destino.extra=extra;else delete destino.extra;
       if(rol!=='admin'&&f.elements.veCostos)destino.veCostos=f.elements.veCostos.checked;
       destino.cotiza=v('cotiza').checked;
+      if(rol!=='admin'&&v('gerente').checked)destino.gerente=true;else delete destino.gerente;
       if(v('comision').value===''||comision===0)delete destino.comision;else destino.comision=comision;
       if(nueva){destino.pin=pin;equipo.push(destino);}
       if(jefe&&pinAdmin)jefe.pin=pinAdmin;

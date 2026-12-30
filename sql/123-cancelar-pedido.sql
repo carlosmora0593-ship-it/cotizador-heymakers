@@ -40,11 +40,11 @@ returns boolean language sql stable security definer set search_path = public as
 $$;
 
 -- ---------- 2. Cancelar ----------
-create or replace function public.nuvoor_imprenta_cancela_pedido(p_cuenta uuid, p_folio text, p_motivo text, p_aparato text, p_pin text default null, p_quien text default null, p_por text default null)
+create or replace function public.nuvoor_imprenta_cancela_pedido(p_cuenta uuid, p_folio text, p_motivo text, p_aparato text, p_pin text default null, p_quien text default null, p_por text default null, p_usado boolean default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   v_rol text; v_motivo text := btrim(regexp_replace(coalesce(p_motivo, ''), '\s+', ' ', 'g')); v text[]; v_esp integer; v_aut text; v_aut_nom text; v_por text;
-  fila public.documentos%rowtype; ven public.documentos%rowtype; c jsonb; o jsonb; s jsonb; empezo boolean; ahora timestamp := now() at time zone 'America/Mexico_City'; f text; h text; canc jsonb; rec numeric;
+  fila public.documentos%rowtype; ven public.documentos%rowtype; c jsonb; o jsonb; s jsonb; empezo boolean; usado boolean; ahora timestamp := now() at time zone 'America/Mexico_City'; f text; h text; canc jsonb; rec numeric;
 begin
   v_rol := public.nuvoor120_puesto(p_cuenta, array['admin','ventas']);
   perform public.nuvoor_pin_vigente(p_cuenta);
@@ -92,12 +92,13 @@ begin
   empezo := coalesce(o->>'estatus', 'Pendiente') not in ('Pendiente','Detenida')
     or exists (select 1 from jsonb_array_elements(public.nuvoor120_lista(o->'historial')) x where coalesce(x->>'estatus', 'Pendiente') not in ('Pendiente','Detenida'))
     or exists (select 1 from jsonb_each(case when public.nuvoor120_obj(c->'checklist') then c->'checklist' else '{}'::jsonb end) k where k.key ~ '^[0-9]+$' and k.key::int >= 2 and k.value = 'true'::jsonb);
+  usado := coalesce(p_usado, empezo);   -- si el material ya se gastó, su costo se queda en la venta
   f := to_char(ahora, 'YYYY-MM-DD'); h := to_char(ahora, 'HH24:MI');
 
   select * into ven from public.documentos where cuenta_id = p_cuenta and coleccion = 'ventas' and doc_id = p_folio for update;
   s := ven.cuerpo->'venta'; rec := case when public.nuvoor120_obj(s) then round(public.nuvoor120_n(s->'recibido'), 2) else 0 end;
 
-  canc := jsonb_build_object('fecha', f, 'hora', h, 'motivo', v_motivo, 'por', v_por, 'autorizo', v_aut_nom, 'autorizoId', v_aut, 'etapa', coalesce(o->>'estatus', 'Pendiente'), 'empezado', empezo, 'dejo', rec, 'uid', auth.uid());
+  canc := jsonb_build_object('fecha', f, 'hora', h, 'motivo', v_motivo, 'por', v_por, 'autorizo', v_aut_nom, 'autorizoId', v_aut, 'etapa', coalesce(o->>'estatus', 'Pendiente'), 'empezado', empezo, 'usado', usado, 'dejo', rec, 'uid', auth.uid());
   o := o || jsonb_build_object(
     'historial', public.nuvoor120_lista(o->'historial') || jsonb_build_array(jsonb_build_object('estatus', 'Cancelado', 'fecha', f, 'hora', h, 'por', v_por)),
     'bitacora', public.nuvoor120_lista(o->'bitacora') || jsonb_build_array(jsonb_build_object('id', gen_random_uuid(), 'texto', 'Se canceló el pedido: ' || rtrim(v_motivo, '. ') || '. Lo autorizó ' || v_aut_nom || '.', 'autor', v_por, 'rol', v_rol, 'fecha', f, 'hora', h)));
@@ -106,18 +107,22 @@ begin
   perform set_config('nuvoor123.cancela', '1', true);
   update public.documentos set cuerpo = fila.cuerpo || jsonb_build_object('cot', c) where cuenta_id = p_cuenta and coleccion = 'cotizaciones' and doc_id = p_folio;
   if public.nuvoor120_obj(s) then
-    s := s || jsonb_build_object('total', rec, 'estado', 'pagado', 'costo', case when empezo then public.nuvoor120_n(s->'costo') else 0 end,
-           'utilidad', round(rec - case when empezo then public.nuvoor120_n(s->'costo') else 0 end, 2),
+    s := s || jsonb_build_object('total', rec, 'estado', 'pagado', 'costo', case when usado then public.nuvoor120_n(s->'costo') else 0 end,
+           'utilidad', round(rec - case when usado then public.nuvoor120_n(s->'costo') else 0 end, 2),
            'cancelada', jsonb_build_object('fecha', f, 'hora', h, 'motivo', v_motivo, 'autorizo', v_aut_nom, 'totalAntes', round(public.nuvoor120_n(s->'total'), 2)));
     if s->'factura'->>'estado' is distinct from 'facturada' and rec <= 0 then s := s || jsonb_build_object('factura', '{"requiere":false}'::jsonb); end if;
     update public.documentos set cuerpo = ven.cuerpo || jsonb_build_object('venta', s, 'total', rec), total = rec where cuenta_id = p_cuenta and coleccion = 'ventas' and doc_id = p_folio;
   end if;
   perform set_config('nuvoor123.cancela', '', true);
-  return jsonb_build_object('ok', true, 'cot', c, 'empezado', empezo, 'autorizo', v_aut_nom,
+  return jsonb_build_object('ok', true, 'cot', c, 'empezado', empezo, 'usado', usado, 'autorizo', v_aut_nom,
     'venta', case when not public.nuvoor120_obj(s) then null when v_rol = 'admin' then s else public.nuvoor120_ve_venta(s, public.nuvoor_imprenta_vendedor_ve(p_cuenta)) end);
 end $$;
 
 -- ---------- 3. Lo que ya nadie puede hacer por fuera ----------
+create or replace function public.nuvoor123_num(v jsonb)
+returns numeric language sql immutable set search_path = public as $$
+  select case when jsonb_typeof(v) = 'number' then (v #>> '{}')::numeric else 0 end
+$$;
 create or replace function public.nuvoor123_cuida_pedido()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare a jsonb; b jsonb;
@@ -133,7 +138,13 @@ begin
       return old;
     end if;
     b := new.cuerpo->'venta';
-    if b->'cancelada' is distinct from a->'cancelada' or b->'total' is distinct from a->'total' or b->'recibido' is distinct from a->'recibido' or b->'abonos' is distinct from a->'abonos' then raise exception 'PEDIDO_CANCELADO'; end if;
+    if b->'cancelada' is distinct from a->'cancelada' then raise exception 'PEDIDO_CANCELADO'; end if;
+    if b->'total' is distinct from a->'total' or b->'recibido' is distinct from a->'recibido' or b->'abonos' is distinct from a->'abonos' then
+      -- Sólo se acepta un pago que se cobró sin internet y apenas sube: se suma, no se quita, y no vuelve a haber deuda.
+      if jsonb_typeof(b->'abonos') is distinct from 'array' or jsonb_array_length(b->'abonos') <= jsonb_array_length(public.nuvoor120_lista(a->'abonos'))
+         or not (b->'abonos' @> public.nuvoor120_lista(a->'abonos'))
+         or public.nuvoor123_num(b->'recibido') < public.nuvoor123_num(a->'recibido') or public.nuvoor123_num(b->'total') <> public.nuvoor123_num(b->'recibido') then raise exception 'PEDIDO_CANCELADO'; end if;
+    end if;
     return new;
   end if;
 
@@ -158,9 +169,9 @@ create trigger nuvoor123_cuida_pedido before update or delete on public.document
   for each row when (old.coleccion in ('cotizaciones', 'ventas')) execute function public.nuvoor123_cuida_pedido();
 
 -- ---------- 4. Quién puede llamar a qué ----------
-revoke all on function public.nuvoor123_autoriza(uuid, text), public.nuvoor123_hay_pin(uuid), public.nuvoor123_cuida_pedido(),
-  public.nuvoor_imprenta_cancela_pedido(uuid, text, text, text, text, text, text) from public, anon, authenticated;
-grant execute on function public.nuvoor_imprenta_cancela_pedido(uuid, text, text, text, text, text, text) to authenticated;
+revoke all on function public.nuvoor123_autoriza(uuid, text), public.nuvoor123_hay_pin(uuid), public.nuvoor123_num(jsonb), public.nuvoor123_cuida_pedido(),
+  public.nuvoor_imprenta_cancela_pedido(uuid, text, text, text, text, text, text, boolean) from public, anon, authenticated;
+grant execute on function public.nuvoor_imprenta_cancela_pedido(uuid, text, text, text, text, text, text, boolean) to authenticated;
 
 -- La pantalla del Lab pregunta si esta migración ya está puesta.
 create or replace function public.nuvoor_cancelar_pedido_disponible()
