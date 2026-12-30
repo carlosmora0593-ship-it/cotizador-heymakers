@@ -70,3 +70,5 @@ body.lp #tab-compras .comLista .comLiga,body.lp #modalCompras .comLista .comLiga
 @media (min-width:1100px) and (max-width:1299px){.comFila.si{flex-wrap:wrap}.comFila.si .comCuenta{flex:1 0 100%;padding-left:56px}.comFila.si .comCuenta>small{flex:1;min-width:0}}
 @media (max-width:359px){.comCuenta{padding-left:0}.comPart.rec .comMas{margin-left:0}}
 }
+.comOtraVersion{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0 0 14px;padding:14px 16px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;background:var(--surface-2)}.comOtraVersion p{flex:1 1 260px;margin:0;font-size:14px;color:var(--ink)}.comOtraVersion>div{display:flex;flex-wrap:wrap;gap:8px}.comOtraVersion .btn{min-height:44px!important}
+@media (min-width:760px){body.lp #t_receta :is(td,th){padding-inline:6px!important}body.lp #t_receta input,body.lp #t_receta select{padding-inline:8px!important}body.lp #t_receta td:first-child{min-width:128px}body.lp #t_receta td:nth-child(2){min-width:78px}body.lp #t_receta input::-webkit-inner-spin-button{display:none}}

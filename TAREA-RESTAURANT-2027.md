@@ -73,7 +73,7 @@ Se conserva la forma de trabajar y lo guardado: cuentas, mesas, cortes, menús y
 1. `restaurant-envios` va encima de `revision-restaurant` (9b554e4, SQL 131). Esta rama ya trae los dos arreglos.
 2. Sin conexión, el tablero de Ventas avisa que sólo tiene las últimas cuentas: el aparato guarda las 200 últimas y el año completo está en la nube.
 
-## Compras: proveedores, pedidos, recibir y pagar (30 dic 2026, rama `restaurant-proveedores`, sin publicar)
+## Compras: proveedores, pedidos, recibir y pagar (29 dic 2026, publicado con el sello 20261229-2050)
 - Pestaña **Compras**: Qué falta, Pedidos, Por pagar, Proveedores e Insumos. La lógica está en `compras-datos.js`, la pantalla en `compras.js`, los dibujos en `dibujos-insumos.js`, el estilo en `compras-2027.css` y la conexión con caja, recetas y nube en el bloque «COMPRAS 2027» de `index.html`.
 - **Camino:** se marca lo que falta → un pedido por proveedor con folio OC → gerencia autoriza lo que pide cocina o caja → se manda por WhatsApp o correo desde el teléfono de quien pide → se apunta lo que llegó → se paga. Un pedido cancelado conserva su folio y su motivo.
 - **Recibir** actualiza el precio del insumo, el costo de las recetas que lo llevan (por nombre igual) y Compras del día en Costos. Avisa qué platillos dejan menos.
@@ -81,6 +81,7 @@ Se conserva la forma de trabajar y lo guardado: cuentas, mesas, cortes, menús y
 - **Datos:** colección `abasto_v1` de `documentos` (los XML en `abasto_xml_v1`). No empieza con `rest_` a propósito: las versiones anteriores de la app borran lo `rest_` que no conocen. Cada documento lleva `rev`; si dos equipos cambian lo mismo se juntan, y si los dos apuntan la misma entrega cuenta una vez.
 - Recetas, compras a mano y gastos fijos vivían en un solo aparato: ahora se comparten por ahí mismo.
 - **Quién ve qué:** gerencia todo; caja y cocina marcan, piden y reciben sin ver precios; mesero nada.
-- **SQL 111** sólo hace falta para el personal que entra con su propio correo. En Lab, marcado «Todavía no lo corras».
+- **SQL 111** sólo hace falta para el personal que entra con su propio correo. En Lab, ya se puede correr.
 - Prueba: `tests/restaurant/compras.mjs flujo|dos|costos|personal|orillas|vista [l|ta|tp|c|k] [dia|noche]`.
+- **Al llegar esta versión** (`compras.mjs llega`): lo que cada equipo ya tenía se junta. Si dos equipos tenían otra receta del mismo platillo u otros gastos fijos, manda lo de la nube y lo de ese equipo se guarda aparte hasta que gerencia escoge en Costos. `_abasto_visto` guarda lo último que estuvo igual, para no regresar lo que cambió otro equipo.
 - Falta: probarlo en equipos de verdad. El inventario no baja solo con cada venta. Costos sigue comparando contra el precio con IVA.
