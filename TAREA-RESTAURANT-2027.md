@@ -98,3 +98,12 @@ Pedido por Carlos: «La 1 y la 2» (1: inventario que baja solo; 2: pedido suger
 - **Unidades.** kg/g y L/ml se convierten; la unidad de compra usa lo que trae la caja; para lo demás se pregunta «1 pieza son…» (`equi` en el insumo). Lo que no se puede convertir no se inventa: se avisa.
 - **Sin el SQL 112** la pantalla lo dice y todo lo demás funciona. Sin nube, la cuenta se hace en el aparato.
 - **Pruebas.** `tests/restaurant/inventario-cuentas.mjs [n]` (SQL contra app con negocios al azar y 30,000 platillos) y `tests/restaurant/inventario.mjs flujo|dos|recetas|cocina|orillas|sin|vista|fotos` (`sin` va con `SIN112=1`).
+
+### Pedido sugerido
+
+- **La cuenta** (`sugiere` en `inventario-datos.js`): lo que se usa cada día desde hoy hasta la otra entrega del proveedor + 10% − lo que hay − lo que ya viene en otro pedido, redondeado a como se compra (cajas completas, medios kilos).
+- **Lo de cada día** es el promedio de los últimos 4 de ese mismo día de la semana. Con 7 a 13 días de ventas es el promedio de todos. Con menos de 7 no se inventa: usa «lo que te gusta tener» y lo dice.
+- **Sin contar** un insumo no se sugiere cantidad: se pide contarlo.
+- **Se cambia todo antes de pedir**: cantidad, qué va, para cuántos días (`alcanza` en el proveedor) y si la semana viene tranquila (−20%) o fuerte (+30%). Al aceptar pasa a «Qué falta», de donde salen los pedidos como siempre.
+- **Inicio** avisa un día antes de que entregue un proveedor con días fijos si falta pedirle.
+- **Pruebas**: `sugerido-cuentas.mjs` y `inventario.mjs sugerido`.

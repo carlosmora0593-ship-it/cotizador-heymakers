@@ -51,5 +51,26 @@
       if (d.tipo === 'llego') suma(d.ins, d.q, 'llego', num(d.ts));
     }); return out;
   }
-  root.NuvoorInventarioDatos = { factor, lleva, busca, calcula, alMomento, neto, fechaEn, tsDe, r4, DIA };
+  /* ---------- pedido sugerido ---------- */
+  const dow = (f) => new Date(f + 'T12:00:00Z').getUTCDay(), entre = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DIA), MINIMO = 7;
+  /* días completos de ventas que se pueden usar: no cuenta hoy ni el primer día, que empezó a medias */
+  function historia(desde, hoy) { if (!desde) return { n: 0, de: hoy }; const de = [D.mas(desde, 1), D.mas(hoy, -55)].sort()[1]; return { n: Math.max(0, entre(de, hoy)), de }; }
+  /* lo que se usa un día: el promedio de los últimos 4 de ese mismo día de la semana; con menos de dos semanas, el promedio de todos */
+  function porDia(uso, desde, hoy) {
+    const H = historia(desde, hoy), M = new Map(uso.map((x) => [x[0], num(x[1])])), todos = Array.from({ length: H.n }, (_, k) => D.mas(hoy, -1 - k)), prom = (L) => (L.length ? L.reduce((s, f) => s + num(M.get(f)), 0) / L.length : 0), g = prom(todos);
+    return { n: H.n, hoy: num(M.get(hoy)), total: todos.reduce((s, f) => s + num(M.get(f)), 0), de: (w) => { if (H.n < 14) return g; return prom(todos.filter((f) => dow(f) === w).slice(0, 4)); } };
+  }
+  const redondo = (n, u) => (!(n > 1e-6) ? 0 : /^(kg|L)$/.test(u) && n < 10 ? Math.ceil(n * 2 - 1e-6) / 2 : Math.ceil(n - 1e-6));
+  /* cuánto pedir de un insumo para que alcance hasta «hasta» (el día que ya llegó lo siguiente, ese no cuenta).
+     modo: ventas (con lo que se vende), ideal (con lo que te gusta tener), cuenta (falta contarlo) o nada */
+  function sugiere({ i, hay, uso, desde, hoy, llega, hasta, camino, ritmo }) {
+    const P = porDia(uso || [], desde, hoy), t = D.trae(i), u = D.comp(i), ideal = num(i.ideal) * t, ven = P.n >= MINIMO && P.total > 0, base = { modo: 'nada', pedir: 0, unidad: u, camino: num(camino), llega, hasta, historia: P.n, faltan: Math.max(0, MINIMO - P.n) };
+    if (hay == null) return Object.assign(base, { modo: ven || ideal ? 'cuenta' : 'nada' }); const H = Math.max(0, num(hay)); base.hay = H;
+    if (!ven) { if (!ideal) return base; const f = Math.max(0, ideal - H - base.camino); return Object.assign(base, { modo: 'ideal', ideal, falta: r4(f), pedir: redondo(f / t, u) }); }
+    /* lo que se cuenta por pieza se dice en piezas completas, para que la cuenta se pueda seguir */
+    const ent = /pieza/.test(i.unidad) ? Math.round : (x) => x, r = num(ritmo) || 1, dias = []; for (let f = hoy; f < hasta && dias.length < 40; f = D.mas(f, 1)) { const q = P.de(dow(f)) * r; dias.push({ f, q: r4(ent(f === hoy ? Math.max(0, q - P.hoy) : q)), hoy: f === hoy }); }
+    const usa = dias.reduce((s, x) => s + x.q, 0), colchon = ent(usa * .1), f = Math.max(0, usa + colchon - H - base.camino), antes = dias.filter((x) => x.f < llega).reduce((s, x) => s + x.q, 0); let corto = ''; let q = H; for (const x of dias) { q -= x.q; if (q < -1e-6 && x.f < llega) { corto = x.f; break; } }
+    return Object.assign(base, { modo: 'ventas', dias, usa: r4(usa), colchon: r4(colchon), falta: r4(f), pedir: redondo(f / t, u), antes: r4(antes), corto, semanas: P.n >= 14 ? Math.min(4, Math.floor(P.n / 7)) : 0 });
+  }
+  root.NuvoorInventarioDatos = { sugiere, historia, porDia, redondo, MINIMO, dow, entre, factor, lleva, busca, calcula, alMomento, neto, fechaEn, tsDe, r4, DIA };
 })(typeof window === 'undefined' ? globalThis : window);

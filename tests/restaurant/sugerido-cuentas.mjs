@@ -1,0 +1,18 @@
+/* La cuenta del pedido sugerido, a mano y con casos difíciles. node tests/restaurant/sugerido-cuentas.mjs */
+import assert from 'node:assert/strict';import '../../public/restaurante/compras-datos.js';import '../../public/restaurante/inventario-datos.js';
+const {sugiere,redondo,historia}=globalThis.NuvoorInventarioDatos,D=globalThis.NuvoorComprasDatos;let n=0;const caso=(t,f)=>{try{f();n++;console.log('  ok '+t);}catch(e){console.log('  MAL '+t+'\n'+String(e.stack||e).slice(0,600));process.exitCode=1;}};
+const hoy='2026-12-30'/* miércoles */,kg={id:'a',unidad:'kg',compra:'kg',trae:1,ideal:10},caja={id:'r',unidad:'pieza',compra:'caja',trae:24,ideal:4},dow=f=>new Date(f+'T12:00:00Z').getUTCDay();
+/* entre semana 2 kg, viernes y sábado 5, lunes cerrado */
+const U=(dias,f=(w)=>[3,0,2,2,2,5,5][w])=>Array.from({length:dias},(_,k)=>D.mas(hoy,-1-k)).map(d=>[d,f(dow(d))]),B={i:kg,uso:U(40),desde:D.mas(hoy,-41),hoy,llega:'2027-01-01',hasta:'2027-01-05',hay:6,camino:0};
+caso('suma lo que se usa cada día según el día de la semana, más 10%, menos lo que hay',()=>{const r=sugiere(B);assert.deepEqual(r.dias.map(x=>x.q),[2,2,5,5,3,0]);assert.equal(r.usa,17);assert.equal(r.colchon,1.7);assert.equal(r.falta,12.7);assert.equal(r.pedir,13);assert.equal(r.modo,'ventas');assert.equal(r.corto,'');});
+caso('resta lo que ya viene en camino y no pide si alcanza',()=>{assert.equal(sugiere({...B,camino:5}).pedir,8);assert.equal(sugiere({...B,camino:20}).pedir,0);assert.equal(sugiere({...B,hay:40}).pedir,0);});
+caso('de hoy sólo cuenta lo que falta por vender',()=>{const r=sugiere({...B,uso:[...B.uso,[hoy,1.5]]});assert.equal(r.dias[0].q,.5);assert.equal(sugiere({...B,uso:[...B.uso,[hoy,9]]}).dias[0].q,0);});
+caso('avisa si se acaba antes de que llegue el proveedor',()=>{assert.equal(sugiere({...B,hay:3}).corto,'2026-12-31');assert.equal(sugiere({...B,hay:4}).corto,'');});
+caso('usa las últimas cuatro semanas: lo viejo ya no pesa',()=>{const v=U(28),w=Array.from({length:20},(_,k)=>[D.mas(hoy,-29-k),50]);assert.equal(sugiere({...B,uso:[...v,...w],desde:D.mas(hoy,-49)}).usa,17);});
+caso('con menos de una semana no inventa: usa lo que te gusta tener y dice cuántos días faltan',()=>{const r=sugiere({...B,uso:U(4),desde:D.mas(hoy,-5)});assert.equal(r.modo,'ideal');assert.equal(r.faltan,3);assert.equal(r.pedir,4);assert.equal(historia(D.mas(hoy,-5),hoy).n,4);assert.equal(sugiere({...B,uso:[],desde:null}).modo,'ideal');});
+caso('entre una y dos semanas usa el promedio de todos los días',()=>{const r=sugiere({...B,uso:U(7,()=>3),desde:D.mas(hoy,-8)});assert.equal(r.modo,'ventas');assert.equal(r.usa,18);assert.equal(r.semanas,0);});
+caso('sin contar no dice cuánto pedir; sin ventas ni ideal no sugiere nada',()=>{const r=sugiere({...B,hay:null});assert.equal(r.modo,'cuenta');assert.equal(r.pedir,0);assert.equal(sugiere({...B,uso:[],i:{...kg,ideal:0}}).modo,'nada');assert.equal(sugiere({...B,hay:null,uso:[],i:{...kg,ideal:0}}).modo,'nada');});
+caso('por caja: pide cajas completas',()=>{const r=sugiere({...B,i:caja,uso:U(40,()=>10),hay:30});assert.equal(r.usa,60);assert.equal(r.falta,36);assert.equal(r.pedir,2);assert.equal(r.unidad,'caja');});
+caso('una existencia negativa cuenta como cero; semana fuerte sube lo que se usa',()=>{assert.equal(sugiere({...B,hay:-8}).pedir,sugiere({...B,hay:0}).pedir);assert.equal(sugiere({...B,ritmo:1.3}).usa,22.1);});
+caso('redondea hacia arriba sin pasarse',()=>{assert.equal(redondo(.2,'kg'),.5);assert.equal(redondo(2.5,'kg'),2.5);assert.equal(redondo(2.51,'kg'),3);assert.equal(redondo(12.1,'kg'),13);assert.equal(redondo(1.0000000001,'caja'),1);assert.equal(redondo(0,'kg'),0);assert.equal(redondo(-3,'kg'),0);});
+console.log(n+' bien');
