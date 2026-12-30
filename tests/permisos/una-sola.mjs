@@ -2,10 +2,10 @@
 import * as A from './app.mjs';
 const {T,zz,hasta,I}=A,W=+(process.env.W||1366),H=+(process.env.H||900),FO=process.env.FO||'';
 const marco=async z=>{for(let i=0;i<120;i++){const f=z.p.frames().find(f=>/imprenta\/index/.test(f.url()));if(f){try{if(await f.evaluate(()=>!!document.querySelector('#main')?.innerText&&!!window.IM))return f;}catch(e){}}await zz(150);}throw Error('no abrió la vista');};
-const arriba=z=>z.e(()=>{const e=document.elementFromPoint(innerWidth/2,innerHeight/2);return e?(e.closest('[class^=pd],#vistaNueva,#nvPrestado,#nvTelon,.modal,#acceso,#auth,dialog')||{id:'CLASICA '+e.tagName+e.id}).id||'modal':'nada'});
+const arriba=z=>z.e(()=>{const e=document.elementFromPoint(innerWidth/2,innerHeight/2);return e?(e.closest('[class^=pd],#vistaNueva,#nvPrestado,#nvTelon,.nv-cortina,.npk,.modal,#acceso,#auth,dialog')||{id:'CLASICA '+e.tagName+e.id}).id||'modal':'nada'});
 const foto=async(z,n)=>FO&&z.p.screenshot({path:FO+'/'+n+'.png'});
 const PUESTOS=[['administrador',A.dI],['ventas',A.vend],['diseño',A.DIS],['producción',A.TAL]].filter(x=>x[1]);
-const Z=await Promise.all(PUESTOS.map(async([n,u])=>{const z=await A.entra(u,{W,H});z.n=n;/* el dueño de ejemplo no tiene PIN: se quita esa ventana, que tiene sus propias pruebas */T(n+': antes de entrar no se asoma el cotizador',!/CLASICA/.test(await arriba(z)),await arriba(z));await z.p.addStyleTag({content:'.pdFondo,.pdBanner{display:none!important}'});await z.e(()=>{document.querySelector('#acceso').hidden=true;});return z;}));
+const Z=await Promise.all(PUESTOS.map(async([n,u])=>{const z=await A.entra(u,{W,H});z.n=n;/* el dueño de ejemplo no tiene PIN: se quita esa ventana, que tiene sus propias pruebas */T(n+': antes de entrar no se asoma el cotizador',!/CLASICA/.test(await arriba(z)),await arriba(z));await z.p.addStyleTag({content:'.pdFondo,.pdBanner{display:none!important}'});await z.espera(()=>!document.querySelector('.nv-cortina'));if(await z.e(()=>!!document.querySelector('.npk [data-rel=soy]')))console.log('  '+n+' escoge su nombre');await z.e(u=>{const b=document.querySelector('.npk [data-rel=soy][data-x="'+u+'"]');if(b)b.click();},u);return z;}));
 for(const z of Z){
   z.f=await marco(z);T(z.n+': al entrar se ve la vista nueva, sola',(await arriba(z))==='vistaNueva',await arriba(z));
   const r=await z.f.evaluate(async()=>{const mal=[],V=['hoy','pedidos','taller','diseno','vender','clientes','dinero','materiales','equipo','catalogo','archivo','ajustes','ayuda'];let k=0;

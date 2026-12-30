@@ -341,6 +341,7 @@ input[type=checkbox]:active{transform:scale(.92)}
 .toggle span::before{content:"";width:16px;height:16px;border-radius:50%;border:2px solid var(--linea);box-sizing:border-box}
 .toggle input:checked+span{background:color-mix(in srgb,var(--marca) 14%,transparent);border-color:color-mix(in srgb,var(--marca) 50%,transparent);color:var(--marca-2)}
 .toggle input:checked+span::before{border:0;background:var(--marca) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='%230c1220' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/12px no-repeat}
+.toggle.cob-m span{flex-wrap:wrap;column-gap:8px;row-gap:2px;padding:9px 16px;border-radius:14px;width:100%;box-sizing:border-box}.toggle.cob-m small{flex:1 0 100%;padding-left:24px;font-size:13px;font-weight:500;line-height:1.35;opacity:.9;box-sizing:border-box}
 .toggle input:focus-visible+span{outline:3px solid var(--marca);outline-offset:2px}
 .chip-chk{flex-direction:row;cursor:pointer}.chip-chk input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
 .chip-chk span{display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--linea);background:var(--panel2);color:var(--tinta2);font-size:13px;font-weight:700}
@@ -466,6 +467,7 @@ main{max-width:1360px}
 @keyframes corre{from{background-position:100% 0}to{background-position:-100% 0}}
 /* pedidos */
 .buscar{display:flex;align-items:center;gap:10px;border:1px solid var(--linea);background:var(--panel2);border-radius:999px;padding:0 16px;min-height:50px}
+.cli-top{display:flex;gap:10px;align-items:center}.cli-top .buscar{flex:1;min-width:0}.cli-top .btn{flex:none;min-height:50px}@media (max-width:559px){.cli-top{flex-wrap:wrap}.cli-top .buscar,.cli-top .btn{flex:1 0 100%}}
 .buscar input{border:0;background:none;flex:1;padding:0;min-height:48px;outline:0}.buscar .ic{width:20px;height:20px;color:var(--tinta3);flex:none}
 .pedidos{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr));gap:14px}
 .ped{text-align:left;color:var(--tinta);border:1px solid var(--linea);border-radius:24px;background:var(--panel);padding:14px;display:flex;flex-direction:column;gap:12px;transition:transform .2s,box-shadow .2s;position:relative;overflow:hidden}

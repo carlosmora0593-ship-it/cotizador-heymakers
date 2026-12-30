@@ -3912,7 +3912,7 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 </style>
 <script src="facturacion-cfdi.js?v=20261228-2030"></script><script src="factura-imprenta.js?v=20261218-1012"></script>
 <script src="caja-concilia.js"></script><link rel="stylesheet" href="caja-concilia.css">
-<link rel="stylesheet" href="personal/panel.css?v=20261219-2020"><link rel="stylesheet" href="personal/guias.css?v=20261212-1400"><link rel="stylesheet" href="personal/pin-unico.css?v=20261228-2245" id="npkCss"><link rel="stylesheet" href="personal/candado-imprenta.css?v=20261228-2245">
+<link rel="stylesheet" href="personal/panel.css?v=20261219-2020"><link rel="stylesheet" href="personal/guias.css?v=20261212-1400"><link rel="stylesheet" href="personal/pin-unico.css?v=20261229-2030" id="npkCss"><link rel="stylesheet" href="personal/candado-imprenta.css?v=20261229-2030">
 <script src="emisor-cfdi.js?v=20261217-1019"></script>
 <script src="ajustes-bento.js?v=20261215-0325"></script>
 <link rel="stylesheet" href="personal/imprenta-permisos.css?v=20261201-1230">
@@ -6259,14 +6259,14 @@ body:not(.conBarra) nav.tabs.nvNav{position:fixed;top:0;left:0;right:auto;bottom
 <script src="variantes.js?v=20261104-1712"></script>
 <script src="importar-articulos.js?v=20261219-2110"></script>
 <script src="conteo.js?v=20261104-1712"></script>
-<script src="config-nube.js?v=20261228-2245"></script>
+<script src="config-nube.js?v=20261229-2030"></script>
 <script src="tablero.js?v=20261104-1712"></script>
 <script src="inicio-caminos.js?v=20261220-1955"></script>
 <script src="pliego-motor.js?v=20261214-1735"></script>
-<script src="pliego.js?v=20261228-2245"></script>
+<script src="pliego.js?v=20261229-2030"></script>
 <script src="pliego-prepress.js?v=20261214-1735"></script>
 <script src="pliego-diseno.js?v=20261214-1735"></script>
-<script src="pliego-prod.js?v=20261228-2245"></script>
+<script src="pliego-prod.js?v=20261229-2030"></script>
 <script>
 "use strict";
 const $ = s => document.querySelector(s);
@@ -26259,20 +26259,20 @@ const SV_DEF = {
           {id:"f13", nom:"Front 13 oz", p:95, c:42}, {id:"f15", nom:"Front 15 oz", p:115, c:52},
           {id:"mate", nom:"Front mate", p:120, c:55}, {id:"mesh", nom:"Mesh microperforada", p:150, c:68},
           {id:"back", nom:"Translúcida (backlight)", p:185, c:85}, {id:"black", nom:"Blackout dos caras", p:160, c:74}]},
-        {id:"rollo", nom:"Ancho de rollo", modo:"rollo", nota:"cambia lo que gastas, no lo que cobras"},
+        {id:"rollo", nom:"Ancho de rollo", modo:"rollo", nota:"cambia lo que gastas y, si cobras el ancho del material, también el precio"},
         {id:"bast", nom:"Bastilla", modo:"perim", ops:[
           {id:"no", nom:"Sin bastilla", p:0, c:0}, {id:"todo", nom:"Todo el contorno", p:14, c:4, lados:"todo"},
           {id:"ab", nom:"Arriba y abajo", p:14, c:4, lados:"ab"}]},
         {id:"ojillos", nom:"Ojillos", tipo:"num", por:"unidad", p:4, c:1.2, uni:"ojillos", sugiere:0.5, nota:"por pieza"}
       ]},
     vinil:{nom:"Vinil impreso", cobro:"m2", medida:"m", rollos:[1.06,1.27,1.37,1.52], orilla:0.02, sep:0.01, minPieza:0.25, sat:"82121505",
-      def:{w:1.2, h:0.6, q:1, sel:{lam:"mate"}},
+      def:{w:1.2, h:0.6, q:1, sel:{lam:"sin"}},
       grupos:[
         {id:"tipo", nom:"Tipo de vinil", modo:"base", ops:[
           {id:"bri", nom:"Brillante", p:175, c:80}, {id:"mate", nom:"Mate", p:175, c:80},
           {id:"trans", nom:"Transparente", p:195, c:90}, {id:"micro", nom:"Microperforado", p:220, c:105},
           {id:"refl", nom:"Reflejante", p:340, c:165}]},
-        {id:"rollo", nom:"Ancho de rollo", modo:"rollo", nota:"cambia lo que gastas, no lo que cobras"},
+        {id:"rollo", nom:"Ancho de rollo", modo:"rollo", nota:"cambia lo que gastas y, si cobras el ancho del material, también el precio"},
         {id:"lam", nom:"Laminado", modo:"porM2", ops:[
           {id:"sin", nom:"Sin laminado", p:0, c:0}, {id:"bri", nom:"Brillante", p:65, c:26},
           {id:"mate", nom:"Mate", p:65, c:26}, {id:"anti", nom:"Antigrafiti", p:95, c:45}]},
@@ -26393,7 +26393,7 @@ const SV_DEF = {
           {id:"pu", nom:"Textil PU", p:220, c:120}, {id:"glit", nom:"Textil glitter", p:340, c:190},
           {id:"flock", nom:"Textil flock", p:300, c:170}, {id:"adh", nom:"Adhesivo de color", p:140, c:70},
           {id:"refl", nom:"Adhesivo reflejante", p:380, c:200}]},
-        {id:"rollo", nom:"Ancho de rollo", modo:"rollo", nota:"cambia lo que gastas, no lo que cobras"},
+        {id:"rollo", nom:"Ancho de rollo", modo:"rollo", nota:"cambia lo que gastas y, si cobras el ancho del material, también el precio"},
         {id:"dep", nom:"Depilado", modo:"porM2", ops:[{id:"sen", nom:"Sencillo", p:0, c:0}, {id:"det", nom:"Detallado (letra chica)", p:60, c:20}]},
         {id:"transfer", nom:"Transfer", modo:"porM2", ops:[{id:"sin", nom:"Sin transfer", p:0, c:0}, {id:"con", nom:"Con transfer", p:30, c:12}]},
         {id:"aplica", nom:"Aplicación", modo:"porUnidad", ops:[{id:"no", nom:"Sólo el corte", p:0, c:0}, {id:"si", nom:"Planchado o aplicado", p:12, c:3}]}
@@ -26456,9 +26456,10 @@ function svHibAdapta(p){
 svHibAdapta(SV_DEF.productos.hibLona); svHibAdapta(SV_DEF.productos.hibVinil);
 /* Los que decían «Próximamente», ya con productos y precios de ejemplo. */
 Object.assign(SV_DEF.productos, {
-  rotVinil:{nom:"Rotulado con vinil impreso", cobro:"m2", medida:"m", minPieza:0.25, sat:"82121505", def:{w:1.2, h:0.6, q:2},
+  rotVinil:{nom:"Rotulado con vinil impreso", cobro:"m2", medida:"m", rollos:[1.06,1.27,1.37,1.52], orilla:0.02, sep:0.01, minPieza:0.25, sat:"82121505", def:{w:1.2, h:0.6, q:2},
     grupos:[
       {id:"vin", nom:"Vinil", modo:"base", ops:[{id:"cal", nom:"Calandrado (1 a 3 años)", p:260, c:110}, {id:"cast", nom:"Cast (5 a 7 años)", p:420, c:190}, {id:"micro", nom:"Microperforado para vidrio", p:300, c:130}]},
+      {id:"rollo", nom:"Ancho de rollo", modo:"rollo", nota:"cambia lo que gastas y, si cobras el ancho del material, también el precio"},
       {id:"lam", nom:"Laminado", modo:"porM2", ops:[{id:"sin", nom:"Sin laminado", p:0, c:0}, {id:"bri", nom:"Brillante", p:90, c:35}, {id:"mate", nom:"Mate", p:90, c:35}]},
       {id:"inst", nom:"Instalación", modo:"porM2", ops:[{id:"no", nom:"Sin instalación", p:0, c:0}, {id:"plana", nom:"Superficie plana", p:120, c:45}, {id:"curvas", nom:"Con curvas o remaches", p:220, c:90}]},
       {id:"retiro", nom:"Retiro de rotulado anterior", modo:"porM2", ops:[{id:"no", nom:"No hace falta", p:0, c:0}, {id:"si", nom:"Retirar y limpiar", p:80, c:30}]}
@@ -26580,6 +26581,16 @@ function svCat(){
       });
       c.version = 5;
     }
+    /* 6: el laminado ya no viene escogido de fábrica en vinil, y el rotulado también se acomoda en su rollo. */
+    if(!(c.version >= 6)){
+      Object.keys(c.productos).forEach(k=>{ const p = c.productos[k], r = p && (p.base || k); if(!p || !Array.isArray(p.grupos)) return;
+        if((r === "vinil" || r === "hibVinil") && p.def && p.def.sel && p.def.sel.lam === "mate") p.def.sel.lam = "sin";
+        if(r === "rotVinil" && !p.rollos){ const d = SV_DEF.productos.rotVinil, i = p.grupos.findIndex(g=>g.modo === "base");
+          Object.assign(p, {rollos:d.rollos.slice(), orilla:d.orilla, sep:d.sep});
+          if(!p.grupos.some(g=>g.modo === "rollo")) p.grupos.splice(i + 1, 0, JSON.parse(JSON.stringify(d.grupos.find(g=>g.modo === "rollo")))); }
+        p.grupos.forEach(g=>{ if(g.modo === "rollo" && g.nota === "cambia lo que gastas, no lo que cobras") g.nota = SV_DEF.productos.vinil.grupos.find(x=>x.modo === "rollo").nota; }); });
+      c.version = 6;
+    }
     Object.keys(SV_DEF.productos).forEach(k=>{ if(!c.productos[k]) c.productos[k] = JSON.parse(JSON.stringify(SV_DEF.productos[k])); });
     Object.keys(SV_DEF.productos).forEach(k=>{ const d = SV_DEF.productos[k], p = c.productos[k];
       ["armMin","armMinHoja","hojaCm"].forEach(f=>{ if(p && d[f] != null && p[f] == null) p[f] = JSON.parse(JSON.stringify(d[f])); }); });
@@ -26676,8 +26687,20 @@ function svStDefault(pid){
   });
   svNormaliza(pr, st);
   if(pr.rollos) st.sel.rollo = String(svMejorRollo(pr, st));
+  svCobroNuevo(pid, st);
   return st;
 }
+/* Cómo se cobra lo que va por m²:
+     «rollo»: el ancho completo del material por el largo que se usa (lo recomendado, y así nace todo lo que se imprime en rollo);
+     «pieza»: sólo lo que miden las piezas.
+   En los dos el cobro mínimo entra una sola vez por trabajo, no por cada pieza.
+   Las cotizaciones de antes no traen este dato y conservan la cuenta con la que se hicieron. */
+const svConRollo = pr => !!pr && pr.cobro === "m2" && !pr.rigido && Array.isArray(pr.rollos) && pr.rollos.length > 0;
+function svCobroNuevo(pid, st){ const pr = svProd(pid); if(!pr || !st || pr.cobro !== "m2" || pr.rigido || st.cobroM2) return st;
+  st.cobroM2 = svConRollo(pr) && (pr.base || pr.id) !== "vinCorte" ? "rollo" : "pieza";
+  if(st.cobroM2 === "rollo" && !st.rolloFijo) st.sel.rollo = String(svMejorRollo(pr, st)); return st; }
+const SV_SOBRE_PIEZA = {inst:1, retiro:1};
+const svN4 = n => (Math.round((+n||0)*10000)/10000).toLocaleString("es-MX",{minimumFractionDigits:2,maximumFractionDigits:4});
 function svFijo(st, o){
   if(!o) return o; const k = o.id == null ? "_" : String(o.id), pf = st.pf, e = (st.px || {})[k];
   if(pf && pf.m === "unidad" && pf.op === k) return Object.assign({}, o, {p:num(pf.v), fijo:true});
@@ -26707,15 +26730,25 @@ function svCalc(pid, st){
   const A = w*h, Acob = Math.max(A, pr.minPieza || 0), per = 2*(w + h);
   const up = num(base.p)*xp, uc = num(base.c)*xc, U = SV_UNI[cobro];
   const ren = [], avisos = [];
-  let pU = 0, cU = 0, pF = 0, cF = 0, cMat = 0, acomodo = null;
+  let pU = 0, cU = 0, pF = 0, cF = 0, cMat = 0, acomodo = null, m2Cob = 0;
+  const modoM2 = cobro === "m2" ? st.cobroM2 || "" : "";
   let etq = [base.nom].concat(xs).join(" · ");
   numBase.forEach(([g,v])=>{ etq += " · " + svN0(v) + " " + g.uni + " × " + mx(base.p) + "/" + g.uni; });
   if(cobro === "m2"){
-    pU += up*Acob;
     if(pr.rollos && st.sel.rollo) acomodo = svAcomoda(w, h, q, num(st.sel.rollo), pr.orilla, pr.sep);
     cMat = acomodo ? uc*acomodo.consumo : uc*A*q;
+    if(modoM2){
+      const porRollo = modoM2 === "rollo" && !!acomodo, min = A > 0 && q > 0 ? num(pr.minPieza) : 0;
+      m2Cob = porRollo ? acomodo.consumo : A*q;
+      const cob = Math.max(m2Cob, min);
+      pF += up*cob;
+      ren.push({t: etq + " · " + (porRollo ? svN4(m2Cob) + " m² de material (" + svN2(acomodo.rollo) + " × " + svN2(acomodo.largo) + " m)" : svN4(m2Cob) + " m² de piezas") +
+        (cob > m2Cob + 1e-9 ? ", se cobra el mínimo de " + svN0(min) + " m²" : "") + " × " + mx(up) + "/m²", m: up*cob});
+    } else {
+    pU += up*Acob;
     const minTxt = (A > 0 && A < (pr.minPieza||0)) ? " (se cobra el mínimo de " + svN0(pr.minPieza) + " m²)" : "";
     ren.push({t: etq + " · " + svN2(Acob) + " m² c/u × " + mx(up) + "/m²" + minTxt, m: up*Acob*q});
+    }
   } else {
     pU += up; cMat = uc*(arm ? arm.usado : q);
     ren.push({t: etq + " · " + svN0(q) + " " + U.pl + " × " + mx(up) + (arm && arm.txt ? " (" + arm.txt + ")" : ""), m: up*q});
@@ -26744,7 +26777,9 @@ function svCalc(pid, st){
     const nT = (g.porN && n > 1) ? " × " + n + " " + (g.porNtxt || "") : "";
     const que = g.nom + ": " + o.nom.toLowerCase();
     const p = num(o.p), c = num(o.c);
-    if(m === "porM2"){ pU += p*Acob*n; cU += c*A*n; ren.push({t: que + nT + " · " + svN2(Acob) + " m² c/u × " + mx(p) + "/m²", m: p*Acob*n*q}); }
+    if(m === "porM2" && modoM2){ const mm = SV_SOBRE_PIEZA[g.id] ? A*q : m2Cob; pF += p*mm*n; cF += c*mm*n;
+      ren.push({t: que + nT + " · " + svN4(mm) + " m²" + (mm !== A*q ? " de material" : "") + " × " + mx(p) + "/m²", m: p*mm*n}); }
+    else if(m === "porM2"){ pU += p*Acob*n; cU += c*A*n; ren.push({t: que + nT + " · " + svN2(Acob) + " m² c/u × " + mx(p) + "/m²", m: p*Acob*n*q}); }
     else if(m === "perim"){ const L = o.lados === "ab" ? 2*w : per; pU += p*L; cU += c*L; ren.push({t: que + " · " + svN2(L) + " m c/u × " + mx(p) + "/m", m: p*L*q}); }
     else if(m === "porUnidad"){ pU += p*n; cU += c*n; ren.push({t: que + nT + " · " + mx(p*n) + " por " + U.uno, m: p*n*q}); }
     else if(m === "pedido"){ pF += p*n; cF += c*n; ren.push({t: que + nT + " · una sola vez", m: p*n}); }
@@ -26759,12 +26794,12 @@ function svCalc(pid, st){
   if(acomodo && acomodo.tramos > 1) avisos.push("La pieza no cabe en el rollo de " + svFmtRollo(acomodo.rollo) + ": sale en " + acomodo.tramos + " tramos que se empalman.");
   if(arm && arm.aviso) avisos.push(arm.aviso);
   const noC = svNoCabe(pr, st); if(noC) avisos.push(noC);
-  return {total, costo, q, cobro, U, ren, avisos, acomodo, arm, w, h, A, per, porPieza: q > 0 ? total/q : 0};
+  return {total, costo, q, cobro, U, ren, avisos, acomodo, arm, w, h, A, per, modoM2, m2Cob, porPieza: q > 0 ? total/q : 0};
 }
 function svResTxt(g, o){
   if(g.res) return g.res.replace("{v}", o.nom.toLowerCase());
   if(g.modo === "base" || g.modo === "nada") return o.nom;
-  if(g.modo === "x") return o.nom.toLowerCase();
+  if(g.modo === "x" || o.nom.toLowerCase() === "sin " + g.nom.toLowerCase()) return o.nom.toLowerCase();
   return g.nom.toLowerCase() + " " + o.nom.toLowerCase();
 }
 /* Lo que se lee del concepto. «interna» no va en la cotización del cliente
@@ -29513,10 +29548,10 @@ async function accionAyuda(e) {
 }
 </script>
 
-<script>window.BUILD="20261228-2245";</script>
+<script>window.BUILD="20261229-2030";</script>
 <script>
 (function(){
-  var mio = "20261228-2245";
+  var mio = "20261229-2030";
   /* Un solo reintento por versión: si el servidor insistiera en
      mandar la vieja, mejor una página vieja que un parpadeo eterno. */
   function yaLoIntente(v){ try{ return sessionStorage.getItem("hm-recarga") === v; }catch(e){ return false; } }
@@ -29545,19 +29580,19 @@ async function accionAyuda(e) {
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
 <script src="suspension.js?v=20261104-1712"></script>
-<script src="nota-venta.js?v=20261228-2245"></script>
-<script src="enviar-pdf.js?v=20261228-2245"></script>
-<script src="reportes-excel.js?v=20261228-2245"></script>
+<script src="nota-venta.js?v=20261229-2030"></script>
+<script src="enviar-pdf.js?v=20261229-2030"></script>
+<script src="reportes-excel.js?v=20261229-2030"></script>
 <script src="personal/semana.js?v=20261212-1400"></script>
 <script src="personal/semana-ui.js?v=20261217-1019"></script>
 <script src="personal/actividades.js?v=20261217-1019"></script>
 <script src="personal/admin.js?v=20261217-1019"></script>
-<script src="personal/disputas.js?v=20261217-1019"></script><script src="personal/checkin.js?v=20261226-2020"></script><script src="personal/panel.js?v=20261228-2245"></script><script src="personal/guias.js?v=20261212-1400"></script>
-<script src="personal/pin-dueno.js?v=20261228-2245"></script><script src="personal/imprenta.js?v=20261228-2245"></script>
+<script src="personal/disputas.js?v=20261217-1019"></script><script src="personal/checkin.js?v=20261226-2020"></script><script src="personal/panel.js?v=20261229-2030"></script><script src="personal/guias.js?v=20261212-1400"></script>
+<script src="personal/pin-dueno.js?v=20261229-2030"></script><script src="personal/imprenta.js?v=20261229-2030"></script>
 <script src="personal/imprenta-permisos.js?v=20261201-1400"></script>
-<script src="personal/pin-unico.js?v=20261228-2245"></script><script src="personal/candado-imprenta.js?v=20261228-2245"></script>
-<script src="ventas-tablero.js?v=20261228-2245"></script><script src="imprenta/archivo-cliente.js?v=20261228-2245"></script><script src="imprenta/arte-servicio.js?v=20261228-2245"></script><script src="imprenta/puente.js?v=20261228-2245"></script><script src="imprenta/puente-dinero.js?v=20261228-2245"></script><script src="imprenta/puente-negocio.js?v=20261228-2245"></script><script src="imprenta/prestado.js?v=20261228-2245"></script>
-<script src="cuenta.js?v=20261228-2245"></script>
+<script src="personal/pin-unico.js?v=20261229-2030"></script><script src="personal/candado-imprenta.js?v=20261229-2030"></script><script>if(!window.NuvoorCandado)document.body.classList.add("acceso-antes");</script>
+<script src="ventas-tablero.js?v=20261229-2030"></script><script src="imprenta/archivo-cliente.js?v=20261229-2030"></script><script src="imprenta/arte-servicio.js?v=20261229-2030"></script><script src="imprenta/puente.js?v=20261229-2030"></script><script src="imprenta/puente-dinero.js?v=20261229-2030"></script><script src="imprenta/puente-negocio.js?v=20261229-2030"></script><script src="imprenta/prestado.js?v=20261229-2030"></script>
+<script src="cuenta.js?v=20261229-2030"></script>
 <script src="menu-cajon.js?v=20261127-1900"></script>
 <script src="nuvoor-telefono.js?v=20261217-1019"></script>
 <script src="diagnostico.js?v=20261026-2139"></script>

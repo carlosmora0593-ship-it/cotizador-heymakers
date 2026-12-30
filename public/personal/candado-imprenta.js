@@ -1,6 +1,8 @@
 /* La pantalla de bloqueo común (pin-unico.js, SQL 100) puesta en Imprenta (28 dic 2026).
    El PIN se pone una vez: dice quién es, a qué hora le toca y qué sigue, checar o entrar. Es la misma de Restaurant.
-   Sin el SQL 100, o sin Personal, no hace nada: se queda la pantalla de siempre, completa.
+   29 dic 2026: la pantalla anterior ya no sale nunca. Mientras se decide si hay PIN se ve «Abriendo tu imprenta…»;
+   sin PIN en la base (o en el modo de ejemplo) la lista de perfiles usa este mismo estilo; y si la base no contesta,
+   se dice, se vuelve a intentar y queda una salida para no dejar a nadie afuera.
    Va después de personal/imprenta.js. */
 (function(){
   'use strict';
@@ -8,7 +10,7 @@
   if(!window.NuvoorPin||!PI())return;
   let candado=null,montando=null,cuentaDe='';
   const de=id=>equipo.find(u=>u.id===id&&u.activo!==false);
-  const antes={pide:pideAcceso,cierra:cierraAcceso,checa:abreCheca,equipo:guardaEquipo,pin:guardaPinEquipo,clave:tieneClave,reinicia:reiniciaInactividad};
+  const antes={pide:pideAcceso,cierra:cierraAcceso,checa:abreCheca,entra:entraPerfil,equipo:guardaEquipo,pin:guardaPinEquipo,clave:tieneClave,reinicia:reiniciaInactividad};
   const vivo=()=>{const k=PI().permisoBase()&&PI().llaves();return !!candado&&!!k&&k.cuenta===cuentaDe;};
 
   /* ---- la publicidad es la misma caja de siempre, que cuenta sus vistas ---- */
@@ -88,14 +90,62 @@
     return montando;
   }
 
+  /* ---- mientras no está el PIN: la cortina, el aviso de que no abrió y la lista de perfiles ---- */
+  const FALLAS='nv_candado_fallas',fallas=()=>{try{return +sessionStorage.getItem(FALLAS)||0;}catch(e){return 0;}},ponFallas=v=>{try{v?sessionStorage.setItem(FALLAS,v):sessionStorage.removeItem(FALLAS);}catch(e){}};
+  let fase='sin',pedido=null,rel=null,relojEspera=0,relojRel=0,quien='';
+  const osc=()=>{const v=window.NuvoorVista;return v&&v.activa&&v.activa()?!v.temaClaro():document.documentElement.dataset.theme==='dark';};
+  const iniciales=n=>String(n||'').trim().split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase()||'?';
+  function quitaRel(){clearInterval(relojRel);if(rel){regresaAnuncio();rel.remove();rel=null;}document.documentElement.classList.remove('npk-abierta');}
+  const cortina=html=>{if(!rel){rel=document.createElement('div');document.body.append(rel);rel.addEventListener('click',toca);rel.addEventListener('submit',e=>{e.preventDefault();entraLista();});}rel.innerHTML=html;};
+  function tapa(){$('#acceso').hidden=false;document.body.classList.add('sin-acceso','con-candado');}
+  function espera_(){tapa();cortina('<img src="marca/n-192.png" alt="" width="72" height="72"><p>Abriendo tu imprenta…</p>');rel.className='nv-cortina'+(osc()?' osc':'');}
+  function fallo(){tapa();const otra=fallas()>1;
+    cortina('<img src="marca/n-192.png" alt="" width="72" height="72"><h2>No abrió la pantalla del PIN</h2><p>Revisa tu internet. En cuanto vuelva se intenta sola.</p><button type="button" class="pri" data-rel="otra">Volver a intentar</button>'+(otra?'<button type="button" data-rel="lista">Entrar escogiendo mi nombre</button>':''));
+    rel.className='nv-cortina'+(osc()?' osc':'');}
+  function perfiles(opc){
+    tapa();bloqueado=!!(opc&&opc.bloqueo)||bloqueado;const yo=usuarioActual();quien=bloqueado&&yo&&String(yo.pin||'').trim()?yo.id:'';pintaLista();
+    clearInterval(relojRel);relojRel=setInterval(relojito,5000);
+  }
+  function relojito(){const b=rel&&rel.querySelector('.npk-h b');if(!b)return;const D=new Date(),h=D.toLocaleTimeString('es-MX',{hour:'numeric',minute:'2-digit',hour12:true}).replace(/\s?([ap])\.?\s?m\.?/i,(m,x)=>' '+x+'m').split(' ');b.innerHTML=h[0]+'<i>'+(h[1]||'')+'</i>';const f=D.toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'long'}).replace(',','');rel.querySelector('.npk-h span').textContent=f[0].toUpperCase()+f.slice(1);}
+  function pintaLista(mal){
+    const n=esc(String(P.empresa&&P.empresa.nombre||'').trim()||'Mi imprenta'),u=quien&&de(quien),L=equipo.filter(x=>x.activo!==false),an=!!anuncio&&typeof anunciosDe==='function'&&anunciosDe('bloqueo').length>0;
+    regresaAnuncio();
+    cortina('<div class="npk-in"><header><img src="marca/n-192.png" alt=""><div><i class="pal" role="img" aria-label="Nuvoor"></i><small>Tu imprenta, en orden</small></div><span class="corta">'+n+'</span></header><div class="npk-g"><section class="npk-l"><div class="npk-h"><strong class="corta">'+n+'</strong><b></b><span></span></div></section><section class="npk-t">'+
+      (u?'<div class="tt"><h2>Hola, '+esc(String(u.nombre||'').split(' ')[0])+'</h2><small>Escribe tu contraseña</small></div><form style="display:grid;gap:12px"><input class="cl" type="password" autocomplete="current-password" aria-label="Contraseña"><p class="m'+(mal?' mal':'')+'" role="status">'+(mal||'')+'</p><button class="b pri todo" type="submit">Entrar</button></form><button type="button" class="b todo" data-rel="volver">No soy yo</button>'
+        :'<div class="tt"><h2>'+(bloqueado?'¿Quién sigue?':'¿Quién va a usarla?')+'</h2><small>Toca tu nombre</small></div><div class="li">'+L.map(x=>'<button type="button" data-rel="soy" data-x="'+esc(x.id)+'"><i class="av">'+esc(iniciales(x.nombre))+'</i><span><b>'+esc(x.nombre||'Sin nombre')+'</b><small style="display:block">'+esc((ROLES[x.rol]||{}).nombre||'')+'</small></span></button>').join('')+'</div>')+
+      '</section>'+(an?'<aside class="npk-an" aria-label="Publicidad"></aside>':'')+'</div></div>');
+    rel.className='npk'+(an?'':' sin-an')+(osc()?' osc':'');rel.setAttribute('role','dialog');rel.setAttribute('aria-modal','true');rel.setAttribute('aria-label','Pantalla de entrada');
+    rel.style.setProperty('--npk-pal','url("'+new URL('marca/palabra-96.png',document.baseURI).href+'")');document.documentElement.classList.add('npk-abierta');
+    if(an){rel.querySelector('.npk-an').append(anuncio);if(typeof pintaAnuncioBloqueo==='function')pintaAnuncioBloqueo();}
+    relojito();const i=rel.querySelector('.cl');if(i)setTimeout(()=>i.focus(),60);
+  }
+  function entraLista(){const u=de(quien),v=rel.querySelector('.cl').value;if(!u)return;if(v!==String(u.pin))return pintaLista('Contraseña incorrecta');const id=u.id;quitaRel();antes.entra(id,true);}
+  function toca(e){const b=e.target.closest('[data-rel]');if(!b)return;const a=b.dataset.rel;
+    if(a==='otra')return location.reload();
+    if(a==='lista'){fase='sin';ponFallas(0);return perfiles(pedido);}
+    if(a==='volver'){quien='';return pintaLista();}
+    if(a==='soy'){const u=de(b.dataset.x);if(!u)return;if(String(u.pin||'').trim()){quien=u.id;return pintaLista();}quitaRel();antes.entra(u.id,true);}}
+  /* la app empieza a abrir: hasta saber si hay PIN, sólo la cortina */
+  function empieza(){fase='espera';pedido=null;clearTimeout(relojEspera);relojEspera=setTimeout(()=>{if(fase==='espera')noAbrio();},20000);}
+  /* ¿la base no tiene el PIN único (sin SQL 100 o sin permiso) o sólo falló? */
+  async function sinSql(){
+    if(navigator.onLine===false)return false;const k=PI().llaves(),c=PI().cliente();if(!k||!c)return false;
+    try{const r=await Promise.race([c.rpc('nuvoor_pin_estado',{p_cuenta:k.cuenta,p_aparato:String(k.aparato),p_terminal:k.terminal||null}),new Promise(ok=>setTimeout(()=>ok({}),6000))]);return !!(r&&r.error&&/^(PGRST202|42883|42501)$/.test(r.error.code||''));}catch(e){return false;}
+  }
+  function noAbrio(){clearTimeout(relojEspera);fase='falla';ponFallas(fallas()+1);if(pedido)fallo();}
+  function decide(si){clearTimeout(relojEspera);fase=si?'lista':'sin';ponFallas(0);const p=pedido;pedido=null;if(si||!p)return quitaRel();perfiles(p);}
   pideAcceso=function(opc){
-    if(!vivo())return antes.pide(opc);
+    const nadie=vivo()&&candado.estado().sinPin;   /* nadie tiene PIN todavía: pedirlo no llevaría a ningún lado */
+    if(!vivo()||(!candado.abierta()&&(fase==='espera'||nadie))){
+      if(fase==='sin'||(nadie&&fase!=='espera'))return perfiles(opc);
+      pedido=opc||{};bloqueado=!!(opc&&opc.bloqueo)||bloqueado;return fase==='falla'?fallo():espera_();
+    }
     bloqueado=!!(opc&&opc.bloqueo)||bloqueado;if(candado.abierta())return;   /* ya está puesta: no se borra lo que alguien va escribiendo */
     olvida();$('#acceso').hidden=false;document.body.classList.add('sin-acceso','con-candado');
     if(typeof ANUN_TODOS!=='undefined'&&!ANUN_TODOS.length&&typeof cargaAnuncios==='function')cargaAnuncios();
-    candado.bloquea({accion:opc&&opc.accion||''});
+    candado.bloquea({accion:opc&&opc.accion||''});quitaRel();
   };
-  cierraAcceso=function(){document.body.classList.remove('con-candado');if(candado&&candado.abierta())candado.cierra();regresaAnuncio();antes.cierra();};
+  cierraAcceso=function(){document.body.classList.remove('con-candado');if(candado&&candado.abierta())candado.cierra();quitaRel();pedido=null;regresaAnuncio();antes.cierra();};
   /* checar desde Equipo: quien usa el aparato no repite su PIN; para otra persona se abre la pantalla y pone el suyo */
   abreCheca=function(id){
     if(!vivo())return antes.checa(id);
@@ -156,15 +206,20 @@
     renderClaves();pintaNotaBloqueo();
   },true);
 
-  window.addEventListener('online',()=>{setTimeout(()=>{if(!candado&&PI().permisoBase())monta();copia();},2500);});
+  window.addEventListener('online',()=>{setTimeout(async()=>{if(!candado&&PI().permisoBase()){if(fase==='falla'&&pedido){await window.NuvoorCandado.arranca();return;}monta();}copia();},2500);});
   window.NuvoorCandado={
+    empieza,sin:()=>decide(false),
     /* al abrir la app: si el negocio ya tiene PIN, se pide; regresa false cuando la base no tiene el PIN único */
     async arranca(){
-      const c=await Promise.race([monta(),new Promise(ok=>setTimeout(()=>ok(null),6000))]);if(!c)return false;
+      const base=PI().permisoBase()&&PI().llaves();if(!base){decide(false);return false;}
+      const c=await Promise.race([monta(),new Promise(ok=>setTimeout(()=>ok(null),12000))]);if(!c){if(await sinSql()){decide(false);return false;}noAbrio();return true;}
+      /* sin internet y sin nadie conocido en este aparato, el PIN no se puede revisar: se escoge el nombre */
+      if(navigator.onLine===false&&!conoce().length){decide(false);return false;}
       const e=c.estado(),s=sigue();copia();   /* al bloquear se olvida quién estaba: si sigue apuntado, nadie bloqueó */
-      if(e.sinPin)return false;
-      if(s){PI().entraConPin(s);recuerda(s);return true;}
-      $('#acceso').hidden=true;pideAcceso({bloqueo:true});return true;
+      if(e.sinPin){decide(false);return false;}
+      clearTimeout(relojEspera);fase='lista';ponFallas(0);
+      if(s){pedido=null;PI().entraConPin(s);recuerda(s);quitaRel();return true;}
+      $('#acceso').hidden=true;pideAcceso({bloqueo:true});pedido=null;return true;
     },
     activo:vivo,estado:()=>vivo()?candado.estado():null,equipo:()=>candado.equipo(),libre:()=>candado.libre(),ajustes:d=>candado.ajustes(d),refresca:()=>candado.refresca().catch(()=>{}),
     registra:si=>candado.registra(si,'Checador '+(String(P.empresa&&P.empresa.nombre||'').trim()||'del negocio')),pendientes:()=>candado.pendientes(),
