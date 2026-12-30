@@ -1572,6 +1572,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 <link rel="stylesheet" href="./servicio-2027.css?v=20261227-0230">
 <link rel="stylesheet" href="./cocina-2027.css?v=20261227-0600">
 <link rel="stylesheet" href="./administracion-2027.css?v=20261227-0900">
+<link rel="stylesheet" href="./compras-2027.css?v=20261229-2050">
 <link rel="stylesheet" href="./factura-en-linea.css?v=20261228-2030">
 <link rel="stylesheet" href="../nuvoor-letra.css?v=20261207-1400">
 </head>
@@ -1838,6 +1839,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 </section>
 
 <!-- ============ COSTOS ============ -->
+<section id="tab-compras" hidden></section>
 <section id="tab-costos" hidden>
   <div class="fila" style="margin-bottom:14px">
     <h2 style="font-size:19px">Calculadora de costos</h2>
@@ -2703,7 +2705,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 <script src="./catalogo-alimentos.js?v=1"></script>
 <script src="./personal-api.js?v=20261228-2030"></script>
 <script src="./personal-admin.js?v=1"></script>
-<script src="../personal/disputas.js?v=20261212-1400"></script><script src="../personal/checkin.js?v=20261226-2020"></script><script src="../personal/pin-dueno.js?v=20261228-2110"></script><script src="../personal/pin-unico.js?v=20261226-1800"></script><script src="./personal-panel.js?v=20261227-0900"></script><script src="./dibujos-platillos.js?v=20261227-0230"></script><script src="../personal/guias.js?v=20261212-1400"></script>
+<script src="../personal/disputas.js?v=20261212-1400"></script><script src="../personal/checkin.js?v=20261226-2020"></script><script src="../personal/pin-dueno.js?v=20261228-2110"></script><script src="../personal/pin-unico.js?v=20261226-1800"></script><script src="./personal-panel.js?v=20261227-0900"></script><script src="./dibujos-platillos.js?v=20261227-0230"></script><script src="./dibujos-insumos.js?v=20261229-2050"></script><script src="./compras-datos.js?v=20261229-2050"></script><script src="./compras.js?v=20261229-2050"></script><script src="../personal/guias.js?v=20261212-1400"></script>
 <script src="../bloqueo.js?v=20261104-1712"></script>
 <script src="../personal/semana.js?v=20261212-1400"></script>
 <script src="./red-local.js?v=20261128-0930"></script>
@@ -3469,6 +3471,7 @@ function escuchaNubeRestaurant(){
           }
           return;
         }
+        if(row?.coleccion==="abasto_v1"){comprasApp?.A.llega(row);return;}
         if(!row||!String(row.coleccion||"").startsWith("rest_"))return;
         const key=nubeClave(row.coleccion,row.doc_id);
         if(Date.parse(REST_NUBE.serverDocs[key]?.actualizado)>Date.parse(row.actualizado))return;
@@ -3839,10 +3842,10 @@ P.fiscal=Object.assign({razon:"",rfc:"",regimen:"612",cpFiscal:"",pac:"",serie:"
 
 /* ---------------- roles ---------------- */
 const ROLES = {
-  gerente: {nombre:"Gerente", ve:["inicio","eventos","mesas","comanda","cocina","menu","caja","ventas","personal","costos","set"]},
-  cajero:  {nombre:"Cajero",  ve:["inicio","eventos","mesas","comanda","cocina","caja","personal"]},
+  gerente: {nombre:"Gerente", ve:["inicio","eventos","mesas","comanda","cocina","menu","caja","ventas","compras","personal","costos","set"]},
+  cajero:  {nombre:"Cajero",  ve:["inicio","eventos","mesas","comanda","cocina","caja","compras","personal"]},
   mesero:  {nombre:"Mesero",  ve:["mesas","comanda","cocina"]},
-  cocina:  {nombre:"Cocina",  ve:["cocina","personal"]}
+  cocina:  {nombre:"Cocina",  ve:["cocina","compras","personal"]}
 };
 let usuarioId = null;
 const usuarioActual = () => RESTAURANT_ACCOUNT.personal
@@ -3863,16 +3866,18 @@ const ICO = {
   cocina:'<path d="M7 3v7"/><path d="M11 3v7"/><path d="M9 10v11"/><path d="M17 3c-1.5 2-2 4-2 6.5 0 1.5.7 2.5 2 2.5v9"/>',
   personal:'<circle cx="12" cy="8" r="3.4"/><path d="M5 20c0-3.6 3.1-5.6 7-5.6s7 2 7 5.6"/>',
   costos:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8"/><path d="M8 11h3"/><path d="M13 11h3"/><path d="M8 15h3"/><path d="M13 15h3"/>',
+  compras:'<path d="M3 5h2.500l2.300 10.500h10.400L20.500 8H6.300"/><circle cx="9" cy="19" r="1.500"/><circle cx="17" cy="19" r="1.500"/>',
   eventos:'<path d="M3 16h2l2-6h8l3 6h2v3H3z"/><path d="M7 10V6h6l3 4"/><circle cx="7" cy="19" r="1.7"/><circle cx="17" cy="19" r="1.7"/>'
 };
+let comprasApp = null;   /* compras a proveedores: se arma al final, ver COMPRAS 2027 */
 const PESTANAS = [
   {k:"inicio", t:"Inicio"}, {k:"mesas", t:"Mesas"}, {k:"caja", t:"Caja"}, {k:"eventos", t:"Eventos"},
-  {k:"cocina", t:"Cocina"}, {k:"menu", t:"El menú"}, {k:"ventas", t:"Ventas"},
+  {k:"cocina", t:"Cocina"}, {k:"menu", t:"El menú"}, {k:"ventas", t:"Ventas"}, {k:"compras", t:"Compras"},
   {k:"personal", t:"Personal"}, {k:"costos", t:"Costos"}, {k:"set", t:"Ajustes"}
 ];
 function pintaTabs(){
   $("#tabs").innerHTML = PESTANAS.filter(p=>puedeVer(p.k)).map(p=>{
-    const n = p.k === "mesas" ? abiertas().length : p.k === "cocina" ? porHacer().length : p.k === "eventos" ? EVENTOS.filter(e=>!e.finalizado&&e.hasta>=hoyISO()).length : 0;
+    const n = p.k === "mesas" ? abiertas().length : p.k === "cocina" ? porHacer().length : p.k === "eventos" ? EVENTOS.filter(e=>!e.finalizado&&e.hasta>=hoyISO()).length : p.k === "compras" && comprasApp ? comprasApp.porHacer() : 0;
     const etiqueta = POS_EVENTO && p.k === "caja" ? "Caja móvil" : p.t;
     return '<button role="menuitem" title="'+esc(etiqueta)+'" aria-label="'+esc(etiqueta)+'" data-tab="'+p.k+'" aria-selected="false">'+
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+
@@ -3924,6 +3929,7 @@ function vaA(k){
   if(cambioVista && (k === "caja" || k === "ventas")) sincronizaCortesCaja();
   if(k === "personal") renderPersonal();
   if(k === "costos")   renderCostos();
+  if(k === "compras" && comprasApp){ comprasApp.pinta(); comprasApp.refresca(); }
   if(k === "set"){
     if(cambioVista) ajusteAbierto = "";
     renderSet();
@@ -9133,7 +9139,8 @@ async function imprimeCancelacion(c, x){
    =================================================================== */
 let costVista = "simple";
 const UNIDADES = ["kg", "g", "L", "ml", "pieza", "manojo", "caja", "bolsa"];
-const comprasDe = f => COMPRAS.filter(c=>c.fecha === f);
+/* lo que se recibió de un pedido a proveedor cuenta como compra del día; se corrige en Compras, no aquí */
+const comprasDe = f => COMPRAS.filter(c=>c.fecha === f).concat(comprasApp && !POS_EVENTO ? comprasApp.recibidoEn(f) : []);
 
 function renderCostos(){
   $$("#costVista button").forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.cv === costVista)));
@@ -9154,7 +9161,8 @@ function renderSimple(){
   $("#t_compras").innerHTML = '<thead><tr><th>Qué compraste</th><th style="width:140px">Proveedor</th>' +
     '<th style="width:100px">Cantidad</th><th style="width:110px">Unidad</th>' +
     '<th style="width:120px">Lo que pagaste</th><th style="width:60px"></th></tr></thead><tbody>' +
-    cs.map(c=>'<tr data-compra="'+esc(c.id)+'">' +
+    cs.map(c=>c.oc !== undefined ? '<tr class="comDeOc"><td><b>'+esc(c.insumo)+'</b><br><button type="button" class="comLiga" data-oc="'+esc(c.pedido)+'">Pedido '+esc(c.oc||"sin folio")+'</button></td><td>'+esc(c.prov)+'</td><td>'+num(c.cant)+'</td><td>'+esc(c.unidad)+'</td><td>'+mx(c.importe)+'</td><td></td></tr>' :
+      '<tr data-compra="'+esc(c.id)+'">' +
       '<td><input data-xk="insumo" value="'+esc(c.insumo)+'" placeholder="Jitomate"></td>' +
       '<td><input data-xk="prov" value="'+esc(c.prov||"")+'" placeholder="Central"></td>' +
       '<td><input data-xk="cant" type="number" min="0" step="0.01" value="'+num(c.cant)+'"></td>' +
@@ -9204,7 +9212,7 @@ function renderSimple(){
         '<td><b>'+esc(c.insumo||"-")+'</b><br><span style="font-size:11px;color:var(--ink-3)">' +
           num(c.cant)+' '+esc(c.unidad||"")+' - '+mx(c.importe)+'</span></td>' +
         '<td class="mono">'+(porUnidad ? mx(porUnidad)+" / "+esc(c.unidad||"") : "-")+'</td>' +
-        '<td><input data-xk="porciones" type="number" min="0" step="1" value="'+(num(c.porciones)||"")+'" placeholder="¿Cuántas?"></td>' +
+        '<td>'+(c.oc !== undefined ? '-' : '')+'<input'+(c.oc !== undefined ? ' hidden' : '')+' data-xk="porciones" type="number" min="0" step="1" value="'+(num(c.porciones)||"")+'" placeholder="¿Cuántas?"></td>' +
         '<td class="der mono" style="font-size:15px;color:'+(porPorcion?"var(--cyan)":"var(--ink-3)")+'">' +
           (porPorcion ? mx(porPorcion) : "-")+'</td></tr>';
     }).join("") + '</tbody>';
@@ -10390,7 +10398,7 @@ function renderSetFiscal(){
 }
 /* ---------------- respaldo ---------------- */
 const LLAVES_RESPALDO = ["menu","mesas","comandas","turnos","P","equipo",
-                         "asistencias","compras","recetas","decor"];
+                         "asistencias","compras","recetas","decor","abasto_v1"];
 function armaRespaldo(){
   guardaYa();
   const d = {_app:"makers-restaurant", _version:1, _fecha:new Date().toISOString(),
@@ -11965,7 +11973,7 @@ const pfRenderPersonalAnterior=renderPersonal;
 renderPersonal=function(){pfRenderPersonalAnterior();if($('#pfTerminal'))$('#pfTerminal').hidden=!esGerente();if(pfPanel&&esGerente())pfPanel.render();};
 const pfExpAnterior=abreExpediente;
 abreExpediente=function(id){pfExpAnterior(id);if(!esGerente())return;const u=EQUIPO.find(p=>p.id===id);if(!u)return;const box=document.createElement('div');box.className='pfBloque';box.innerHTML='<label>Horas disponibles por semana <input id="pfHorasPersona" type="number" min="1" max="168" value="'+num(u.horasSemana??48)+'"></label><button class="btn" type="button" id="pfGuardarHoras">Guardar horas, sueldo y horario en la nube</button>';$('#expCuerpo').append(box);$('#pfGuardarHoras').onclick=async()=>{try{const horas=Number($('#pfHorasPersona').value);const r=await pfRpc('perfil',{persona:u.id,horas,pago:{...pagoDe(u),tolerancia:num(P.tolerancia,10)},horario:horarioDe(u)});u.horasSemana=horas;pfAplicaEstado(r);await pfPanel.load();toast('Expediente sincronizado.');}catch(e){toast(e.message);}};};
-ROLES.cocina.ve=['cocina','menu'];
+ROLES.cocina.ve=['cocina','compras','menu'];
 const pfMenuVisibilidad=new Map();
 function pfPintaDispo(){
  let host=$('#pfDisponibilidad');if(!host){host=document.createElement('div');host.id='pfDisponibilidad';$('#tab-menu').prepend(host);}host.innerHTML='<h2>Disponibilidad del menú</h2><div class="pfDisponibilidad">'+MENU.plats.filter(p=>p.activo!==false).map(p=>'<article><b>'+esc(p.nombre)+'</b><small>'+(p.agotado?'Agotado · '+esc(p.agotado.quien||'Cocina'):'Disponible')+'</small><button class="btn" type="button" data-pfdispo="'+esc(p.id)+'">'+(p.agotado?'Ya hay otra vez':'Marcar agotado')+'</button></article>').join('')+'</div>';
@@ -12069,7 +12077,7 @@ document.addEventListener('keydown',e=>{if(['Enter',' '].includes(e.key)&&e.targ
    antes de iniciaRestaurant(). Lo que depende de Personal se revisa con typeof y tiene su versión sin él. */
 const LP_MAQUETA = typeof cxArranca === "function";
 const LP_TITULOS = {inicio:"Inicio",mesas:"Mesas",caja:"Caja",eventos:"Eventos y punto móvil",cocina:"Cocina",
-  menu:"El menú",ventas:"Ventas",personal:"Personal",costos:"Costos",set:"Ajustes",comanda:"Cuenta"};
+  menu:"El menú",ventas:"Ventas",personal:"Personal",costos:"Costos",compras:"Compras",set:"Ajustes",comanda:"Cuenta"};
 /* Colores de las fichas de la venta: texto blanco, todos pasan 4.5:1. */
 const LP_TONOS = ["#4458A4","#176C98","#0F766E","#2E7D32","#B45309","#C62828","#AD1457","#4C4780"];
 const LP_SVG = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
@@ -12584,6 +12592,7 @@ function lpPintaHoy(){
   const abiertasN = abiertas().filter(c=>c.estado !== "cuenta").length;
   if(abiertasN && puedeVer("mesas")) items.push({area:"Servicio", t:abiertasN+(abiertasN === 1 ? " mesa en servicio" : " mesas en servicio"),
     d:"Cuentas abiertas que todavía no piden la cuenta.", b:"Ver el salón", a:()=>vaA("mesas")});
+  if(comprasApp && !POS_EVENTO && puedeVer("compras")) items.push(...comprasApp.pendientes(),...comPendientesOtras());
   if(typeof pfHoyPendientes === "function") items.push(...pfHoyPendientes());
   lpHoyAcciones = items.map(x=>x.a);
   lista.innerHTML = items.length ? items.map((x,i)=>
@@ -12911,6 +12920,7 @@ lpPintaBarra = function(){
   const k = lpVista(); if(k !== "menu" && admSalMenu) admSalMenu();
   const L = {
     ventas:()=>POS_EVENTO ? POS_EVENTO.nombre : admVen === "tablero" ? "El año completo"+(admMetaMeses(+hoyISO().slice(0,4)) ? " contra tu meta" : "") : admVen === "facturas" ? "Lo que tus clientes pidieron facturar" : textoPeriodoVentas(),
+    compras:()=>comprasApp && !POS_EVENTO ? comprasApp.sub() : "",
     costos:()=>({compras:"Lo que gastaste hoy", platillo:"Lo que de verdad cuesta cada platillo", fijos:"Lo que pagas aunque no vendas"})[admCos],
     menu:()=>cuantos((MENU.plats||[]).length,"platillo","platillos")+" en "+cuantos((MENU.cats||[]).length,"categoría","categorías"),
     personal:()=>{ const n = EQUIPO.filter(u=>u.activo !== false && estaDentro(u.id)).length; return n ? cuantos(n,"persona","personas")+" en turno" : "Nadie en turno"; },
@@ -12976,6 +12986,135 @@ const admImpBase = renderImpresorasPOS;
 renderImpresorasPOS = function(){ admImpBase(); const t = lpEl("admLlegaTxt"); if(t) t.textContent = areasCocina().map(([k,n])=>n+": "+LLEGA[llegaA(k)][0].toLowerCase()).join(" · "); };
 try{ admMonta(); }catch(e){ console.error("Administración:", e); }
 /* END ADMINISTRACION 2027 */
+
+/* BEGIN COMPRAS 2027 (30 dic 2026): proveedores, lo que falta, pedidos, recibir y pagar. La pantalla vive en compras.js.
+   Aquí se conecta con la nube, la caja, las recetas y Costos. Las recetas, las compras del día y los gastos fijos antes sólo
+   vivían en el aparato donde se capturaban; desde ahora se comparten por el mismo camino, sin tocar lo de ventas. */
+const comPersonal = () => RESTAURANT_ACCOUNT.personal, comRaw = () => RESTAURANT_SB?.personal?.raw || RESTAURANT_SB;
+const comSinSql = e => { const x = new Error("Falta el SQL 111"); x.sinSql = nubeFaltaSql(e); return x.sinSql ? x : e; };
+const comFila = "doc_id,cuerpo,actualizado", comTabla = c => comRaw().from("documentos").select(comFila).eq("cuenta_id",RESTAURANT_ACCOUNT.accountId).eq("coleccion",c);
+const comRed = {
+  lista:()=>!!RESTAURANT_SB && navigator.onLine !== false && REST_NUBE.enabled && !REST_NUBE.subscriptionBlocked,
+  async lee(desde){
+    const d = desde ? new Date(Math.max(0,Date.parse(desde)-1000)).toISOString() : null;
+    if(comPersonal()){ const r = await comRaw().rpc("rest_compras_lee",{p_cuenta:RESTAURANT_ACCOUNT.accountId,p_aparato:RESTAURANT_SB.personal.device,p_desde:d}); if(r.error) throw comSinSql(r.error); return r.data||[]; }
+    const L = new Map(); let a = 0;
+    for(;;){ let q = comTabla("abasto_v1"); if(d) q = q.gt("actualizado",d); const r = await q.order("actualizado",{ascending:true}).order("doc_id",{ascending:true}).range(a,a+999); if(r.error) throw r.error; if(!(r.data||[]).length) break; r.data.forEach(x=>L.set(x.doc_id,x)); a += r.data.length; }
+    return [...L.values()];
+  },
+  async guarda(id,cuerpo,base){
+    if(comPersonal()){ const r = await comRaw().rpc("rest_compras_guarda",{p_cuenta:RESTAURANT_ACCOUNT.accountId,p_aparato:RESTAURANT_SB.personal.device,p_id:id,p_cuerpo:cuerpo,p_base:base}); if(r.error) throw comSinSql(r.error); return r.data; }
+    if(cuerpo.tipo === "pedido" && !cuerpo.folio){ const f = await comRaw().rpc("rest_siguiente_folio",{p_cuenta:RESTAURANT_ACCOUNT.accountId,p_serie:"compras"}); if(f.error) throw f.error; cuerpo.folio = "OC-"+String(f.data).padStart(4,"0"); }
+    const fila = {cuenta_id:RESTAURANT_ACCOUNT.accountId,coleccion:"abasto_v1",doc_id:id,cuerpo};
+    const r = base ? await comRaw().from("documentos").update({cuerpo}).eq("cuenta_id",fila.cuenta_id).eq("coleccion",fila.coleccion).eq("doc_id",id).eq("cuerpo->>rev",String(base)).select(comFila) : await comRaw().from("documentos").insert([fila]).select(comFila);
+    if(r.error && r.error.code !== "23505") throw r.error;
+    if(!r.error && r.data && r.data[0]) return {ok:true,row:r.data[0]};
+    const a = await comTabla("abasto_v1").eq("doc_id",id).limit(1); if(a.error) throw a.error; if(!(a.data||[])[0]) throw new Error("No se encontró el dato para juntar los cambios"); return {conflicto:true,row:a.data[0]};
+  }
+};
+/* cuánto deja cada platillo, para decir a cuáles les pega un precio nuevo */
+const comMargenes = () => (MENU.plats||[]).filter(p=>(RECETAS[p.id]?.ings||[]).length && num(p.precio)).map(p=>({id:p.id, p, pct:admMargen(p).pct, meta:Math.min(95,Math.max(0,num(P.margenMeta,70)))}));
+/* las recetas usan lo que de verdad cuesta cada insumo, en la unidad en que lo miden */
+function comPrecios(){
+  let n = 0; const D = comprasApp.D;
+  Object.values(RECETAS).forEach(r=>(r.ings||[]).forEach(i=>{ const x = i.insId && comprasApp.ins(i.insId); if(!x) return; if(!num(x.costo)) return; const c = D.convierte(num(x.costo), x.unidad, i.unidad); if(c != null && Math.abs(c-num(i.costoUnidad)) > 1e-9){ i.costoUnidad = Math.round(c*1e6)/1e6; n++; } }));
+  if(n){ persist(); if(lpVista() === "costos" && !document.activeElement?.closest?.("#tab-costos input")) renderCostos(); }
+}
+/* recetas, compras del día y gastos fijos: lo que cambie aquí se comparte, y lo que cambie en otro equipo llega aquí */
+let comReloj = null, comAplicando = false, comUnido = false;
+const comSuma = o => Object.values(o||{}).some(v=>num(v));
+function comMapa(){
+  const M = {}; Object.keys(RECETAS||{}).forEach(k=>{ const r = RECETAS[k]; if((r.ings||[]).length) M["rec_"+k] = {tipo:"receta",id:k,ings:nubeClona(r.ings),minutos:num(r.minutos),rinde:num(r.rinde,1)}; });
+  (COMPRAS||[]).forEach(c=>{ if(c.insumo || num(c.importe)) M["cmp_"+c.id] = Object.assign({tipo:"compra"},nubeClona(c)); });
+  const f = {gastos:nubeClona(P.gastos||{}),diasMes:num(P.diasMes,26),porcionesDia:num(P.porcionesDia,120),margenMeta:num(P.margenMeta,70)}; if(comSuma(f.gastos) || f.diasMes !== 26 || f.porcionesDia !== 120 || f.margenMeta !== 70) M.fijos = Object.assign({tipo:"fijos",id:"fijos"},f);
+  return M;
+}
+const comSinRev = d => { const z = Object.assign({},d); delete z.rev; return z; }, comPuede = () => comprasApp && !comAplicando && !POS_EVENTO && esGerente() && !restaurando && !window.NuvoorRedLocal?.unida();
+function comComparte(){
+  if(!comPuede() || !comprasApp.A.listo()) return; const A = comprasApp.A, M = comMapa(), mios = new Set(["receta","compra","fijos"]);
+  if(!comUnido){ comTrae(); return; }
+  /* sólo sube lo que se cambió aquí: lo que cambió otro equipo no se regresa a como estaba */
+  Object.keys(M).forEach(id=>{ const h = comHuella(M[id]), d = A.toma(id); if(id in A.S.docs && h === comVisto[id] || d && comHuella(d) === h) return; A.cambia(id, x=>{ Object.keys(x).forEach(k=>{ if(k !== "rev") delete x[k]; }); Object.assign(x,M[id]); }); });
+  Object.keys(A.S.docs).forEach(id=>{ const d = A.S.docs[id]; if(mios.has(d.tipo) && !d._borrado && !M[id] && id !== "fijos" && comVistos.has(id)) A.cambia(id, x=>{ x._borrado = true; }); });
+  comRecuerda();
+}
+let comVistos = new Set();
+/* Lo último que este aparato y la nube tuvieron igual, para saber quién cambió qué. La primera vez no hay nada apuntado:
+   si una receta o los gastos fijos están distintos en dos equipos se usa lo de la nube y lo de aquí se guarda aparte. */
+let comVisto = nubeLee(LS_BASE+"_abasto_visto",{}) || {}, comOtras = nubeLee(LS_BASE+"_abasto_otras",{}) || {};
+function comHuella(o){ const z = comSinRev(o); if(z.ings) z.ings = z.ings.map(i=>i.insId ? Object.assign({},i,{costoUnidad:0}) : i);   /* ese costo lo pone Compras en cada equipo */
+  const t = nubeCanon(z); let h = 5381; for(let i=0;i<t.length;i++) h = (h*33 ^ t.charCodeAt(i)) >>> 0; return t.length+"."+h; }
+function comRecuerda(){ const M = comMapa(), V = {}; comVistos = new Set(Object.keys(M)); Object.keys(M).forEach(id=>{ const d = comprasApp.A.toma(id), h = comHuella(M[id]); if(d && comHuella(d) === h) V[id] = h; else if(comVisto[id]) V[id] = comVisto[id]; }); if(nubeCanon(V) !== nubeCanon(comVisto)){ comVisto = V; nubeGuarda(LS_BASE+"_abasto_visto",V); } }
+function comAparta(id,doc){ if(comOtras[id]) return; comOtras[id] = comSinRev(nubeClona(doc)); nubeGuarda(LS_BASE+"_abasto_otras",comOtras); }
+/* de la nube al aparato. La primera vez se juntan: lo que sólo está aquí se queda y sube. */
+function comTrae(){
+  if(!comprasApp || POS_EVENTO || comAplicando || !comprasApp.A.S.leido) return; const A = comprasApp.A, foco = document.activeElement?.closest?.("#tab-costos input,#tab-costos select"); if(foco) return;
+  if(comUnido) comComparte();   /* lo que se acaba de escribir aquí sube antes de traer lo demás */
+  const aqui = comMapa(), antes = nubeCanon(aqui), R = {}, C = [], suyo = new Set(), gana = new Set(); let f = null;
+  if(!comUnido) Object.keys(aqui).forEach(id=>{ if(aqui[id].tipo === "compra") return; const d = A.S.docs[id]; if(!d) return; const l = comHuella(aqui[id]), n = d._borrado ? "" : comHuella(d); if(l === n || l === comVisto[id]) return; if(n && n === comVisto[id]) gana.add(id); else comAparta(id,aqui[id]); });
+  Object.keys(A.S.docs).forEach(id=>{ const d = gana.has(id) ? aqui[id] : A.S.docs[id]; if(d.tipo === "receta"){ suyo.add(id); if(!d._borrado) R[d.id] = {ings:nubeClona(d.ings||[]),minutos:num(d.minutos),rinde:num(d.rinde,1)}; } if(d.tipo === "compra"){ suyo.add(id); if(!d._borrado){ const c = comSinRev(nubeClona(d)); delete c.tipo; C.push(c); } } if(d.tipo === "fijos" && !d._borrado) f = d; });
+  Object.keys(RECETAS||{}).forEach(k=>{ if(!R[k] && (!suyo.has("rec_"+k)) && (!comUnido || !comVistos.has("rec_"+k) || !(RECETAS[k].ings||[]).length)) R[k] = RECETAS[k]; }); (COMPRAS||[]).forEach(c=>{ if(!suyo.has("cmp_"+c.id)) C.push(c); });
+  C.sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))); RECETAS = R; COMPRAS = C; if(f){ P.gastos = Object.assign({},P.gastos,f.gastos); P.diasMes = f.diasMes; P.porcionesDia = f.porcionesDia; P.margenMeta = f.margenMeta; }
+  const primera = !comUnido; comUnido = true; if(nubeCanon(comMapa()) !== antes){ comAplicando = true; try{ guardaEstadoLocal(); if(lpVista() === "costos") renderCostos(); }finally{ comAplicando = false; } } comRecuerda();
+  comPrecios(); if(primera && esGerente()) comProximo(300);
+}
+/* lo que se apartó: gerencia escoge con cuál se queda */
+const comOtraReceta = id => esGerente() && comOtras["rec_"+id];
+function comUsaOtra(id,usar){ const o = comOtras[id]; if(!o) return; if(usar){ if(id === "fijos"){ P.gastos = Object.assign({},P.gastos,o.gastos); P.diasMes = o.diasMes; P.porcionesDia = o.porcionesDia; P.margenMeta = o.margenMeta; } else RECETAS[o.id] = {ings:nubeClona(o.ings||[]),minutos:num(o.minutos),rinde:num(o.rinde,1)}; } delete comOtras[id]; nubeGuarda(LS_BASE+"_abasto_otras",comOtras); persist(); renderCostos(); toast(usar ? "Listo, ya la ven todos los equipos" : "Listo, se queda la de todos"); }
+const comAvisoOtra = (id,t) => '<div class="comOtraVersion" role="status"><p>'+t+'</p><div><button type="button" class="btn sm" data-otra="'+esc(id)+'" data-usar="1">Usar la de este equipo</button><button type="button" class="btn sm" data-otra="'+esc(id)+'">Dejar la actual</button></div></div>';
+function comPintaOtras(){
+  document.querySelectorAll("#tab-costos .comOtraVersion").forEach(x=>x.remove()); if(!esGerente() || POS_EVENTO) return;
+  const r = comOtraReceta(recPlatId); if(r) lpEl("t_receta").insertAdjacentHTML("beforebegin", comAvisoOtra("rec_"+recPlatId, "En este equipo la receta era distinta: "+(esc((r.ings||[]).map(i=>[num(i.cant)?num(i.cant)+" "+(i.unidad||""):"",i.nombre].filter(Boolean).join(" de ")).join(", ")) || "sin ingredientes")+"."));
+  const f = comOtras.fijos; if(f) lpEl("gastosFijos").insertAdjacentHTML("beforebegin", comAvisoOtra("fijos", "En este equipo los gastos fijos eran distintos: sumaban "+mx(Object.values(f.gastos||{}).reduce((a,v)=>a+num(v),0))+" al mes.").replace("Usar la de","Usar los de").replace("Dejar la actual","Dejar los actuales"));
+}
+function comPendientesOtras(){ if(!esGerente()) return []; const k = Object.keys(comOtras); if(!k.length) return []; const p = k.map(id=>(MENU.plats||[]).find(x=>"rec_"+x.id === id)).filter(Boolean); return [{t:"Costos distintos en otro equipo",d:(p.length ? p.slice(0,3).map(x=>x.nombre).join(", ") : "Gastos fijos")+". Escoge cuál se queda.",b:"Revisar",a:()=>{ if(p[0]) recPlatId = p[0].id; admCos = p.length ? "platillo" : "fijos"; vaA("costos"); }}].map(x=>Object.assign({area:"Costos",tono:"warn"},x)); }
+function comProximo(ms){ clearTimeout(comReloj); comReloj = setTimeout(comComparte, ms); }
+const comPersistBase = persist; persist = function(){ comPersistBase(); if(comprasApp && !comAplicando) comProximo(900); };
+async function comSacaDeCaja(monto,nota){
+  const t = turnoAbierto(); if(!t || !puedeVer("caja")) return false; const id = uid(), nuevo = {tipo:"salida",monto,nota,hora:horaAhora(),quien:usuarioActual().nombre||""}, ya = () => { const x = turnoAbierto(); return !!x && (x.movs||[]).some(m=>m.id === id || m.tipo === "salida" && num(m.monto) === num(monto) && m.nota === nota && m.hora === nuevo.hora); };
+  if(cajaEstado){ if(navigator.onLine === false || cajaPendiente()) return false; await solicitaCajaNube("mover",{...nuevo,id,turnoId:t.id},false); for(let i=0;i<12 && !ya();i++) await new Promise(r=>setTimeout(r,300)); return ya(); }
+  if(cajaUsaNube()) return false; const a = revisaTurnoCaja(t.id); if(!a) return false; return guardaTurnosCaja(TURNOS.map(x=>x.id === a.id ? {...a,movs:[...(a.movs||[]),{...nuevo,id}]} : x)) !== false;
+}
+function comImprime(titulo,html){
+  const f = document.createElement("iframe"); f.setAttribute("aria-hidden","true"); f.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0"; document.body.append(f); const d = f.contentDocument;
+  d.open(); d.write('<!doctype html><meta charset="utf-8"><title>'+esc(titulo)+'</title><style>body{font:14px/1.5 system-ui,sans-serif;color:#111a2e;margin:28px}h1{font-size:22px;margin:0}h2{font-size:16px;margin:4px 0 16px;color:#46536c}table{width:100%;border-collapse:collapse;margin:14px 0}th,td{padding:8px 6px;border-bottom:1px solid #d5dce8;text-align:left}.d{text-align:right}</style>'+html); d.close();
+  setTimeout(()=>{ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(_){ toast("Tu equipo no dejó imprimirlo."); } setTimeout(()=>f.remove(),60000); },150);
+}
+try{
+  comprasApp = window.NuvoorCompras.crea({
+    esc, mx, svg:r27Svg, toast, uid, hoy:hoyISO, hora:horaAhora, gerente:esGerente, usuario:usuarioActual, personal:comPersonal, puede:()=>puedeVer("compras") && !POS_EVENTO && !document.body.classList.contains("sin-acceso"),
+    lee:()=>nubeLee(LS_BASE+"_abasto_v1",null), guarda:v=>nubeGuarda(LS_BASE+"_abasto_v1",v), red:()=>REST_NUBE.localOnly || RESTAURANT_ACCOUNT.localOnly ? null : comRed,
+    negocio:()=>P.negocio?.nombre || "nuestro restaurante", usos:id=>(MENU.plats||[]).filter(p=>(RECETAS[p.id]?.ings||[]).some(i=>i.insId === id)), precios:comPrecios, margenes:comMargenes, dibPlatillo:admDib,
+    alCambiar:id=>{ if(!id || id === "*" || /^(rec_|cmp_|fijos)/.test(id)) setTimeout(comTrae,0); if(id === "*" || /^ins_/.test(id)) setTimeout(comPrecios,0); if(lpVista() === "inicio") lpPintaHoy(); if(lpVista() === "costos" && /^(ped_|\*)/.test(id) && !document.activeElement?.closest?.("#tab-costos input")) renderCostos(); comBurbuja(); },
+    cajaAbierta:()=>puedeVer("caja") && !!turnoAbierto(), sacaDeCaja:comSacaDeCaja, va:k=>vaA(k), barra:()=>lpPintaBarra(), confirma:t=>confirm(t), imprime:comImprime,
+    guardaXml:async(id,xml)=>{ if(!comRed.lista()) return false; const r = await comRaw().from("documentos").upsert([{cuenta_id:RESTAURANT_ACCOUNT.accountId,coleccion:"abasto_xml_v1",doc_id:id,cuerpo:{xml}}],{onConflict:"cuenta_id,coleccion,doc_id"}); return !r.error; },
+    leeXml:async id=>{ if(!comRed.lista()) return ""; const r = await comTabla("abasto_xml_v1").eq("doc_id",id).limit(1); return r.data?.[0]?.cuerpo?.xml || ""; },
+    descarga:(n,t,tipo)=>{ const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([t],{type:tipo})); a.download = n; document.body.append(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000); }
+  });
+  comprasApp.monta();
+  lpEl("tab-costos").addEventListener("click", e=>{ const b = e.target.closest("[data-oc]"); if(b) comprasApp.abrePedido(b.dataset.oc); });
+  /* además del aviso en vivo se vuelve a preguntar: cada 10 segundos si lo están viendo, cada minuto si no */
+  let comUltima = 0;
+  setInterval(()=>{ if(document.hidden || !puedeVer("compras")) return; const lapso = !comprasApp.A.S.leido ? 2500 : ["compras","costos","inicio"].includes(lpVista()) ? 10000 : 60000; if(Date.now()-comUltima < lapso) return; comUltima = Date.now(); comprasApp.refresca(); },2500);
+  addEventListener("online",()=>{ comUltima = 0; comprasApp.A.sube(); });
+}catch(e){ comprasApp = null; console.error("Compras:", e); }
+function comBurbuja(){ const b = document.querySelector('#tabs [data-tab="compras"]'); if(!b || !comprasApp) return; const n = comprasApp.porHacer(); let m = b.querySelector(".mbadge"); if(!n){ m?.remove(); return; } if(!m){ m = document.createElement("span"); m.className = "mbadge"; b.append(m); } m.textContent = n; }
+/* un ingrediente que se llama igual que un insumo toma su costo de las compras */
+const comRecetaBase = pintaReceta;
+pintaReceta = function(){
+  comRecetaBase(); if(!comprasApp || POS_EVENTO) return; const L = comprasApp.insumos(), D = comprasApp.D; if(!L.length) return;
+  let dl = lpEl("comInsumosDl"); if(!dl){ dl = document.createElement("datalist"); dl.id = "comInsumosDl"; document.body.append(dl); } dl.innerHTML = L.map(i=>'<option value="'+esc(i.nombre)+'">').join("");
+  document.querySelectorAll("#t_receta tr[data-ing]").forEach(tr=>{ const i = (RECETAS[recPlatId]?.ings||[]).find(x=>x.id === tr.dataset.ing), n = tr.querySelector('[data-ik="nombre"]'), c = tr.querySelector('[data-ik="costoUnidad"]'); if(!i || !n) return; n.setAttribute("list","comInsumosDl"); const x = i.insId && comprasApp.ins(i.insId); if(x && num(x.costo) && D.convierte(1,x.unidad,i.unidad) != null){ c.readOnly = true; c.insertAdjacentHTML("afterend",'<small class="recDe">De tus compras</small>'); } });
+};
+const comCostosBase = renderCostos; renderCostos = function(){ comCostosBase(); comPintaOtras(); };
+const comRecetaOtra = pintaReceta; pintaReceta = function(){ comRecetaOtra(); comPintaOtras(); };
+lpEl("tab-costos").addEventListener("click", e=>{ const b = e.target.closest("[data-otra]"); if(b) comUsaOtra(b.dataset.otra, !!b.dataset.usar); });
+lpEl("tab-costos").addEventListener("change", e=>{
+  const tr = e.target.closest("[data-ing]"), k = e.target.dataset.ik; if(!tr || !comprasApp || !["nombre","unidad"].includes(k)) return; const i = (RECETAS[recPlatId]?.ings||[]).find(x=>x.id === tr.dataset.ing); if(!i) return; i[k] = e.target.value;
+  const n = comprasApp.D.llano(i.nombre), x = comprasApp.insumos().find(z=>comprasApp.D.llano(z.nombre) === n); if(k === "nombre"){ if(x){ i.insId = x.id; if(!num(i.cant) && x.unidad && comprasApp.D.convierte(1,x.unidad,i.unidad) == null) i.unidad = x.unidad; } else delete i.insId; }
+  if(i.insId){ clearTimeout(window._tc3); comPrecios(); persist(); setTimeout(()=>{ if(!document.activeElement?.closest?.("#t_receta input")) pintaReceta(); },0); }
+});
+/* END COMPRAS 2027 */
 /* <</LIMPIO>> */
 const red47Id=/^[a-zA-Z0-9_-]{1,120}$/;
 let red47Base=null, red47Validando=false, red47Fallos=0, red47Bloqueo=0;
