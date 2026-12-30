@@ -103,6 +103,8 @@
   /* Un pedido confirmado se cancela en cualquier etapa antes de entregarse, con el PIN de quien autoriza y su motivo.
      Su folio se queda: el pedido no vuelve a ser cotización ni se borra. */
   const cancelado = (g) => g.estado === "cancelada", empezada = (g) => M.opEmpezada(g.op, g.checklist), porQueNoCancela = (g) => !g || !g.op ? "Este pedido todavía no se confirma" : cancelado(g) ? "Este pedido ya está cancelado" : g.op.estatus === "Entregada" ? "Este pedido ya se entregó: ya no se puede cancelar" : ve("cot") ? "" : "Los pedidos los cancela Ventas o Administración";
+  /* Lo que pagó se le puede regresar al cancelar o después; lo autoriza la misma persona. */
+  const devuelto = (v) => v ? P1.devueltoDe(v) : 0, porRegresar = (g) => { const v = ventaDe(g.folio); return cancelado(g) && v && !v.ajena ? r2(n(v.recibido)) : 0; }, devuelve = (folio, d) => ve("cot") && de(folio) ? paso(folio, (f) => P1.devuelve(f, d)) : Promise.resolve({ error: "El dinero lo regresa Ventas o Administración" });
   const cancela = (folio, d) => { const m = porQueNoCancela(de(folio)); return m ? Promise.resolve({ error: m }) : paso(folio, (f) => P1.cancela(f, d)); };
 
   /* ---------- cobrar ---------- */
@@ -178,7 +180,7 @@
     S.clientes.forEach((c) => { if (cambio(c)) B.guardaCliente(c); });
     S.guardadas.forEach((g) => { if (cambio(g)) sube(g); });
   }
-  const H = { AS, faltaPP, preprensa, noLleva, M, V, B, uid, n, r2, hoy, hora, suma, copia, yo, rol, ve, veCostos, veDinero, nueva, itemBlanco, activa, calcula, totalDe, itemsDe, appsDe, appDe, piezasDe, pliego, adm, faltaConfirmar, guarda, asegura, reintenta: () => S.guardadas.filter((g) => porSubir[g.folio] === 2).forEach(sube), porSubir, alGuardar: avisa, de, ventaDe, cajaCerrada, credito, motivoFiscal, motivoPago, yaDejo, porPagar, confirma, cancelado, empezada, porQueNoCancela, cancela, abona, debeParaEntregar, llevaArte, estDiseno, nota, subeArte, ponArte, revisa, faltaPliego, libera, SECUENCIA, sinLiberar, produce, sigEst, puedeProducir, puedeEntregar, puedeAnotar, entrega, paso, foto, sube, sigue, PUESTO, meToca, camino, PASOS6, clienteDe, con, fotoTodo, guardaTodo,
+  const H = { AS, faltaPP, preprensa, noLleva, M, V, B, uid, n, r2, hoy, hora, suma, copia, yo, rol, ve, veCostos, veDinero, nueva, itemBlanco, activa, calcula, totalDe, itemsDe, appsDe, appDe, piezasDe, pliego, adm, faltaConfirmar, guarda, asegura, reintenta: () => S.guardadas.filter((g) => porSubir[g.folio] === 2).forEach(sube), porSubir, alGuardar: avisa, de, ventaDe, cajaCerrada, credito, motivoFiscal, motivoPago, yaDejo, porPagar, confirma, cancelado, empezada, porQueNoCancela, cancela, devuelve, devuelto, porRegresar, abona, debeParaEntregar, llevaArte, estDiseno, nota, subeArte, ponArte, revisa, faltaPliego, libera, SECUENCIA, sinLiberar, produce, sigEst, puedeProducir, puedeEntregar, puedeAnotar, entrega, paso, foto, sube, sigue, PUESTO, meToca, camino, PASOS6, clienteDe, con, fotoTodo, guardaTodo,
     get S() { return S; }, carga() { if (window.NIP) window.NIP.asegura(); fotoTodo(); return S; } };
   window.NI = H;
 })();

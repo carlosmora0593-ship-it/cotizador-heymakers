@@ -37,11 +37,12 @@ const caja = {
 /* Lo que entró un día, por forma de pago: la lista de cobros de la caja; sin ella (otro puesto o plan), lo que dicen las ventas. */
 function cobrosDe(f){
   const c = cajaHay() && (rolActual() === "admin" || puedeVer("caj")) ? cajas[f] : null;
-  if(c && (c.cobros||[]).length) return c.cobros.map(x => ({f, forma:x.method, monto:num(x.total), folio:x.folio}));
+  if(c && (c.cobros||[]).length) return c.cobros.map(x => ({f, forma:x.method, monto:num(x.total), folio:x.folio, dev:!!x.dev}));
   const L = [];
-  ventasValidas().filter(v => !v.ajena).forEach(v => { const ab = v.abonos||[], s = ab.reduce((q, a) => q + num(a.monto), 0), ini = Math.round((num(v.recibido) - s)*100)/100;
+  ventasValidas().filter(v => !v.ajena).forEach(v => { const ab = v.abonos||[], s = ab.reduce((q, a) => q + num(a.monto), 0), D = v.devoluciones||[], ini = Math.round((num(v.recibido) + D.reduce((q, d) => q + num(d.monto), 0) - s)*100)/100;
     if(v.fecha === f && ini > 0.004) L.push({f, forma:v.pago||"Otro", monto:ini, folio:v.folio});
-    ab.forEach(a => { if(a.fecha === f && num(a.monto)) L.push({f, forma:a.pago||v.pago||"Otro", monto:num(a.monto), folio:v.folio}); }); });
+    ab.forEach(a => { if(a.fecha === f && num(a.monto)) L.push({f, forma:a.pago||v.pago||"Otro", monto:num(a.monto), folio:v.folio}); });
+    D.forEach(d => { if(d.fecha === f) L.push({f, forma:d.forma, monto:-num(d.monto), folio:v.folio, dev:true}); }); });
   return L;
 }
 
@@ -92,7 +93,7 @@ NEG.analiza = o => {
       const pe = Object.keys(antes).filter(k => !ahora[k]).map(k => antes[k]).sort((a, b) => b.t-a.t)[0]; if(pe) ideas.push("<b>"+esc(pe.nom)+"</b> no te "+(act ? "ha comprado este mes" : "compró en "+esc(etA))+": dale seguimiento (en "+esc(etC)+" te compró "+mx(pe.t)+")."); }
     const pcb = vsMes.reduce((s, v) => s + saldoDe(v), 0), nc = vsMes.filter(v => saldoDe(v) > 0).length; if(pcb > 0) ideas.push("Te deben <b>"+mx(pcb)+"</b> de lo vendido "+estaEt+" ("+nc+" venta"+(nc === 1 ? "" : "s")+"). Míralo en Por cobrar.");
     if(vu){ const emp = mejor(arr, x => x.u); if(emp && emp.u > 0) ideas.push("Empuja <b>"+esc(emp.nom)+"</b>: te deja <b>"+mx(emp.u)+"</b> ("+Math.round(emp.mg||0)+"%)."); } }
-  return {mes, etA, etC, conComp, kComp, st, cs, meses, proy, tres, lista, ideas:ideas.slice(0, 5), clientes:agrupa(vsMes, v => v.cliente || "Público general"), pagos:agrupa(vsMes, v => v.pago||"Otro"), estados:agrupa(vsMes, v => v.estado === "pagado" ? "Pagadas" : v.estado === "anticipo" ? "Con anticipo" : "Pendientes")};
+  return {mes, etA, etC, conComp, kComp, st, cs, meses, proy, tres, lista, ideas:ideas.slice(0, 5), clientes:agrupa(vsMes, v => v.cliente || "Público general"), pagos:agrupa(vsMes, v => v.pago||"Otro"), estados:agrupa(vsMes, v => v.cancelada ? "Canceladas" : v.estado === "pagado" ? "Pagadas" : v.estado === "anticipo" ? "Con anticipo" : "Pendientes")};
 };
 /* Reportes de Excel: los publicados, con el periodo que se está viendo */
 NEG.reporte = (tipo, per) => window.NuvoorReportes ? conPer(per||{}, ()=> NuvoorReportes.baja(tipo)) : toast("La herramienta de reportes no cargó. Recarga la página.");

@@ -384,37 +384,40 @@ const REPORTES = {
     const dias = {}; vs.forEach(v=>{ dias[v.fecha] = dias[v.fecha] || {t:0,u:0,n:0,p:0};
       dias[v.fecha].t += num(v.total); dias[v.fecha].u += num(v.utilidad); dias[v.fecha].n++; dias[v.fecha].p += num(v.piezas); });
     const pagos = {}; vs.forEach(v=>{ pagos[v.pago||"Otro"] = (pagos[v.pago||"Otro"]||0) + num(v.total); });
-    const porCobrar = v=>Math.max(0,num(v.total)-num(v.recibido));
+    const porCobrar = v=>Math.max(0,num(v.total)-num(v.recibido)), dev = v=>suma(v.devoluciones||[], d=>d.monto);
+    /* lo que se regresó en estas fechas, aunque la venta sea de antes */
+    const devs = []; ventas.forEach(v=> (v.devoluciones||[]).forEach(d=>{ if(d.fecha>=R.ini && d.fecha<=R.fin) devs.push([d.fecha, d.hora||"", v.folio, v.cliente||"", v.fecha, d.de||"", d.forma||"", num(d.monto), d.autorizo||""]); }));
     return {archivo:"Ventas_"+R.ini+"_a_"+R.fin, hojas:[
       {nombre:"Ventas", titulo:"Reporte de ventas", periodo, vacio:"No hay ventas en este periodo.",
        kpis:[{t:"Ventas", v:suma(vs, v=>v.total), f:'dinero', fx:'SUM({Total})'}, {t:"Utilidad", v:suma(vs, v=>v.utilidad), f:'dinero', fx:'SUM({Utilidad})'},
              {t:"Por cobrar", v:suma(vs, porCobrar), f:'dinero', fx:'SUM({Por cobrar})'}, {t:"Órdenes", v:vs.length, f:'entero', fx:'COUNTA({Folio})'}],
        cols:[T("Folio"),F("Fecha"),T("Cliente"),T("Artículo"),N("Piezas",{tot:'suma'}),$$("Total",{tot:'suma'}),$$("Costo",{tot:'suma'}),$$("Utilidad",{tot:'suma'}),
-             T("Margen",{f:'porciento'}),T("Forma de pago"),E("Estado",v=>/^pagad/i.test(v)?'verde':v?'ambar':''),$$("Recibido",{tot:'suma'}),$$("Por cobrar",{tot:'suma'}),E("Factura",tonoFac)],
+             T("Margen",{f:'porciento'}),T("Forma de pago"),E("Estado",v=>/^pagad/i.test(v)?'verde':v?'ambar':''),$$("Recibido",{tot:'suma'}),$$("Se regresó",{tot:'suma'}),$$("Por cobrar",{tot:'suma'}),E("Factura",tonoFac)],
        filas:vs.map(v=>[v.folio, v.fecha, v.cliente||"", v.articulo||"", num(v.piezas), num(v.total), num(v.costo),
         num(v.utilidad), num(v.total)? +(num(v.utilidad)/num(v.total)*100).toFixed(1)/100:0,
-        v.pago||"", cap(v.estado), num(v.recibido), porCobrar(v),
+        v.pago||"", v.cancelada ? "Cancelada" : cap(v.estado), num(v.recibido), dev(v), porCobrar(v),
         v.factura&&v.factura.requiere ? (v.factura.estado==="facturada"?"Facturada":"Por facturar") : "No"])},
       {nombre:"Por día", titulo:"Ventas por día", periodo,
        cols:[F("Fecha",{min:18}),N("Órdenes",{tot:'suma',min:14}),N("Piezas",{tot:'suma',min:14}),$$("Ventas",{tot:'suma',min:18}),$$("Utilidad",{tot:'suma',min:18})],
        filas:Object.keys(dias).sort().map(k=>[k, dias[k].n, dias[k].p, dias[k].t, dias[k].u])},
       {nombre:"Formas de pago", titulo:"Ventas por forma de pago", periodo,
-       cols:[T("Forma de pago",{min:34}),$$("Importe",{tot:'suma',min:20})], filas:Object.keys(pagos).map(k=>[k, pagos[k]])}
+       cols:[T("Forma de pago",{min:34}),$$("Importe",{tot:'suma',min:20})], filas:Object.keys(pagos).map(k=>[k, pagos[k]])},
+      {nombre:"Devoluciones", titulo:"Dinero regresado a clientes", periodo, vacio:"No se regresó dinero en este periodo.", notas:["Lo regresado ya está descontado de la venta, lo recibido y la utilidad de cada pedido"],
+       cols:[F("Fecha"),T("Hora",{f:'hora'}),T("Pedido",{min:22}),T("Cliente",{min:26}),F("Fecha de la venta"),T("Cómo pagó"),T("Cómo se regresó"),$$("Monto",{tot:'suma'}),T("Autorizó",{min:22})], filas:devs.sort()}
     ]};
   },
 
   caja(hoy){
     const cs = cortes.filter(c=>c.cierre).sort((a,b)=>a.fecha<b.fecha?-1:1), movs = [];
     const filas = cs.map(c=>{
-        const ent = (c.movs||[]).filter(m=>m.tipo!=="salida").reduce((s,m)=>s+num(m.monto),0);
-        const sal = (c.movs||[]).filter(m=>m.tipo==="salida").reduce((s,m)=>s+num(m.monto),0);
+        const sale = m=>m.tipo==="salida" || m.tipo==="retiro", ent = suma((c.movs||[]).filter(m=>!sale(m)), m=>m.monto), sal = suma((c.movs||[]).filter(sale), m=>m.monto);
         const esp = num(c.fondo)+ent-sal;
         return [c.fecha, c.hora||"", c.cierre.hora||"", num(c.fondo), ent, sal, esp, num(c.cierre.contado),
                 num(c.cierre.contado)-esp, c.cierre.nota||""];
       });
     cs.concat(Object.keys(cajas).map(k=>cajas[k]).filter(c=>c && !c.cierre)).forEach(c=>{
-      (c.movs||[]).forEach(m=> movs.push([c.fecha, m.hora, m.tipo==="salida"?"Salida":m.tipo==="venta"?"Venta":"Entrada",
-        m.concepto, m.folio||"", (m.tipo==="salida"?-1:1)*num(m.monto)]));
+      (c.movs||[]).forEach(m=> movs.push([c.fecha, m.hora, m.dev?"Devolución":m.tipo==="salida"?"Salida":m.tipo==="retiro"?"Retiro":m.tipo==="venta"?"Venta":"Entrada",
+        m.concepto, m.folio||"", (m.tipo==="salida"||m.tipo==="retiro"?-1:1)*num(m.monto)]));
     });
     return {archivo:"Caja_"+hoy, hojas:[
       {nombre:"Cortes", titulo:"Cortes de caja", periodo:"Todos los cortes", vacio:"Todavía no hay cortes de caja.",

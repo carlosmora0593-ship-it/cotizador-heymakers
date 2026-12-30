@@ -249,9 +249,9 @@ function cadena(L, conNota){
 function documentoNota(v){
   const L = ligasDe(v.folio), n = v.nota || {};
   const g = L.g || {};
-  const canc = v.cancelada || null;       // pedido cancelado: la nota conserva su importe y dice por qué se canceló
+  const canc = v.cancelada || null, regreso = window.NuvoorCancela ? NuvoorCancela.devuelto(v) : 0;       // pedido cancelado: la nota conserva su importe y dice por qué se canceló
   if(canc) v = Object.assign({}, v, {total: r2(canc.totalAntes)});
-  const total = r2(v.total), pagado = r2(v.recibido), saldo = canc ? 0 : typeof saldoDe === 'function' ? saldoDe(v) : Math.max(0, r2(total - pagado));
+  const total = r2(v.total), pagado = r2(num(v.recibido) + regreso), saldo = canc ? 0 : typeof saldoDe === 'function' ? saldoDe(v) : Math.max(0, r2(total - pagado));
   const credito = v.pago === 'Crédito' && !pagado;
   const est = canc ? ['anticipo','Cancelada'] : saldo <= 0.004 ? ['pagado','Pagada completa'] : credito ? ['credito','A crédito · ' + mx(saldo)] : ['anticipo','Anticipo · faltan ' + mx(saldo)];
   const ps = (typeof partidasDe === 'function' ? partidasDe(v) : []) || [];
@@ -285,14 +285,15 @@ function documentoNota(v){
     '<div class="nvPie"><div>' +
       '<p class="nvTit">Pagos</p>' +
       (pagos.length ? '<table class="nvPagos"><tbody>' + pagos.map(a=>'<tr><td>' + esc(fechaLarga(a.fecha)) + ' · ' + esc(a.pago||'') +
-          (a.nota ? ' · ' + esc(a.nota) : '') + '</td><td>' + mx(a.monto) + '</td></tr>').join('') + '</tbody></table>'
+          (a.nota ? ' · ' + esc(a.nota) : '') + '</td><td>' + mx(a.monto) + '</td></tr>').join('') +
+          (v.devoluciones||[]).map(d=>'<tr><td>' + esc(fechaLarga(d.fecha)) + ' · ' + esc(d.forma||'') + ' · Devolución</td><td>−' + mx(d.monto) + '</td></tr>').join('') + '</tbody></table>'
         : '<p style="margin:0;font-size:11.5px;color:#5a6670">' + (credito ? 'Se cargó a su crédito.' : 'Sin pagos registrados.') + '</p>') +
       '<p class="nvTit" style="margin-top:12px">Factura</p><p style="margin:0;font-size:12px">' + esc(txtFactura(f)) +
         (f && f.estado !== 'facturada' ? ' · sale de esta nota con los datos fiscales del cliente' : '') + '</p>' +
     '</div><div class="nvTot">' +
       (ivaOn ? '<div><span>Subtotal</span><span>' + mx(sub) + '</span></div><div><span>IVA ' + tasa + '%</span><span>' + mx(total - sub) + '</span></div>' : '') +
       '<div class="grande"><span>Total</span><span>' + mx(total) + '</span></div>' +
-      '<div><span>Pagado</span><span>' + mx(pagado) + '</span></div>' +
+      '<div><span>Pagado</span><span>' + mx(pagado) + '</span></div>' + (regreso > 0 ? '<div><span>Se le regresó</span><span>−' + mx(regreso) + '</span></div>' : '') +
       '<div class="saldo' + (saldo <= 0.004 ? ' cero' : '') + '"><span>' + (canc ? 'Por pagar' : 'Saldo') + '</span><span>' + mx(saldo) + '</span></div>' +
     '</div></div>' +
     '<p class="nvLegal">Este documento no es un comprobante fiscal.' + (f ? ' La factura se emite aparte, ligada a esta nota.' : '') + '</p>' +
@@ -302,7 +303,7 @@ function documentoNota(v){
     (!canc && f && f.estado !== 'facturada' && typeof abreFactura === 'function' && (typeof rolActual !== 'function' || rolActual() !== 'produccion')
       ? '<div class="no-print" style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="button" data-nvfactura="' + esc(v.folio) + '">Facturar desde esta nota</button></div>' : '') +
   '</div>';
-  return PRINT + (canc && window.NuvoorCancela ? NuvoorCancela.sello(papel, canc, n.folio) : papel);
+  return PRINT + (canc && window.NuvoorCancela ? NuvoorCancela.sello(papel, canc, n.folio, NuvoorCancela.dineroT(v)) : papel);
 }
 
 /* La orden de compra al proveedor, con el mismo estilo que la nota. La

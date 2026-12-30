@@ -22,7 +22,7 @@ const abre=async(quien,pin)=>{const Z=await A.entra(quien,{W,H,camara:true}),e=Z
   await Z.espera(()=>[...document.querySelectorAll('.npk')].every(n=>n.hidden)&&!document.body.classList.contains('sin-acceso')&&window.guardadas!==null);await zz(1500);await e(()=>NuvoorVista.abre({vista:'pedidos'}));await zz(1200);
   const f=()=>Z.p.frames().find(f=>/imprenta\/index/.test(f.url())),vw=(g,...a)=>f().evaluate(g,...a);
   const hoja=async(fo)=>{await vw(fo=>{IM.va('pedido',{f:fo,t:'resumen'});},fo);await zz(500);const hay=await vw(()=>{const b=document.querySelector('[data-a=ped-cancela]');if(!b)return 0;b.click();return 1;});await zz(500);return hay;};
-  const manda=async(motivo,pin)=>{await vw((m,p)=>{const F=document.querySelector('[data-s=cancela]'),t=F.querySelector('textarea');t.value=m;t.dispatchEvent(new Event('input',{bubbles:true}));if(F.pin)F.pin.value=p;F.requestSubmit();},motivo,pin);await zz(2500);return vw(()=>{const x=document.querySelector('.cn-err');return x&&!x.hidden?x.textContent:'';});};
+  const manda=async(motivo,pin)=>{await vw((m,p)=>{const F=document.querySelector('[data-s=cancela]'),t=F.querySelector('textarea');t.value=m;t.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-a=cn-d][data-x=no]')?.click();if(F.pin)F.pin.value=p;F.requestSubmit();},motivo,pin);await zz(2500);return vw(()=>{const x=document.querySelector('.cn-err');return x&&!x.hidden?x.textContent:'';});};
   return {Z,e,vw,hoja,manda};};
 
 /* el dueño en el aparato del negocio */

@@ -189,6 +189,8 @@ function saludo(g){
 }
 function mensajeNota(g){
   const v = ventaDe(g.folio); if(!v) return '';
+  if(v.cancelada) return saludo(g) + 'Le mandamos su nota de venta ' + v.nota.folio + ' del pedido ' + (g.op && g.op.folio ? g.op.folio : g.folio) + ', que quedó cancelada.\n' +
+    (window.NuvoorCancela ? NuvoorCancela.dineroT(v) + '\n' : '') + '\nCualquier duda quedamos atentos. ¡Gracias!';
   const total = num(v.total), pagado = num(v.recibido);
   const saldo = typeof saldoDe === 'function' ? saldoDe(v) : Math.max(0, total - pagado);
   return saludo(g) +
