@@ -13,3 +13,5 @@ Sirve `public` en un puerto y corre `PTO=8765 node <prueba>.mjs [ancho alto pref
 - `precio-material.mjs`: casos calculados a mano del cobro por ancho de material, comparados con la versión publicada (la de antes en el puerto 8766).
 - `precio-material-pantalla.mjs`: el botón dentro de la cotización; una cotización guardada antes conserva su precio.
 - `cliente-nuevo.mjs`: agregar un cliente sin salir de la cotización.
+- `cancelar-pedido.mjs`: cancelar con motivo y PIN de quien autoriza, material, dinero, listas y papeles con el sello (`SOLO=390|834|1366`, `FO=` carpeta de capturas).
+- `cancelar-factura.mjs`: del pedido a cancelar su factura, con un timbrado de mentira (`TAM=390x844`).

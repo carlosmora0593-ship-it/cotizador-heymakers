@@ -115,7 +115,7 @@ document.addEventListener("click", e=>{
   if(o){ e.preventDefault(); e.stopImmediatePropagation(); const d = DE_TAB[o.dataset.tab]; abre({vista:d[0], p:d[1]}); return; }
   const t = !clasico && activa() && e.target.closest && e.target.closest('#tabs [data-tab="cot"]'); if(!t || !puedeCotizar()) return;
   const q = cot && cot.folio && guardadas.find(g=>g.folio === cot.folio);      /* lo que se acaba de abrir desde Pedidos */
-  if(q && !e.isTrusted && q.estado === "confirmada"){ e.preventDefault(); e.stopImmediatePropagation(); abre({vista:"pedido", p:{f:q.folio}}); return; }
+  if(q && !e.isTrusted && (q.estado === "confirmada" || q.estado === "cancelada")){ e.preventDefault(); e.stopImmediatePropagation(); abre({vista:"pedido", p:{f:q.folio}}); return; }
   e.preventDefault(); e.stopImmediatePropagation();
   abre(q && !e.isTrusted ? {cot:q.folio} : {nueva:true});
 }, true);
@@ -185,7 +185,9 @@ const pedido = {
     const m = r.dicho.join(" ").match(/sin material: ([^·]+)$/), bajo = ((h.op.salidas||{}).arts||[]).map(x=>(cat.articulos||[]).find(a=>a.id === x.id)).filter(a=>a && num(a.existencia) < 0).map(a=>a.nombre);
     return {ok:true, g:h, v, cortos:[...new Set(bajo.concat(m ? m[1].split(", ") : []))]};
   }),
-  cancela: folio => enFila(async ()=>{ const g = await ordenAlDia(folio); if(!g || !g.op) return {error:"Este pedido cambió en otro equipo", cambio:true}; const r = await enPantalla(g, ()=>oye(()=>confirmaPedido(true))), h = orden(folio); return h && h.op ? {error:ultimo(r, "No se pudo cancelar")} : {ok:true, regreso:/regresó/.test(r.dicho.join(" "))}; }),
+  /* el pedido no vuelve a cotización: se queda cancelado, con su folio y su motivo (cancelar-pedido.js) */
+  cancela: (folio, d) => enFila(async ()=>{ const g = await ordenAlDia(folio); if(!g || !g.op) return {error:"Este pedido cambió en otro equipo", cambio:true}; await ventaAlDia(folio); let x; await oye(async ()=>{ x = await NuvoorCancela.cancela(orden(folio), d || {}); }); if(x && x.cot) ponOrden(x.cot); return x || {error:"No se pudo cancelar. Vuelve a intentarlo."}; }),
+  cancelaPide: folio => ({usado:NuvoorCancela.gastado(orden(folio)||{}), pin:NuvoorCancela.pidePin(), nombres:NuvoorCancela.nombres()}),
   cobra: (folio, monto, forma) => enFila(async ()=>{
     const v0 = await ventaAlDia(folio); if(!v0) return {error:"Todavía no hay venta de este pedido"}; if(num(monto) > saldoDe(v0) + 0.004) return {error:"Es más de lo que debe: faltan " + mx(saldoDe(v0)), cambio:true};
     const antes = num(v0.recibido); abonando = folio; $("#ab_monto").value = monto; $("#ab_fecha").value = hoyISO(); $("#ab_pago").value = forma;
@@ -275,7 +277,7 @@ window.NuvoorVista = {
   orden(folio){ verOrdenDe(folio); }, notaPdf: folio => NuvoorEnviar.bajaNota(folio), manda(folio, doc){ abreEnviar(folio); if(doc && doc !== "cot") NuvoorEnviar.elige(doc); }, factura(folio){ return abreGeneraFactura(folio); },
   cobroDeSiempre(folio){ const g = orden(folio); if(g) abrirCobro(g); }, evidencia(folio, i){ const g = orden(folio); abreVisor((g.entregaReal.fotos||[]).map(f=>Object.assign({}, f, {ubic:"Evidencia de entrega", folio:(g.op||{}).folio||g.folio})), i||0); },
   png: async folio => { const g = await ordenAlDia(folio), r = await NuvoorPliegoProd._descarga(g); return r || {error:"No se pudo armar el PNG"}; }, avancePng: folio => (NuvoorPliegoProd._trabajos[folio]||{}).texto || "", paraPng: g => !!(window.NuvoorPliegoProd && NuvoorPliegoProd.aplica(g)),
-  borra: folio => enFila(async ()=>{ const b = document.createElement("button"); b.dataset.delcot = folio; b.hidden = true; $("#tab-sav").appendChild(b); const g = orden(folio); if(g && g.op){ b.remove(); return {error:"Primero cancela la confirmación"}; } const r = await oye(async ()=>{ b.click(); }); b.remove(); return orden(folio) ? {error:ultimo(r, "No se pudo borrar")} : {ok:true}; }),
+  borra: folio => enFila(async ()=>{ const b = document.createElement("button"); b.dataset.delcot = folio; b.hidden = true; $("#tab-sav").appendChild(b); const g = orden(folio); if(g && g.op){ b.remove(); return {error:"Un pedido con folio no se borra"}; } const r = await oye(async ()=>{ b.click(); }); b.remove(); return orden(folio) ? {error:ultimo(r, "No se pudo borrar")} : {ok:true}; }),
   NIM, V: window.NuvoorVariantes, abre, cierra, abierta, activa, temaClaro, huecos, subeImagen, guardaCotizacion, fichaPara, guardaCliente, guardaOrden,
   usaClasica(si){ deTaller = !!si; const t = document.getElementById("nvTelon"); if(t) t.hidden = !!si; if(si) cierra("cot"); },      /* sólo pruebas */
   detras,

@@ -441,6 +441,9 @@ function traduce(error){
   if(m.indexOf("PRODUCCION_SOLO_ESTATUS")>=0) return {code:"rol", message:"Producción solo puede mover el estatus, la bitácora y el checklist"};
   if(m.indexOf("VENTAS_NO_TOCA_PRODUCCION")>=0) return {code:"rol", message:"Ventas solo puede consultar la producción"};
   if(m.indexOf("VENTAS_PEDIDO_EMPEZADO")>=0) return {code:"rol", message:"El taller ya empezó este pedido: ya no se puede cancelar"};
+  if(m.indexOf("CANCELA_CON_AUTORIZACION")>=0) return {code:"rol", message:"Un pedido confirmado sólo se cancela con autorización. Recarga la página y usa «Cancelar pedido»"};
+  if(m.indexOf("PEDIDO_CANCELADO")>=0) return {code:"rol", message:"Este pedido está cancelado: ya no se puede cambiar"};
+  if(m.indexOf("PEDIDO_NO_SE_BORRA")>=0) return {code:"rol", message:"Un pedido con folio no se borra: se cancela y se queda guardado"};
   if(m.indexOf("DISENO_SOLO_ARCHIVOS")>=0) return {code:"rol", message:"Diseño solo puede cambiar los archivos y dejar notas"};
   if(error && error.code === "42501") return {code:"42501", message:m || "Tu puesto no tiene permiso para guardar esto"};
   return {code:"error", message:m};

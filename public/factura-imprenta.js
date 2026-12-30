@@ -206,10 +206,11 @@
   st.ambiente=info.ambiente||'';st.factura=info.factura&&info.factura.estado!=='cancelada'?info.factura:null;st.emisor=info.emisor;
   const chip=$('#nvFacModo');
   if(chip){chip.dataset.ambiente=st.ambiente;chip.textContent=!st.ambiente?'Revisando…':st.ambiente==='live'?'Factura real · SAT':'Modo pruebas';
+   const h=$('#modalFactura .nvFacHead h2');if(h)h.textContent=st.factura?'Factura de esta venta':'Facturar venta';const c=$('#fa_cancel');if(c&&!$('#nvFacSinFacturas'))c.textContent=st.factura?'Cerrar':'Cancelar';$('#modalFactura').classList.toggle('nvYaFac',!!st.factura);
    chip.title=st.ambiente==='live'?'Las facturas tienen validez fiscal ante el SAT.':st.ambiente?'Las facturas no tienen validez fiscal.':'';}
   if(st.paso===3)confirma();
-  // Si la venta ya tiene una factura (timbrada o en proceso), se abre directo en el paso 3, donde están sus acciones.
-  if(st.factura&&st.paso===1&&!st.saltado){st.saltado=true;irA(3);}
+  // Si la venta ya tiene una factura (timbrada, en proceso o cancelada), se abre directo en el paso 3, donde están sus acciones.
+  if((st.factura||info.factura)&&st.paso===1&&!st.saltado){st.saltado=true;irA(3);}
  }
 
  let armado=false;

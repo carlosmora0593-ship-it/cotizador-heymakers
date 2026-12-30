@@ -1,12 +1,12 @@
 /* Facturar venta · Nuvoor Imprenta (dic 2026)
    Ventana en 3 pasos: Cliente → Pago → Revisar y timbrar.
-   Paleta Nuvoor: índigo #4458a4, cielo #79cce0, tinta #0c1220 y lima #c5f04a.
+   Paleta Nuvoor: índigo #4458a4, cielo #79cce0, tinta #0c1220. Sin lima (29 dic 2026).
    Todo va dentro de #modalFactura para no tocar el resto de la Imprenta. */
 #modalFactura.nvFac{
   --fx-bg:#f2f6fb; --fx-surface:#ffffff; --fx-soft:#eef2f9; --fx-line:#dce3ef;
   --fx-ink:#0c1220; --fx-ink-2:#44516b; --fx-muted:#5e6b82;
   --fx-accent:#4458a4; --fx-accent-2:#2f3f86; --fx-accent-soft:#e9edfa; --fx-sky:#79cce0;
-  --fx-lima:#c5f04a; --fx-lima-ink:#203000; --fx-lima-soft:#f3fbd9;
+  --fx-lima:#4458a4; --fx-lima-ink:#ffffff; --fx-lima-soft:#eef2fc;
   --fx-ok:#0e7c57; --fx-ok-soft:#dff3ea; --fx-warn:#8a5a0b; --fx-warn-soft:#fbefd7; --fx-bad:#b42318; --fx-bad-soft:#fdeceb;
   --fx-shadow:0 2px 6px rgba(12,18,32,.06),0 30px 70px -28px rgba(48,70,117,.45);
   background:rgba(12,18,32,.42);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);
@@ -16,7 +16,7 @@
   --fx-bg:#0c1220; --fx-surface:#151e31; --fx-soft:#1e2941; --fx-line:#2a3650;
   --fx-ink:#eef4ff; --fx-ink-2:#b6c3dc; --fx-muted:#a4b2ce;
   --fx-accent:#79cce0; --fx-accent-2:#9fdcec; --fx-accent-soft:#1d3346; --fx-sky:#79cce0;
-  --fx-lima-soft:#26301a; --fx-ok:#54d6a5; --fx-ok-soft:#0f2a22; --fx-warn:#f0bc62; --fx-warn-soft:#2b2214; --fx-bad:#ff8f86; --fx-bad-soft:#3a1714;
+  --fx-lima:#79cce0; --fx-lima-ink:#0c1220; --fx-lima-soft:#182a3d; --fx-ok:#54d6a5; --fx-ok-soft:#0f2a22; --fx-warn:#f0bc62; --fx-warn-soft:#2b2214; --fx-bad:#ff8f86; --fx-bad-soft:#3a1714;
   --fx-shadow:0 2px 8px rgba(0,0,0,.5),0 34px 80px -34px rgba(0,0,0,.95)
 }
 @media (prefers-color-scheme:dark){
@@ -24,7 +24,7 @@
     --fx-bg:#0c1220; --fx-surface:#151e31; --fx-soft:#1e2941; --fx-line:#2a3650;
     --fx-ink:#eef4ff; --fx-ink-2:#b6c3dc; --fx-muted:#a4b2ce;
     --fx-accent:#79cce0; --fx-accent-2:#9fdcec; --fx-accent-soft:#1d3346; --fx-sky:#79cce0;
-    --fx-lima-soft:#26301a; --fx-ok:#54d6a5; --fx-ok-soft:#0f2a22; --fx-warn:#f0bc62; --fx-warn-soft:#2b2214; --fx-bad:#ff8f86; --fx-bad-soft:#3a1714;
+    --fx-lima:#79cce0; --fx-lima-ink:#0c1220; --fx-lima-soft:#182a3d; --fx-ok:#54d6a5; --fx-ok-soft:#0f2a22; --fx-warn:#f0bc62; --fx-warn-soft:#2b2214; --fx-bad:#ff8f86; --fx-bad-soft:#3a1714;
     --fx-shadow:0 2px 8px rgba(0,0,0,.5),0 34px 80px -34px rgba(0,0,0,.95)
   }
 }
@@ -43,7 +43,7 @@
 #modalFactura .nvFacModo{flex:none;display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:7px 12px;font-size:12px;font-weight:700;white-space:nowrap;background:var(--fx-soft);color:var(--fx-ink-2);border:1px solid var(--fx-line)}
 #modalFactura .nvFacModo::before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor;opacity:.7}
 #modalFactura .nvFacModo[data-ambiente="test"]{background:var(--fx-warn-soft);color:var(--fx-warn);border-color:transparent}
-#modalFactura .nvFacModo[data-ambiente="live"]{background:var(--fx-lima);color:var(--fx-lima-ink);border-color:transparent}
+#modalFactura .nvFacModo[data-ambiente="live"]{background:var(--fx-accent-soft);color:var(--fx-accent);border-color:transparent}
 #modalFactura .nvFacX{flex:none;width:36px;height:36px;border-radius:10px;border:1px solid var(--fx-line);background:var(--fx-surface);color:var(--fx-ink-2);font-size:20px;line-height:1;cursor:pointer;display:grid;place-items:center}
 #modalFactura .nvFacX:hover{background:var(--fx-soft)}
 /* Pasos */
@@ -79,7 +79,7 @@
 #modalFactura .nvFacAviso b{color:var(--fx-ink)}
 #modalFactura .nvFacAviso.warn{background:var(--fx-warn-soft);color:var(--fx-warn)}#modalFactura .nvFacAviso.warn b{color:inherit}
 #modalFactura .nvFacAviso.bad{background:var(--fx-bad-soft);color:var(--fx-bad)}#modalFactura .nvFacAviso.bad b{color:inherit}
-#modalFactura .nvFacAviso.live{background:var(--fx-lima-soft);color:var(--fx-ink);border:1px solid color-mix(in srgb,var(--fx-lima) 70%,transparent)}
+#modalFactura .nvFacAviso.live{background:var(--fx-lima-soft);color:var(--fx-ink);border:1px solid color-mix(in srgb,var(--fx-lima) 35%,transparent)}
 #modalFactura .nvFacListo{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px}
 #modalFactura .nvFacListo li{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;line-height:1.45;padding:10px 12px;border-radius:12px;background:var(--fx-bg);border:1px solid var(--fx-line);color:var(--fx-ink)}
 #modalFactura .nvFacListo li::before{content:'✓';flex:none;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;background:var(--fx-ok-soft);color:var(--fx-ok)}
@@ -104,7 +104,7 @@
 #modalFactura .nvFacTotales{display:grid;gap:5px;margin:0 0 14px auto;max-width:300px;font-size:14px;font-variant-numeric:tabular-nums}
 #modalFactura .nvFacTotales div{display:flex;justify-content:space-between;gap:20px;color:var(--fx-ink-2)}
 #modalFactura .nvFacTotales .t{font-size:19px;font-weight:800;color:var(--fx-ink);border-top:1px solid var(--fx-line);padding-top:8px;margin-top:3px}
-#modalFactura .nvFacConfirma{border-radius:14px;padding:13px 14px;background:var(--fx-lima-soft);border:1px solid color-mix(in srgb,var(--fx-lima) 75%,transparent);margin-bottom:12px}
+#modalFactura .nvFacConfirma{border-radius:14px;padding:13px 14px;background:var(--fx-lima-soft);border:1px solid color-mix(in srgb,var(--fx-lima) 35%,transparent);margin-bottom:12px}
 #modalFactura .nvFacConfirma .nvFacCheck{margin:0;color:var(--fx-ink)}
 /* Lo que pinta facturacion-cfdi.js dentro del paso 3 */
 #modalFactura #fa_timbrado .nvFiscalIntegrada{border:0;margin:0;padding:0}
@@ -113,7 +113,7 @@
 #modalFactura #fa_timbrado [data-ambiente="live"] p.note[role="status"]{background:var(--fx-lima-soft);color:var(--fx-ink)}
 #modalFactura #fa_timbrado .btn{border-radius:11px;min-height:40px;padding:0 14px;font-weight:650;font-size:13px}
 #modalFactura #fa_timbrado .btn[data-fiscal-accion="emitir"]{width:100%;min-height:52px;font-size:16px;font-weight:750;border-radius:14px;background:linear-gradient(135deg,#4c4780,#4458a4 65%,#3c83b8);color:#fff;border-color:transparent;box-shadow:0 8px 22px -8px rgba(68,88,164,.7)}
-#modalFactura #fa_timbrado [data-ambiente="live"] .btn[data-fiscal-accion="emitir"]{background:var(--fx-lima);color:var(--fx-lima-ink);box-shadow:0 8px 22px -10px rgba(120,160,20,.8)}
+#modalFactura #fa_timbrado [data-ambiente="live"] .btn[data-fiscal-accion="emitir"]{background:var(--fx-lima);color:var(--fx-lima-ink);box-shadow:0 8px 22px -10px rgba(68,88,164,.6)}
 #modalFactura #fa_timbrado .btn[data-fiscal-accion="emitir"]:disabled{background:var(--fx-soft);color:var(--fx-muted);box-shadow:none;cursor:not-allowed}
 #modalFactura .nvFacOtro{margin-top:18px;border-top:1px solid var(--fx-line);padding-top:12px}
 #modalFactura .nvFacOtro summary{cursor:pointer;font-size:13px;font-weight:650;color:var(--fx-accent);padding:4px 0;list-style:none}
@@ -164,3 +164,10 @@
 #modalFactura .nvFacSuscribir:hover{background:var(--fx-accent-2)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]):not([data-theme="day"]) #modalFactura .nvFacSuscribir{color:#0c1220}}
 #modalFactura [hidden]{display:none!important}
+/* 29 dic 2026 · venta ya facturada: sin pasos, y el motivo de cancelación en renglones que se tocan completos */
+#modalFactura.nvYaFac .nvFacPasos,#modalFactura.nvYaFac #fa_atras{display:none!important}
+#modalFactura.nvYaFac .nvFacHead{border-bottom:1px solid var(--fx-line)}
+#modalFactura #fa_timbrado [role=radiogroup] label{display:block!important;position:relative;min-height:44px;padding:11px 12px 11px 42px;border:1px solid var(--fx-line);border-radius:10px;background:var(--fx-surface);cursor:pointer;font-size:14px;line-height:1.4}
+#modalFactura #fa_timbrado [role=radiogroup] label:has(input:checked){border-color:var(--fx-accent);background:var(--fx-accent-soft)}
+#modalFactura #fa_timbrado [role=radiogroup] input[type=radio]{width:18px!important;height:18px!important;min-height:0!important;position:absolute;left:13px;top:12px;margin:0!important;padding:0!important;box-shadow:none!important;accent-color:var(--fx-accent)}
+@media (max-width:640px){#modalFactura.nvYaFac .nvFacPie{display:none}}

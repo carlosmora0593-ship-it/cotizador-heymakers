@@ -214,13 +214,13 @@ async function archivosCot(g){
   if(typeof hoja !== 'function') throw Error('No encuentro la hoja de la cotización');
   hoja(g);
   const html = document.getElementById('hoja').innerHTML;
-  const base = nombre('Cotizacion ' + g.folio + (cliente(g) ? ' ' + cliente(g) : ''));
+  const base = nombre((g.estado === 'cancelada' ? 'CANCELADO ' : '') + 'Cotizacion ' + g.folio + (cliente(g) ? ' ' + cliente(g) : ''));
   return [new File([await htmlAPdf(html, 'Cotización ' + g.folio)], base + '.pdf', {type: 'application/pdf'})];
 }
 async function archivosNota(g){
   const v = ventaDe(g.folio);
   if(!v || !v.nota || !v.nota.folio || typeof window.nvDocumentoNota !== 'function') throw Error('Esta venta todavía no tiene nota de venta');
-  const base = nombre('Nota de venta ' + v.nota.folio + (cliente(g) ? ' ' + cliente(g) : ''));
+  const base = nombre((v.cancelada ? 'CANCELADA ' : '') + 'Nota de venta ' + v.nota.folio + (cliente(g) ? ' ' + cliente(g) : ''));
   return [new File([await htmlAPdf(window.nvDocumentoNota(v), 'Nota de venta ' + v.nota.folio)], base + '.pdf', {type: 'application/pdf'})];
 }
 async function bajaArchivo(f, tipo){
@@ -249,7 +249,7 @@ async function archivosFactura(g, info){
    Se puede bajar al abrir la nota, al terminar de cobrar (aviso abajo) y en la lista de Ventas.
    Producción no ve dinero: no ve la nota ni su PDF. */
 const cache = new Map();
-function firmaNota(v){ return [v.folio, v.nota && v.nota.folio, num(v.total), num(v.recibido), (v.abonos||[]).length, (v.factura||{}).estado || ''].join('|'); }
+function firmaNota(v){ return [v.folio, v.nota && v.nota.folio, num(v.total), num(v.recibido), (v.abonos||[]).length, (v.factura||{}).estado || '', v.cancelada ? 'c' : ''].join('|'); }
 function pdfNota(folio){
   const v = ventaDe(folio);
   if(!v || !v.nota || !v.nota.folio) return Promise.reject(Error('Esta venta todavía no tiene nota de venta'));

@@ -1,5 +1,5 @@
 /* ================= EVENTOS Y ARRANQUE ================= */
-const ENVIA = { nota: (f) => { const t = f.t.value.trim(); if (t) anota(f.dataset.x, t); }, alerta: (f) => { const t = f.t.value.trim(); if (!t) return toast("Escribe el aviso"); adm1(f.dataset.x, { alerta: t, alertaFecha: N.hoy() + " " + N.hora(), alertaPor: N.yo().nombre || "Administración" }, "El taller ya lo ve"); }, };
+const ENVIA = { cancela: (f) => enviaCancela(f), nota: (f) => { const t = f.t.value.trim(); if (t) anota(f.dataset.x, t); }, alerta: (f) => { const t = f.t.value.trim(); if (!t) return toast("Escribe el aviso"); adm1(f.dataset.x, { alerta: t, alertaFecha: N.hoy() + " " + N.hora(), alertaPor: N.yo().nombre || "Administración" }, "El taller ya lo ve"); }, };
 Object.assign(ENVIA, ENV2);
 document.addEventListener("click", (e) => { const b = e.target.closest("[data-a]"); if (!b || b.disabled) { if (e.target.id === "velo") cierraHoja(); return; } if (b.tagName === "BUTTON") e.preventDefault(); const f = A[b.dataset.a]; if (f) f(b.dataset.x, b.dataset.y, b); });
 document.addEventListener("input", (e) => { const i = e.target.closest("[data-c]"); if (i && !["checkbox", "file", "radio"].includes(i.type) && i.tagName !== "SELECT") { const f = CAMBIA[i.dataset.c]; if (f) f(i); } });

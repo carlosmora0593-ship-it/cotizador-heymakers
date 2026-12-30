@@ -100,8 +100,10 @@
     if (pago.tipo === "credito") { const c = credito(g, total); if (!c.ok) return c.motivo; } else if (!pago.forma) return "Escoge la forma de pago.";
     if (pago.factura) { const m = motivoFiscal(pago.factura); if (m) return m; } if (pago.tipo !== "credito" && cajaCerrada()) return "La caja del día está cerrada. Abre caja para seguir cobrando."; return ""; }
   const confirma = (folio, pago) => { const g = de(folio), m = g && motivoPago(g, pago); return m ? Promise.resolve({ error: m }) : paso(folio, (f) => P1.confirma(f, Object.assign({}, pago, pago.tipo === "total" ? { monto: porPagar(de(f)) } : {}))); };
-  const puedeCancelar = (g) => M.opEmpezada(g.op, g.checklist);
-  const cancela = (folio) => { const g = de(folio), emp = puedeCancelar(g); return emp ? Promise.resolve({ error: "Producción ya empezó con la orden " + g.op.folio + " (" + emp + "). Ya no se puede cancelar la confirmación." }) : paso(folio, P1.cancela); };
+  /* Un pedido confirmado se cancela en cualquier etapa antes de entregarse, con el PIN de quien autoriza y su motivo.
+     Su folio se queda: el pedido no vuelve a ser cotización ni se borra. */
+  const cancelado = (g) => g.estado === "cancelada", empezada = (g) => M.opEmpezada(g.op, g.checklist), porQueNoCancela = (g) => !g || !g.op ? "Este pedido todavía no se confirma" : cancelado(g) ? "Este pedido ya está cancelado" : g.op.estatus === "Entregada" ? "Este pedido ya se entregó: ya no se puede cancelar" : ve("cot") ? "" : "Los pedidos los cancela Ventas o Administración";
+  const cancela = (folio, d) => { const m = porQueNoCancela(de(folio)); return m ? Promise.resolve({ error: m }) : paso(folio, (f) => P1.cancela(f, d)); };
 
   /* ---------- cobrar ---------- */
   function abona(folio, monto, forma) { const v = ventaDe(folio), mal = (m) => Promise.resolve({ error: m }); if (!v) return mal("Todavía no hay venta de este pedido."); monto = r2(n(monto)); const debe = M.saldoDe(v);
@@ -140,6 +142,7 @@
   const porQue = (g) => { const a = adm(g).alerta, b = (g.op.bitacora || []).filter((x) => /^Se detuvo: /.test(x.texto)).pop(); return a ? ": " + a : b ? ": " + b.texto.slice(11).replace(/\.$/, "") : ""; };
   /* ---------- quién sigue: el mismo orden del botón inteligente, más el turno de Diseño y Producción ---------- */
   function sigue(g) {
+    if (cancelado(g)) return { k: "", t: "Pedido cancelado", s: (g.cancelado || {}).motivo || "Se canceló", de: "", paso: 6 };
     if (!(g.estado === "confirmada" && g.op)) return { k: "confirmar", t: "Confirmar pedido", s: "Con anticipo · ahí nace la orden", de: "ventas", paso: 1 };
     const e = g.op.estatus || "Pendiente", d = estDiseno(g), v = ventaDe(g.folio), saldo = v ? M.saldoDe(v) : totalDe(g), cred = !!(v && v.pago === "Crédito");
     /* A Ventas no se le cargan las ventas ya liquidadas de otros días: si el pedido se entregó y no hay venta a la vista, ya no debe. */
@@ -175,7 +178,7 @@
     S.clientes.forEach((c) => { if (cambio(c)) B.guardaCliente(c); });
     S.guardadas.forEach((g) => { if (cambio(g)) sube(g); });
   }
-  const H = { AS, faltaPP, preprensa, noLleva, M, V, B, uid, n, r2, hoy, hora, suma, copia, yo, rol, ve, veCostos, veDinero, nueva, itemBlanco, activa, calcula, totalDe, itemsDe, appsDe, appDe, piezasDe, pliego, adm, faltaConfirmar, guarda, asegura, reintenta: () => S.guardadas.filter((g) => porSubir[g.folio] === 2).forEach(sube), porSubir, alGuardar: avisa, de, ventaDe, cajaCerrada, credito, motivoFiscal, motivoPago, yaDejo, porPagar, confirma, puedeCancelar, cancela, abona, debeParaEntregar, llevaArte, estDiseno, nota, subeArte, ponArte, revisa, faltaPliego, libera, SECUENCIA, sinLiberar, produce, sigEst, puedeProducir, puedeEntregar, puedeAnotar, entrega, paso, foto, sube, sigue, PUESTO, meToca, camino, PASOS6, clienteDe, con, fotoTodo, guardaTodo,
+  const H = { AS, faltaPP, preprensa, noLleva, M, V, B, uid, n, r2, hoy, hora, suma, copia, yo, rol, ve, veCostos, veDinero, nueva, itemBlanco, activa, calcula, totalDe, itemsDe, appsDe, appDe, piezasDe, pliego, adm, faltaConfirmar, guarda, asegura, reintenta: () => S.guardadas.filter((g) => porSubir[g.folio] === 2).forEach(sube), porSubir, alGuardar: avisa, de, ventaDe, cajaCerrada, credito, motivoFiscal, motivoPago, yaDejo, porPagar, confirma, cancelado, empezada, porQueNoCancela, cancela, abona, debeParaEntregar, llevaArte, estDiseno, nota, subeArte, ponArte, revisa, faltaPliego, libera, SECUENCIA, sinLiberar, produce, sigEst, puedeProducir, puedeEntregar, puedeAnotar, entrega, paso, foto, sube, sigue, PUESTO, meToca, camino, PASOS6, clienteDe, con, fotoTodo, guardaTodo,
     get S() { return S; }, carga() { if (window.NIP) window.NIP.asegura(); fotoTodo(); return S; } };
   window.NI = H;
 })();

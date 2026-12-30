@@ -32,8 +32,8 @@ if(PARTE==='1'){
     A.x(`update documentos set cuerpo=jsonb_set(cuerpo,'{cot,op,estatus}','"Lista para entregar"'),actualizado=now() where cuenta_id='${I}' and coleccion='cotizaciones' and doc_id='${f}';`);
     const a=await paso(V,'avisado',f,'Llamada'),e=await paso(V,'entrega',f,'Ana Ríos','',[{id:'e1',ref:'x',nombre:'entrega.jpg',tipo:'image/jpeg',url:'/marca/n-64.png'}]);
     T('Ventas avisa y entrega',a.ok&&e.ok&&cot(f).op.estatus==='Entregada'&&cot(f).entregaReal.recibe==='Ana Ríos',[a,e,cot(f).op]);
-    /* cancelar antes de que el taller empiece, y no después */
-    const f2=C[1];await paso(V,'confirma',f2,{tipo:'credito'}).then(async r=>{const x=await paso(V,'cancela',f2);T('confirma otro a crédito y lo cancela antes de que empiece',r.ok&&x.ok&&!cot(f2).op,[r,x,cot(f2).op]);});
+    /* sin el SQL 123, un vendedor con su propia cuenta no cancela: se hace en el aparato del negocio (con él: cancelar.mjs) */
+    const f2=C[1];await paso(V,'confirma',f2,{tipo:'credito'}).then(async r=>{const x=await paso(V,'cancela',f2,{motivo:'Prueba de ejemplo',pin:'0000'});T('confirma otro a crédito; cancelarlo pide el aparato del negocio y el folio se queda',r.ok&&!x.ok&&/aparato del negocio/.test(x.error)&&!!cot(f2).op,[r,x,cot(f2).op]);});
     const x=await paso(V,'estatus',F,'En impresión');T('Ventas no mueve el taller: dice por qué y se queda como estaba',!x.ok&&/Ventas solo puede/.test(x.error)&&cot(F).op.estatus==='Pendiente'&&await V.e(F=>guardadas.find(g=>g.folio===F).op.estatus,F)==='Pendiente',[x,cot(F).op.estatus]);
   }
   const g=await ADM.e(()=>guardadas.filter(g=>!g.op).map(g=>g.folio).pop());const y=await paso(ADM,'confirma',g,{tipo:'anticipo',monto:50,forma:'Efectivo'});await hasta(()=>ven(g));
