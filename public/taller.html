@@ -15547,7 +15547,7 @@ async function mandaAProduccion(folio){
   await foliosOPAlDia();
   if(yaOrden()) return;
   g.estado = "confirmada";
-  g.op = {folio: folioOP(), fecha: hoyISO(), cotizacion: g.folio, estatus:"Pendiente",
+  g.op = {folio: folioOP(), fecha: hoyISO(), cotizacion: g.folio, estatus:"Pendiente", vb:true,
           historial:[{estatus:"Pendiente", fecha:hoyISO(), hora:horaAhora()}]};
   const op = g.op;
   await salidasDeOrden(g, "Salida por pedido cobrado");
@@ -21013,7 +21013,7 @@ async function confirmaPedido(seguro){
   try{ await foliosOPAlDia(); } finally{ confirmando = false; }
   if(cot.estado === "confirmada") return;
   cot.estado = "confirmada";
-  cot.op = {folio: folioOP(), fecha: hoyISO(), cotizacion: cot.folio, estatus:"Pendiente",
+  cot.op = {folio: folioOP(), fecha: hoyISO(), cotizacion: cot.folio, estatus:"Pendiente", vb:true,
             historial:[{estatus:"Pendiente", fecha:hoyISO(), hora:horaAhora()}]};
   guardaItemActivo(cot);
   const {cons} = await salidasDeOrden(cot, "Salida por pedido confirmado");

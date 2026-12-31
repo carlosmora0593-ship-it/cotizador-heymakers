@@ -125,7 +125,8 @@
   const revisa = (folio, appId, ok) => paso(folio, (f) => P1.revisado(f, appId, ok)), libera = (folio) => paso(folio, P1.libera), nota = (folio, t) => paso(folio, (f) => P1.nota(f, t));
   const preprensa = (folio, id, pp, med, px) => paso(folio, (f) => P1.preprensa(f, id, pp, med, px));
   /* El cliente autoriza antes de liberar. Se puede apagar en Ajustes; lo que ya pasó de Diseño no se toca. */
-  const conVisto = () => S.P.vistoBueno !== false, faltaVisto = (g) => (conVisto() && g.op && AS.vive(g) ? AS.faltaVisto(g) : []), visto = (folio, ids, v) => paso(folio, (f) => P1.visto(f, ids, v));
+  /* op.vb: el pedido se confirmó cuando ya existía este paso. A los que venían de antes no se les pide */
+  const conVisto = (g) => S.P.vistoBueno !== false && (!g || !!(g.op && (g.op.vb || AS.lista(g).some((x) => x.a.ap)))), faltaVisto = (g) => (g.op && conVisto(g) && AS.vive(g) ? AS.faltaVisto(g) : []), visto = (folio, ids, v) => paso(folio, (f) => P1.visto(f, ids, v));
   /* un servicio que no lleva diseño (copias, corte por metro) no espera a nadie */
   async function noLleva(folio, id, si) { const g = de(folio); if (g.op) return paso(folio, (f) => P1.noLleva(f, id, si)); const x = AS.uno(AS.materializa(g), id); if (!x) return { error: "Esa cotización cambió" }; if (si) x.a.no = true; else delete x.a.no; sube(g); return { ok: true }; }
   const faltaPliego = (g) => { const p = pliego(g); return !!p && p.est !== "ok"; };
