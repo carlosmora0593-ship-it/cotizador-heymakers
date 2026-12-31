@@ -1,0 +1,26 @@
+/* ================= CON QUÉ SE IDENTIFICA CADA TRABAJO =================
+   Un servicio se reconoce por la imagen que se subió para ese trabajo. Si no hay, o es un archivo que aquí no se abre,
+   por el dibujo de su servicio (el de fábrica o el que escogió el negocio al crearlo).
+   El dibujo siempre está debajo: mientras la imagen baja, o si no llega, el lugar nunca queda vacío. */
+const DIB = {}; /* cada dibujo se hace una vez y se repite como imagen: una lista larga no carga miles de trazos */
+function dibSv(pid) { const p = pid && M.svProd(pid), k = p ? pid + "|" + (p.propia ? p.dib || p.base : "") : ""; if (!DIB[k]) { let s = p ? NIS.mini(pid) : NIS.seccion("gran"); const v = (/viewBox="([^"]+)"/.exec(s) || [])[1]; if (v && !/^<svg[^>]*xmlns=/.test(s)) { const [, , w, h] = v.split(/[ ,]+/).map(Number); s = s.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" '); } DIB[k] = URL.createObjectURL(new Blob([s], { type: "image/svg+xml" })); } return '<img class="id-d" src="' + DIB[k] + '" alt="">'; }
+/* la imagen de ese trabajo: la del frente; en los pedidos de antes, la de referencia que se guardaba en el servicio */
+function fotoSv(it) { const L = (it.apps || []).filter((a) => a.sv), v = (r) => r && !r.cerrado && D.urlArte(r), a = L.filter((x) => !x.no && v(x.art)).sort((x, y) => (x.sv === "v") - (y.sv === "v"))[0]; return a ? a.art : !L.length && it.svc && v(it.svc.art) ? it.svc.art : null; }
+/* ---------- la imagen: entra sola cuando llega y se queda una copia chica, para que volver a la lista sea inmediato ---------- */
+const FOTOS = new Map(), CHICA = 320;
+const fotoH = (art, base, grande) => { const u = D.urlArte(art), c = FOTOS.get(u); if (c && c.mal) return base; if (c && !grande) return '<img class="id-f ya' + (c.osc ? " osc" : "") + '" src="' + c.u + '" alt="">'; return base + '<img class="id-f" data-fo="' + esc(u) + '" data-fi="' + esc(art.id || "") + '"' + (/^(data|blob):/.test(u) ? "" : ' crossorigin="anonymous"') + ' loading="lazy" decoding="async" src="' + esc(u) + '" alt="">'; };
+function achica(im) { const u = im.dataset.fo; if (!u || !im.naturalWidth) return; let c = FOTOS.get(u); if (!c) { try { const k = Math.min(1, CHICA / Math.max(im.naturalWidth, im.naturalHeight)), t = document.createElement("canvas"); t.width = Math.max(1, Math.round(im.naturalWidth * k)); t.height = Math.max(1, Math.round(im.naturalHeight * k)); const x = t.getContext("2d", { willReadFrequently: true }); x.drawImage(im, 0, 0, t.width, t.height);
+    /* un logo blanco sin fondo no se ve sobre papel blanco: ése lleva fondo oscuro */
+    const d = x.getImageData(0, 0, t.width, t.height).data; let hueco = 0, tinta = 0, luz = 0; for (let i = 0; i < d.length; i += 16) { if (d[i + 3] < 40) hueco++; else { tinta++; luz += (d[i] * 3 + d[i + 1] * 6 + d[i + 2]) / 10; } } c = { osc: hueco > tinta * 0.05 && tinta > 0 && luz / tinta > 205 }; FOTOS.set(u, c);
+    t.toBlob((b) => { if (!b) return; c.u = URL.createObjectURL(b); c.listo = 1; }, "image/webp", 0.86); c.u = u; } catch (e) { return; } }
+  if (c.osc) im.classList.add("osc"); }
+document.addEventListener("load", (e) => { const im = e.target; if (im.tagName !== "IMG" || !im.dataset.fo) return; im.classList.add("ya"); (window.requestIdleCallback || setTimeout)(() => achica(im)); }, true);
+/* si no llega: se intenta sin permiso de lectura, luego con un enlace nuevo (los guardados vencen) y al final queda el dibujo */
+document.addEventListener("error", async (e) => { const im = e.target; if (im.tagName !== "IMG" || (im.dataset.fo == null && im.dataset.fv == null)) return; const d = im.dataset; if (im.crossOrigin && navigator.onLine !== false) { im.removeAttribute("crossorigin"); im.src = im.src; return; }
+  if (d.fi && !d.otro) { d.otro = 1; const u = await B.enlaceDe(d.fi); if (u) { im.src = u; return; } } if (d.fv != null) { im.outerHTML = '<span class="sv-sube">' + ic("papel") + "<b>No se pudo cargar. Descárgalo o súbelo otra vez.</b></span>"; return; } if (navigator.onLine !== false) FOTOS.set(d.fo, { mal: 1 }); im.remove(); }, true);
+/* ---------- lo que se pinta ---------- */
+function muestraSv(it, o) { o = o || {}; const f = fotoSv(it), svc = it.svc, pr = svc && M.svProd(svc.pid), st = (svc && svc.st) || {}, d = dibSv(svc && svc.pid), s = '<span class="idn">' + (f ? fotoH(f, d, o.grande) : d) + "</span>"; if (!o.grande) return s;
+  const c = (it.apps || []).find((a) => a.sv && !a.no && a.art && a.art.cerrado); return '<div class="idg">' + s + (pr && pr.medida && st.w > 0 && st.h > 0 ? "<b>" + nf(st.w) + " × " + nf(st.h) + (pr.medida === "m" ? " m" : " " + esc(pr.medida)) + "</b>" : "") + (c && !f ? "<small>Su archivo " + esc(c.art.cerrado) + " está guardado; aquí no se puede ver</small>" : "") + "</div>"; }
+/* el trabajo que mejor identifica a un pedido de varios: el primero que es un artículo o que ya tiene su imagen */
+const dibujo = (g, o) => { try { const L = N.itemsDe(g), k = Math.max(0, L.findIndex((it) => it.modo !== "impresion" || fotoSv(it))), h = dibujoItem(L[k], o); return L.length > 1 ? '<span class="idv">' + h + '<i class="id-n" aria-hidden="true">+' + (L.length - 1) + "</i></span>" : h; } catch (e) { return '<span class="idn">' + dibSv() + "</span>"; } };
+const mini = (g) => '<span class="mini-art">' + dibujo(g) + "</span>";

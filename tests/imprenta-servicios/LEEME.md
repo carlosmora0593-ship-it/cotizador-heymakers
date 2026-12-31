@@ -15,5 +15,6 @@ Sirve `public` en un puerto y corre `PTO=8765 node <prueba>.mjs [ancho alto pref
 - `cliente-nuevo.mjs`: agregar un cliente sin salir de la cotización.
 - `cancelar-pedido.mjs`: cancelar con motivo y PIN de quien autoriza, material, dinero, listas y papeles con el sello (`SOLO=390|834|1366`, `FO=` carpeta de capturas).
 - `cancelar-factura.mjs`: del pedido a cancelar su factura, con un timbrado de mentira (`TAM=390x844`).
+- `identifica.mjs`: la imagen o el dibujo de cada trabajo en Hoy, Pedidos, Taller, Diseño y el pedido: servicios propios, varios conceptos, pedidos de antes, CDR y enlaces vencidos (`NOCHE=1`, `CARGA=1`).
 - `devolucion.mjs`: regresar lo que pagó al cancelar o después: cuánto, cómo, caja, corte, comisión y papeles (`SOLO=`, `FO=`, `NOCHE=1`). `devolucion-papeles.mjs`: deja en `FO=` el Excel de ventas y caja y los PDF.
 - Contra la base: `tests/permisos/devolucion-sql.mjs` y `tests/permisos/devolucion.mjs` (`SIN=1` sin el SQL 124).
