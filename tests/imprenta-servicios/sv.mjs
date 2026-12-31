@@ -13,4 +13,6 @@ const k=async(s,ms=350)=>{const ok=await f.evaluate(s=>{const e=[...document.que
 const pone=(s,v)=>f.evaluate((s,v)=>{const e=document.querySelector(s);if(!e)return;e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))},s,v);
 const sube=async(s,a,ms=1600)=>{const h=await f.$(s);if(!h){mal.push(['sin '+s]);return}await h.uploadFile(a);await zz(ms)};
 const ver=(fn,...a)=>p.evaluate(fn,...a),tx=s=>f.evaluate(s=>(document.querySelector(s)||{}).innerText||'',s);
-export {b,p,f,er,k,pone,sube,ver,tx,foto,rev,di,mal,zz,A1,A2,A3,A4,W,H};export const fin=async()=>{console.log(bien+' bien, '+mal.length+' mal');mal.forEach(m=>console.log(' ✗',m.join(' · ')));if(er.length)console.log('ERR',er.slice(0,4));await b.close()};
+/* si pregunta cómo va el trabajo, corte derecho */const recto=async()=>{if(await f.evaluate(()=>!!document.querySelector('#flujo:not([hidden]) [data-a=pp-tipo]')))await k('[data-a=pp-tipo][data-x=recto]',600)};
+/* el visto bueno del cliente, como lo anota Ventas */const autoriza=async F=>{await f.evaluate(F=>{const N=IM.N,L=N.faltaVisto(N.de(F));return L.length&&N.visto(F,L.map(x=>x.a.id),{k:'si',quien:'Ejemplo',medio:'WhatsApp'}).then(r=>r.error||'')},F);await zz(400)};
+export {recto,autoriza,b,p,f,er,k,pone,sube,ver,tx,foto,rev,di,mal,zz,A1,A2,A3,A4,W,H};export const fin=async()=>{console.log(bien+' bien, '+mal.length+' mal');mal.forEach(m=>console.log(' ✗',m.join(' · ')));if(er.length)console.log('ERR',er.slice(0,4));await b.close()};
