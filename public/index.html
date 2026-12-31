@@ -19684,7 +19684,7 @@ async function zipDisenos(folio, boton){
                  (a.sv ? "" : "-"+limpiaNombre(t?t.nombre:"tecnica"))+"-"+med+"."+ext, b);
       }catch(e){ fallaron++; }
     }
-    if(window.NuvoorArteSvc && NuvoorArteSvc.hay(g)) try{ const L = NuvoorArteSvc.lista(g).filter(x=>x.a.sv && !x.a.no && NuvoorArteSvc.conPdf(x.a)), f = L.length && await NuvoorArteSvc.pdf(g, L); if(f) zip.file(base+f.nombre, f.blob); }catch(e){ console.warn(e); fallaron++; }
+    if(window.NuvoorArteSvc && NuvoorArteSvc.hay(g)) try{ const L = NuvoorArteSvc.lista(g).filter(x=>x.a.sv && !x.a.no && NuvoorArteSvc.conPdf(x.a)), f = L.length && await NuvoorArteSvc.pdf(g, L); if(f) zip.file(base+f.nombre, f.blob); for(const x of NuvoorArteSvc.extras(g)) zip.file(base+x.nombre, await NuvoorArchivo.baja(x)); }catch(e){ console.warn(e); fallaron++; }
     const d = (g.op && g.op.diseno) || {};
     zip.file(base+"leeme.txt",
       "Orden: "+(g.op? g.op.folio : g.folio)+"\r\nCliente: "+(g.cliente||"")+"\r\nTrabajo: "+(g.ref||"")+
@@ -29816,7 +29816,7 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 <script src="personal/pin-dueno.js?v=20261229-2135"></script><script src="personal/imprenta.js?v=20261229-2135"></script>
 <script src="personal/imprenta-permisos.js?v=20261229-2135"></script>
 <script src="personal/pin-unico.js?v=20261229-2135"></script><script src="personal/candado-imprenta.js?v=20261229-2135"></script><script>if(!window.NuvoorCandado)document.body.classList.add("acceso-antes");</script>
-<script src="imprenta/archivo-cliente.js?v=20261229-2135"></script><script src="imprenta/arte-servicio.js?v=20261229-2135"></script><script src="imprenta/cancelar-pedido.js?v=20261229-2135"></script><script src="imprenta/puente.js?v=20261229-2135"></script><script src="imprenta/puente-dinero.js?v=20261229-2135"></script><script src="imprenta/puente-negocio.js?v=20261229-2135"></script><script src="imprenta/prestado.js?v=20261229-2135"></script>
+<script src="imprenta/archivo-cliente.js?v=20261229-2135"></script><script src="imprenta/arte-servicio.js?v=20261229-2135"></script><script src="imprenta/prepress/prepress.js?v=20261229-2135"></script><script src="imprenta/cancelar-pedido.js?v=20261229-2135"></script><script src="imprenta/puente.js?v=20261229-2135"></script><script src="imprenta/puente-dinero.js?v=20261229-2135"></script><script src="imprenta/puente-negocio.js?v=20261229-2135"></script><script src="imprenta/prestado.js?v=20261229-2135"></script>
 <script src="cuenta.js?v=20261229-2135"></script>
 <script src="menu-cajon.js?v=20261127-1900"></script>
 <script src="nuvoor-telefono.js?v=20261217-1019"></script>

@@ -390,5 +390,16 @@ function acomoda({ polis, W, H, sep = 3, n = 1, giros = [0, 1, 2, 3] }) {
   if (!m) return null; const e = (v) => Math.ceil(v * 1000) / 1000;
   return { f: m.c.shapes.map((s) => ({ r: s.r, w: e(s.w), h: e(s.h), dx: e(s.dx), dy: e(s.dy) })), ox: m.c.offsets.map(e), px: e(m.c.px), py: m.c.pitches.map(e), cabe: m.t };
 }
-self.NuvoorTrazo = { fondoDe, quitaFondo, sugiereColores, paleta, traza, dibujoSvg, contorno, acomoda };
+/* lo que se le puede pedir: igual desde trabajo.js (aparte) que en la página, si el navegador no deja trabajar aparte */
+let crudo = null;
+const HACE = {
+  mira: (img) => ({ fondo: fondoDe(img), colores: sugiereColores(img) }),
+  quita: (img, o) => quitaFondo(img, o),
+  colores: (img, o) => { if (o.quita) quitaFondo(img, o.quita); return sugiereColores(img); },
+  /* sin imagen: es el mismo trazo de hace un momento y sólo cambia el suavizado */
+  lineas: (img, o) => { if (img) { if (o.quita) quitaFondo(img, o.quita); crudo = traza(img, o); } if (!crudo) throw Error('trazo'); return dibujoSvg(crudo, o.suave); },
+  contorno: (img, o) => contorno(img, o),
+  acomoda: (img, o) => acomoda(o) || { no: true }
+};
+self.NuvoorTrazo = { hace: (que, img, o) => HACE[que](img, o || {}), fondoDe, quitaFondo, sugiereColores, paleta, traza, dibujoSvg, contorno, acomoda };
 })(typeof self !== 'undefined' ? self : globalThis);
