@@ -38,13 +38,14 @@ async function ensaya(S, o){
   const r = await pide("quita", S.P, o.quita); return {url:enLienzo(r.img).toDataURL("image/png"), quito:r.quito};
 }
 const base = t => String(t || "arte").replace(/\.[a-z0-9]{1,9}$/i, "").replace(/( sin fondo| en líneas)+$/i, "");
-/* ya con el archivo completo: {art} listo para el pedido, o {error} */
-async function termina(S, o){
+/* sin el aire de los lados: así el dibujo ocupa toda la medida que se pidió */
+function recorta(p){ const {width:w, height:h, data:d} = p; let a = w, b = h, c = -1, e = -1; for(let y = 0; y < h; y++) for(let x = 0; x < w; x++) if(d[(y*w + x)*4 + 3] > 24){ if(x < a) a = x; if(x > c) c = x; if(y < b) b = y; if(y > e) e = y; } if(c < a || (c - a + 1)*(e - b + 1) > w*h*.97) return enLienzo(p); a = Math.max(0, a - 1); b = Math.max(0, b - 1); c = Math.min(w - 1, c + 1); e = Math.min(h - 1, e + 1); const o = lienzo(c - a + 1, e - b + 1); o.getContext("2d").drawImage(enLienzo(p), -a, -b); return o; }
+/* ya con el archivo completo: {art} listo para el pedido, o {error}. aire: true deja los márgenes (en una prenda la medida ya cuenta con ellos) */
+async function termina(S, o, aire){
   try{
-    const art = S.art, F = art.pdf ? [art.pdf.w/2.54*300, art.pdf.h/2.54*300] : art.px || [S.w, S.h]; let f;
-    if(o.lineas){ const lado = 1700, im = await AR.fuente(art, lado), k = lado/Math.max(im.width, im.height), r = await pide("lineas", puntos(im, im.width*k, im.height*k), Object.assign({quita:o.quita}, o.lineas)); S.kl = ""; f = new File([r.svg], base(art.nombre) + " en líneas.svg", {type:"image/svg+xml"}); }
-    else { const im = await AR.fuente(art, Math.min(8000, Math.max(...F, 1200))); let k = Math.min(1, 8000/Math.max(im.width, im.height), Math.sqrt(TOPE()/(im.width*im.height)));
-      for(let v = 0; v < 4; v++){ const r = await pide("quita", puntos(im, im.width*k, im.height*k), o.quita); f = new File([await enBlob(enLienzo(r.img))], base(art.nombre) + " sin fondo.png", {type:"image/png"}); if(f.size < AR.TOPE_MB*1048576*.95) break; k *= .8; } }
+    const art = S.art, F = art.pdf ? [art.pdf.w/2.54*300, art.pdf.h/2.54*300] : art.px || [S.w, S.h], de = async k => { const im = await AR.fuente(art, k); return [im, Math.min(1, k/Math.max(im.width, im.height), Math.sqrt(TOPE()/(im.width*im.height)))]; }, sin = async (im, k) => { const r = await pide("quita", puntos(im, im.width*k, im.height*k), o.quita); return aire ? enLienzo(r.img) : recorta(r.img); }; let f;
+    if(o.lineas){ const [im, k] = await de(2600), c = o.quita ? await sin(im, k) : im, z = 1700/Math.max(c.width, c.height), r = await pide("lineas", puntos(c, c.width*z, c.height*z), o.lineas); S.kl = ""; f = new File([r.svg], base(art.nombre) + " en líneas.svg", {type:"image/svg+xml"}); }
+    else { let [im, k] = await de(Math.min(8000, Math.max(...F, 1200))); for(let v = 0; v < 4; v++){ f = new File([await enBlob(await sin(im, k))], base(art.nombre) + " sin fondo.png", {type:"image/png"}); if(f.size < AR.TOPE_MB*1048576*.95) break; k *= .8; } }
     const s = await AR.sube(f); if(!s.art) return s; s.art.hecho = o.lineas ? "lineas" : "fondo"; if(!o.lineas) s.art.alfa = true; return s;
   }catch(e){ console.warn("limpiar", e); return {error:"No se pudo limpiar ese archivo en este aparato. Prueba en una computadora."}; }
 }
