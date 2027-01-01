@@ -556,6 +556,8 @@ async function enviaCompletar(e){
     const n=negocios.find(x=>x.id===completarDestino.id);
     if(!n||n.alta_completa===false)throw new Error("No pudimos confirmar el registro. Intenta de nuevo.");
     const k=n.productos.includes(completarDestino.k)?completarDestino.k:n.productos[0];
+    /* negocio recién registrado: ya adentro, cada sistema le ofrece una sola vez aprender a sacar sus costos (opcional, ver costos/guia.js) */
+    try{localStorage.setItem("nuvoor_costos_nuevo",String(n.id));}catch(_){}
     completarDestino=null;abreNegocio(k,n);
   }catch(err){m.textContent=String(err&&err.message||"No se pudo guardar. Revisa tu conexión e intenta de nuevo.").replace(/^ALTA_\w+:?\s*/,"");m.className="msg error";}
   finally{b.disabled=false;b.innerHTML='Guardar y abrir mi prueba <span aria-hidden="true">→</span>';}

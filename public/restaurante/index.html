@@ -1873,19 +1873,10 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
   </div>
 
   <div id="costPro" hidden>
-    <div class="card">
-      <header><h2>Lo que cuesta tener abierto</h2><span class="hint">al mes</span></header>
-      <div class="body">
-        <p class="note" style="margin:0 0 14px">Se pagan aunque no vendas. Aquí se reparten entre los platillos que salen.</p>
-        <div class="grid g3" id="gastosFijos"></div>
-        <div class="grid g3" style="margin-top:14px">
-          <div><label class="f" for="g_dias">Días que abres al mes</label><input id="g_dias" type="number" min="1" max="31"></div>
-          <div><label class="f" for="g_porciones">Platillos que vendes al día</label><input id="g_porciones" type="number" min="1"></div>
-          <div><label class="f" for="g_margen">Utilidad que quieres %</label><input id="g_margen" type="number" min="0" max="95"></div>
-        </div>
-        <div id="proFijos" style="margin-top:14px"></div>
-      </div>
-    </div>
+    <div id="cosAviso" data-adm="fijos"></div>
+    <div id="cosFijos" data-adm="fijos"></div>
+    <div id="cosSim" data-adm="sim"></div>
+    <div id="cosPal" data-adm="palabras"></div>
     <div class="card">
       <header><h2>Receta por platillo</h2>
         <select id="recPlat" style="width:auto;min-width:200px;margin-left:auto"></select>
@@ -2712,6 +2703,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 <script src="./pantalla-cocina.js?v=20261227-0600"></script>
 <script src="../personal/semana-ui.js?v=20261212-1400"></script><script src="../personal/actividades.js?v=20261125-1552"></script>
 <script src="./factura-en-linea.js?v=20261228-2030"></script>
+<script src="../costos/motor.js?v=20261231-2030"></script><script src="../costos/dibujos.js?v=20261231-2030"></script><script src="../costos/guia.js?v=20261231-2030"></script>
 <script src="../emisor-cfdi.js?v=20261215-1948"></script><script src="../ajustes-bento.js?v=20261212-1400"></script>
 <script>
 (async function(){
@@ -5973,7 +5965,7 @@ function abreCobroApp(c){
     const p=(MENU.plats||[]).find(x=>x.id===l.platId);
     return sum+num(vendePorKilo(l)?l.costoKg:p?.costo)*num(l.cant,1);
   },0);
-  const utilidad=total-comision-costo;
+  const utilidad=total-s.iva-comision-costo;
   marcaCuentaPedida(c,true); persist();
   $("#apCualApp").textContent=(c.appNombre||"Plataforma")+" · "+c.mesaNombre+" · "+c.folio;
   $("#apAppTotal").textContent=mx(total);
@@ -9225,8 +9217,6 @@ $("#compraNueva").addEventListener("click", ()=>{
 });
 
 /* ---------------- la profesional: el escandallo ---------------- */
-const GASTOS_ET = {renta:"Renta", luz:"Luz", gas:"Gas", agua:"Agua",
-                   sueldos:"Sueldos de cocina", otros:"Otros fijos"};
 let recPlatId = "";
 function recetaDe(id){
   if(!RECETAS[id]) RECETAS[id] = {ings:[], minutos:0, rinde:1};
@@ -9234,49 +9224,12 @@ function recetaDe(id){
   r.ings = r.ings || []; r.rinde = num(r.rinde,1) || 1;
   return r;
 }
-const gastoFijoMes = () => Object.keys(GASTOS_ET).reduce((s,k)=>s+num(P.gastos[k]), 0);
-function fijoPorPorcion(){
-  const porciones = Math.max(1, num(P.diasMes,26) * num(P.porcionesDia,120));
-  return gastoFijoMes() / porciones;
-}
-function ventaPromedio(){
-  const ps = (MENU.plats||[]).filter(p=>num(p.precio));
-  return ps.length ? ps.reduce((s,p)=>s+num(p.precio),0)/ps.length : 0;
-}
-function costoPromedio(){
-  const ps = (MENU.plats||[]).filter(p=>num(p.precio));
-  return ps.length ? ps.reduce((s,p)=>s+num(p.costo),0)/ps.length : 0;
-}
-function pintaProFijos(){
-  const mes = gastoFijoMes(), porPorcion = fijoPorPorcion();
-  const alDia = mes / Math.max(1, num(P.diasMes,26));
-  const margenUnit = ventaPromedio() - costoPromedio();
-  const equilibrio = (mes && margenUnit > 0) ? Math.ceil(mes / margenUnit) : 0;
-  $("#proFijos").innerHTML =
-    '<div class="tiles" style="margin-bottom:0">' +
-      '<div class="tile"><span class="et">Al mes</span><span class="v">'+mx(mes)+'</span>' +
-        '<span class="sub">de puerta abierta</span></div>' +
-      '<div class="tile"><span class="et">Al día</span><span class="v">'+mx(alDia)+'</span>' +
-        '<span class="sub">en '+num(P.diasMes,26)+' días</span></div>' +
-      '<div class="tile destacada"><span class="et">Por platillo</span><span class="v">'+mx(porPorcion)+'</span>' +
-        '<span class="sub">lo que carga cada uno</span></div>' +
-      '<div class="tile"><span class="et">Punto de equilibrio</span><span class="v">' +
-        (equilibrio ? equilibrio.toLocaleString("es-MX") : "-") + '</span>' +
-        '<span class="sub">'+(equilibrio ? "platillos al mes para no perder" : "falta capturar precios y costos")+'</span></div>' +
-    '</div>';
-}
 function renderPro(){
-  $("#gastosFijos").innerHTML = Object.keys(GASTOS_ET).map(k=>
-    '<div><label class="f" for="g_'+k+'">'+esc(GASTOS_ET[k])+'</label>' +
-    '<input id="g_'+k+'" data-gk="'+k+'" type="number" min="0" step="1" value="'+num(P.gastos[k])+'"></div>').join("");
-  $("#g_dias").value = num(P.diasMes,26);
-  $("#g_porciones").value = num(P.porcionesDia,120);
-  $("#g_margen").value = num(P.margenMeta,70);
   const ps = MENU.plats||[];
   if(!recPlatId || !ps.some(p=>p.id === recPlatId)) recPlatId = (ps[0]||{}).id || "";
   $("#recPlat").innerHTML = ps.map(p=>
     '<option value="'+esc(p.id)+'"'+(p.id===recPlatId?" selected":"")+'>'+esc(p.nombre)+'</option>').join("");
-  pintaProFijos(); pintaReceta();
+  pintaReceta();
 }
 $("#recIngNuevo").addEventListener("click", ()=>{
   if(!recPlatId){ toast("Primero agrega un platillo en Menú"); return; }
@@ -9286,9 +9239,10 @@ $("#recIngNuevo").addEventListener("click", ()=>{
 
 /* Costo real de un ingrediente: lo que se usa mas lo que se tira al
    limpiarlo. Un kilo con 20% de merma rinde 800 g, asi que el gramo util
-   cuesta 25% mas. Eso es lo que casi nadie suma. */
+   cuesta 25% mas. Eso es lo que casi nadie suma. Va sin IVA cuando lo que
+   se pago ya lo traia: ese IVA se recupera. */
 function costoIngrediente(i){
-  const bruto = num(i.cant) * num(i.costoUnidad);
+  const bruto = num(i.cant) * num(i.costoUnidad) / (cosConIva(i) ? 1 + cosTasaCompra() : 1);
   const m = Math.min(95, Math.max(0, num(i.merma)));
   return m ? bruto / (1 - m/100) : bruto;
 }
@@ -9316,21 +9270,19 @@ function pintaReceta(){
   if(!(r.ings||[]).length) $("#t_receta").innerHTML += '<tbody><tr><td colspan="7"><div class="empty">' +
     'Sin ingredientes. Toca <b>+ Ingrediente</b>.</div></td></tr></tbody>';
 
-  const conReceta = !!(r.ings||[]).length, materia = admMateria(p), precio = num(p.precio), meta = Math.min(95, Math.max(0, num(P.margenMeta,70)));
-  const sugerido = Math.ceil((materia + fijoPorPorcion()) / (1 - meta/100));
+  const conReceta = !!(r.ings||[]).length, materia = admMateria(p), precio = num(p.precio), sugerido = cosSugerido(p);
   $("#recResultado").innerHTML = materia ? '<div class="fila">' +
       (conReceta && Math.round(materia*100) !== Math.round(num(p.costo)*100) ? '<button type="button" class="btn" id="recCosto">Guardar '+mx(materia)+' como costo</button>' : '') +
-      (sugerido !== precio ? '<button type="button" class="btn" id="recAplica">Cambiar el precio a '+mx(sugerido)+'</button>' : '') + '</div>' +
-    '<p class="note" style="margin-top:12px">El costo que se guarda en Menú es sólo la materia prima. El gasto fijo no se guarda porque cambia cada mes.</p>' : '';
+      (sugerido && sugerido > precio ? '<button type="button" class="btn" id="recAplica">Cambiar el precio a '+mx(sugerido)+'</button>' : '') + '</div>' +
+    '<p class="note" style="margin-top:12px">El costo que se guarda en Menú es sólo el de los ingredientes. Renta y sueldos no se guardan ahí porque cambian cada mes.</p>' : '';
 }
 $("#recResultado").addEventListener("click", e=>{
   const p = (MENU.plats||[]).find(x=>x.id === recPlatId); if(!p) return;
   const r = recetaDe(recPlatId);
   const materia = admMateria(p);
   if(e.target.closest("#recAplica")){
-    const meta = Math.min(95, Math.max(0, num(P.margenMeta,70)));
-    p.precio = Math.ceil((materia + fijoPorPorcion()) / (1 - meta/100));
-    persist(); pintaReceta();
+    const nuevo = cosSugerido(p); if(!nuevo) return;
+    p.precio = nuevo; persist(); pintaReceta();
     toast(p.nombre + " ahora cuesta " + mx(p.precio));
     return;
   }
@@ -9351,10 +9303,6 @@ $("#tab-costos").addEventListener("input", e=>{
     clearTimeout(window._tc2); window._tc2 = setTimeout(()=>{ persist(); renderSimple(); }, 800);
     return;
   }
-  if(e.target.dataset.gk){ P.gastos[e.target.dataset.gk] = num(e.target.value); persist(); pintaProFijos(); return; }
-  if(e.target.id === "g_dias"){ P.diasMes = num(e.target.value,26); persist(); pintaProFijos(); pintaReceta(); return; }
-  if(e.target.id === "g_porciones"){ P.porcionesDia = num(e.target.value,120); persist(); pintaProFijos(); pintaReceta(); return; }
-  if(e.target.id === "g_margen"){ P.margenMeta = num(e.target.value,70); persist(); pintaReceta(); return; }
   const tri = e.target.closest("[data-ing]");
   if(tri && e.target.dataset.ik){
     const r = recetaDe(recPlatId);
@@ -12593,6 +12541,7 @@ function lpPintaHoy(){
   if(abiertasN && puedeVer("mesas")) items.push({area:"Servicio", t:abiertasN+(abiertasN === 1 ? " mesa en servicio" : " mesas en servicio"),
     d:"Cuentas abiertas que todavía no piden la cuenta.", b:"Ver el salón", a:()=>vaA("mesas")});
   if(comprasApp && !POS_EVENTO && puedeVer("compras")) items.push(...comprasApp.pendientes(),...comPendientesOtras());
+  items.push(...cosPendientes());
   if(typeof pfHoyPendientes === "function") items.push(...pfHoyPendientes());
   lpHoyAcciones = items.map(x=>x.a);
   lista.innerHTML = items.length ? items.map((x,i)=>
@@ -12716,9 +12665,9 @@ const admKp = (t, v, s, av) => '<div class="tile"><span class="et">'+t+'</span><
 const ADM_MAS = '<path d="M12 5v14M5 12h14"/>', ADM_META = '<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="4.500"/><circle cx="12" cy="12" r=".8"/>';
 
 /* ---------- pestañas ---------- */
-let admSalMenu = null, admVen = "", admCos = "compras", admAnte = false, admGente = "todos";
+let admSalMenu = null, admVen = "", admCos = "platillo", admAnte = false, admGente = "todos";
 const ADM_VEN = [["tablero","Tablero"],["resumen","Resumen"],["articulos","Artículos"],["tickets","Tickets"],["facturas","Facturas"],["cancelaciones","Cancelaciones"],["cortes","Cortes"]];
-const ADM_COS = [["compras","Compras del día"],["platillo","Por platillo"],["fijos","Gastos fijos"]];
+const ADM_COS = [["platillo","Por platillo"],["fijos","Gastos del mes"],["sim","¿Qué pasa si…?"],["palabras","En palabras"],["compras","Compras del día"]];
 function admNav(id, lista, nombre){
   return '<nav class="lpSubnav" id="'+id+'" aria-label="'+nombre+'">'+lista.map(([k,t])=>'<button type="button" data-adm-ir="'+k+'" aria-pressed="false">'+t+'</button>').join("")+'</nav>';
 }
@@ -12853,20 +12802,14 @@ const admRenderVentasBase = renderVentas;
 renderVentas = function(){ admRenderVentasBase(); admPintaVentas(); if(lpEl("lpBar")) lpPintaBarra(); };
 
 /* ---------- costos: compras, por platillo y gastos fijos ---------- */
-function admMateria(p){ const r = RECETAS[p.id]; return r && (r.ings||[]).length ? r.ings.reduce((s,i)=>s+costoIngrediente(i),0) : num(p.costo); }
-function admMargen(p){ const m = admMateria(p), f = fijoPorPorcion(), v = num(p.precio); return {m, f, v, util:v-m-f, pct:v ? (v-m-f)/v*100 : 0, falta:!m || !v}; }
-function admTono(x){ const meta = Math.min(95, Math.max(0, num(P.margenMeta,70))); return x.falta ? "gris" : x.pct >= meta ? "bien" : x.pct >= meta-15 ? "ojo" : "mal"; }
+/* la cuenta sale de costos/motor.js, sin IVA, con sueldos, gastos y comisión; aquí sólo se lee */
+function admMateria(p){ return cosCuenta(p).mat; }
+function admMargen(p){ const c = cosCuenta(p); return {c, m:c.mat, v:num(p.precio), util:c.queda, pct:c.m, falta:!c.mat || !num(p.precio)}; }
 function admListaCostos(){
-  const L = (MENU.plats||[]).map(p=>({p, x:admMargen(p)})).sort((a,b)=>(b.x.falta-a.x.falta) || a.x.pct-b.x.pct);
-  lpEl("admPlatillos").innerHTML = L.length ? L.map(({p,x})=>'<button type="button" data-adm-plat="'+esc(p.id)+'" aria-pressed="'+(p.id === recPlatId)+'">'+admDib(p)+'<span><b>'+esc(p.nombre||"Platillo")+'</b><small>'+(x.falta ? (x.v ? mx(x.v)+" · falta su costo" : "Sin precio") : mx(x.v)+" · te cuesta "+mx(x.m+x.f))+'</small></span><em class="admEst '+admTono(x)+'">'+(x.falta ? "Falta" : Math.round(x.pct)+"%")+'</em></button>').join("") : '<div class="empty">Primero agrega platillos en Menú.</div>';
+  const L = (MENU.plats||[]).map(p=>({p, x:admMargen(p), e:cosEstado(p)})).sort((a,b)=>(b.x.falta-a.x.falta) || a.x.pct-b.x.pct);
+  lpEl("admPlatillos").innerHTML = L.length ? L.map(({p,x,e})=>'<button type="button" data-adm-plat="'+esc(p.id)+'" aria-pressed="'+(p.id === recPlatId)+'">'+admDib(p)+'<span><b>'+esc(p.nombre||"Platillo")+'</b><small>'+(x.falta ? (x.v ? mx(x.v)+" · falta su costo" : "Sin precio") : mx(x.v)+" · te cuesta "+mx(x.c.cuesta))+'</small></span><em class="admEst '+({r:"mal",a:"ojo",v:"bien"}[e.k]||"gris")+'">'+(x.falta ? "Falta" : (x.pct < 0 ? "−" : "")+Math.abs(Math.round(x.pct))+"%")+'</em></button>').join("") : '<div class="empty">Primero agrega platillos en Menú.</div>';
 }
-function admFichaCosto(){
-  const p = (MENU.plats||[]).find(x=>x.id === recPlatId), h = lpEl("admCosto"); h.hidden = !p; if(!p) return;
-  const x = admMargen(p), meta = Math.min(95, Math.max(0, num(P.margenMeta,70))), W = v => Math.max(0, Math.min(100, v/Math.max(x.v, x.m+x.f, 1)*100)).toFixed(1);
-  h.querySelector(".body").innerHTML = '<div class="admCostoTop">'+admDib(p)+'<span><b>'+esc(p.nombre||"Platillo")+'</b><small>'+(x.v ? "Lo vendes en "+mx(x.v) : "Sin precio")+'</small></span><em class="admEst '+admTono(x)+'">'+(x.falta ? "Falta "+(x.v ? "su costo" : "precio") : x.pct.toFixed(1)+"% de utilidad")+'</em></div>'+
-    '<div class="admPartes"><i class="b" style="width:'+W(x.m)+'%"></i><i class="b1" style="width:'+W(x.f)+'%"></i>'+(x.util > 0 ? '<i class="v" style="width:'+W(x.util)+'%"></i>' : '')+'</div><div class="admLey"><span><i class="b"></i>Materia prima '+mx(x.m)+'</span><span><i class="b1"></i>Gasto fijo '+mx(x.f)+'</span>'+(x.v ? '<span><i class="'+(x.util >= 0 ? "v" : "mal")+'"></i>'+(x.util >= 0 ? "Te queda " : "Pierdes ")+mx(Math.abs(x.util))+'</span>' : '')+'</div>'+
-    (x.falta ? '<p>'+(x.v ? "Agrega sus ingredientes o ponle un costo en Menú." : "Ponle precio en Menú para comparar.")+'</p>' : '<p>'+(x.pct >= meta ? "Va por arriba de tu meta de "+meta+"%." : "Para dejar "+meta+"% tendrías que venderlo en "+mx((x.m+x.f)/(1-meta/100))+".")+'</p>');
-}
+function admFichaCosto(){ const p = (MENU.plats||[]).find(x=>x.id === recPlatId), h = lpEl("admCosto"); h.hidden = !p; if(p) cosMonta(h,"ficha",p.id); }
 const admRecetaBase = pintaReceta;
 pintaReceta = function(){ admRecetaBase(); if(lpEl("admPlatillos")){ admListaCostos(); admFichaCosto(); } };
 const admCostosBase = renderCostos;
@@ -12874,6 +12817,7 @@ renderCostos = function(){
   if(!lpEl("admCosNav")){ admCostosBase(); return; }
   costVista = admCos === "compras" ? "simple" : "pro";
   admCostosBase(); admMarca(lpEl("admCosNav"), admCos); admPanel(lpEl("tab-costos"), admCos);
+  if(admCos === "fijos") cosMonta(lpEl("cosFijos"),"gastos"); if(admCos === "sim") cosMonta(lpEl("cosSim"),"sim",recPlatId); if(admCos === "palabras") cosMonta(lpEl("cosPal"),"palabras",recPlatId);
 };
 
 /* ---------- personal: quién trabaja hoy, lo programado contra lo trabajado ---------- */
@@ -12921,7 +12865,7 @@ lpPintaBarra = function(){
   const L = {
     ventas:()=>POS_EVENTO ? POS_EVENTO.nombre : admVen === "tablero" ? "El año completo"+(admMetaMeses(+hoyISO().slice(0,4)) ? " contra tu meta" : "") : admVen === "facturas" ? "Lo que tus clientes pidieron facturar" : textoPeriodoVentas(),
     compras:()=>comprasApp && !POS_EVENTO ? comprasApp.sub() : "",
-    costos:()=>({compras:"Lo que gastaste hoy", platillo:"Lo que de verdad cuesta cada platillo", fijos:"Lo que pagas aunque no vendas"})[admCos],
+    costos:()=>({compras:"Lo que gastaste hoy", platillo:"Lo que de verdad cuesta cada platillo", fijos:"Lo que pagas aunque no vendas", sim:"Mueve algo y mira cuánto cambia tu mes", palabras:"Lo que significa cada palabra, con tus números"})[admCos],
     menu:()=>cuantos((MENU.plats||[]).length,"platillo","platillos")+" en "+cuantos((MENU.cats||[]).length,"categoría","categorías"),
     personal:()=>{ const n = EQUIPO.filter(u=>u.activo !== false && estaDentro(u.id)).length; return n ? cuantos(n,"persona","personas")+" en turno" : "Nadie en turno"; },
     eventos:()=>{ const n = EVENTOS.filter(e=>!e.finalizado && e.hasta >= hoyISO()).length; return n ? cuantos(n,"salida próxima","salidas próximas") : "Ferias, expos y salidas"; }
@@ -12950,9 +12894,9 @@ function admMonta(){
   /* costos */
   c.querySelector(":scope > .fila").hidden = true;
   c.insertAdjacentHTML("afterbegin", admNav("admCosNav", ADM_COS, "Secciones de costos"));
-  const fijos = lpEl("gastosFijos").closest(".card"), receta = lpEl("t_receta").closest(".card"), res = lpEl("costResumen").closest(".card"), dos2 = document.createElement("div");
-  lpEl("costSimple").prepend(res); fijos.dataset.adm = "fijos"; dos2.className = "admDos admCostos"; dos2.dataset.adm = "platillo";
-  dos2.innerHTML = '<div><div class="card"><header><h2>Tus platillos</h2><span class="hint">primero los que menos dejan</span></header><div class="body"><div class="admPlats" id="admPlatillos"></div></div></div></div><div>'+'<div class="card" id="admCosto" tabindex="-1"><div class="body"></div></div></div>';
+  const receta = lpEl("t_receta").closest(".card"), res = lpEl("costResumen").closest(".card"), dos2 = document.createElement("div");
+  lpEl("costSimple").prepend(res); lpEl("costSimple").querySelectorAll(":scope > .card").forEach(n=>n.dataset.adm = "compras"); dos2.className = "admDos admCostos"; dos2.dataset.adm = "platillo";
+  dos2.innerHTML = '<div><div class="card"><header><h2>Tus platillos</h2><span class="hint">primero los que menos dejan</span></header><div class="body"><div class="admPlats" id="admPlatillos"></div></div></div></div><div>'+'<div id="admCosto" tabindex="-1"></div></div>';
   lpEl("costPro").append(dos2); dos2.lastElementChild.append(receta); receta.querySelector("header h2").textContent = "Receta"; receta.querySelector("#recPlat").hidden = true;
   c.addEventListener("click", e=>{
     const b = e.target.closest("[data-adm-ir]"); if(b){ admCos = b.dataset.admIr; renderCostos(); lpPintaBarra(); scrollTo(0,0); return; }
@@ -13018,7 +12962,7 @@ const comRed = {
   }
 };
 /* cuánto deja cada platillo, para decir a cuáles les pega un precio nuevo */
-const comMargenes = () => (MENU.plats||[]).filter(p=>(RECETAS[p.id]?.ings||[]).length && num(p.precio)).map(p=>({id:p.id, p, pct:admMargen(p).pct, meta:Math.min(95,Math.max(0,num(P.margenMeta,70)))}));
+const comMargenes = () => (MENU.plats||[]).filter(p=>(RECETAS[p.id]?.ings||[]).length && num(p.precio)).map(p=>({id:p.id, p, pct:admMargen(p).pct, meta:cosMeta() ?? 0}));
 /* las recetas usan lo que de verdad cuesta cada insumo, en la unidad en que lo miden */
 function comPrecios(){
   let n = 0; const D = comprasApp.D;
@@ -13031,7 +12975,8 @@ const comSuma = o => Object.values(o||{}).some(v=>num(v));
 function comMapa(){
   const M = {}; Object.keys(RECETAS||{}).forEach(k=>{ const r = RECETAS[k]; if((r.ings||[]).length) M["rec_"+k] = {tipo:"receta",id:k,ings:nubeClona(r.ings),minutos:num(r.minutos),rinde:num(r.rinde,1)}; });
   (COMPRAS||[]).forEach(c=>{ if(c.insumo || num(c.importe)) M["cmp_"+c.id] = Object.assign({tipo:"compra"},nubeClona(c)); });
-  const f = {gastos:nubeClona(P.gastos||{}),diasMes:num(P.diasMes,26),porcionesDia:num(P.porcionesDia,120),margenMeta:num(P.margenMeta,70)}; if(comSuma(f.gastos) || f.diasMes !== 26 || f.porcionesDia !== 120 || f.margenMeta !== 70) M.fijos = Object.assign({tipo:"fijos",id:"fijos"},f);
+  const f = {gastos:nubeClona(P.gastos||{}),diasMes:num(P.diasMes,26),porcionesDia:num(P.porcionesDia,120),margenMeta:num(P.margenMeta,70)}; if(P.costos && Object.keys(P.costos).length) f.costos = nubeClona(P.costos);
+  if(comSuma(f.gastos) || f.costos || f.diasMes !== 26 || f.porcionesDia !== 120 || f.margenMeta !== 70) M.fijos = Object.assign({tipo:"fijos",id:"fijos"},f);
   return M;
 }
 const comSinRev = d => { const z = Object.assign({},d); ["rev","ts"].forEach(k=>delete z[k]); return z; }, comPuede = () => comprasApp && !comAplicando && !POS_EVENTO && esGerente() && !restaurando && !window.NuvoorRedLocal?.unida();
@@ -13068,24 +13013,25 @@ function comRecuerda(){ const M = comMapa(), V = {}; comVistos = new Set(Object.
 function comAparta(id,doc){ if(comOtras[id]) return; comOtras[id] = comSinRev(nubeClona(doc)); nubeGuarda(LS_BASE+"_abasto_otras",comOtras); }
 /* de la nube al aparato. La primera vez se juntan: lo que sólo está aquí se queda y sube. */
 function comTrae(){
-  if(!comprasApp || POS_EVENTO || comAplicando || !comprasApp.A.S.leido) return; const A = comprasApp.A, foco = document.activeElement?.closest?.("#tab-costos input,#tab-costos select"); if(foco) return;
+  if(!comprasApp || POS_EVENTO || comAplicando || !comprasApp.A.S.leido || cosApp?.ocupada()) return; const A = comprasApp.A, foco = document.activeElement?.closest?.("#tab-costos input,#tab-costos select"); if(foco) return;
   if(comUnido) comComparte();   /* lo que se acaba de escribir aquí sube antes de traer lo demás */
   const aqui = comMapa(), antes = nubeCanon(aqui), R = {}, C = [], suyo = new Set(), gana = new Set(); let f = null;
   if(!comUnido) Object.keys(aqui).forEach(id=>{ if(aqui[id].tipo === "compra") return; const d = A.S.docs[id]; if(!d) return; const l = comHuella(aqui[id]), n = d._borrado ? "" : comHuella(d); if(l === n || l === comVisto[id]) return; if(n && n === comVisto[id]) gana.add(id); else comAparta(id,aqui[id]); });
   Object.keys(A.S.docs).forEach(id=>{ const d = gana.has(id) ? aqui[id] : A.S.docs[id]; if(d.tipo === "receta"){ suyo.add(id); if(!d._borrado) R[d.id] = {ings:nubeClona(d.ings||[]),minutos:num(d.minutos),rinde:num(d.rinde,1)}; } if(d.tipo === "compra"){ suyo.add(id); if(!d._borrado){ const c = comSinRev(nubeClona(d)); delete c.tipo; C.push(c); } } if(d.tipo === "fijos" && !d._borrado) f = d; });
   Object.keys(RECETAS||{}).forEach(k=>{ if(!R[k] && (!suyo.has("rec_"+k)) && (!comUnido || !comVistos.has("rec_"+k) || !(RECETAS[k].ings||[]).length)) R[k] = RECETAS[k]; }); (COMPRAS||[]).forEach(c=>{ if(!suyo.has("cmp_"+c.id)) C.push(c); });
-  C.sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))); RECETAS = R; COMPRAS = C; if(f){ P.gastos = Object.assign({},P.gastos,f.gastos); P.diasMes = f.diasMes; P.porcionesDia = f.porcionesDia; P.margenMeta = f.margenMeta; }
+  C.sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha))); RECETAS = R; COMPRAS = C; if(f){ P.gastos = Object.assign({},P.gastos,f.gastos); P.diasMes = f.diasMes; P.porcionesDia = f.porcionesDia; P.margenMeta = f.margenMeta; if(f.costos) P.costos = nubeClona(f.costos); }
   const primera = !comUnido; comUnido = true; if(nubeCanon(comMapa()) !== antes){ comAplicando = true; try{ guardaEstadoLocal(); if(lpVista() === "costos") renderCostos(); }finally{ comAplicando = false; } } comRecuerda();
+  if(f && !f.costos && P.costos && Object.keys(P.costos).length && esGerente()){ delete comVisto.fijos; comProximo(900); }   /* un equipo con la versión pasada guardó los gastos sin lo de la guía: se vuelve a subir */
   comLigaTarde(); comVersiones(); comPrecios(); if(primera && esGerente()) comProximo(300);
 }
 /* lo que se apartó: gerencia escoge con cuál se queda */
 const comOtraReceta = id => esGerente() && comOtras["rec_"+id];
-function comUsaOtra(id,usar){ const o = comOtras[id]; if(!o) return; if(usar){ if(id === "fijos"){ P.gastos = Object.assign({},P.gastos,o.gastos); P.diasMes = o.diasMes; P.porcionesDia = o.porcionesDia; P.margenMeta = o.margenMeta; } else RECETAS[o.id] = {ings:nubeClona(o.ings||[]),minutos:num(o.minutos),rinde:num(o.rinde,1)}; } delete comOtras[id]; nubeGuarda(LS_BASE+"_abasto_otras",comOtras); persist(); renderCostos(); toast(usar ? "Listo, ya la ven todos los equipos" : "Listo, se queda la de todos"); }
+function comUsaOtra(id,usar){ const o = comOtras[id]; if(!o) return; if(usar){ if(id === "fijos"){ P.gastos = Object.assign({},P.gastos,o.gastos); P.diasMes = o.diasMes; P.porcionesDia = o.porcionesDia; P.margenMeta = o.margenMeta; if(o.costos) P.costos = nubeClona(o.costos); } else RECETAS[o.id] = {ings:nubeClona(o.ings||[]),minutos:num(o.minutos),rinde:num(o.rinde,1)}; } delete comOtras[id]; nubeGuarda(LS_BASE+"_abasto_otras",comOtras); persist(); renderCostos(); toast(usar ? "Listo, ya la ven todos los equipos" : "Listo, se queda la de todos"); }
 const comAvisoOtra = (id,t) => '<div class="comOtraVersion" role="status"><p>'+t+'</p><div><button type="button" class="btn sm" data-otra="'+esc(id)+'" data-usar="1">Usar la de este equipo</button><button type="button" class="btn sm" data-otra="'+esc(id)+'">Dejar la actual</button></div></div>';
 function comPintaOtras(){
   document.querySelectorAll("#tab-costos .comOtraVersion").forEach(x=>x.remove()); if(!esGerente() || POS_EVENTO) return;
   const r = comOtraReceta(recPlatId); if(r) lpEl("t_receta").insertAdjacentHTML("beforebegin", comAvisoOtra("rec_"+recPlatId, "En este equipo la receta era distinta: "+(esc((r.ings||[]).map(i=>[num(i.cant)?num(i.cant)+" "+(i.unidad||""):"",i.nombre].filter(Boolean).join(" de ")).join(", ")) || "sin ingredientes")+"."));
-  const f = comOtras.fijos; if(f) lpEl("gastosFijos").insertAdjacentHTML("beforebegin", comAvisoOtra("fijos", "En este equipo los gastos fijos eran distintos: sumaban "+mx(Object.values(f.gastos||{}).reduce((a,v)=>a+num(v),0))+" al mes.").replace("Usar la de","Usar los de").replace("Dejar la actual","Dejar los actuales"));
+  const f = comOtras.fijos; if(f) lpEl("cosAviso").insertAdjacentHTML("beforeend", comAvisoOtra("fijos", "En este equipo los gastos fijos eran distintos: sumaban "+mx(Object.values(f.gastos||{}).reduce((a,v)=>a+num(v),0))+" al mes.").replace("Usar la de","Usar los de").replace("Dejar la actual","Dejar los actuales"));
 }
 function comPendientesOtras(){ if(!esGerente()) return []; const k = Object.keys(comOtras); if(!k.length) return []; const p = k.map(id=>(MENU.plats||[]).find(x=>"rec_"+x.id === id)).filter(Boolean); return [{t:"Costos distintos en otro equipo",d:(p.length ? p.slice(0,3).map(x=>x.nombre).join(", ") : "Gastos fijos")+". Escoge cuál se queda.",b:"Revisar",a:()=>{ if(p[0]) recPlatId = p[0].id; admCos = p.length ? "platillo" : "fijos"; vaA("costos"); }}].map(x=>Object.assign({area:"Costos",tono:"warn"},x)); }
 function comProximo(ms){ clearTimeout(comReloj); comReloj = setTimeout(comComparte, ms); }
@@ -13138,6 +13084,116 @@ lpEl("tab-costos").addEventListener("change", e=>{
   if(i.insId){ clearTimeout(window._tc3); comPrecios(); persist(); setTimeout(()=>{ if(!document.activeElement?.closest?.("#t_receta input")) pintaReceta(); },0); }
 });
 /* END COMPRAS 2027 */
+
+/* BEGIN COSTOS 2027 (31 dic 2026): la guía de cinco preguntas, los gastos del mes y «¿Qué pasa si…?». Las pantallas y las cuentas
+   son las mismas para todos los sistemas (../costos/); aquí sólo se le pasan los datos de Restaurant y se guarda lo que contesta.
+   Todo se mide sin IVA: el que se cobra no es del negocio y el que se paga en las compras se recupera.
+   Lo propio de costos vive en P.costos y viaja con los gastos fijos, así que lo ve quien ya los veía. */
+let cosApp = null, cosMemo = null;
+const COS_BASE = {g:["kg",1000], ml:["L",1000]}, cosR6 = v => Math.round(num(v)*1e6)/1e6, cosK = () => P.costos || (P.costos = {});
+const cosTasa = () => Math.max(0,num(P.iva))/100, cosTasaCompra = () => cosTasa() || .16;
+const cosConIva = i => { const x = i.insId && comprasApp && comprasApp.ins(i.insId); return !!(x ? x.iva : i.iva); };
+/* 70 era el número de fábrica, no una meta de nadie: mientras no la escojan, no se sugiere precio con meta */
+const cosMeta = () => { const K = P.costos||{}, m = K.meta ?? (num(P.margenMeta,70) !== 70 ? num(P.margenMeta) : null); return m == null ? null : Math.min(95,Math.max(0,num(m))); };
+const cosDatos = () => { if(!cosMemo){ cosMemo = cosNegocio(); setTimeout(()=>{ cosMemo = null; },0); } return cosMemo; };
+const cosCosa = p => cosDatos().items.find(x=>x.id === p.id), cosVacia = {mat:0,cuesta:0,queda:0,m:0};
+function cosCuenta(p){ const it = window.NuvoorCostosMotor && cosCosa(p); return it ? NuvoorCostosMotor.cuenta(cosDatos(),it) : Object.assign({},cosVacia,{mat:num(p.costo),cuesta:num(p.costo)}); }
+function cosEstado(p){ return cosApp ? cosApp.estado(p.id,cosDatos()) || {k:""} : {k:""}; }
+function cosSugerido(p){ const it = cosCosa(p), m = cosMeta(); return it && m != null && it.mats.length ? NuvoorCostosMotor.precioPara(cosDatos(),it,m) : null; }
+function cosMonta(host,k,x){ if(cosApp && host && puedeVer("costos")) cosApp.monta(host,k,x); }
+/* lo vendido: el último mes para repartir los gastos y el mes en curso para saber qué día quedaron pagados */
+function cosVendido(L){ let neto = 0, piezas = 0; const U = {}; L.forEach(c=>vivas(c).forEach(l=>{ const q = cantidadVendida(l); neto += importeLinea(l)-ivaLinea(l); if(!vendePorKilo(l)) piezas += q; if(l.platId) U[l.platId] = (U[l.platId]||0)+q; })); return {neto,piezas,U}; }
+function cosNegocio(){
+  const K = P.costos||{}, t = cosTasa(), D = comprasApp && comprasApp.D, ins = {}, G = P.gastos||{}, plats = MENU.plats||[], r2 = v => Math.round(num(v)*100)/100;
+  if(comprasApp && !POS_EVENTO) comprasApp.insumos().forEach(x=>{
+    const [u,f] = COS_BASE[x.unidad]||[x.unidad||"pieza",1], k = x.provId || D.mejor(x), v = (x.provs||{})[k]||{}, tr = D.trae(x), pr = D.precio(x,k), C = num(x.costo) || (tr ? pr/tr : 0), g = (K.compra||{})[x.id], va = (p,z) => p > 0 && z > 0 && Math.abs(p/z-C) < 1e-4;
+    const [paga,trae] = g && va(g.p,num(g.t)*f) ? [g.p,num(g.t)*f] : va(pr,tr) ? [pr,tr] : [C*f,f];
+    ins[x.id] = {n:x.nombre||"Insumo", area:x.area, paga:cosR6(paga), trae:cosR6(trae/f), u, con:!!x.iva, iva:x.iva ? cosTasaCompra() : 0, insId:x.id, de:v.fecha && va(pr,tr) ? "Compra del "+new Date(v.fecha+"T12:00:00").toLocaleDateString("es-MX",{day:"numeric",month:"long"}) : ""};
+  });
+  const H = hoyISO(), hace = d => { const z = new Date(H+"T12:00:00Z"); z.setUTCDate(z.getUTCDate()-d); return z.toISOString().slice(0,10); }, d30 = hace(29), C = POS_EVENTO ? [] : cerradasTodas().filter(cuentaCobrada), C30 = C.filter(c=>fechaVenta(c) >= d30), V = cosVendido(C30);
+  const prim = C.reduce((m,c)=>{ const f = fechaVenta(c); return f && f < m ? f : m; },H), dias = Math.min(30,Math.round((new Date(H)-new Date(prim))/864e5)+1), sc = dias >= 7 && V.neto > 0 ? 30/dias : 0;
+  const tar = C30.reduce((a,c)=>{ const L = c.pagos||[], s = L.reduce((z,x)=>z+num(x.aplica ?? x.monto),0); if(!s || c.appId) return a; a.t += L.filter(x=>x.tipo === "tarjeta").reduce((z,x)=>z+num(x.aplica ?? x.monto),0); a.s += s; return a; },{t:0,s:0});
+  const real = sc ? {venta:Math.round(V.neto*sc), piezas:Math.round(V.piezas*sc), cuentas:Math.round(C30.length*sc), tarj:tar.s ? Math.round(tar.t/tar.s*100)/10 : 0, dias} : null;
+  const items = plats.map(p=>{
+    const modo = modoIvaLinea(p), I = (RECETAS[p.id]?.ings||[]).filter(i=>String(i.nombre||"").trim() || num(i.cant) && num(i.costoUnidad)), cat = (MENU.cats||[]).find(c=>c.id === p.catId);
+    const mats = I.map(i=>{ const [u,f] = COS_BASE[i.unidad]||[i.unidad||"pieza",1], x = i.insId && ins[i.insId]; let key = i.insId;
+      if(!x || x.u !== u){ key = "r:"+i.id; const C = num(i.costoUnidad)*f, va = num(i.paga) > 0 && num(i.trae) > 0 && Math.abs(i.paga/i.trae-C) < 1e-3; ins[key] = {n:i.nombre||"Ingrediente", paga:va ? num(i.paga) : cosR6(C), trae:va ? num(i.trae) : 1, u, con:!!i.iva, iva:i.iva ? cosTasaCompra() : 0}; }
+      return {i:key, id:i.id, c:cosR6(num(i.cant)/f), m:num(i.merma), ...(i.est ? {est:true} : {})}; });
+    if(!mats.length && num(p.costo) > 0){ ins["c:"+p.id] = {n:"Lo que ya tenías como costo", paga:num(p.costo), trae:1, u:vendePorKilo(p) ? "kg" : "pieza", con:false, iva:0, suelto:true}; mats.push({i:"c:"+p.id,c:1,m:0}); }
+    return {id:p.id, n:p.nombre||"Platillo", s:(vendePorKilo(p) ? "Precio por kilo" : cat ? cat.nombre : ""), plat:p, p:num(p.precio), iva:modo === "exento" ? "ex" : t, aparte:modo === "mas", uds:Math.round((V.U[p.id]||0)*(sc||1)), mats, vecino:num((K.vecino||{})[p.id]), hecho:!!(K.hecho||{})[p.id]};
+  });
+  const g = (k,n,d) => ({k,n,d,m:num(G[k])}), antes = comSuma(G) && !P.costos, inc = plats.filter(p=>modoIvaLinea(p) === "incluido").length*2 >= plats.length;
+  const b = {nom:P.negocio?.nombre && P.negocio.nombre !== "Mi restaurante" ? P.negocio.nombre : RESTAURANT_ACCOUNT.accountName !== "Mi negocio" && RESTAURANT_ACCOUNT.accountName || "", aparte:false, uno:"platillo", unos:"platillos", matT:"Ingredientes", restaT:"ingredientes", restaL:"los ingredientes", subeT:"Suben los ingredientes", ejMat:"Ej. carne, tortilla, servilletas", p1:"Qué lleva", paso:1, ivaVenta:t, ivaCompra:cosTasaCompra(), ivaEn:"La tasa de cada platillo se cambia en Menú.",
+    ins, gente:{}, maqs:{}, items, unidades:[["kg","Por kilo"],["L","Por litro"],["pieza","Por pieza"],["bolsa","Por bolsa"],["caja","Por caja"],["manojo","Por manojo"]],
+    sueldos:[g("sueldos","Cocina","equipo"),g("salon","Meseros y caja","recep")], gastos:[g("yo","Tu sueldo","tuyo"),g("renta","Renta","local"),g("gas","Gas","gas"),g("luz","Luz","luz"),g("agua","Agua","aguas"),g("otros","Contador, internet y otros","conta"),...(K.extra||[]).map(x=>({k:x.k,n:x.n,m:num(x.m),d:"conta",mio:1}))], estG:!!K.gastosEst,
+    base:{modo:K.modo || (antes ? "pieza" : "peso"), modos:["peso","pieza"], peso:num(K.venta) || (real ? real.venta : 0), pieza:K.pz || antes ? num(P.diasMes,26)*num(P.porcionesDia,120) : real ? real.piezas : 0, dia:num(K.dia)||"", dd:num(K.dd)||"", t:inc ? t : 0},
+    com:K.com ?? null, tarj:K.tarj ?? (real ? real.tarj : 0), meta:cosMeta(), metaIni:15, real, curso:K.curso||null, tips:COS_AYUDA};
+  const app = appsActivas().find(a=>num(a.comision) > 0); if(app) b.apps = {pct:num(app.comision)};
+  /* el mes en curso, día por día: lo que dejó cada venta después de sus ingredientes y su comisión */
+  const Y = +H.slice(0,4), M = +H.slice(5,7)-1, dm = {}, mat = {}; let sin = 0; items.forEach(it=>{ mat[it.id] = it.mats.length ? NuvoorCostosMotor.cuenta(b,it).mat : 0; });
+  C.filter(c=>fechaVenta(c).slice(0,7) === H.slice(0,7)).forEach(c=>{ const d = +fechaVenta(c).slice(8), x = dm[d] || (dm[d] = {venta:0,aporta:0}); let val = 0, tot = 0;
+    vivas(c).forEach(l=>{ const q = cantidadVendida(l), N = importeLinea(l)-ivaLinea(l), m = mat[l.platId]; x.venta += N; tot += importeLinea(l); if(m > 0){ x.aporta += N-m*q; val += importeLinea(l); } else sin += vendePorKilo(l) ? 1 : q; });
+    const P1 = (c.pagos||[]), s = P1.reduce((z,p)=>z+num(p.aplica ?? p.monto),0), par = s ? P1.filter(p=>p.tipo === "tarjeta").reduce((z,p)=>z+num(p.aplica ?? p.monto),0)/s : 0; x.aporta -= val*(c.appId ? num(c.comisionPct) : par*num(b.com))/100; });
+  b.mes = {y:Y, m:M, nombre:new Date(Y,M,1).toLocaleDateString("es-MX",{month:"long"}), ult:new Date(Y,M+1,0).getDate(), hoy:+H.slice(8), dias:dm, sin}; b.antes = {peso:b.base.peso, pieza:b.base.pieza, tarj:b.tarj};
+  return b;
+}
+const COS_AYUDA = {
+  mat:["En tus notas de compra o en Compras. Escribe lo que pagaste por todo el kilo, la caja o la bolsa, no por porción.","Una caja de 10 kilos que costó $1,450 sale en $145 el kilo. Si usas 160 gramos, son $23.20.","Pon lo que recuerdes y marca «Lo puse de memoria». Lo corriges con la próxima nota."],
+  min:["En tu nómina del mes pasado. Suma lo que de verdad pagas, con aguinaldo y seguro si los das.","Son {S} al mes entre {V} de venta sin IVA: de cada $100 se van {S1} en sueldos.","Multiplica lo que pagas a la semana por 4.33 y te da el mes.","Si pagas $6,000 a la semana, son $25,980 al mes."],
+  fijo:["En tus recibos del mes pasado. Los sueldos de cocina y salón ya los pusiste, no se repiten aquí.","Son {G} al mes entre {V} de venta sin IVA: de cada $100 se van {G1} en gastos.","Empieza con la renta y tu sueldo. Lo que pagas cada dos meses, divídelo entre dos.","Un recibo de luz de $3,000 cada dos meses son $1,500 al mes."] };
+/* lo que se contesta en la guía. «fin» es al pasar de pregunta o salir: ahí se guardan los precios de compra, no a cada tecla */
+function cosGuarda(b,it,fin){
+  const K = cosK(), A = comprasApp && comprasApp.A, D = comprasApp && comprasApp.D; P.gastos = P.gastos||{};
+  b.gastos.concat(b.sueldos).forEach(g=>{ if(!g.mio && (num(g.m) || P.gastos[g.k] != null)) P.gastos[g.k] = num(g.m); }); const extra = b.gastos.filter(g=>g.mio).map(g=>({k:g.k,n:g.n,m:num(g.m)}));
+  const pon = (k,v) => { if(v == null || v === "" || v === false || Array.isArray(v) && !v.length) delete K[k]; else K[k] = v; };
+  pon("extra",extra); pon("gastosEst",!!b.estG); K.modo = b.base.modo; if(num(b.base.peso) !== b.antes.peso) K.venta = num(b.base.peso); if(b.real && K.venta === b.real.venta) delete K.venta; pon("dia",num(b.base.dia)||null); pon("dd",num(b.base.dd)||null);
+  if(num(b.base.pieza) !== b.antes.pieza){ K.pz = true; P.porcionesDia = num(b.base.pieza)/Math.max(1,num(P.diasMes,26)); } if(num(b.tarj) !== b.antes.tarj) K.tarj = num(b.tarj); pon("com",b.com); if(b.meta != null){ K.meta = num(b.meta); P.margenMeta = K.meta; }
+  if(it && (MENU.plats||[]).some(p=>p.id === it.id)){
+    const p = MENU.plats.find(x=>x.id === it.id), solo = it.mats.length === 1 && b.ins[it.mats[0].i].suelto; if(num(it.vecino)) (K.vecino = K.vecino||{})[it.id] = num(it.vecino); else if(K.vecino) delete K.vecino[it.id];
+    if(solo){ const s = b.ins[it.mats[0].i], x = it.mats[0]; p.costo = Math.round(num(s.paga)/(num(s.trae)||1)/(s.con ? 1+num(s.iva) : 1)*num(x.c)/(1-Math.min(90,num(x.m))/100)*100)/100; if(fin) Object.assign(s,{paga:p.costo,trae:1,con:false,iva:0}), Object.assign(x,{c:1,m:0}); }
+    else{
+      const r = recetaDe(it.id), ya = new Map(r.ings.map(i=>[i.id,i]));
+      r.ings = it.mats.filter(x=>!b.ins[x.i].suelto).map(x=>{ const s = b.ins[x.i], i = ya.get(x.id)||{id:uid()}; x.id = i.id;
+        if(s.nuevo && A && A.listo() && !POS_EVENTO){ const igual = comprasApp.insumos().find(z=>D.llano(z.nombre) === D.llano(s.n) && (COS_BASE[z.unidad]||[z.unidad])[0] === s.u); s.insId = igual ? igual.id : uid(); if(!igual) A.cambia("ins_"+s.insId,d=>Object.assign(d,{tipo:"insumo",id:s.insId,nombre:s.n.slice(0,80),area:"Cocina",unidad:s.u,compra:s.u,trae:1,ideal:0,provs:{},provId:"",costo:cosR6(num(s.paga)/(num(s.trae)||1)),...(s.con ? {iva:true} : {})})); s.nuevo = false; s.toco = true; }
+        const u = (COS_BASE[i.unidad]||[i.unidad])[0] === s.u ? i.unidad : {kg:"g",L:"ml"}[s.u]||s.u, f = (COS_BASE[u]||[0,1])[1];
+        Object.assign(i,{nombre:s.n, cant:cosR6(num(x.c)*f), unidad:u, merma:num(x.m), costoUnidad:cosR6(num(s.paga)/(num(s.trae)||1)/f)}); if(x.est) i.est = true; else delete i.est;
+        if(s.insId){ i.insId = s.insId; ["paga","trae","iva"].forEach(k=>delete i[k]); } else{ i.paga = num(s.paga); i.trae = num(s.trae)||1; if(s.con) i.iva = true; else delete i.iva; } return i; });
+      if(fin && A) it.mats.forEach(x=>{ const s = b.ins[x.i]; if(!s.insId || !s.toco || !(num(s.paga) > 0)) return; s.toco = false;
+        A.cambia("ins_"+s.insId,d=>{ const f = (COS_BASE[d.unidad]||[0,1])[1], tr = (num(s.trae)||1)*f, k = d.provId || D.mejor(d); if(d.compra && d.compra !== d.unidad){ d.trae = cosR6(tr); if(k) D.ponPrecio(d,k,s.paga,hoyISO()); } else if(k) D.ponPrecio(d,k,s.paga/tr,hoyISO()); d.costo = cosR6(s.paga/tr); if(s.con) d.iva = true; else delete d.iva; });
+        (K.compra = K.compra||{})[s.insId] = {p:num(s.paga),t:num(s.trae)||1}; });
+    }
+  }
+  cosMemo = null; persist();
+}
+function cosEmpieza(){ const K = P.costos||{}, id = K.curso && (MENU.plats||[]).some(p=>p.id === K.curso.id) ? K.curso.id : ""; if(id) cosApp.abre(id); else cosBienvenida(); }
+function cosBienvenida(){ const G = (MENU.cats||[]).map(c=>[c.id,c.nombre]), fuerte = G.find(g=>/fuerte|taco|plat/i.test(g[1]))||G[0]||["",""];
+  cosApp.bienvenida({que:"¿Qué es lo que más vendes?", ej:"Ej. tacos al pastor", grupos:G, g:fuerte[0], grupoT:"¿En qué parte del menú?", d1:NVDibujos.platillo({nombre:"tacos"}), nota:"Se agrega a tu menú con ese precio. La foto y lo demás los pones después en Menú.", donde:"Inicio y en Costos"}); }
+function cosPendientes(){
+  const K = P.costos||{}; if(!cosApp || POS_EVENTO || !esGerente() || !puedeVer("costos")) return []; const p = K.curso && (MENU.plats||[]).find(x=>x.id === K.curso.id), t = {area:"Costos",a:cosEmpieza};
+  if(p) return [{...t, t:"Te quedaste a la mitad de una cuenta", d:"El costo de "+p.nombre+". "+(num(K.curso.k) ? "Vas en la pregunta "+Math.min(5,num(K.curso.k))+" de 5." : "Son cinco preguntas."), b:"Seguir"}];
+  return K.bienvenida && !Object.keys(K.hecho||{}).length ? [{...t, t:"¿Sabes cuánto te queda de cada venta?", d:"Cinco preguntas con un solo platillo.", b:"Empezar"}] : [];
+}
+try{
+  cosApp = window.NuvoorCostos.crea({ css:"../costos/costos.css?v=20261231-2030", negocio:cosNegocio, guarda:cosGuarda,
+    precio:(it,p)=>{ const z = (MENU.plats||[]).find(x=>x.id === it.id); if(z){ z.precio = p; persist(); } },
+    termina:it=>{ const K = cosK(), z = (MENU.plats||[]).find(x=>x.id === it.id); (K.hecho = K.hecho||{})[it.id] = hoyISO(); delete K.bienvenida; let t = ""; cosMemo = null; if(z){ const m = Math.round(cosCuenta(z).mat*100)/100; if(m > 0 && m !== num(z.costo)){ z.costo = m; t = "Su costo en Menú quedó en "+mx(m); } } persist(); return t; },
+    curso:c=>{ const K = cosK(); if(c) K.curso = c; else delete K.curso; persist(); },
+    dibujo:x=>x.mats ? (x.plat && x.plat.foto ? '<img class="dib foto" src="'+esc(x.plat.foto)+'" alt="">' : NVDibujos.platillo(x.plat||{},(MENU.cats||[]).find(c=>c.id === (x.plat||{}).catId))) : x.u && x.n ? (window.NVInsumos ? NVInsumos.dib(x.n,x.area) : "") : "",
+    crea:({n,p,g})=>{ const ll = t=>String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim(); let z = (MENU.plats||[]).find(x=>ll(x.nombre) === ll(n)); if(z){ z.precio = p; if(!(RECETAS[z.id]?.ings||[]).length) z.costo = 0; } else{ z = {id:uid(), catId:g||(MENU.cats||[])[0]?.id||"", nombre:n, precio:p, costo:0, mods:[], activo:true, foto:"", ivaModo:"incluido"}; MENU.plats.unshift(z); } delete cosK().bienvenida; recPlatId = z.id; persist(); return z.id; },
+    despues:()=>{ cosK().bienvenida = hoyISO(); persist(); },
+    simula:id=>{ recPlatId = id; admCos = "sim"; if(lpVista() === "costos"){ renderCostos(); lpPintaBarra(); scrollTo(0,0); } else vaA("costos"); },
+    cerro:id=>{ if(id) recPlatId = id; cosMemo = null; const v = lpVista(); if(v === "costos") renderCostos(); if(v === "menu") renderMenu(); if(v === "inicio") lpPintaHoy(); setTimeout(comTrae,0); } });
+}catch(e){ cosApp = null; console.error("Costos:", e); }
+const cosPersistBase = persist; persist = function(){ cosMemo = null; return cosPersistBase(); };
+/* Cuenta nueva: al terminar el registro (acceso.js) se deja una marca. Se ofrece una vez, ya adentro, y sólo si el negocio está vacío. */
+const COS_NUEVO = "nuvoor_costos_nuevo";
+const cosReloj = setInterval(()=>{
+  let m = ""; try{ m = localStorage.getItem(COS_NUEVO)||""; }catch(_){} if(!m || m !== String(RESTAURANT_ACCOUNT.accountId||"") || !cosApp){ clearInterval(cosReloj); return; }
+  const usado = COMANDAS.length || P.costos || Object.values(RECETAS||{}).some(r=>(r.ings||[]).length); if(usado){ try{ localStorage.removeItem(COS_NUEVO); }catch(_){} clearInterval(cosReloj); return; }
+  if(bloqueado || document.hidden || POS_EVENTO || document.body.classList.contains("sin-acceso") || lpEl("acceso")?.hidden === false || document.querySelector(".npk:not([hidden])") || lpVista() !== "inicio" || !esGerente() || !puedeVer("costos") || document.querySelector("dialog[open]") || [...document.querySelectorAll(".modal")].some(x=>!x.hidden)) return;
+  try{ localStorage.removeItem(COS_NUEVO); }catch(_){} clearInterval(cosReloj); cosBienvenida();
+},700);
+/* END COSTOS 2027 */
 /* <</LIMPIO>> */
 const red47Id=/^[a-zA-Z0-9_-]{1,120}$/;
 let red47Base=null, red47Validando=false, red47Fallos=0, red47Bloqueo=0;
