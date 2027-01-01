@@ -1,0 +1,36 @@
+/* Costos en Store (31 dic 2026): la pantalla que rodea a las vistas compartidas (../costos/costos.css trae las suyas aparte). */
+@font-face{font-family:"Barlow Condensed";font-style:italic;font-weight:800;font-display:swap;src:url("../letra/barlow-condensed-800-italic.woff2") format("woff2")}
+/* la pantalla de bloqueo siempre va encima de la guía */
+#nvCostos{z-index:8900!important}
+#view-costos{min-width:0}
+/* mismas esquinas y sombra que las tarjetas de Store */
+#cosFicha,#cosFijos,#cosSim,#cosPalabras{--r:20px}
+.cosTabs{display:flex;gap:4px;padding:4px;margin:0 0 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface2);width:max-content;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.cosTabs::-webkit-scrollbar{display:none}
+.cosTabs button{flex:none;min-height:42px;padding:0 16px;border:0;border-radius:10px;background:none;color:var(--ink2);font-size:14px;font-weight:600}
+.cosTabs button[aria-pressed=true]{background:var(--white);color:var(--ink);box-shadow:0 1px 3px rgba(18,28,58,.14)}
+.cosDos{display:grid;grid-template-columns:minmax(330px,1fr) minmax(0,1.35fr);gap:18px;align-items:start}
+.cosDer{min-width:0;outline:0;scroll-margin-top:84px}
+.cosIzq{padding:14px 0 0;overflow:hidden;min-width:0}
+.cosBusca{padding:0 16px}.cosBusca input{width:100%;height:46px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--white);color:var(--ink);font-size:15px}
+.cosFiltro{display:flex;gap:6px;padding:12px 16px;overflow-x:auto;scrollbar-width:none}.cosFiltro::-webkit-scrollbar{display:none}
+.cosFiltro button{flex:none;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--ink2);font-size:13px;font-weight:600}
+.cosFiltro button b{font-weight:600;color:var(--muted);margin-left:3px;font-variant-numeric:tabular-nums}
+.cosFiltro button[aria-pressed=true]{border-color:var(--pine);color:var(--pine);background:var(--mint)}.cosFiltro button[aria-pressed=true] b{color:inherit}
+.cosLista button[data-cos-it]{display:flex;align-items:center;gap:12px;width:100%;min-height:66px;padding:9px 16px;border:0;border-top:1px solid var(--line2);background:none;text-align:left;color:var(--ink)}
+.cosLista button[data-cos-it]:hover{background:var(--surface2)}
+.cosLista button[aria-pressed=true]{background:var(--mint);box-shadow:inset 3px 0 0 var(--pine)}
+.cosDib{flex:none;width:48px;height:48px;padding:3px;border:1px solid var(--line2);border-radius:11px;background:#fbfcfe;overflow:hidden;display:block}
+.cosDib svg,.cosDib img{display:block;width:100%;height:100%;object-fit:contain}.cosDib img{object-fit:cover;border-radius:8px}
+.cosDib.g{width:92px;height:92px;border-radius:18px;padding:8px}
+.cosTx{flex:1;min-width:0;display:grid;gap:2px}.cosTx b{font-size:14.5px;font-weight:650;line-height:1.3;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.cosTx small{font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.cosLista em{flex:none;min-width:52px;text-align:right;font-style:normal;font-weight:700;font-size:15px;color:var(--muted);font-variant-numeric:tabular-nums}
+.cosLista em.mal{color:var(--red)}.cosLista em.ojo{color:var(--amber)}.cosLista em.bien{color:var(--ok)}
+.cosMas{display:block;width:100%;min-height:52px;border:0;border-top:1px solid var(--line2);background:none;color:var(--pine);font-weight:650}
+.cosNada{margin:0;padding:28px 16px;text-align:center;color:var(--muted);border-top:1px solid var(--line2)}
+.cosEmp{display:grid;justify-items:center;gap:10px;padding:44px 20px;text-align:center}.cosEmp h3{margin:6px 0 0;font-size:20px;letter-spacing:-.02em}.cosEmp p{margin:0 0 8px;max-width:44ch;color:var(--ink2)}
+.cosAviso{display:flex;align-items:center;gap:14px;padding:14px 16px;margin:0 0 18px}.cosAviso .primary{flex:none;min-height:44px;padding:0 20px}
+.cosLiga{align-self:flex-start;margin:6px 0 0;padding:6px 0;border:0;background:none;color:var(--pine);font-size:13px;font-weight:650;text-align:left;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:1199px){.cosDos{grid-template-columns:minmax(0,1fr)}.cosLista{max-height:420px;overflow-y:auto}}
+@media(max-width:760px){.cosTabs{width:auto;border-radius:12px}.cosTabs button{padding:0 13px}.cosLista{max-height:344px}.cosAviso{flex-wrap:wrap}.cosAviso .primary{width:100%}}

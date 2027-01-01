@@ -1,4 +1,4 @@
-const CACHE_NAME = "nuvoor-store-v38-codigo-completo";
+const CACHE_NAME = "nuvoor-store-v39-costos";
 const APP_SCOPE = new URL(self.registration.scope);
 const APP_ASSETS = [
   new URL("../personal/panel.css?v=20261125-1552", APP_SCOPE).href,
@@ -22,7 +22,15 @@ const APP_ASSETS = [
   new URL("../menu-cajon.js?v=20261127-1900", APP_SCOPE).href,
   new URL("../nuvoor-telefono.css?v=20261205-2200", APP_SCOPE).href,
   new URL("../nuvoor-telefono.js?v=20261205-2200", APP_SCOPE).href,
-  new URL("nube-store.js?v=20261227-2200", APP_SCOPE).href,
+  new URL("nube-store.js?v=20261231-2200", APP_SCOPE).href,
+  new URL("../costos/motor.js?v=20261231-2200", APP_SCOPE).href,
+  new URL("../costos/dibujos.js?v=20261231-2200", APP_SCOPE).href,
+  new URL("../costos/guia.js?v=20261231-2200", APP_SCOPE).href,
+  new URL("../costos/costos.css?v=20261231-2200", APP_SCOPE).href,
+  new URL("../letra/barlow-condensed-800-italic.woff2", APP_SCOPE).href,
+  new URL("dibujos-store.js?v=20261231-2200", APP_SCOPE).href,
+  new URL("costos-store.js?v=20261231-2200", APP_SCOPE).href,
+  new URL("costos-store.css?v=20261231-2200", APP_SCOPE).href,
   APP_SCOPE.href,
   new URL("index.html", APP_SCOPE).href,
   new URL("manifest.webmanifest", APP_SCOPE).href,

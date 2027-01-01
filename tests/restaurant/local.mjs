@@ -30,7 +30,7 @@ window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:se
 from:t=>new Q(t),rpc:(f,a)=>va('/rpc/'+f,a||{}),channel:canal,removeChannel:()=>{},storage:{from:()=>({upload:async()=>({data:{},error:null}),remove:async()=>({error:null}),download:async()=>({data:null,error:{message:'sin fotos'}}),createSignedUrl:async()=>({data:null,error:{message:'sin fotos'}}),createSignedUrls:async()=>({data:[],error:null})})},functions:{invoke:async()=>({data:null,error:{message:'sin funciones'}})}})};})();`;
 const TIPO={'.js':'text/javascript','.css':'text/css','.png':'image/png','.html':'text/html; charset=utf-8','.webmanifest':'application/json','.svg':'image/svg+xml'};
 export const TAM={c:[390,844,2],k:[320,560,2],tp:[820,1180,1],ta:[1180,820,1],l:[1366,860,1]};
-export async function local({pub='public',usuario=dR,cuenta=R,args=[]}={}){
+export async function local({pub='public',usuario=dR,cuenta=R,args=[],ruta='restaurante',tema='nuvoor_restaurant_tema'}={}){
   const srv=http.createServer((r,s)=>{const u=decodeURIComponent(new URL(r.url,'http://x').pathname);
     if(r.method==='POST'){let b='';r.on('data',d=>b+=d);r.on('end',async()=>{const q=r.headers['x-quien']||'';let o;try{const d=JSON.parse(b||'{}');o=await corre(q,u==='/tabla'?sqlDe(d):`select to_jsonb(public.${ID(u.slice(5))}(${Object.entries(d).filter(([,v])=>v!==undefined).map(([k,v])=>ID(k)+'=>'+(/_impresion$/.test(u)&&Array.isArray(v)?`array[${v.map(L).join(',')}]::text[]`:L(v))).join(',')}));`);}catch(e){o={data:null,error:{message:String(e.message)}};}s.setHeader('content-type','application/json');s.end(JSON.stringify(o));});return;}
     const f=path.join(pub,path.normalize(u));if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){s.statusCode=404;return s.end();}s.setHeader('content-type',TIPO[path.extname(f)]||'application/octet-stream');s.end(fs.readFileSync(f));}).listen(0,'127.0.0.1');
@@ -40,9 +40,9 @@ export async function local({pub='public',usuario=dR,cuenta=R,args=[]}={}){
   async function abre(t='l',{oscuro=false,quien=usuario,antes,storage}={}){
     const ctx=await nav.newContext({viewport:{width:TAM[t][0],height:TAM[t][1]},deviceScaleFactor:TAM[t][2],timezoneId:'America/Mexico_City',locale:'es-MX',hasTouch:t!=='l',permissions:['camera'],...(storage?{storageState:storage}:{})});
     await ctx.route('**/*',r=>{const h=new URL(r.request().url());if(/^(data|blob):/.test(h.protocol)||h.origin===url)return r.continue();if(/supabase-js/.test(h.href))return r.fulfill({contentType:'text/javascript',body:CLIENTE});return r.abort();});
-    await ctx.addInitScript(([q,o])=>{window.__USR=q;try{localStorage.setItem('nuvoor_restaurant_tema',o?'dark':'day');}catch(e){}},[quien,oscuro]);if(antes)await ctx.addInitScript(antes);
+    await ctx.addInitScript(([q,o,k])=>{window.__USR=q;try{localStorage.setItem(k,o?'dark':'day');}catch(e){}},[quien,oscuro,tema]);if(antes)await ctx.addInitScript(antes);
     const p=await ctx.newPage();p.setDefaultTimeout(9000);p.t=t+(oscuro?'-noche':'');p.on('pageerror',e=>errores.push(p.t+': '+e.message));
-    await p.goto(url+'/restaurante/index.html?cuenta='+cuenta);return p;
+    await p.goto(url+'/'+ruta+'/index.html?cuenta='+cuenta);return p;
   }
   return {abre,url,errores,nav,pon:d=>{pub=d;},cierra:async()=>{await nav.close();srv.close();}};
 }

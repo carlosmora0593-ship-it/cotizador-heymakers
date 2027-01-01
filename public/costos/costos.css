@@ -144,3 +144,4 @@ input[type=range]{appearance:none;width:100%;height:28px;background:none;margin:
 @media(min-width:600px) and (max-width:899px){.bien-v{grid-template-columns:minmax(0,1fr)}}
 .noes .campos{align-items:start}
 .leg i.s-fijo{background:var(--s-fijo)}.leg i.s-si{background:var(--verde)}.leg i.s-ce{background:var(--panel2)}
+@media(max-width:360px){.gx{gap:8px}.gx .mini{width:38px;height:38px}.gx .in-u{width:98px}.gx label{font-size:14px;line-height:1.25}}

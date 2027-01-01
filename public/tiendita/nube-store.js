@@ -40,12 +40,23 @@ function lista(aqui,nube,b){
 }
 const huellas=xs=>Object.fromEntries((xs||[]).map(x=>[x.id,corto(x)]));
 function unicos(ps){const m=new Map();for(const p of ps||[]){const k=String(p.name||'').trim().toLowerCase(),y=m.get(k);if(!y)m.set(k,p);else if(!y.phone&&p.phone)y.phone=p.phone;}return [...m.values()];}
+/* lo de Costos (gastos del mes, comisión, lo que lleva cada producto): dato por dato, así un aparato puede cambiar la renta y otro la luz */
+const MAPAS=new Set(['gastos','extra','hecho','vecino','ins','it','iva']);
+function hojas(k){const o={};for(const c of Object.keys(k||{})){if(c==='t')continue;if(MAPAS.has(c)){for(const z of Object.keys(k[c]||{}))o[c+'/'+z]=k[c][z];}else o[c]=k[c];}return o;}
+const huellaCostos=k=>Object.fromEntries(Object.entries(hojas(k)).map(([c,v])=>[c,corto(v)]).filter(x=>x[1]!==''));
+function costos(aqui,nube,b){
+ const L=hojas(aqui),R=hojas(nube),mas=String(aqui?.t||'')>String(nube?.t||''),m={};
+ for(const c of new Set([...Object.keys(L),...Object.keys(R)])){
+  const h=b?.[c]??'',dl=corto(L[c])!==h,dr=corto(R[c])!==h,v=dl&&(!dr||mas)?L[c]:R[c];if(v===undefined)continue;
+  const i=c.indexOf('/');if(i<0)m[c]=copia(v);else (m[c.slice(0,i)]||={})[c.slice(i+1)]=copia(v);}
+ const t=mas?aqui.t:nube?.t;if(t)m.t=t;return m;
+}
 /* importe de un renglón y de la cuenta, a centavos (igual que en la factura) */
 const cent=n=>Math.round((Number(n)||0)*100+1e-7)/100,total=ls=>cent((ls||[]).reduce((a,l)=>a+cent(l.price*l.qty),0));
 /* lo que se guarda en el aparato cuando ya no cabe todo: lo pendiente siempre; de lo que ya está en la nube, sólo lo reciente */
 function recorta(app,dias){const d=new Date(Date.now()-dias*864e5).toISOString();return {...app,sales:app.sales.filter(s=>!s.nube||s.createdAt>=d||s.shiftId===app.activeShift),inventoryMoves:app.inventoryMoves.slice(0,dias*20),nube:{...(app.nube||{}),desde:null}};}
 
-const DOC='documentos',CAT='catalogo-tiendita',OPE='compras-citas-tiendita',CAJA='turnos-tiendita',TANTO=1000;
+const DOC='documentos',CAT='catalogo-tiendita',OPE='compras-citas-tiendita',CAJA='turnos-tiendita',COS='costos-tiendita',TANTO=1000;
 /* Lee y sube. «t» trae: cliente(), cuenta(), app(), nid(), guarda(cambió), caja(cuerpo), puedeCaja() */
 function crear(t){
  const vis={};let completa='',fila=Promise.resolve();
@@ -70,6 +81,11 @@ function crear(t){
   n.ope={c:huellas(c.purchases),a:huellas(c.appointments),p:huellas(c.suppliers)};vis.ope={act:row.actualizado};
   return antes!==JSON.stringify([a.purchases,a.suppliers,a.appointments]);
  }
+ function llegaCostos(row){
+  const a=t.app(),n=est(),c=row.cuerpo?.costos||{},antes=JSON.stringify(Object.entries(huellaCostos(a.costos)).sort());
+  a.costos=costos(a.costos||{},c,n.cos);n.cos=huellaCostos(c);vis.cos={act:row.actualizado};
+  return antes!==JSON.stringify(Object.entries(huellaCostos(a.costos)).sort());
+ }
  async function traeVentas(cta){
   const a=t.app(),n=est(),ya=new Map(a.sales.map(s=>[s.id,s]));let cambio=false,max=n.desde||'',visto=0;
   const mete=rows=>{let nuevas=0;for(const r of rows){if(r.actualizado>max)max=r.actualizado;const s=r.cuerpo?.sale;if(!s?.id||!String(r.doc_id).startsWith('TND-'))continue;const l=ya.get(s.id);if(l){if(!l.nube){l.nube=1;nuevas++;}}else{const z={...s,nube:1};ya.set(s.id,z);a.sales.push(z);cambio=true;nuevas++;}}return nuevas;};
@@ -79,10 +95,11 @@ function crear(t){
  }
  async function lee(){
   const cta=t.cuenta();if(vis.cta!==cta){completa='';for(const k in vis)delete vis[k];vis.cta=cta;}
-  const actas=ok(await de('coleccion,doc_id,actualizado').in('coleccion',['inventario','caja']).in('doc_id',[CAT,OPE,CAJA]));sigue(cta);
+  const actas=ok(await de('coleccion,doc_id,actualizado').in('coleccion',['inventario','caja']).in('doc_id',[CAT,OPE,CAJA,COS]));sigue(cta);
   const uno=async(col,id,k)=>{const m=actas.find(r=>r.coleccion===col&&r.doc_id===id);if(!m){vis[k]=null;return null;}if(vis[k]?.act===m.actualizado)return null;const r=ok(await de('cuerpo,actualizado').eq('coleccion',col).eq('doc_id',id).maybeSingle());sigue(cta);return r;};
   let c=false;const cat=await uno('inventario',CAT,'cat');if(cat)c=llegaCatalogo(cat)||c;
   const ope=await uno('inventario',OPE,'ope');if(ope)c=llegaOperacion(ope)||c;
+  const cos=await uno('inventario',COS,'cos');if(cos)c=llegaCostos(cos)||c;
   const caja=await uno('caja',CAJA,'caja');if(caja){vis.caja={act:caja.actualizado,txt:JSON.stringify(t.caja(caja.cuerpo))};c=true;}
   c=await traeVentas(cta)||c;completa=cta;t.guarda(c);return c;
  }
@@ -110,6 +127,10 @@ function crear(t){
   if(vis.ope&&JSON.stringify([Object.entries(h.c).sort(),Object.entries(h.a).sort(),Object.entries(h.p).sort()])===JSON.stringify([n.ope?.c,n.ope?.a,n.ope?.p].map(x=>Object.entries(x||{}).sort())))return true;
   if(!await escribe('inventario',OPE,'ope',{...c,updatedAt:new Date().toISOString()}))return false;n.ope=h;return true;
  }
+ async function subeCostos(){
+  const k=copia(t.app().costos||{}),h=huellaCostos(k),o=x=>JSON.stringify(Object.entries(x||{}).sort());if(!Object.keys(h).length&&!vis.cos||vis.cos&&o(h)===o(est().cos))return true;
+  if(!await escribe('inventario',COS,'cos',{costos:k,updatedAt:new Date().toISOString()}))return false;est().cos=h;return true;
+ }
  async function subeCaja(){
   const a=t.app(),c={shifts:a.shifts,cashMoves:a.cashMoves,activeShift:a.activeShift},txt=JSON.stringify(c);
   if(vis.caja?.txt===txt||(!vis.caja&&!a.shifts.length&&!a.cashMoves.length))return true;
@@ -127,10 +148,10 @@ function crear(t){
  async function sube(){
   if(completa!==t.cuenta())await lee();
   /* las ventas primero: son dinero. Lo que falle no detiene lo demás. */
-  let err=null;for(const f of [subeVentas,()=>conMezcla(subeCatalogo),()=>t.puedeCaja()?conMezcla(subeCaja):null,()=>conMezcla(subeOperacion)]){try{await f();}catch(e){err||=e;if(!e?.code&&!/aparato está guardando/.test(e?.message||''))break;}}
+  let err=null;for(const f of [subeVentas,()=>conMezcla(subeCatalogo),()=>t.puedeCaja()?conMezcla(subeCaja):null,()=>conMezcla(subeOperacion),()=>conMezcla(subeCostos)]){try{await f();}catch(e){err||=e;if(!e?.code&&!/aparato está guardando/.test(e?.message||''))break;}}
   t.guarda(false);if(err)throw err;
  }
  return {lee:()=>turno(lee),sube:()=>turno(sube),lista:()=>completa===t.cuenta(),pendientes:()=>t.app().sales.filter(s=>!s.nube).length};
 }
-g.NuvoorStoreNube={crear,base,cambio,productos,lista,porId,unicos,total,cent,recorta,corto};
+g.NuvoorStoreNube={crear,base,cambio,productos,lista,costos,huellaCostos,porId,unicos,total,cent,recorta,corto};
 })(globalThis);
