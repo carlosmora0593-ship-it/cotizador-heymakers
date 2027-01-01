@@ -24703,6 +24703,8 @@ function partidasDe(v){
     const nom = v.articulo || "Venta";
     p = [{clave:"txt:"+nom, nom, cat:"", piezas:num(v.piezas), total:num(v.total), costo:num(v.costo), utilidad:num(v.utilidad)}];
   }
+  /* la utilidad de cada producto va sin IVA, igual que la de la venta completa: entre todos suman lo mismo */
+  if(v.utilidad != null && num(v.total) > 0){ const sinIva = (num(v.costo)+num(v.utilidad))/num(v.total); p = p.map(x=>Object.assign({}, x, {utilidad:r2(num(x.total)*sinIva-num(x.costo))})); }
   PARTIDAS_MEMO.set(v, {sig, p});
   return p;
 }

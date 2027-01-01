@@ -53,7 +53,7 @@ window.NuvoorCostosMotor = (() => {
     const c = cuenta(b, it), B = b.base, t = tasa(it), pct = B.modo === "peso" && n(B.peso) > 0 ? (gastos(b) + (b.sueldos ? sueldos(b) : 0)) / Math.max(1, n(B.peso)) : 0;
     const com = n(b.com) * n(b.tarj) / 1000 * (1 + t) * (ex(it) ? 1.16 : 1), fijo = B.modo === "peso" ? 0 : c.fijo + c.rep, abajo = 1 - pct - com - n(meta) / 100;
     if (abajo <= .02) return null;
-    const N = (c.mat + c.maq + c.porHora + fijo) / abajo, P = publico(b, it, N), paso = n(b.paso) || 1;
+    const N = (c.mat + c.maq + c.porHora + fijo) / abajo, P = publico(b, it, N), paso = n(it.paso) || n(b.paso) || 1;
     return exacto ? P : Math.ceil(P / paso - 1e-6) * paso;
   }
 

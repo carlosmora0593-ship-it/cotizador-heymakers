@@ -145,3 +145,5 @@ input[type=range]{appearance:none;width:100%;height:28px;background:none;margin:
 .noes .campos{align-items:start}
 .leg i.s-fijo{background:var(--s-fijo)}.leg i.s-si{background:var(--verde)}.leg i.s-ce{background:var(--panel2)}
 @media(max-width:360px){.gx{gap:8px}.gx .mini{width:38px;height:38px}.gx .in-u{width:98px}.gx label{font-size:14px;line-height:1.25}}
+/* un dibujo completo no se recorta; una foto sí llena su lugar */
+img.dib.ent{object-fit:contain!important;border-radius:0!important}
