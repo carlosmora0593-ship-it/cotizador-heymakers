@@ -1,5 +1,5 @@
 // Pedidos viejos, varios conceptos, copias, cancelar, repetir, reemplazar, quitar la liberación y archivo borroso
-import {b,p,f,er,k,pone,sube,ver,tx,foto,rev,di,mal,zz,A1,A2,A3,A4,fin} from './sv.mjs';
+import {b,p,f,er,k,pone,sube,ver,tx,foto,rev,di,mal,zz,A1,A2,A3,A4,fin,recto,autoriza} from './sv.mjs';
 const S=(F)=>f.evaluate(F=>{const N=IM.N,g=N.de(F),s=N.sigue(g);return {k:s.k,t:s.t,s:s.s,lleva:N.llevaArte(g),est:N.estDiseno(g),e:g.op&&g.op.estatus,sig:g.op&&N.sigEst(g)}},F);
 const hace=(pid,o={})=>f.evaluate(async(pid,o)=>{const N=IM.N,M=N.M,q=N.nueva();q.cliente='Ejemplo';q.modo='impresion';q.svc={pid,st:M.svStDefault(pid)};Object.assign(q.svc.st,o.st||{});if(o.sel)Object.assign(q.svc.st.sel,o.sel);q.desc=M.svDesc(pid,q.svc.st);M.guardaItemActivo(q);for(const x of o.mas||[]){const it=N.itemBlanco('impresion');it.svc={pid:x,st:M.svStDefault(x)};it.desc=M.svDesc(x,it.svc.st);q.items.push(it)}
  const g=N.guarda(q);await N.asegura(N.de(q.folio));if(o.no)return q.folio;const r=await N.confirma(q.folio,{tipo:'anticipo',monto:10,forma:'Efectivo'});return r.error?'ERR '+r.error:r.folio},pid,o);
@@ -18,14 +18,14 @@ for(const e of ['En impresión','En aplicación','Control de calidad','Empacada'
 // varios conceptos: lona + tarjetas + copias
 {const F=await hace('lona',{mas:['tarjetas','copias']}),s=await S(F);console.log(JSON.stringify(s));di('varios: faltan 3',s.k==='artes'&&/lona/.test(s.s)&&/frente y vuelta/.test(s.s)&&!/copias/i.test(s.s),s);
  const ids=await f.evaluate(F=>IM.N.appsDe(IM.N.de(F)).map(a=>a.id),F);di('ids distintos',new Set(ids).size===3,ids);await subeA(F,ids[0],A3);await subeA(F,ids[1],A1);await subeA(F,ids[2],A2);let s2=await S(F);di('sigue pre prensa',s2.k==='preprensa',s2);await rev('varios');await foto('v-diseno');
- for(let i=0;i<3;i++){await f.evaluate(F=>{const N=IM.N;IM.va('pedido',{f:F,t:'diseno'});document.querySelector('[data-a=sigue]').click()},F);await zz(600);await rev('pp '+i);if(i===0)await foto('v-lona');await k('[data-a=pp-ok]',500);if(await f.evaluate(()=>!document.querySelector('#velo').hidden))await k('[data-a=preg-si]',900);await zz(900)}
- s2=await S(F);di('para liberar',s2.k==='liberar',s2);
+ for(let i=0;i<3;i++){await f.evaluate(F=>{const N=IM.N;IM.va('pedido',{f:F,t:'diseno'});document.querySelector('[data-a=sigue]').click()},F);await zz(600);await recto();await rev('pp '+i);if(i===0)await foto('v-lona');await k('[data-a=pp-ok]',500);if(await f.evaluate(()=>!document.querySelector('#velo').hidden))await k('[data-a=preg-si]',900);await zz(900)}
+ s2=await S(F);di('sigue el visto bueno',s2.k==='visto',s2);await autoriza(F);s2=await S(F);di('para liberar',s2.k==='liberar',s2);
  // guardar otra vez el pedido conserva la pre prensa
  let r=await f.evaluate(F=>IM.N.nota(F,'Nota de ejemplo'),F);di('nota',!r.error,r);s2=await S(F);di('conserva pre prensa',s2.k==='liberar',s2);
  r=await f.evaluate(F=>IM.N.libera(F),F);s2=await S(F);di('liberado',s2.est==='liberado'&&s2.k==='producir'&&s2.sig==='En impresión',s2);
  // reemplazar después de liberar
  await subeA(F,ids[0],A4);s2=await S(F);di('reemplazar quita liberación y pide pre prensa',s2.est==='revision'&&s2.k==='preprensa',s2);
- await f.evaluate(()=>document.querySelector('[data-a=sigue]').click());await zz(600);await foto('v-borrosa');di('dice borroso',/borroso/.test(await tx('#flujo')),await tx('#flujo'));await k('[data-a=pp-ok]',500);di('pregunta',/borroso/.test(await tx('#velo')));await foto('v-pregunta');await k('[data-a=preg-si]',1400);di('versión 2',await ver(F=>appsDelPedido(guardadas.find(x=>x.folio===F))[0].art.version===2,F));
+ await f.evaluate(()=>document.querySelector('[data-a=sigue]').click());await zz(600);await recto();await foto('v-borrosa');di('dice borroso',/borroso/.test(await tx('#flujo')),await tx('#flujo'));await k('[data-a=pp-ok]',500);di('pregunta',/borroso/.test(await tx('#velo')));await foto('v-pregunta');await k('[data-a=preg-si]',1400);di('versión 2',await ver(F=>appsDelPedido(guardadas.find(x=>x.folio===F))[0].art.version===2,F));
  r=await f.evaluate(F=>IM.N.libera(F),F);await f.evaluate(F=>IM.va('pedido',{f:F,t:'taller'}),F);await zz(400);await rev('taller');await foto('v-taller');
  const doc=await ver(F=>htmlOrden(guardadas.find(x=>x.folio===F)),F);di('orden impresa dice el diseño',/Diseño<\/h3>/.test(doc)&&/por hoja de/.test(doc)&&!/undefined|NaN/.test(doc),doc.match(/undefined|NaN/));
  const z=await ver(async F=>{let n=null;const o=window.descargaBlob;descargaBlob=async(b,x)=>{const Z=await JSZip.loadAsync(b);n=[x,Object.keys(Z.files)]};if(typeof JSZip==='undefined')return 'sin JSZip';await zipDisenos(F);descargaBlob=o;return n},F);console.log('zip',JSON.stringify(z));

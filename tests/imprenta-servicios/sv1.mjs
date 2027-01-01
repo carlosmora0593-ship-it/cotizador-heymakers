@@ -1,4 +1,4 @@
-import {b,p,f,er,k,pone,sube,ver,tx,foto,rev,di,mal,zz,A1,A2,A3,A4,W,H,fin} from './sv.mjs';
+import {b,p,f,er,k,pone,sube,ver,tx,foto,rev,di,mal,zz,A1,A2,A3,A4,W,H,fin,recto,papel,autoriza} from './sv.mjs';
 try{
 await f.evaluate(()=>document.querySelector('[data-a=cotizar]').click());await zz(300);await k('[data-a=cot-que][data-x=impresion]');
 await pone('[data-c=cot-cli]','Café Naranjo');await k('[data-a=cot-sig]');await k('[data-a=cot-sec][data-x=digital]');await k('[data-a=cot-prod][data-x=tarjetas]');await rev('detalle');await zz(900);
@@ -15,10 +15,10 @@ await k('[data-a=ve-pedido]');await rev('pedido');await foto('5-pedido');
 di('le toca a Diseño',await f.evaluate(F=>IM.N.sigue(IM.N.de(F)).k==='preprensa',F));
 await f.evaluate(()=>IM.va('diseno'));await zz(400);await rev('diseno');await foto('6-diseno');await k('[data-a=dis-f][data-x=pp]');di('filtro pre prensa',/Tarjetas|Café Naranjo/.test(await tx('#main')),await tx('#main'));
 await f.evaluate(F=>IM.va('pedido',{f:F,t:'diseno'}),F);await zz(500);await rev('tab diseno');await foto('7-tab-diseno');
-await k('[data-a=sigue]',700);await rev('pp');await foto('8-pp');console.log(await tx('#flujo'));
+await k('[data-a=sigue]',700);await recto();await rev('pp');await foto('8-pp');console.log(await tx('#flujo'));
 await k('[data-a=pp-ok]',1500);await rev('pp ok');await foto('9-pp-lista');console.log(await tx('#flujo'));
-await k('#flujo [data-a=pp-abre]',600);await k('[data-a=pp-op][data-y=en][data-x=una]');await rev('una');await foto('10-pp-vuelta');await k('[data-a=pp-op][data-y=en][data-x=t1319]');await k('[data-a=pp-ok]',1500);
-di('sigue liberar',await f.evaluate(F=>IM.N.sigue(IM.N.de(F)).k==='liberar',F),await f.evaluate(F=>IM.N.sigue(IM.N.de(F)),F));await k('#flujo [data-a=libera]',1500);
+await k('#flujo [data-a=pp-abre]',600);await recto();await papel('una');await rev('una');await foto('10-pp-vuelta');await papel('t1319');await k('[data-a=pp-ok]',1500);
+di('sigue el visto bueno',await f.evaluate(F=>IM.N.sigue(IM.N.de(F)).k==='visto',F));await autoriza(F);di('sigue liberar',await f.evaluate(F=>IM.N.sigue(IM.N.de(F)).k==='liberar',F),await f.evaluate(F=>IM.N.sigue(IM.N.de(F)),F));await f.evaluate(F=>IM.va('pedido',{f:F,t:'diseno'}),F);await zz(400);await k('[data-a=libera]',1500);
 di('liberado',await ver(F=>estadoDiseno(guardadas.find(x=>x.folio===F))==='liberado',F));await f.evaluate(F=>IM.va('pedido',{f:F,t:'diseno'}),F);await zz(400);await rev('liberado');await foto('11-liberado');
 await f.evaluate(F=>IM.va('pedido',{f:F,t:'taller'}),F);await zz(400);await rev('taller');await foto('12-taller');console.log(await tx('#main'));
 const pd=await ver(async F=>{const g=guardadas.find(x=>x.folio===F),x=await NuvoorArteSvc.pdf(g,NuvoorArteSvc.lista(g));const b=new Uint8Array(await x.blob.arrayBuffer());let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return [x.nombre,x.esc,btoa(s)]},F);(await import('fs')).writeFileSync('/tmp/imprimir.pdf',Buffer.from(pd[2],'base64'));console.log(pd[0],pd[1],pd[2].length);

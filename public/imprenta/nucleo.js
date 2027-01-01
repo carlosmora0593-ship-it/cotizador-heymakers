@@ -124,6 +124,9 @@
     const h = de(folio); (h.apps || []).concat(...(h.items || []).map((x) => x.apps || [])).forEach((a) => { if (a.id === appId && a.art !== s.art) a.art = AS.sigueDe(s.art, a.art); }); sube(h); return { ok: true }; }
   const revisa = (folio, appId, ok) => paso(folio, (f) => P1.revisado(f, appId, ok)), libera = (folio) => paso(folio, P1.libera), nota = (folio, t) => paso(folio, (f) => P1.nota(f, t));
   const preprensa = (folio, id, pp, med, px) => paso(folio, (f) => P1.preprensa(f, id, pp, med, px));
+  /* El cliente autoriza antes de liberar. Se puede apagar en Ajustes; lo que ya pasó de Diseño no se toca. */
+  /* op.vb: el pedido se confirmó cuando ya existía este paso. A los que venían de antes no se les pide */
+  const conVisto = (g) => S.P.vistoBueno !== false && (!g || !!(g.op && (g.op.vb || AS.lista(g).some((x) => x.a.ap)))), faltaVisto = (g) => (g.op && conVisto(g) && AS.vive(g) ? AS.faltaVisto(g) : []), visto = (folio, ids, v) => paso(folio, (f) => P1.visto(f, ids, v));
   /* un servicio que no lleva diseño (copias, corte por metro) no espera a nadie */
   async function noLleva(folio, id, si) { const g = de(folio); if (g.op) return paso(folio, (f) => P1.noLleva(f, id, si)); const x = AS.uno(AS.materializa(g), id); if (!x) return { error: "Esa cotización cambió" }; if (si) x.a.no = true; else delete x.a.no; sube(g); return { ok: true }; }
   const faltaPliego = (g) => { const p = pliego(g); return !!p && p.est !== "ok"; };
@@ -156,6 +159,7 @@
       if (d === "sin") return { k: "artes", t: "Subir los archivos", s: "Falta el arte de " + AS.junta(appsDe(g).filter((a) => !a.art)), de: "diseno", paso: 2 };
       if (d === "revision" && faltaPP(g).length) { const L = faltaPP(g), c = L[0].a.art.cerrado; return { k: "preprensa", id: L[0].a.id, t: c ? "Preparar el archivo" : "Hacer la pre prensa", s: (c ? "Falta la versión lista de " : "Falta la pre prensa de ") + AS.junta(L.map((x) => x.a)), de: "diseno", paso: 2 }; }
       if (d === "revision") return { k: "artes", t: "Revisar los artes", s: appsDe(g).filter((a) => a.art && a.art.ok).length + " de " + appsDe(g).length + " revisados", de: "diseno", paso: 2 };
+      if (d === "listo" && faltaVisto(g).length) { const L = faltaVisto(g), ya = L.every((x) => x.a.ap && x.a.ap.k === "pide" && AS.visto(x) === "pide"); return { k: "visto", t: ya ? "Registrar el visto bueno" : "Pedir el visto bueno", s: (ya ? "Se le mandó al cliente: falta que autorice " : "Falta que el cliente autorice ") + AS.junta(L.map((x) => x.a)), de: "ventas", paso: 2 }; }
       if (d === "listo" && faltaPliego(g)) return { k: "pliego", t: "Armar el pliego", s: "Artes revisados · acomoda el material antes de liberar", de: "diseno", paso: 2 };
       if (d === "listo") return { k: "liberar", t: "Liberar a producción", s: AS.hay(g) ? "Diseño revisado y pre prensa lista" : "Artes y pliego listos", de: "diseno", paso: 2 }; }
     if (e === "Lista para entregar") {
@@ -180,7 +184,7 @@
     S.clientes.forEach((c) => { if (cambio(c)) B.guardaCliente(c); });
     S.guardadas.forEach((g) => { if (cambio(g)) sube(g); });
   }
-  const H = { AS, faltaPP, preprensa, noLleva, M, V, B, uid, n, r2, hoy, hora, suma, copia, yo, rol, ve, veCostos, veDinero, nueva, itemBlanco, activa, calcula, totalDe, itemsDe, appsDe, appDe, piezasDe, pliego, adm, faltaConfirmar, guarda, asegura, reintenta: () => S.guardadas.filter((g) => porSubir[g.folio] === 2).forEach(sube), porSubir, alGuardar: avisa, de, ventaDe, cajaCerrada, credito, motivoFiscal, motivoPago, yaDejo, porPagar, confirma, cancelado, empezada, porQueNoCancela, cancela, devuelve, devuelto, porRegresar, abona, debeParaEntregar, llevaArte, estDiseno, nota, subeArte, ponArte, revisa, faltaPliego, libera, SECUENCIA, sinLiberar, produce, sigEst, puedeProducir, puedeEntregar, puedeAnotar, entrega, paso, foto, sube, sigue, PUESTO, meToca, camino, PASOS6, clienteDe, con, fotoTodo, guardaTodo,
+  const H = { AS, PP: B.prepress, faltaPP, conVisto, faltaVisto, visto, preprensa, noLleva, M, V, B, uid, n, r2, hoy, hora, suma, copia, yo, rol, ve, veCostos, veDinero, nueva, itemBlanco, activa, calcula, totalDe, itemsDe, appsDe, appDe, piezasDe, pliego, adm, faltaConfirmar, guarda, asegura, reintenta: () => S.guardadas.filter((g) => porSubir[g.folio] === 2).forEach(sube), porSubir, alGuardar: avisa, de, ventaDe, cajaCerrada, credito, motivoFiscal, motivoPago, yaDejo, porPagar, confirma, cancelado, empezada, porQueNoCancela, cancela, devuelve, devuelto, porRegresar, abona, debeParaEntregar, llevaArte, estDiseno, nota, subeArte, ponArte, revisa, faltaPliego, libera, SECUENCIA, sinLiberar, produce, sigEst, puedeProducir, puedeEntregar, puedeAnotar, entrega, paso, foto, sube, sigue, PUESTO, meToca, camino, PASOS6, clienteDe, con, fotoTodo, guardaTodo,
     get S() { return S; }, carga() { if (window.NIP) window.NIP.asegura(); fotoTodo(); return S; } };
   window.NI = H;
 })();

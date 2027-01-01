@@ -93,7 +93,7 @@ async function hazlo(b, fn) { if (haciendo) return; haciendo = "1"; document.bod
 /* el botón que siempre sabe qué sigue */
 A.sigue = (x, y, b) => { const g = N.de(x), s = N.sigue(g); cierraHoja();
   if (s.k === "confirmar") return abreConfirma(g); if (s.k === "artes") { if (ui.vista !== "pedido" || ui.p.f !== x) va("pedido", { f: x, t: "diseno" }); else { ui.p.t = "diseno"; pinta(); } const e = $(".tabs"); if (e) e.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
-  if (s.k === "preprensa") return abrePP(g, s.id); if (s.k === "pliego") return abrePliego(g); if (s.k === "liberar") return A.libera(x, "", b); if (s.k === "producir") return avanza(g, s.est || N.sigEst(g), b); if (s.k === "avisar") return A.avisa(x); if (s.k === "cobrar") return abreCobro(g); if (s.k === "entregar") return abreEntrega(g); if (s.k === "facturar") return abreFactura(g); };
+  if (s.k === "preprensa") return abrePP(g, s.id); if (s.k === "visto") return A.visto(x); if (s.k === "pliego") return abrePliego(g); if (s.k === "liberar") return A.libera(x, "", b); if (s.k === "producir") return avanza(g, s.est || N.sigEst(g), b); if (s.k === "avisar") return A.avisa(x); if (s.k === "cobrar") return abreCobro(g); if (s.k === "entregar") return abreEntrega(g); if (s.k === "facturar") return abreFactura(g); };
 /* ---- cancelar un pedido: motivo, lo que va a pasar y el PIN de quien autoriza. El folio se queda. ---- */
 const MOTIVOS = ["El cliente ya no lo quiso", "No dejó su anticipo", "Se capturó mal", "No hay material"];
 let CN = null;

@@ -167,6 +167,9 @@ async function otraPagina(art, p){
   if(!art || !art.pdf || !art.orig) return {error:"Ese archivo no tiene más páginas"}; try{ const D = await abrePdf(await bytes(art)); try{ return {art:await dePagina(D, Math.min(Math.max(1, Math.round(p)), D.n), art.nombre, art.orig)}; }finally{ try{ D.doc.destroy(); }catch(e){} } }catch(e){ console.warn(e); return {error:"No se pudo abrir esa página. Revisa tu internet."}; }
 }
 
+/* varias páginas en chiquito, para ver un cuadernillo armado. Nada de esto se guarda. */
+async function miniaturas(art, L, lado){ const D = await abreDoc(await bytes(art)), R = {}; try{ for(const p of L){ if(p < 1 || p > D.numPages) continue; const pg = await D.getPage(p), v = pg.view, c = await dibuja(pg, [v[0], v[1], v[2], v[3]], lado || 260); R[p] = c.toDataURL("image/jpeg", .8); } }finally{ try{ D.destroy(); }catch(e){} } return R; }
+
 /* ---------- traerlo para imprimir ---------- */
 /* la liga guardada dura un año: si ya venció, se pide otra */
 async function baja(x){ let r = null; try{ r = await fetch(x.url); }catch(e){} if(!r || !r.ok){ const u = ASSETS && ASSETS.url && x.id ? await ASSETS.url(x.id) : ""; if(u) r = await fetch(u); } if(!r || !r.ok) throw Error("archivo"); return r.blob(); }
@@ -180,5 +183,5 @@ async function fuente(art, px){
   const b = await baja(original(art)); if(art.svg && art.orig){ const s = await abreSvg(b); if(s) return s.pinta(topa(px, s.w, s.h)); }
   return createImageBitmap(b);
 }
-window.NuvoorArchivo = {ACEPTA, TOPE_MB, queEs, motivo, espacio, sube, otraPagina, bytes, baja, original, fuente, olvida(){ esp = null; }};
+window.NuvoorArchivo = {ACEPTA, TOPE_MB, queEs, motivo, espacio, guarda, sube, miniaturas, otraPagina, bytes, baja, original, fuente, olvida(){ esp = null; }};
 })();
