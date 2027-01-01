@@ -276,6 +276,14 @@ NV.ayuda = {
   async leido(id){ const t = soporte.find(x => x.id === id); if(t && t.sinLeer){ t.sinLeer = false; await guardaTicket(t); const p = $("#ayudaPin"); if(p) p.hidden = true; } }
 };
 NV.negocios = { lista: () => [...document.querySelectorAll("#empresaSel option")].map(o => ({id:o.value, nombre:o.textContent, aqui:o.selected})), otros: () => typeof EMPRESAS !== "undefined" && EMPRESAS.some(e => productosEmpresa(e).some(p => p !== "taller")), cambia(id){ const s = $("#empresaSel"); s.value = id; s.dispatchEvent(new Event("change", {bubbles:true})); }, irOtros(){ location.href = "acceso.html"; } };
+/* ---------- sacar costos ----------
+   La calculadora de una pieza usa la hora y los gastos que se contestaron en la guía (cat.costeo.guia), para que no haya dos verdades. */
+const cgG = () => ((cat && cat.costeo) || {}).guia || {}, cgGastos = () => { const g = cgG(); return Object.values(g.gastos||{}).reduce((s, v) => s + num(v), 0) + Object.values(g.extra||{}).reduce((s, x) => s + num(x.m), 0); };
+const cgHay = () => { const g = cgG(), m = g.modo || "hora"; return cgGastos() > 0 && num({hora:g.hora, peso:g.venta, pieza:g.pz}[m]) > 0; };
+const cpTiempo0 = cpTiempo, cpFijos0 = cpFijos;
+cpTiempo = function(){ if(!cgHay()) return cpTiempo0(); const g = cgG(), t = (g.gente||{}).taller; if(g.quien === "yo" || !t) return g.quien === "yo" ? 0 : cpTiempo0(); return num(CP.minutos)/60 * (t.mes != null ? num(t.mes)/Math.max(1, num(t.hrs, 160)) : num(t.hora)); };
+cpFijos = function(){ if(!cgHay()) return cpFijos0(); const g = cgG(), m = g.modo || "hora", T = cgGastos(); if(m === "pieza") return T/num(g.pz); if(m === "hora") return T/num(g.hora)*num(CP.minutos)/60; const r = cpCostea(); return r ? T/num(g.venta)*num(r.subtotal) : 0; };
+NV.costosGuia = { hay: cgHay, cuenta: () => (CTA()||{}).id || "", listo: () => window.__cargaLista === true && !window.__cargaIncompleta, libre: () => !document.querySelector(".modal:not([hidden]),#arranque:not([hidden])") };
 /* el CRM sigue privado: sólo lo ve quien es de Nuvoor, hasta que se abra a los negocios */
 NV.crm = { hay: () => typeof SOY_STAFF !== "undefined" && SOY_STAFF === true, url: "../ia/index.html" };
 }

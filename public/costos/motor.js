@@ -26,6 +26,8 @@ window.NuvoorCostosMotor = (() => {
   const horaDe = (g) => g.hora != null ? n(g.hora) : n(g.mes) / Math.max(1, n(g.hrs));
   const suma = (L) => L.reduce((s, x) => s + n(x.m), 0);
   const gastos = (b) => suma(b.gastos), sueldos = (b) => suma(b.sueldos || []);
+  /* donde el sueldo se reparte por minuto (Imprenta), la gente del taller también se paga completa cada mes */
+  const taller = (b) => b.sueldos || b.pagaPorTrabajo ? 0 : Object.entries(b.gente || {}).reduce((s, [k, g]) => b.items.some((x) => x.quien === k) ? s + (g.mes != null ? n(g.mes) : n(g.hora) * n(b.base.hora)) : s, 0);
 
   /* qué parte de un gasto del mes le toca a uno de estos */
   function toca(b, it, total, N, grupo) { const B = b.base;
@@ -58,13 +60,13 @@ window.NuvoorCostosMotor = (() => {
   /* el mes día por día, con lo que de verdad se vendió: hasta qué día se trabajó para pagar gastos.
      D = {ult: último día del mes, hoy, dias: {día: {venta, aporta}}}. Lo que se vendió sin saber su costo no entra en «aporta». */
   function mes(b, D) {
-    const pagar = gastos(b) + sueldos(b), L = []; let venta = 0, aporta = 0, k = 0, con = 0;
+    const pagar = gastos(b) + sueldos(b) + taller(b), L = []; let venta = 0, aporta = 0, k = 0, con = 0;
     for (let d = 1; d <= D.ult; d++) { const x = D.dias[d]; if (x) { venta += n(x.venta); aporta += n(x.aporta); if (n(x.venta) > 0) con++; if (!k && pagar > 0 && aporta >= pagar - .005) k = d; } L.push({ d, venta: x ? n(x.venta) : 0, est: d > D.hoy ? "f" : !x || !(n(x.venta) > 0) ? "no" : k === d ? "x" : k ? "t" : "g" }); }
     const cierra = D.hoy >= D.ult, paso = con >= 5 ? aporta / D.hoy : 0, alcanza = paso > 0 ? Math.ceil(pagar / paso) : 0;
     return { L, venta: r2(venta), aporta: r2(aporta), pagar: r2(pagar), utilidad: r2(aporta - pagar), k, con, cierra, avance: pagar > 0 ? aporta / pagar : 0, alcanza, faltara: paso > 0 ? r2(Math.max(0, pagar - paso * D.ult)) : 0 };
   }
   /* cuántas unidades cubren el mes si sólo vendieras de ésta, y cuántas compensan un cambio */
   const igual = (antes, despues, uds) => despues > 0 ? Math.ceil(antes * uds / despues - 1e-9) : Infinity;
-  return { n, r2, ex, tasa, masIva, neto, publico, cobrado, unidad, linea, horaDe, gastos, sueldos, toca, cuenta, precioPara, mes, igual };
+  return { n, r2, ex, tasa, masIva, neto, publico, cobrado, unidad, linea, horaDe, gastos, sueldos, taller, toca, cuenta, precioPara, mes, igual };
 })();
 if (typeof module !== "undefined") module.exports = window.NuvoorCostosMotor;
