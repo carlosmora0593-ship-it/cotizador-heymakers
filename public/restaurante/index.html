@@ -13184,6 +13184,8 @@ try{
     simula:id=>{ recPlatId = id; admCos = "sim"; if(lpVista() === "costos"){ renderCostos(); lpPintaBarra(); scrollTo(0,0); } else vaA("costos"); },
     cerro:id=>{ if(id) recPlatId = id; cosMemo = null; const v = lpVista(); if(v === "costos") renderCostos(); if(v === "menu") renderMenu(); if(v === "inicio") lpPintaHoy(); setTimeout(comTrae,0); } });
 }catch(e){ cosApp = null; console.error("Costos:", e); }
+/* si la pantalla se bloqueó con la guía abierta y entra alguien que no ve costos, se cierra antes de que la vea */
+const cosBarraBase = lpPintaBarra; lpPintaBarra = function(){ if(cosApp && cosApp.abierta() && !puedeVer("costos")) cosApp.cierra(); return cosBarraBase.apply(this,arguments); };
 const cosPersistBase = persist; persist = function(){ cosMemo = null; return cosPersistBase(); };
 /* Cuenta nueva: al terminar el registro (acceso.js) se deja una marca. Se ofrece una vez, ya adentro, y sólo si el negocio está vacío. */
 const COS_NUEVO = "nuvoor_costos_nuevo";

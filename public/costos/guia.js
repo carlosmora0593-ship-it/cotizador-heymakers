@@ -247,10 +247,10 @@ window.NuvoorCostos = (() => {
 
     return {
       /* pone una de las pantallas (ficha, gastos, sim, palabras, mes) en un lugar del sistema; si ya estaba, la vuelve a pintar */
-      monta(host, k, x) { const v = vistas.get(host); if (!v) { raiz(host, '<div class="nc vista"></div>'); vistas.set(host, { k, x }); } else { v.k = k; v.x = x; } if (!sucio && !(host.shadowRoot.activeElement && host.shadowRoot.activeElement.matches("input:not([type=range]),select"))) { if (!G && !W) lee(); const a = R; R = host.shadowRoot; try { $(".vista").innerHTML = VISTA[k](x); } finally { R = a; } } },
+      monta(host, k, x) { const v = vistas.get(host), otra = !v || v.k !== k || v.x !== x; if (!v) { raiz(host, '<div class="nc vista"></div>'); vistas.set(host, { k, x }); } else { v.k = k; v.x = x; } if (otra || !sucio && !(host.shadowRoot.activeElement && host.shadowRoot.activeElement.matches("input:not([type=range]),select"))) { if (!G && !W && !sucio) lee(); const a = R; R = host.shadowRoot; try { $(".vista").innerHTML = VISTA[k](x); } finally { R = a; } } },
       suelta(host) { vistas.delete(host); },
       abre, bienvenida(t) { lee(); W = { t, n: "", p: "", g: t.g }; enO(() => { tapa(); pintaG(); const h = $("#guia h1"); if (h) h.focus({ preventScroll: true }); }); },
-      abierta: () => !!(G || W), ocupada: () => sucio || !!(G || W), yaGuarda: ya,
+      abierta: () => !!(G || W), /* entró otra persona: se guarda lo escrito y se quita de encima; sigue donde iba la última pregunta */ cierra: () => { if (W) enO(() => A["w-no"]()); else if (G) sale(); }, ocupada: () => sucio || !!(G || W), yaGuarda: ya,
       /* con los datos que le pasen, sin tocar la copia de trabajo */
       estado(id, datos) { const a = b; b = datos || lee(); try { const it = item(id); return it ? estado(it) : null; } finally { if (datos) b = a; } }
     };
