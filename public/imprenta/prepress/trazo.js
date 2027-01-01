@@ -27,7 +27,7 @@ function fondoDe(img) {
 /* Borra los colores «refs» y deja transparencia de verdad. todo: también los huecos de adentro (la «o», la «A»); si no, sólo lo que
    toca la orilla o lo que la persona señaló con el dedo (puntos, de 0 a 1). Las manchitas sueltas del dibujo se respetan.
    Trabaja sobre los mismos datos que recibe, para no gastar el doble de memoria en un teléfono. */
-function quitaFondo(img, { tol = 15, todo = true, refs = [], puntos = [] } = {}) {
+function quitaFondo(img, { tol = 15, todo = true, refs = [], puntos = [], orilla = 0 } = {}) {
   const { width: w, height: h, data: d } = img, T = w * h, t = clamp(tol, 0, 100) / 100 * LEJOS, t2 = t * t, m = new Uint8Array(T), cola = new Int32Array(T), minimo = Math.max(4, Math.round(T * 0.000015)), se = new Set(puntos.map((p) => clamp(Math.round(p.fy * h), 0, h - 1) * w + clamp(Math.round(p.fx * w), 0, w - 1)));
   let quito = 0;
   for (let p = 0, i = 0; p < T; p++, i += 4) { if (d[i + 3] < 8) { m[p] = 1; continue; } for (let k = 0; k < refs.length; k++) if (dif2(d, i, refs[k]) <= t2) { m[p] = 1; break; } }
@@ -45,7 +45,15 @@ function quitaFondo(img, { tol = 15, todo = true, refs = [], puntos = [] } = {})
     if (k === 9) continue; let q = clamp(k / 9 * 2 - 0.2, 0, 1);
     if (refs.length && ((x > 0 && m[p - 1] === 3) || (x < w - 1 && m[p + 1] === 3) || (y > 0 && m[p - w] === 3) || (y < h - 1 && m[p + w] === 3))) { let c = Infinity; refs.forEach((r) => { c = Math.min(c, dif2(d, i, r)); }); c = Math.sqrt(c); if (c < 2 * franja) q = Math.min(q, clamp((c - franja * 0.5) / (1.5 * franja), 0.15, 1)); }
     if (q < 1) d[i + 3] = Math.round(d[i + 3] * q); }
+  if (orilla > 0) suaviza(d, w, h, Math.max(1, Math.round(orilla * Math.max(w, h) / 1100)));
   return { img, quito: quito / T };
+}
+
+/* la orilla se desvanece hacia adentro «v» puntos: nunca crece, así no regresa el fondo */
+function suaviza(d, w, h, v) {
+  const T = w * h, A = new Float32Array(T), B = new Float32Array(T), k = 2 * v + 1; for (let p = 0; p < T; p++) A[p] = d[p * 4 + 3];
+  for (let y = 0; y < h; y++) { let s = 0; const g = (x) => (x < 0 || x >= w ? 0 : A[y * w + x]); for (let x = -v; x <= v; x++) s += g(x); for (let x = 0; x < w; x++) { B[y * w + x] = s / k; s += g(x + v + 1) - g(x - v); } }
+  for (let x = 0; x < w; x++) { let s = 0; const g = (y) => (y < 0 || y >= h ? 0 : B[y * w + x]); for (let y = -v; y <= v; y++) s += g(y); for (let y = 0; y < h; y++) { const p = y * w + x, a = clamp((s / k / 255 - 0.5) * 2, 0, 1) * 255; if (a < A[p]) d[p * 4 + 3] = Math.round(a); s += g(y + v + 1) - g(y - v); } }
 }
 
 /* ================= PASAR A LÍNEAS ================= */
@@ -89,9 +97,10 @@ const re2 = (a, b) => [a[0] - b[0], a[1] - b[1]], su2 = (a, b) => [a[0] + b[0], 
 const bez = (B, t) => { const u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t; return [a * B[0][0] + b * B[1][0] + c * B[2][0] + d * B[3][0], a * B[0][1] + b * B[1][1] + c * B[2][1] + d * B[3][1]]; };
 function parejos(P, paso) { const n = P.length; let L = 0; const A = [0]; for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; L += Math.hypot(b[0] - a[0], b[1] - a[1]); A.push(L); } const m = Math.max(12, Math.round(L / paso)), O = []; let i = 0; for (let k = 0; k < m; k++) { const s = L * k / m; while (A[i + 1] < s) i++; const a = P[i], b = P[(i + 1) % n], t = (s - A[i]) / Math.max(1e-9, A[i + 1] - A[i]); O.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } return O; }
 /* Ajuste de curvas (Schneider 1990): la mejor cúbica entre dos puntos con sus tangentes; si se pasa del error, se parte en dos. */
+let RECTA = 1;   /* qué tanto se endereza lo que casi es recto: 1 es lo normal */
 function ajusta(D, a, b, t1, t2, err, S, hondo) {
   const n = b - a; if (n < 1) return; const p0 = D[a], p3 = D[b]; if (n === 1) { S.push([p0, su2(p0, po2(re2(p3, p0), 1 / 3)), su2(p3, po2(re2(p0, p3), 1 / 3)), p3]); return; }
-  const cu = re2(p3, p0), lc = Math.hypot(cu[0], cu[1]); if (lc > 1e-9) { let m = 0; for (let i = a + 1; i < b; i++) m = Math.max(m, Math.abs((D[i][0] - p0[0]) * cu[1] - (D[i][1] - p0[1]) * cu[0]) / lc); if (m < err * 0.55 && pt2(un2(cu), t1) > 0.9 && -pt2(un2(cu), t2) > 0.9) { S.push([p0, null, null, p3]); return; } }
+  const cu = re2(p3, p0), lc = Math.hypot(cu[0], cu[1]); if (lc > 1e-9) { let m = 0; for (let i = a + 1; i < b; i++) m = Math.max(m, Math.abs((D[i][0] - p0[0]) * cu[1] - (D[i][1] - p0[1]) * cu[0]) / lc); if (m < err * 0.55 * RECTA && pt2(un2(cu), t1) > 0.9 && -pt2(un2(cu), t2) > 0.9) { S.push([p0, null, null, p3]); return; } }
   const u = [0]; for (let i = a + 1; i <= b; i++) u.push(u[u.length - 1] + Math.hypot(D[i][0] - D[i - 1][0], D[i][1] - D[i - 1][1])); const L = u[n] || 1; for (let i = 0; i <= n; i++) u[i] /= L;
   const saca = () => { let c00 = 0, c01 = 0, c11 = 0, x0 = 0, x1 = 0; for (let i = 0; i <= n; i++) { const t = u[i], v = 1 - t, b0 = v * v * v, b1 = 3 * v * v * t, b2 = 3 * v * t * t, b3 = t * t * t, a1 = po2(t1, b1), a2 = po2(t2, b2), q = re2(D[a + i], su2(po2(p0, b0 + b1), po2(p3, b2 + b3))); c00 += pt2(a1, a1); c01 += pt2(a1, a2); c11 += pt2(a2, a2); x0 += pt2(a1, q); x1 += pt2(a2, q); }
     const det = c00 * c11 - c01 * c01; let l1 = Math.abs(det) > 1e-12 ? (x0 * c11 - x1 * c01) / det : 0, l2 = Math.abs(det) > 1e-12 ? (c00 * x1 - c01 * x0) / det : 0; const e = lc * 1e-3; if (!(l1 > e && l2 > e) || l1 > L * 1.5 || l2 > L * 1.5) l1 = l2 = lc / 3; return [p0, su2(p0, po2(t1, l1)), su2(p3, po2(t2, l2)), p3]; };
@@ -132,9 +141,10 @@ function traza(img, { colores = 6, detalle = 14 } = {}) {
   L.sort((a, b) => b.area - a.area); return { L, w, h, esc };
 }
 /* El dibujo en líneas. Cada color lleva una orilla finita del mismo color, para que entre dos colores no se asome el papel. */
-function dibujoSvg(tr, suave) {
+function dibujoSvg(tr, suave, recta) {
+  RECTA = recta > 0 ? recta : 1;
   let nodos = 0; const g = n3(0.5 * tr.esc), C = tr.L.map((l) => '<path fill="' + l.hex + '" stroke="' + l.hex + '" stroke-width="' + g + '" stroke-linejoin="round" d="' + l.A.map((a) => { const S = curvas(a.P, suave, tr.esc); nodos += S.length; return aD(S, 1); }).join('') + '"/>');
-  return { svg: '<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="' + tr.w + '" height="' + tr.h + '" viewBox="0 0 ' + tr.w + ' ' + tr.h + '" data-nuvoor="lineas">' + C.join('') + '</svg>', colores: tr.L.map((l) => l.hex), nodos };
+  RECTA = 1; return { svg: '<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="' + tr.w + '" height="' + tr.h + '" viewBox="0 0 ' + tr.w + ' ' + tr.h + '" data-nuvoor="lineas">' + C.join('') + '</svg>', colores: tr.L.map((l) => l.hex), nodos, formas: tr.L.reduce((s, l) => s + l.A.length, 0) };
 }
 
 /* ---------- Clipper: agrandar, encoger y juntar figuras ---------- */
@@ -359,15 +369,17 @@ const cajaDe = (L) => { let a = Infinity, b = Infinity, c = -Infinity, d = -Infi
 const llana = (P, e) => { if (P.length <= 8) return P; const A = P.map((p) => [p.x, p.y]); return simplifyRing(A, e, new Uint8Array(A.length)).map((i) => P[i]); };
 /* img: la pieza ya compuesta a su medida, k puntos por milímetro. Todo sale medido desde el centro de la pieza.
    mm: cuánto se separa el corte del dibujo. una: que todo quede en una sola pieza (junta letras sueltas). */
-function contorno(img, { k, mm = 2, suave = 30, una = false, blanca = false, adentro = 0.2 }) {
+let silueta = null;   /* la última figura: mover la separación o la base blanca no la vuelve a buscar */
+function contorno(img, { k, mm = 2, suave = 30, una = false, blanca = false, adentro = 0.2, junta: junta0 = 1.5 }) {
+  if (!img) { if (!silueta) throw Error('silueta'); img = silueta.img; k = silueta.k; } else silueta = { img, k, F: null, B: null };
   const cx = img.width / k / 2, cy = img.height / k / 2, w = img.width, h = img.height, esc = Math.max(w, h) / 1000, campo = (min) => { const F = new Uint8Array(w * h); for (let p = 0; p < F.length; p++) { const v = img.data[p * 4 + 3]; F[p] = v < min ? 0 : v; } return anillos(difumina(F, w, h), w, h, 20 * esc * esc); };
-  const enMm = (R) => R.map((a) => aPuntos(curvas(a.P, suave, esc), 20).map((p) => ({ x: p[0] / k, y: p[1] / k }))), A = campo(24), F = enMm(A.filter((a) => a.area > 0)); if (!F.length) return { vacio: true };
+  const enMm = (R) => R.map((a) => aPuntos(curvas(a.P, suave, esc), 20).map((p) => ({ x: p[0] / k, y: p[1] / k }))), F = silueta.F || (silueta.F = enMm(campo(24).filter((a) => a.area > 0))); if (!F.length) return { vacio: true };
   const fino = clamp(Math.max(w, h) / k / 4000, 0.02, 0.2), hace = (u) => buildCutContour(F, { offsetMm: mm, mergeIslandsGapMm: u, arcToleranceMm: fino, simplifyToleranceMm: fino, minAreaMm2: 1 });
-  let C = hace(1.5), junta = 1.5; if (una) for (const u of [3, 6, 10, 16, 25, 40, 70, 120, 200]) { if (C.length < 2) break; C = hace(u); junta = u; }
+  let C = hace(junta0), junta = junta0; if (una) for (const u of [3, 6, 10, 16, 25, 40, 70, 120, 200]) { if (C.length < 2) break; if (u <= junta0) continue; C = hace(u); junta = u; }
   /* el corte también se deja en curvas sencillas: la navaja va pareja y no brinca de punto en punto */
   const caja0 = cajaDe(C), e2 = Math.max(caja0.w, caja0.h) / 1000, K = C.map((P) => curvas(P.map((p) => [p.x / e2, p.y / e2]), 12, 1)), CP = K.map((S) => aPuntos(S, 20).map((p) => ({ x: p[0] * e2, y: p[1] * e2 })));
   const mueve = (L) => L.map((P) => P.map((p) => ({ x: p.x - cx, y: p.y - cy }))), corte = mueve(CP).map((P) => llana(P, fino)), caja = cajaDe(corte), sil = cajaDe(F), lleno = F.reduce((s, P) => s + Math.abs(areaDe(P)), 0) / Math.max(1e-6, sil.w * sil.h);
-  let B = ''; if (blanca) { const e = enMm(campo(110)), Z = buildWhiteInk(e, { chokeMm: adentro, arcToleranceMm: fino, fillRule: 'nonzero' }).map((P) => llana(P, fino)); B = Z.filter((P) => P.length > 2).map((P) => 'M' + P.map((p) => n3(p.x - cx) + ' ' + n3(p.y - cy)).join('L') + 'Z').join(''); }
+  let B = ''; if (blanca) { const e = silueta.B || (silueta.B = enMm(campo(110))), Z = buildWhiteInk(e, { chokeMm: adentro, arcToleranceMm: fino, fillRule: 'nonzero' }).map((P) => llana(P, fino)); B = Z.filter((P) => P.length > 2).map((P) => 'M' + P.map((p) => n3(p.x - cx) + ' ' + n3(p.y - cy)).join('L') + 'Z').join(''); }
   return { corte: K.map((S) => aD(S, e2, -cx, -cy)).join(''), blanca: B, nodos: K.reduce((s, S) => s + S.length, 0), caja, islas: corte.length, junta, rectangulo: lleno > 0.985 && F.length === 1, polis: corte.map((P) => P.map((p) => [Math.round(p.x * 100) / 100, Math.round(p.y * 100) / 100])), area: corte.reduce((s, P) => s + Math.abs(areaDe(P)), 0), largo: corte.reduce((s, P) => s + P.reduce((t, p, i) => { const q = P[(i + 1) % P.length]; return t + Math.hypot(p.x - q.x, p.y - q.y); }, 0), 0) };
 }
 
@@ -397,7 +409,7 @@ const HACE = {
   quita: (img, o) => quitaFondo(img, o),
   colores: (img, o) => { if (o.quita) quitaFondo(img, o.quita); return sugiereColores(img); },
   /* sin imagen: es el mismo trazo de hace un momento y sólo cambia el suavizado */
-  lineas: (img, o) => { if (img) { if (o.quita) quitaFondo(img, o.quita); crudo = traza(img, o); } if (!crudo) throw Error('trazo'); return dibujoSvg(crudo, o.suave); },
+  lineas: (img, o) => { if (img) { if (o.quita) quitaFondo(img, o.quita); crudo = traza(img, o); } if (!crudo) throw Error('trazo'); return dibujoSvg(crudo, o.suave, o.recta); },
   contorno: (img, o) => contorno(img, o),
   acomoda: (img, o) => acomoda(o) || { no: true }
 };

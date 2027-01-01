@@ -24,6 +24,6 @@ function llega(q, ya) { if (q.recorrido) setTimeout(() => { if (ui.dentro && $("
 function huecos() { const h = B.huecos(); ["t", "r", "b", "l"].forEach((k, i) => document.documentElement.style.setProperty("--hueco-" + k, h[i])); }
 addEventListener("resize", huecos);
 M.svDefs(); N.carga(); tema(); huecos();
-window.IM = { N, A, ui, pinta, va, ojillosEn, anunciosDe };
+window.IM = { N, A, ui, pinta, va, ojillosEn, anunciosDe, get pz() { return PQ; } };
 llega(B.lista({ llega, toast, recorrido: () => { if ($("#flujo").hidden) A.tour(); }, pendiente: (f) => !!N.porSubir[f], porSubir: (f) => { N.porSubir[f] = 2; }, cambio: () => { N.fotoTodo(); const f = document.activeElement; if (ui.dentro && !haciendo && $("#flujo").hidden && $("#velo").hidden && !(f && /^(INPUT|TEXTAREA)$/.test(f.tagName) && f.type !== "checkbox" && f.value)) pinta(); } }));
 })();
