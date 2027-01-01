@@ -29,3 +29,4 @@ La demo que Carlos aprobó el 26 dic 2026, montada en la app real por etapas. Ra
 ## Corregido de paso
 
 - `folioPorFecha` contaba cuántas había: si se borraba una cotización del día, la siguiente repetía folio y encimaba otra. Ahora sigue del más alto.
+- Pre-Press (`4d-mesa.js`, `4e-acomodo.js`): una sola pantalla con menú corto. Cada herramienta abre su ventana (`PQ.v`; con asistente, `PQ.w`). Para agregar una: su ficha en `HERR`, su contenido en `VENT` y su lugar en `menuDe`.
