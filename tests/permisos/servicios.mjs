@@ -34,7 +34,7 @@ await trae(V,D,P,ADM);s=await S(D,g);T('un pedido de antes, sin empezar, pasa po
 const sube=async(z,f,id)=>{const im=await imagen(z);return z.f.evaluate(async(f,id,im)=>{const s=await IM.N.subeArte(f,id,im);if(!s.art)return {ok:false,error:s.error};const r=await IM.N.ponArte(f,id,s);return {ok:!!r.ok,error:r.error||''}},f,id,im)};
 r=await sube(V,g,s.ids[0]);await hasta(()=>cot(g).items[0].apps.some(a=>a.art));T('Ventas sube la imagen desde el pedido',r.ok&&cot(g).items[0].apps.filter(a=>a.art).length===1,[r,cot(g).items[0].apps]);
 await trae(D);r=await sube(D,g,s.ids[1]);await hasta(()=>cot(g).items[0].apps.every(a=>a.art));T('Diseño sube la otra',r.ok&&cot(g).items[0].apps.length===2&&cot(g).items[0].apps.every(a=>a.art),[r,cot(g).items[0].apps]);
-for(const id of s.ids)r=await pp(D,g,id);await zz(400);await trae(D);T('las dos con pre prensa',(await S(D,g)).k==='liberar',await S(D,g));
+for(const id of s.ids)r=await pp(D,g,id);await zz(400);await trae(D);T('las dos con pre prensa: sigue el visto bueno del cliente',(await S(D,g)).k==='visto',await S(D,g));
 /* 4 · Un pedido de antes que ya se imprime no regresa ni se atora */
 let h=await cotiza(V,'vinil',null);await hasta(()=>doc('cotizaciones',h));r=await n(V,'confirma',h,{tipo:'anticipo',monto:20,forma:'Efectivo'});h=r.folio||h;await hasta(()=>cot(h).op);
 A.x(`update documentos set cuerpo=jsonb_set(jsonb_set(jsonb_set(cuerpo,'{cot,apps}','[]'),'{cot,items,0,apps}','[]'),'{cot,op,estatus}','"En impresión"'),actualizado=now() where cuenta_id='${I}' and coleccion='cotizaciones' and doc_id='${h}';`);

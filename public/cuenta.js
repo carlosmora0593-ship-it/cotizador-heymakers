@@ -219,10 +219,11 @@ function refVendedor(col, id, base){
    hubiera guardado después para que la base rechazara todo. */
 const VISTO_COT = new WeakMap(), VISTO_FOLIO = new Map();
 function apuntaVisto(id, cot, siFalta){
-  if(!cot || typeof cot !== "object" || rol() === "admin") return;
+  if(!cot || typeof cot !== "object") return;      /* 1 ene 2027: también el administrador, que suele traer la app abierta en la laptop y en el teléfono */
   const t = JSON.stringify(cot); VISTO_COT.set(cot, t);
   if(!siFalta || !VISTO_FOLIO.has(id)) VISTO_FOLIO.set(id, t);
 }
+window.__apuntaBase = (cot, antes) => { if(cot && antes) VISTO_COT.set(cot, antes); };      /* con qué se abrió para editarla */
 window.__apuntaVisto = cot => { if(cot && cot.folio) apuntaVisto(cot.folio, cot); };      /* la vista nueva relee el pedido antes de cada paso */
 async function guardaPedidoDePuesto(id, cuerpo, base){
   const N = window.NuvoorConfigNube, visto = VISTO_COT.get(cuerpo.cot) || VISTO_FOLIO.get(id);
@@ -244,7 +245,7 @@ window.__cotVista = cot => { const t = cot && (VISTO_COT.get(cot) || VISTO_FOLIO
 
 function refDoc(path){
   const {col,id} = partes(path), r = refBase(path);
-  if(rol() === "admin") return r;
+  if(rol() === "admin" && col !== "cotizaciones") return r;
   if(rol() === "ventas" && (col === "ventas" || col === "caja")) return refVendedor(col, id, r);
   if(col === "cotizaciones") return Object.assign({}, r, {
     set: cuerpo => { exigeEscrituraNuvoor(); return guardaPedidoDePuesto(id, cuerpo, r); },
@@ -280,7 +281,8 @@ function refBase(path){
     async guarda(cuerpo, siVersion){
       exigeEscrituraNuvoor();
       if(siVersion){
-        const {data,error} = await SB.from(TABLA).update({cuerpo})
+        const cambia = {cuerpo}; if(cuerpo.total != null) cambia.total = cuerpo.total; if(cuerpo.fecha) cambia.fecha = cuerpo.fecha;
+        const {data,error} = await SB.from(TABLA).update(cambia)
           .eq("cuenta_id",CUENTA.id).eq("coleccion",col).eq("doc_id",id).eq("actualizado",siVersion).select("actualizado");
         if(error) throw traduce(error);
         const r = Array.isArray(data) ? data[0] : data;

@@ -1,0 +1,21 @@
+// servicios: miles de combinaciones contra la cuenta a mano
+import {abre,zz} from './rl.mjs';import {mano,r2} from './mano.mjs';import fs from 'fs';
+const {b,p,er,marco}=await abre(1366,900);await p.evaluate(()=>{NuvoorVista.ponTema(!0);NuvoorVista.abre({vista:'pedidos'})});const f=await marco();
+const D=await p.evaluate(()=>{[['Trovicel 3 mm','Trovicel',3,140,120,122,244],['Coroplast 6 mm','Coroplast',6,110,150,122,244],['Acrílico 3 mm','Acrílico',3,620,900,122,244]].forEach(([n,m,e,pm2,c,w,h],i)=>cat.insumos.push({id:'rg'+i,nombre:n,unidad:'hoja',existencia:20,minimo:2,costo:c,rig:{mat:m,esp:e,pm2,w,h}}));const c=svCat();return JSON.parse(JSON.stringify({secs:c.secciones.map(s=>[s.id,s.nom,s.prods||[]]),pr:c.productos,arch:c.archivo,rig:svRigidos(),P:{iva:P.iva,ivaOn:P.ivaOn},def:Object.fromEntries(Object.keys(c.productos).map(k=>[k,svStDefault(k)])),inv:cat.insumos.filter(i=>i.anchoCm||i.rollo||/vinil|lona/i.test(i.nombre)).slice(0,6)}))});
+fs.writeFileSync('/tmp/auditoria/cat.json',JSON.stringify(D,null,1));
+const C=[],cp=x=>JSON.parse(JSON.stringify(x)),mete=(pid,que,fn)=>{const st=cp(D.def[pid]);fn&&fn(st);C.push({pid,que,st})};
+for(const [s,,prods] of D.secs)for(const pid of prods){const pr=D.pr[pid];if(!pr)continue;const m=pr.cobro==='m2',T=m?(pr.medida==='cm'?[[5,5],[30,20],[60,40],[118,238]]:[[.05,.05],[.3,.2],[1.2,.6],[3,1],[4.2,2.6]]):[[0,0]];
+ const Q=pr.minQ?[pr.minQ,pr.minQ*3,1000]:[1,7,156,1000];
+ mete(pid,'como nace');
+ for(const q of Q)for(const [w,h] of T)for(const cb of (m&&pr.rollos&&!pr.rigido?['rollo','pieza']:[''])){ if(m&&w*h*q>6000)continue; if(pr.rigido&&w>=118&&q>100)continue;
+  mete(pid,[w,h,q,cb].join(' '),st=>{st.q=q;if(m){st.w=w;st.h=h}if(cb)st.cobroM2=cb});
+  for(const g of pr.grupos.concat([D.arch])){ if(g.ops&&g.modo!=='rollo')for(const o of g.ops)mete(pid,[w,h,q,cb,g.id,o.id].join(' '),st=>{st.q=q;if(m){st.w=w;st.h=h}if(cb)st.cobroM2=cb;st.sel[g.id]=o.id});
+   if(g.tipo==='num')mete(pid,[w,h,q,cb,g.id,9].join(' '),st=>{st.q=q;if(m){st.w=w;st.h=h}if(cb)st.cobroM2=cb;st.num[g.id]=9});
+   if(g.tipo==='capa')for(const c of [{on:true,w:'',h:'',n:1},{on:true,w:pr.medida==='cm'?4:.04,h:pr.medida==='cm'?3:.03,n:2},{on:true,w:900,h:900,n:1}])mete(pid,[w,h,q,cb,g.id,JSON.stringify(c)].join(' '),st=>{st.q=q;if(m){st.w=w;st.h=h}if(cb)st.cobroM2=cb;st.capas[g.id]=c});
+   if(g.tipo==='material')for(const r of D.rig)for(const x of ['','completo'])mete(pid,[w,h,q,r.nombre,x].join(' '),st=>{st.q=q;st.w=w;st.h=h;st.rmat={mat:r.rig.mat,esp:r.rig.esp};if(x)st.rcobra=x});}}
+ if(!m)for(const [w,h,n] of [[5,5,1],[6,6,40],[9,12,250],[28,20,15]])for(const c of ['ocupa','completo'])for(const g of pr.grupos.filter(g=>g.modo==='base'))for(const o of g.ops)mete(pid,['arm',w,h,n,c,o.id].join(' '),st=>{st.arm={on:true,w,h,n,cobra:c};st.sel[g.id]=o.id;if(g.si)st.sel[g.si.g]=g.si.es});}
+console.log('casos',C.length);
+const R=await p.evaluate(C=>C.map(c=>{const st=c.st;svNormaliza(svProd(c.pid),st);if(svProd(c.pid).rollos&&!st.rolloFijo)st.sel.rollo=String(svMejorRollo(svProd(c.pid),st));const r=svCalc(c.pid,st);const q=cotNueva?null:0;return {t:r.total,av:r.avisos,sel:st.sel,roll:r.acomodo&&[r.acomodo.rollo,r.acomodo.largo],q:r.q}}),C).catch(e=>{console.log(e.message);return null})||await p.evaluate(C=>C.map(c=>{const st=c.st;svNormaliza(svProd(c.pid),st);if(svProd(c.pid).rollos&&!st.rolloFijo)st.sel.rollo=String(svMejorRollo(svProd(c.pid),st));const r=svCalc(c.pid,st);return {t:r.total,av:r.avisos,sel:st.sel,roll:r.acomodo&&[r.acomodo.rollo,r.acomodo.largo],q:r.q}}),C);
+let ok=0;const mal=[],por={};C.forEach((c,i)=>{const r=R[i];c.st.sel=r.sel;const pr=D.pr[c.pid];let m;try{m=mano(pr,c.st,D.arch,D.rig)}catch(e){m={tot:NaN,T:[e.message]}}const noCabe=r.av.some(a=>/no cabe en la/.test(a));if(Math.abs(m.tot-r.t)<.005){ok++;(por[c.pid]=por[c.pid]||[0,0])[0]++}else if(noCabe){(por[c.pid]=por[c.pid]||[0,0]);}else{(por[c.pid]=por[c.pid]||[0,0])[1]++;mal.push([c.pid,c.que,'app '+r2(r.t),'mano '+r2(m.tot),m.T.join(' | '),JSON.stringify(r.roll),r.t-m.tot,c.pid])}});
+console.log('iguales',ok,'distintos',mal.length);console.log(JSON.stringify(por));mal.slice(0,25).forEach(x=>console.log(x.join(' :: ')));console.log(er.slice(0,3));
+fs.writeFileSync('/tmp/auditoria/servicios.json',JSON.stringify({casos:C.length,ok,mal,por}));await b.close();

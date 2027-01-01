@@ -258,7 +258,7 @@ function documentoNota(v){
   const filas = ps.length ? ps.map(p=>'<tr><td>' + esc(p.nom||'Concepto') + (p.cat ? '<br><small style="color:#7e8b95">' + esc(p.cat) + '</small>' : '') +
       '</td><td class="num">' + (Number(p.piezas)||0).toLocaleString('es-MX') + '</td><td class="num">' + mx(p.total) + '</td></tr>').join('')
     : '<tr><td>' + esc(v.articulo || 'Trabajo') + '</td><td class="num">' + (Number(v.piezas)||0).toLocaleString('es-MX') + '</td><td class="num">' + mx(total) + '</td></tr>';
-  const ivaOn = !!(P && P.ivaOn), tasa = num(P && P.iva, 16);
+  const IV = typeof ivaDeVenta === 'function' ? ivaDeVenta(v) : {on:!!(P && P.ivaOn), pct:num(P && P.iva, 16)}, ivaOn = IV.on, tasa = IV.pct;
   const sub = ivaOn ? r2(total/(1+tasa/100)) : total;
   const pagos = (v.abonos||[]).filter(a=>num(a.monto) > 0);
   const f = L.fac;

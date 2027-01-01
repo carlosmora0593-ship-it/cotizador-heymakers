@@ -52,11 +52,14 @@
     return "";
   }
   /* guarda la cotización: se ve al momento y sube a la nube; si no pudo, avisa y se puede reintentar */
+  const bases = new WeakMap();
+  /* una copia para editar que recuerda cómo estaba: al guardar sólo sube lo que aquí cambió */
+  const edita = (g) => { const q = copia(g); bases.set(q, JSON.stringify(g)); return q; };
   function guarda(q) {
     M.guardaItemActivo(q); AS.materializa(q); if (!q.vendedor || !q.vendedor.nombre) q.vendedor = { id: yo().id || "", nombre: yo().nombre || "" };
     /* si ese folio ya es de otra cotización, ésta toma el que sigue */
     if (q.nid && S.guardadas.some((x) => x.folio === q.folio && x.nid !== q.nid)) q.folio = M.folioNuevo();
-    const r = calcula(q), g = copia(q); g._total = r.total; g._unit = r.precioUnit; g.clienteFicha = B.fichaPara(g); if (window.NIP) window.NIP.congela(g);
+    const r = calcula(q), g = copia(q); g._total = r.total; g._unit = r.precioUnit; g.clienteFicha = B.fichaPara(g); if (window.NIP) window.NIP.congela(g); const b0 = bases.get(q); if (b0) { g.de = 1; if (parent.__apuntaBase) parent.__apuntaBase(g, b0); } bases.set(q, JSON.stringify(Object.assign({}, g, { de: undefined })));
     const i = S.guardadas.findIndex((x) => x.folio === g.folio); if (i >= 0) S.guardadas[i] = g; else S.guardadas.push(g);
     return sube(g); }
   const porSubir = {}, subiendo = {};
@@ -64,7 +67,7 @@
     const era = g.folio; porSubir[era] = 1; foto(g); g_avisa("subiendo");
     /* una subida a la vez por cotización: la segunda espera a que la primera tenga su folio */
     const va = (subiendo[era] || Promise.resolve()).then(() => B.guardaCotizacion(g)).then((x) => {
-      if (x.error) { porSubir[era] = 2; if (avisa.falla) avisa.falla(g, x.error); }
+      if (x.error) { if (x.cambio) { delete porSubir[era]; if (avisa.cambio) avisa.cambio(x.error); } else { porSubir[era] = 2; if (avisa.falla) avisa.falla(g, x.error); } }
       else { delete porSubir[era]; if (x.folio) { foto(g); if (avisa.folio) avisa.folio(x.antes, x.folio); } }
       if (subiendo[era] === va) delete subiendo[era]; g_avisa("listo"); return x; });
     subiendo[era] = va; return g; }
@@ -184,7 +187,7 @@
     S.clientes.forEach((c) => { if (cambio(c)) B.guardaCliente(c); });
     S.guardadas.forEach((g) => { if (cambio(g)) sube(g); });
   }
-  const H = { AS, PP: B.prepress, faltaPP, conVisto, faltaVisto, visto, preprensa, noLleva, M, V, B, uid, n, r2, hoy, hora, suma, copia, yo, rol, ve, veCostos, veDinero, nueva, itemBlanco, activa, calcula, totalDe, itemsDe, appsDe, appDe, piezasDe, pliego, adm, faltaConfirmar, guarda, asegura, reintenta: () => S.guardadas.filter((g) => porSubir[g.folio] === 2).forEach(sube), porSubir, alGuardar: avisa, de, ventaDe, cajaCerrada, credito, motivoFiscal, motivoPago, yaDejo, porPagar, confirma, cancelado, empezada, porQueNoCancela, cancela, devuelve, devuelto, porRegresar, abona, debeParaEntregar, llevaArte, estDiseno, nota, subeArte, ponArte, revisa, faltaPliego, libera, SECUENCIA, sinLiberar, produce, sigEst, puedeProducir, puedeEntregar, puedeAnotar, entrega, paso, foto, sube, sigue, PUESTO, meToca, camino, PASOS6, clienteDe, con, fotoTodo, guardaTodo,
+  const H = { AS, PP: B.prepress, faltaPP, conVisto, faltaVisto, visto, preprensa, noLleva, M, V, B, uid, n, r2, hoy, hora, suma, copia, yo, rol, ve, veCostos, veDinero, nueva, itemBlanco, activa, calcula, totalDe, itemsDe, appsDe, appDe, piezasDe, pliego, adm, faltaConfirmar, guarda, edita, asegura, reintenta: () => S.guardadas.filter((g) => porSubir[g.folio] === 2).forEach(sube), porSubir, alGuardar: avisa, de, ventaDe, cajaCerrada, credito, motivoFiscal, motivoPago, yaDejo, porPagar, confirma, cancelado, empezada, porQueNoCancela, cancela, devuelve, devuelto, porRegresar, abona, debeParaEntregar, llevaArte, estDiseno, nota, subeArte, ponArte, revisa, faltaPliego, libera, SECUENCIA, sinLiberar, produce, sigEst, puedeProducir, puedeEntregar, puedeAnotar, entrega, paso, foto, sube, sigue, PUESTO, meToca, camino, PASOS6, clienteDe, con, fotoTodo, guardaTodo,
     get S() { return S; }, carga() { if (window.NIP) window.NIP.asegura(); fotoTodo(); return S; } };
   window.NI = H;
 })();

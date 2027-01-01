@@ -6929,6 +6929,27 @@ function motivoCola(e){
 const avisoSinSubir = () => colaMem.length ? AVISO_SIN_GUARDAR : hayRed() && colaMotivo ? colaMotivo : hayRed() ? AVISO_NO_SUBIO : AVISO_SIN_SUBIR;
 const enVuelo = new Set();      /* lo que se está mandando en este momento no se manda por otro lado */
 
+/* Dos aparatos pueden cobrar el mismo pedido en el mismo instante: se junta con lo que ya está en la nube y
+   sólo se escribe si nadie guardó en medio. Al vendedor con su cuenta se lo junta la base (version viene vacía). */
+function sumaCobros(v, nube){
+  if((nube.cancelada && !v.cancelada) || (nube.devoluciones||[]).length > (v.devoluciones||[]).length){ Object.assign(v, mezclaVenta(nube, v)); return; }
+  const llave = a => a.id || [a.fecha, num(a.monto), a.pago, a.nota||""].join("|"), hay = new Set((v.abonos||[]).map(llave)), faltan = (nube.abonos||[]).filter(a=>!hay.has(llave(a)));
+  if(nube.nota && nube.nota.folio && !(v.nota && v.nota.folio)) v.nota = nube.nota;
+  if(!faltan.length) return;
+  v.abonos = (v.abonos||[]).concat(faltan);
+  v.recibido = Math.round((num(v.recibido) + faltan.reduce((s,a)=>s+num(a.monto),0))*100)/100;
+  if(!v.cancelada) v.estado = saldoDe(v) <= 0 ? "pagado" : "anticipo";
+}
+async function guardaVentaJunta(v){
+  const ref = DB.collection("ventas").doc(v.folio);
+  for(let i = 0; i < 5 && typeof ref.guarda === "function"; i++){
+    const d = await ref.get(); if(d.error) throw d.error;
+    const nube = d.exists ? (d.data()||{}).venta : null; if(!nube || !d.version) break;
+    sumaCobros(v, nube);
+    const s = await ref.guarda(cuerpoVenta(v), d.version); if(!s || !s.conflicto) return;
+  }
+  await ref.set(cuerpoVenta(v));
+}
 /* Guarda una venta que ya tiene su folio. Regresa si la nube ya la tiene. */
 async function subeVenta(v){
   if(!DB){ lsSet("ventas", ventas); return true; }
@@ -6939,7 +6960,7 @@ async function subeVenta(v){
   enVuelo.add(señaVenta(v));
   try{
     if(!hayRed()) throw new Error("Sin internet");
-    await conLimite(DB.collection("ventas").doc(v.folio).set(cuerpoVenta(v)));
+    await conLimite(guardaVentaJunta(v));
     motivoCola(); sacaDeCola(v); return true;
   }catch(e){ console.warn("venta por subir", e); motivoCola(e); pintaSinSubir(); return false; }
   finally{ enVuelo.delete(señaVenta(v)); }
@@ -7203,7 +7224,7 @@ async function initStore(){
       cfgNubeBase(c, p);   /* 5 dic 2026: lo que se leyó es la base para no pisar lo de otro aparato */
       estrenaGuiado();
       const eq = lee("equipo", await DB.doc("config/equipo").get());
-      if(eq.exists && eq.data().equipo && eq.data().equipo.length) equipo = eq.data().equipo;
+      if(eq.exists && eq.data().equipo && eq.data().equipo.length){ equipo = eq.data().equipo; vistoNube("config/equipo", equipo); }
       /* 1 dic 2026 · L12: cuenta nueva sin equipo guardado: el administrador usa el id de la sesión, igual que Personal. */
       else if(!eq.error){
         const yo = window.__personaNube ? await window.__personaNube() : null;      /* 27 dic 2026: quien no es administrador trabaja con su nombre */
@@ -7216,7 +7237,7 @@ async function initStore(){
       (v.folios||[]).forEach(f=>foliosOcupados.add(f));      /* los de hoy que son de otra persona: sólo el número */
       juntaCola(); setTimeout(()=>{ pintaSinSubir(); vaciaCola(); }, 3000);
       const cl = lee("clientes", await DB.collection("clientes").limit(500).get());
-      clientes = cl.docs.map(d=>d.data().cliente).filter(Boolean);
+      clientes = cl.docs.map(d=>d.data().cliente).filter(Boolean); clientes.forEach(c=> vistoNube("clientes/"+c.id, c));
       basicosListos = true;
       const ctxCaja41=crContexto41(),pendientesCaja41=crLee41(ctxCaja41,"cajas",{});
       const cj=crCajaPlan41()?await DB.collection("caja").orderBy("fecha","desc").limit(400).get():{docs:[]};
@@ -7241,6 +7262,7 @@ async function initStore(){
      cuando lleguen. */
   try{ refrescaFotos(); }catch(e){}
   try{ migraCostoMin(); }catch(e){}
+  ajBaseUna();
 }
 let saveT, saveFn = null;
 /* ---------- catálogo y ajustes en la nube sin pisar otros aparatos (5 dic 2026) ----------
@@ -7312,6 +7334,8 @@ function cfgGuardaYa(){ if(!saveT) return; clearTimeout(saveT); saveT = null; co
 function cfgRevisa(forzar){ if(saveT) return; const n = DB && cfgNube(); if(n) n.revisa(forzar); }
 document.addEventListener("visibilitychange", ()=>{ if(document.hidden) cfgGuardaYa(); else cfgRevisa(); });
 window.addEventListener("pagehide", cfgGuardaYa);
+/* Un precio o ajuste que no pudo subir se pierde al recargar: se avisa antes de salir. */
+window.addEventListener("beforeunload", e=>{ if(CFG_NUBE && CFG_NUBE.sinSubir && CFG_NUBE.sinSubir()){ e.preventDefault(); e.returnValue = ""; } });
 window.addEventListener("focus", ()=> cfgRevisa());
 window.addEventListener("online", ()=> cfgRevisa(true));
 document.addEventListener("focusout", ()=>{ if(cfgRepintaLuego) setTimeout(()=>{ if(cfgRepintaLuego && !cfgEscribiendo()) cfgRepinta(); }, 300); });
@@ -7532,7 +7556,7 @@ function acomodaGrupo(s, w, h, n, giro){
   if(w<=0 || h<=0 || util<=0) return null;
   const prueba = (a,b,rot)=>{
     if(a > util + 1e-9) return null;
-    const porFila = Math.floor((util + g) / (a + g));
+    const porFila = Math.floor((util + g) / (a + g) + 1e-9);
     if(porFila < 1) return null;
     const filas = Math.ceil(n / porFila);
     return {porFila, filas, rot, n, pieza:{ancho:a, alto:b}, largoCm: filas*(b+g) - g};
@@ -8414,7 +8438,7 @@ function calc(){
   precioBase += matPiezaPrecio;
   let precioUnit = precioBase * (1 - descVolPct/100);
   const r = num(P.redondeo);
-  if(r>0) precioUnit = Math.ceil(precioUnit/r)*r;
+  if(r>0) precioUnit = Math.ceil(precioUnit/r - 1e-9)*r; /* 136.50 exactos se quedan en 136.50 */
   let descVisto = descVolPct;
   if(FJ){
     if(FJ.pieza != null){ precioUnit = FJ.pieza + extrasPieza; descVisto = 0; }
@@ -10378,7 +10402,12 @@ async function ceGuarda(eliminar){
   edit.busy=true;$("#ceGuardar").disabled=true;$("#ceCampos").disabled=true;$("#ceGuardar").textContent=eliminar?"Eliminando…":"Guardando…";
   try{
     // Leer antes de mezclar conserva otros modelos y campos que hayan cambiado.
-    const doc=DB?DB.doc("config/catalogo"):null;
+    const doc=DB?DB.doc("config/catalogo"):null,CN=doc?cfgNube():null;
+    /* lo que este aparato traía sin subir va primero: abajo el catálogo queda como está en la nube */
+    if(CN&&CN.pendiente()){ if(saveT){ clearTimeout(saveT); saveT=null; saveFn=null; } await CN.guarda(); }
+    let subida=null;
+    /* Si otro aparato guarda entre la lectura y la escritura, se vuelve a leer y a mezclar: antes se encimaba lo suyo. */
+    for(let intento=0;;intento++){
     const r=doc?await doc.get():null;if(r&&r.error)throw Error("No se pudo leer el catálogo guardado. Revisa tu conexión y vuelve a intentar.");const data=r&&r.exists?r.data():null;
     const siguiente=ceCopia(data&&data.cat?data.cat:cat);siguiente.articulos=siguiente.articulos||[];
     const actual=edit.id?siguiente.articulos.find(a=>a.id===edit.id):null;
@@ -10395,7 +10424,7 @@ async function ceGuarda(eliminar){
         if(!ASSETS)throw Error("No se pudo subir la foto. Revisa tu conexión y vuelve a intentar.");
         const archivo=await aligera(edit.file);
         if(!cePuede()||!ceMismaCuenta())throw Error("La cuenta o tus permisos cambiaron. Vuelve a abrir el catálogo.");
-        const res=await ASSETS.upload(archivo);
+        const res=subida=subida||await ASSETS.upload(archivo);
         nuevo.foto=res.url;nuevo.fotoRef=res.id||"";
       }
       if(!cePuede()||!ceMismaCuenta())throw Error("La cuenta, el plan o tus permisos cambiaron. No se guardaron los cambios.");
@@ -10406,7 +10435,15 @@ async function ceGuarda(eliminar){
       guardadoId=nuevo.id;
     }
     const durable=ceCopia(siguiente);durable.articulos.forEach(a=>{if(a.fotoRef)delete a.foto;});
-    if(doc)await doc.set({cat:durable});else lsSet("cat",durable);
+    if(doc&&typeof doc.guarda==="function"){
+      let res=await doc.guarda({cat:durable},r&&r.exists&&r.version?r.version:null);
+      if(res&&res.conflicto){
+        const v=typeof doc.version==="function"?await doc.version():null;
+        if(v&&!v.error&&v.version&&v.version!==r.version){ if(intento<4)continue; throw Error("Otro aparato está guardando el catálogo en este momento. Espera un poco y vuelve a intentar."); }
+        res=await doc.guarda({cat:durable},null);
+      }
+      if(CN)CN.base("config/catalogo",siguiente,res&&res.version);
+    }else if(doc)await doc.set({cat:durable});else lsSet("cat",durable);
     if(!ceMismaCuenta())throw Error("La cuenta cambió. Actualiza la página para continuar.");
     cat=siguiente;edit.id=guardadoId;edit.busy=false;
     if(eliminar){ceCierra();renderCatalogo();}
@@ -10414,6 +10451,8 @@ async function ceGuarda(eliminar){
     $("#c_art").innerHTML=optArticulos(cot.articuloId);if(typeof azArticulos==="function")azArticulos();
     if(typeof refrescaFotos==="function")refrescaFotos();
     toast(eliminar?"Artículo eliminado del catálogo":"Artículo guardado en el catálogo");
+    break;
+    }
   }catch(e){ceError(e.message||"No se pudo guardar. Revisa tu conexión y vuelve a intentar.");}
   finally{edit.busy=false;$("#ceGuardar").disabled=false;$("#ceCampos").disabled=false;$("#ceGuardar").textContent="Guardar artículo";}
 }
@@ -15799,7 +15838,49 @@ async function quitaItem(i){
    cotización»: calcula cada artículo y suma. Con un solo artículo devuelve
    exactamente el mismo objeto de antes, para que nada guardado cambie. */
 function calcUno(q){ const prev = cot; cot = q; try{ return calc(); } finally { cot = prev; } }
+/* Una cotización guardada se queda con los ajustes con los que se hizo: IVA, utilidad, merma,
+   redondeo, mayoreo, extras, y los precios de las técnicas y del material que usa.
+   «aj» es esa foto. Sin ella (lo guardado antes) se calcula con los ajustes de hoy. */
+const AJ_P = ["iva","ivaOn","margen","modo","origen","merma","manoObra","redondeo","nesting","pliegoSilueta"];
+/* Lo guardado antes de que existiera la foto usa una sola, la del día en que empezó (P.ajBase): así tampoco se mueve. */
+const ajDe = q => !q ? null : q.aj || (q._total != null && q.cong !== false && P.ajBase) || null;
+function ajBase(){
+  const cp = o => JSON.parse(JSON.stringify(o)), por = L => Object.fromEntries((L || []).filter(x=>x && x.id).map(x=>[x.id, cp(x)])), A = {v:1, desde:hoyISO(), P:{}, vol:cp(cat.volumen || []), ext:por(cat.extras), tec:por(cat.tecnicas), ser:por(cat.servicios), sv:{}};
+  AJ_P.forEach(k=>{ A.P[k] = P[k] === undefined ? null : P[k]; });
+  (cat.tecnicas || []).forEach(t=>{ if(t.modo === "tiempo" && A.tec[t.id]) A.tec[t.id].costoMin = costoMinutoTec(t); });
+  const S = svCat().productos; Object.keys(S).forEach(id=>{ const o = {}; SV_AJ.forEach(k=>{ if(S[id][k] != null && S[id][k] !== "") o[k] = cp(S[id][k]); }); if(Object.keys(o).length) A.sv[id] = o; });
+  return A;
+}
+/* La toma una sola vez, el administrador, y nada más si la información cargó completa. */
+function ajBaseUna(){ try{ if(P.ajBase || (DB && (!esAdminNube() || window.__cargaLista !== true || !window.__catalogoEnNube))) return; if(!guardadas.length) return; P.ajBase = ajBase(); persist(); }catch(e){ console.warn("foto de ajustes", e); } }
+function ajFoto(q){
+  const cp = o => JSON.parse(JSON.stringify(o)), A = cp(ajDe(q) || {v:1}), its = itemsDe(q);
+  if(!A.P){ A.P = {}; AJ_P.forEach(k=>{ A.P[k] = P[k] === undefined ? null : P[k]; }); }
+  if(!A.vol) A.vol = cp(cat.volumen || []);
+  const toma = (k, L, ids) => { A[k] = A[k] || {}; ids.forEach(id=>{ if(!id || A[k][id]) return; const x = (L || []).find(x=>x.id === id); if(!x) return;
+    A[k][id] = cp(x); if(k === "tec" && x.modo === "tiempo") A[k][id].costoMin = costoMinutoTec(x); }); };
+  its.forEach(it=>{ toma("tec", cat.tecnicas, (it.apps || []).map(a=>a.tecnicaId)); toma("ser", cat.servicios, (it.armado || []).map(a=>a.servicioId)); toma("ext", cat.extras, (it.extras || []).filter(e=>e.on).map(e=>e.id)); });
+  return A;
+}
+function conAj(q, fn){
+  const A = ajDe(q); if(!A || !A.P) return fn();
+  const junta = (L, m) => { L = L || []; const ids = Object.keys(m || {}); if(!ids.length) return L; return L.map(x=> m[x.id] || x).concat(ids.filter(id=> !L.some(x=>x.id === id)).map(id=>m[id])); };
+  const p0 = {}, c0 = {volumen:cat.volumen, extras:cat.extras, tecnicas:cat.tecnicas, servicios:cat.servicios};
+  AJ_P.forEach(k=>{ p0[k] = P[k]; });
+  try{
+    AJ_P.forEach(k=>{ if(A.P[k] !== undefined) P[k] = A.P[k]; });
+    cat.volumen = A.vol || cat.volumen; cat.extras = junta(cat.extras, A.ext); cat.tecnicas = junta(cat.tecnicas, A.tec); cat.servicios = junta(cat.servicios, A.ser);
+    return fn();
+  } finally { AJ_P.forEach(k=>{ if(p0[k] === undefined) delete P[k]; else P[k] = p0[k]; }); Object.assign(cat, c0); }
+}
+/* El IVA con el que se hizo una venta: el de su cotización, no el de hoy. */
+function ivaDeVenta(v){ const g = v && (guardadas || []).find(g=>g.folio === v.folio), A = g && (ajDe(g) || {}).P; return A ? {on:!!A.ivaOn, pct:num(A.iva)} : {on:!!P.ivaOn, pct:num(P.iva)}; }
 function calcDe(q){
+  const r = ajDe(q) ? conAj(q, ()=>{ const r = calcDeHoy(q); r.ivaPct = P.ivaOn ? num(P.iva) : null; return r; }) : calcDeHoy(q);
+  if(r.ivaPct === undefined) r.ivaPct = P.ivaOn ? num(P.iva) : null;
+  return r;
+}
+function calcDeHoy(q){
   if(!q) return calcUno(cot);
   if(q === cot) guardaItemActivo(q);
   const its = itemsDe(q);
@@ -21608,11 +21689,26 @@ function renderEquipo(){
 /* Lo que el servidor devuelve de config/equipo NO trae el PIN (SQL 46 lo guarda como hash y deja pinConfigurado:true),
    así que «tiene PIN» es: lo tengo escrito aquí, o el servidor dice que ya hay uno. */
 function tienePinNube(u){ return !!u && (!!String(u.pin||"").trim() || u.pinConfigurado === true); }
+/* Lo último que la nube tenía de un documento, para subir sólo lo que aquí cambió y no encimar lo de otro aparato. */
+const VISTO_NUBE = new Map();
+function vistoNube(path, v){ if(v !== undefined) VISTO_NUBE.set(path, JSON.stringify(v)); }
+async function guardaMezcla(path, campo, valor, extra){
+  const ref = DB.doc(path), antes = VISTO_NUBE.get(path), N = window.NuvoorConfigNube, cuerpo = v => Object.assign({[campo]:v}, extra || {});
+  if(!N || antes === undefined || typeof ref.guarda !== "function"){ await ref.set(cuerpo(valor)); vistoNube(path, valor); return valor; }
+  for(let i = 0; ; i++){
+    const r = await ref.get(); if(r.error) throw r.error;
+    const nube = r.exists ? (r.data() || {})[campo] : undefined;
+    const sube = nube === undefined ? valor : N.mezcla(JSON.parse(antes), JSON.parse(JSON.stringify(valor)), nube);
+    const s = await ref.guarda(cuerpo(sube), r.exists && r.version && i < 3 ? r.version : null);
+    if(s && s.conflicto) continue;
+    vistoNube(path, sube); return sube;
+  }
+}
 async function guardaEquipo(opc){
   const estricto = !!(opc && opc.estricto);
   if(DB && (window.__cargaIncompleta || window.__cargaLista === false)){ avisaCargaIncompleta(); if(estricto) throw Error("Todavía no termina de cargar tu negocio. Inténtalo en un momento."); return false; }
   if(DB){
-    try{ await DB.doc("config/equipo").set({equipo}); return true; }
+    try{ const q = await guardaMezcla("config/equipo", "equipo", equipo); if(q !== equipo && JSON.stringify(q) !== JSON.stringify(equipo)) NuvoorConfigNube.aplicaEnSitio(equipo, q); return true; }
     catch(e){ toast("No se pudo guardar el equipo"); if(estricto) throw e; return false; }
   }
   lsSet("equipo", equipo); return true;
@@ -23696,7 +23792,7 @@ async function archivaConstancia(c, file){
 async function guardaCliente(c){
   const limpio = JSON.parse(JSON.stringify(c)); delete limpio._t;
   const i = clientes.findIndex(x=>x.id===c.id); if(i>=0) clientes[i]=Object.assign(clientes[i],c);
-  if(DB){ try{ await DB.collection("clientes").doc(c.id).set({cliente:limpio, fecha:c.creado||hoyISO()}); }catch(e){ toast("No se pudo guardar el cliente"); } }
+  if(DB){ try{ const q = await guardaMezcla("clientes/"+c.id, "cliente", limpio, {fecha:c.creado||hoyISO()}), k = clientes.find(x=>x.id===c.id); if(k && q !== limpio) NuvoorConfigNube.aplicaEnSitio(k, q); }catch(e){ toast("No se pudo guardar el cliente"); } }
   else lsSet("clientes", clientes.map(x=>{ const y=JSON.parse(JSON.stringify(x)); delete y._t; return y; }));
 }
 function abreDoc(d){
@@ -23825,11 +23921,12 @@ function crInfoCorte(c,t){const cut=t?.cierre||c.cierre;return cut?'<p>Cerrado d
 function crPermanente41(e){const code=String(e?.code||'').toUpperCase(),txt=String(e?.message||e||'').toUpperCase();if(code==='PRO'||/FUNCION_PRO|PLAN PRO|PLAN.*NO INCLUYE/.test(txt))return {code:'plan',texto:'Tu plan no incluye Caja en la nube. Los cambios quedan guardados en este aparato.'};if(code==='VENCIDA'||/SUSCRIPCION_VENCIDA|SUSCRIPCIÓN VENCI|SUSCRIPCION VENCI/.test(txt))return {code:'vencida',texto:'La suscripción venció. Los cambios de caja quedan guardados en este aparato.'};if(/42501|403|PERMISO|DENIED|NOT AUTHORIZED|NO TIENES ACCESO/.test(code+' '+txt))return {code:'permiso',texto:'Tu sesión no tiene permiso para subir la caja. Los cambios quedan guardados en este aparato.'};return null;}
 function crAparta41(ctx,fecha,error){const r=crPermanente41(error);if(!r)return false;const aside=crLee41(ctx,'cajasApartadas41',{});aside[fecha]={codigo:r.code,texto:r.texto};crGuarda41(ctx,'cajasApartadas41',aside);crGuarda41(ctx,'cajasPendientes41',crLee41(ctx,'cajasPendientes41',[]).filter(f=>f!==fecha));const avisos=crLee41(ctx,'cajasAvisos41',[]);if(!avisos.includes(r.code)&&crActual41(ctx)){crGuarda41(ctx,'cajasAvisos41',[...avisos,r.code]);toast(r.texto);}return true;}
 function crFusiona41(ctx,fecha,remota){if(!crActual41(ctx))return;const old=cajas[fecha],merged=NuvoorCortes.dia(old||{},remota);crOrigen.set(merged,ctx.ambito);cajas[fecha]=merged;if(old?.abierta&&!merged.abierta){const id=fecha+':'+NuvoorCortes.cierreId(merged),seen=crLee41(ctx,'cajasCierresVistos41',[]);if(!seen.includes(id)){crGuarda41(ctx,'cajasCierresVistos41',[...seen,id]);toast('La caja se cerró desde '+(merged.cierre?.cerradoDesde||'otro aparato')+'. Abre caja para seguir cobrando.');}}return JSON.stringify(old)!==JSON.stringify(merged);}
-function crEnvia41(ctx,fecha){if(!ctx.db||!ctx.cuenta||!crActual41(ctx)||!navigator.onLine||!crCajaPlan41()||crLee41(ctx,'cajasApartadas41',{})[fecha])return Promise.resolve();const key=ctx.ambito+':'+fecha;if(crEnvios.has(key))return crEnvios.get(key);let enviada=-1,exito=false;const work=(async()=>{try{if(colaVentas(ctx).some(x=>x.nueva))await vaciaCola();const ref=ctx.db.collection('caja').doc(fecha),remote=await ref.get();if(!crActual41(ctx))return;crFusiona41(ctx,fecha,remote.exists?remote.data().caja:{});const snapshot=JSON.parse(JSON.stringify(cajas[fecha]));enviada=crRevisiones.get(key)||0;crGuarda41(ctx,'cajas',cajas);await ref.set({caja:snapshot,fecha});if(!crActual41(ctx))return;exito=true;if((crRevisiones.get(key)||0)===enviada)crGuarda41(ctx,'cajasPendientes41',crLee41(ctx,'cajasPendientes41',[]).filter(f=>f!==fecha));}catch(e){crAparta41(ctx,fecha,e);}finally{crEnvios.delete(key);if(crActual41(ctx)){cortes=Object.values(cajas).filter(c=>c.cierre);crPintaPendientes41();if(exito&&(crRevisiones.get(key)||0)>enviada)crEnvia41(ctx,fecha);}}})();crEnvios.set(key,work);return work;}
+function crEnvia41(ctx,fecha){if(!ctx.db||!ctx.cuenta||!crActual41(ctx)||!navigator.onLine||!crCajaPlan41()||crLee41(ctx,'cajasApartadas41',{})[fecha])return Promise.resolve();const key=ctx.ambito+':'+fecha;if(crEnvios.has(key))return crEnvios.get(key);let enviada=-1,exito=false;const work=(async()=>{try{if(colaVentas(ctx).some(x=>x.nueva))await vaciaCola();const ref=ctx.db.collection('caja').doc(fecha);for(let i=0;;i++){const remote=await ref.get();if(!crActual41(ctx))return;crFusiona41(ctx,fecha,remote.exists?remote.data().caja:{});const snapshot=JSON.parse(JSON.stringify(cajas[fecha]));enviada=crRevisiones.get(key)||0;crGuarda41(ctx,'cajas',cajas);if(i<4&&remote.exists&&remote.version&&typeof ref.guarda==='function'){const s=await ref.guarda({caja:snapshot,fecha},remote.version);if(s&&s.conflicto)continue;}else if(i<4&&!remote.exists&&typeof ref.crea==='function'){const s=await ref.crea({caja:snapshot,fecha});if(s&&s.existe)continue;}else await ref.set({caja:snapshot,fecha});break;}if(!crActual41(ctx))return;exito=true;if((crRevisiones.get(key)||0)===enviada)crGuarda41(ctx,'cajasPendientes41',crLee41(ctx,'cajasPendientes41',[]).filter(f=>f!==fecha));}catch(e){crAparta41(ctx,fecha,e);}finally{crEnvios.delete(key);if(crActual41(ctx)){cortes=Object.values(cajas).filter(c=>c.cierre);crPintaPendientes41();if(exito&&(crRevisiones.get(key)||0)>enviada)crEnvia41(ctx,fecha);}}})();crEnvios.set(key,work);return work;}
 function crPintaPendientes41(){const host=$('#cajaCuerpo');if(!host)return;$('#crEstado41')?.remove();const ctx=crContexto41(),apartadas=crLee41(ctx,'cajasApartadas41',{}),pendientes=crLee41(ctx,'cajasPendientes41',[]);if(!Object.keys(apartadas).length&&!pendientes.length)return;const box=document.createElement('div');box.id='crEstado41';box.className='nvCorteTardios';box.innerHTML='<b>Cambios de caja guardados en este aparato</b><p>'+esc(Object.values(apartadas)[0]?.texto||'Se subirán cuando haya conexión.')+'</p>'+(Object.keys(apartadas).length&&crCajaPlan41()?'<button class="btn" id="crReintenta41">Reintentar sincronización</button>':'');host.append(box);box.querySelector('button')?.addEventListener('click',()=>{if(!crActual41(ctx))return;crGuarda41(ctx,'cajasApartadas41',{});const fechas=[...new Set([...pendientes,...Object.keys(apartadas)])];crGuarda41(ctx,'cajasPendientes41',fechas);fechas.forEach(f=>crEnvia41(ctx,f));crPintaPendientes41();});}
 function crDiasRecientes41(){const fechas=new Set();for(let n=0;n<3;n++){const d=new Date(hoyISO()+'T12:00:00');d.setDate(d.getDate()-n);fechas.add(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'));}for(const c of Object.values(cajas))if(c.abierta)fechas.add(c.fecha);return [...fechas];}
 async function crRecargaCajas(){if(!DB||crLeyendo||!(rolActual()==='admin'||(permiso120()||{}).ventas)||!navigator.onLine||document.hidden)return;const ctx=crContexto41();if(!ctx.cuenta||!crCajaPlan41())return;crLeyendo=true;try{for(const f of crLee41(ctx,'cajasPendientes41',[])){if(!crActual41(ctx))return;if(cajas[f])await crEnvia41(ctx,f);}let changed=false;for(const f of crDiasRecientes41()){if(!crActual41(ctx))return;const r=await ctx.db.collection('caja').doc(f).get();if(!crActual41(ctx))return;if(r.exists&&r.data().caja)changed=crFusiona41(ctx,f,r.data().caja)||changed;}if(!crActual41(ctx))return;cortes=Object.values(cajas).filter(c=>c.cierre);crGuarda41(ctx,'cajas',cajas);if(changed&&!$('#tab-caj').hidden){renderCaja();renderCortes();}}catch(_){}finally{crLeyendo=false;}}
 setInterval(crRecargaCajas,25000);
+window.addEventListener('online',()=>setTimeout(crRecargaCajas,1500));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)crRecargaCajas();});
 
 /* ============ CAJA ============ */
@@ -25610,7 +25707,7 @@ let facturando = null;
 /* BEGIN FACTURACION POS · mismos formularios; pruebas o real según el negocio (SQL 65) */
 function nvFiscalCotSnapshot(q,v){
  try{
-  const r=calcDe(q),iva=P.ivaOn?String(num(P.iva)):'pendiente';
+  const r=calcDe(q),iva=r.ivaPct!=null?String(r.ivaPct):'pendiente';
   const conceptos=r.partes.map((p,i)=>{const a=(cat.articulos||[]).find(a=>a.id===p.it.articuloId),sv=p.it.modo==='impresion'&&p.it.svc?svProd(p.it.svc.pid):null;
    return {descripcion:nombreItem(p.it,i+1),cantidad:num(p.r.qty),importe:Math.round(num(p.r.total)*100)/100,clave:sv?(sv.sat||'82121500'):a&&a.claveSat||'',unidad:sv?'E48':a&&a.claveUnidad||'',iva};});
   const total=Math.round(num(v.total)*100),suma=conceptos.reduce((s,x)=>s+Math.round(x.importe*100),0),dif=total-suma;
@@ -25815,7 +25912,7 @@ function abreFactura(v){
   const f = v.factura || {};
   const reg = (REGIMENES.find(r=>r[0]===f.regimen)||["",""])[1];
   const uso = (USOS_CFDI.find(u=>u[0]===f.uso)||["",""])[1];
-  const subtotal = P.ivaOn ? v.total/(1+num(P.iva)/100) : v.total;
+  const IV = ivaDeVenta(v), subtotal = IV.on ? v.total/(1+IV.pct/100) : v.total;
   const iva = v.total - subtotal;
   /* El emisor —o sea tú— faltaba por completo. Sin él, el paquete servía
      para que el contador supiera A QUIÉN facturar, pero no DE PARTE DE
@@ -25836,7 +25933,7 @@ function abreFactura(v){
     ["Método de pago", f.metodoPago+(f.metodoPago==="PUE"?" — Pago en una exhibición":" — Pago en parcialidades")],
     ["Concepto", v.articulo || "Artículos personalizados"],
     ["Cantidad", String(v.piezas)],
-    ["Subtotal", mx(subtotal)], ["IVA "+P.iva+"%", mx(iva)], ["Total", mx(v.total)]
+    ["Subtotal", mx(subtotal)], ["IVA "+(IV.on ? IV.pct : 0)+"%", mx(iva)], ["Total", mx(v.total)]
   ];
   if(f.folioFiscal) datos.push(["Folio fiscal (UUID)", f.folioFiscal]);
 
@@ -26032,7 +26129,7 @@ function hoja(g){
       pr.qty, mx(pr.precioUnit), mx(pr.subtotalPiezas)]);
     if(pr.setupVenta>0) filas.push([String(filas.length+1),
       "Preparación / setup"+(r.varios ? " · "+esc(nombreItem(it, n+1)) : " de producción"),1,mx(pr.setupVenta),mx(pr.setupVenta)]);
-    (p.q.extras||[]).filter(e=>e.on).forEach(e=>{ const x=cat.extras.find(x=>x.id===e.id); if(!x||x.tipo==="porcentaje"||x.tipo==="pieza") return;
+    (p.q.extras||[]).filter(e=>e.on).forEach(e=>{ const x=((ajDe(g) || {}).ext || {})[e.id] || cat.extras.find(x=>x.id===e.id); if(!x||x.tipo==="porcentaje"||x.tipo==="pieza") return;
       filas.push([String(filas.length+1),esc(x.nombre),1,mx(x.monto),mx(x.monto)]); });
   });
   $("#hoja").innerHTML =
@@ -26048,7 +26145,7 @@ function hoja(g){
       (g.descNota ? " · "+esc(g.descNota) : ""))+'</span><span>−'+mx(r.descExtra)+'</span></div>' : '')+
    '<div><span>Subtotal</span><span>'+mx(r.subtotal)+'</span></div>'+
    (r.urgencia>0?'<div><span>Recargo '+r.pctExtra+'%</span><span>'+mx(r.urgencia)+'</span></div>':'')+
-   (r.iva>0?'<div><span>IVA '+P.iva+'%</span><span>'+mx(r.iva)+'</span></div>':'')+
+   (r.iva>0?'<div><span>IVA '+(r.ivaPct == null ? P.iva : r.ivaPct)+'%</span><span>'+mx(r.iva)+'</span></div>':'')+
    '<div class="t"><span>Total</span><span>'+mx(r.total)+'</span></div></div>'+
    cv2DisenosDoc(r)+
    '<p style="margin-top:18px;font-size:11px;white-space:pre-line">'+esc(P.empresa.cond)+'</p>';
@@ -26614,7 +26711,11 @@ const svOpsVis = (g, st, pr) => { const k = st && st.cong && st.cong[g.id], mia 
   const L = svOpsDe(g, pr).filter(o=> (!o.off && !o.del) || (mia && String(o.id) === String(k.id))).filter(o=> svCumple(o.si, st, pr)).map(o=> mia && String(o.id) === String(k.id) ? k : svOpReal(o));
   if(mia && !L.some(o=> String(o.id) === String(k.id))) L.push(k); return L; };
 const svNom = (pid, st) => (st && st.nomS) || (svProd(pid) || {}).nom || "";
-function svCongela(pid, st){ const pr = svProd(pid); if(!pr || !st) return; if(pr.propia && !st.nomS) st.nomS = pr.nom; const C = st.cong = st.cong || {};
+/* Lo que también decide el precio de un servicio y vive en su ficha: se congela con la cotización. */
+const SV_AJ = ["minPieza","minPedido","minQ","orilla","sep","armMin","armMinHoja","hojaCm"];
+const svProdCon = (pid, st) => { const p = svProd(pid), k = st && st.cong && (st.cong._aj || ((P.ajBase || {}).sv || {})[pid]); if(!p || !k) return p; const o = Object.assign({}, p); SV_AJ.forEach(x=>{ if(k[x] != null) o[x] = k[x]; else delete o[x]; }); return o; };
+function svCongela(pid, st){ const pr = svProd(pid); if(!pr || !st) return; if(pr.propia && !st.nomS) st.nomS = pr.nom; const antes = !!st.cong, C = st.cong = st.cong || {};
+  if(!C._aj){ C._aj = {}; const b = antes && ((P.ajBase || {}).sv || {})[pid]; SV_AJ.forEach(k=>{ const v = b ? b[k] : pr[k]; if(v != null && v !== "") C._aj[k] = JSON.parse(JSON.stringify(v)); }); }
   svGruposVis(pr, st).forEach(g=>{ if(g.tipo === "num" || g.tipo === "capa"){ if(!C[g.id]) C[g.id] = {p:num(g.p), c:num(g.c)}; return; } if(g.tipo === "material"){ const m = svMatSel(st); if(m && !(st.rmat && st.rmat.cong)) st.rmat = Object.assign({}, st.rmat, {cong:{id:m.id, nombre:m.nombre, costo:m.costo, rig:Object.assign({}, m.rig)}}); return; }
     const o = svOpsVis(g, st, pr).find(x=> String(x.id) === String(st.sel[g.id])); if(o && !(C[g.id] && String(C[g.id].id) === String(o.id))) C[g.id] = JSON.parse(JSON.stringify(o)); }); }
 function svMaquina(pr, st){ for(const g of svGruposVis(pr, st)){ if(!g.esMaq && g.id !== "maq") continue; const o = svOpsVis(g, st, pr).find(x=> String(x.id) === String(st.sel[g.id])); if(o) return o; } return null; }
@@ -26634,7 +26735,7 @@ function svAcomoda(w, h, q, rollo, orilla, sep, arranque){
     let a = a0, tramos = 1;
     if(a0 > util + 1e-9){ tramos = Math.ceil(a0/util); a = a0/tramos; }
     const piezas = Math.ceil(q)*tramos;
-    const fila = tramos > 1 ? 1 : Math.max(1, Math.floor((util + sep)/(a + sep)));
+    const fila = tramos > 1 ? 1 : Math.max(1, Math.floor((util + sep)/(a + sep) + 1e-9)); /* sin la tolerancia, una pieza que cabe justo contaba una menos por fila */
     const filas = Math.ceil(piezas/fila);
     const largo = filas*l + (filas-1)*sep + arranque;
     const r = {a, l, tramos, piezas, fila, filas, largo, consumo: rollo*largo, rollo, orilla, sep};
@@ -26694,7 +26795,7 @@ function svFijo(st, o){
 }
 function svCierraTotal(st, total, ren, etq){ if(!(st.pf && st.pf.m === "total")) return total; ren.length = 0; ren.push({t:etq, m:num(st.pf.v)}); return num(st.pf.v); }
 function svCalc(pid, st){
-  const pr = svProd(pid);
+  const pr = svProdCon(pid, st);
   if(!pr || !st) return {total:0, costo:0, q:0, cobro:"pieza", U:SV_UNI.pieza, ren:[], avisos:[], acomodo:null, w:0, h:0, A:0, per:0, porPieza:0};
   if(pr.rigido) return svCalcRigido(pid, st, pr);
   const G = svGruposVis(pr, st);
