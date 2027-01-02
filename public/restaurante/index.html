@@ -2703,7 +2703,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 <script src="./pantalla-cocina.js?v=20261227-0600"></script>
 <script src="../personal/semana-ui.js?v=20261212-1400"></script><script src="../personal/actividades.js?v=20261125-1552"></script>
 <script src="./factura-en-linea.js?v=20261228-2030"></script>
-<script src="../costos/motor.js?v=20261231-2205"></script><script src="../costos/dibujos.js?v=20261231-2205"></script><script src="../costos/guia.js?v=20261231-2205"></script>
+<script src="../costos/motor.js?v=20270101-1837"></script><script src="../costos/dibujos.js?v=20270101-1837"></script><script src="../costos/guia.js?v=20270101-1837"></script>
 <script src="../emisor-cfdi.js?v=20261215-1948"></script><script src="../ajustes-bento.js?v=20261212-1400"></script>
 <script>
 (async function(){
@@ -13174,7 +13174,7 @@ function cosPendientes(){
   return K.bienvenida && !Object.keys(K.hecho||{}).length ? [{...t, t:"¿Sabes cuánto te queda de cada venta?", d:"Cinco preguntas con un solo platillo.", b:"Empezar"}] : [];
 }
 try{
-  cosApp = window.NuvoorCostos.crea({ css:"../costos/costos.css?v=20261231-2205", negocio:cosNegocio, guarda:cosGuarda,
+  cosApp = window.NuvoorCostos.crea({ css:"../costos/costos.css?v=20270101-1837", negocio:cosNegocio, guarda:cosGuarda,
     precio:(it,p)=>{ const z = (MENU.plats||[]).find(x=>x.id === it.id); if(z){ z.precio = p; persist(); } },
     termina:it=>{ const K = cosK(), z = (MENU.plats||[]).find(x=>x.id === it.id); (K.hecho = K.hecho||{})[it.id] = hoyISO(); delete K.bienvenida; let t = ""; cosMemo = null; if(z){ const m = Math.round(cosCuenta(z).mat*100)/100; if(m > 0 && m !== num(z.costo)){ z.costo = m; t = "Su costo en Menú quedó en "+mx(m); } } persist(); return t; },
     curso:c=>{ const K = cosK(); if(c) K.curso = c; else delete K.curso; persist(); },

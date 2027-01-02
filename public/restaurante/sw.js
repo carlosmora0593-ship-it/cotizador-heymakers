@@ -1,4 +1,4 @@
-// Sello Restaurant: 20261231-2205
+// Sello Restaurant: 20270101-1837
 const CACHE_NAME = "nuvoor-restaurant-v99-costos";
 const MEDIOS_CACHE = "nuvoor-restaurant-medios-v1";
 const APP_SCOPE = new URL(self.registration.scope);
@@ -35,10 +35,10 @@ const APP_ASSETS = [
   new URL("compras.js?v=20261229-2159", APP_SCOPE).href,
   new URL("compras-datos.js?v=20261229-2159", APP_SCOPE).href,
   new URL("dibujos-insumos.js?v=20261229-2159", APP_SCOPE).href,
-  new URL("../costos/motor.js?v=20261231-2205", APP_SCOPE).href,
-  new URL("../costos/dibujos.js?v=20261231-2205", APP_SCOPE).href,
-  new URL("../costos/guia.js?v=20261231-2205", APP_SCOPE).href,
-  new URL("../costos/costos.css?v=20261231-2205", APP_SCOPE).href,
+  new URL("../costos/motor.js?v=20270101-1837", APP_SCOPE).href,
+  new URL("../costos/dibujos.js?v=20270101-1837", APP_SCOPE).href,
+  new URL("../costos/guia.js?v=20270101-1837", APP_SCOPE).href,
+  new URL("../costos/costos.css?v=20270101-1837", APP_SCOPE).href,
   new URL("factura-en-linea.js?v=20261228-2030", APP_SCOPE).href,
   new URL("factura-en-linea.css?v=20261228-2030", APP_SCOPE).href,
   new URL("../vendor/qrcode-generator-1.4.4.js", APP_SCOPE).href,
