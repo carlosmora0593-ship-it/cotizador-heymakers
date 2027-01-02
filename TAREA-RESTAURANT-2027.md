@@ -129,3 +129,12 @@ Pedido por Carlos: «intégralo al restaurante, al nuevo restaurante, para poder
 - **Por confirmar con Carlos:** si el kilo se vende con o sin hueso (hoy: sin hueso; si es con hueso cambia la cuenta), quién pesa y cuánto se encoge su menudo.
 - **Pruebas.** `rendimiento-cuentas.mjs [n]` (negocios inventados, sin usar fórmulas de la app), `rendimiento.mjs barbacoa|menudo|dos|cocina|orillas|personal|fotos` (`personal` también con `SIN113=1`) e `inventario-cuentas.mjs` (SQL contra app).
 - **Para regresar:** da69617 con un sello nuevo. Lo anotado en Rendimiento se conserva. El SQL 113 se corre desde Lab después del 112 y puede quedarse aunque se regrese.
+
+## Preguntas y opciones, una por una (2 ene 2027, rama `restaurant-preguntas`, SIN publicar)
+- Carlos: «se abre una pregunta a la vez… se pone una palomita y se avanza a la siguiente» y «un menú más didáctico, bonito». Publicar espera su sí. Sin SQL.
+- **Ventana** `#modalMods` de `index.html` (funciones `pq*`), estilo en `public/restaurante/preguntas-2027.css`. De una sola respuesta avanza al tocar; de varias, con «Seguir» o al llegar al máximo; lo opcional tiene «Seguir sin elegir»; lo obligatorio deja el botón en «Falta: …» y lleva ahí. Lo que se guarda en la cuenta (`mods`, `nota`, `cant`) es igual que antes: inventario, rendimiento, cocina y cobro no cambian.
+- **Dibujos** `public/restaurante/dibujos-opciones.js`: salen del nombre de la opción, con las piezas de `dibujos-tanda.js` (ahora exporta `kit`). Si a una opción le falta dibujo, toda esa pregunta va con letra.
+- **Menú cambiado en otro equipo**: sin avisos al instante, la consulta es cada 10 segundos. Ahora también se consulta al entrar a una cuenta (`vaA`): de hasta 10 s bajó a menos de 2 s en la prueba. En el mismo equipo siempre se ve de inmediato.
+- **Tutorial**: el paso «Toma el pedido» explica la ventana mientras está abierta (`alt` en `tutorial.js`).
+- Pruebas: `tests/restaurant/preguntas.mjs flujo|reglas|kilo|cambia|mismo|tutorial|mira|capturas`.
+- Falta: tableta y celular de verdad. Para publicar: traer main, subir sellos (`version.json` build y restaurant, `sw.js` sello y CACHE_NAME, `?v=20270102-0000` de los archivos nuevos, `dibujos-tanda.js` y `tutorial.js`, también en Store), correr `actualiza.mjs`, push a main y comprobar en línea.
