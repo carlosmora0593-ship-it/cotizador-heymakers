@@ -1,5 +1,5 @@
-// Sello Restaurant: 20270101-2100
-const CACHE_NAME = "nuvoor-restaurant-v100-rendimiento";
+// Sello Restaurant: 20270101-2145
+const CACHE_NAME = "nuvoor-restaurant-v101-tutorial";
 const MEDIOS_CACHE = "nuvoor-restaurant-medios-v1";
 const APP_SCOPE = new URL(self.registration.scope);
 const APP_ASSETS = [
@@ -13,7 +13,11 @@ const APP_ASSETS = [
   new URL("../personal/disputas.js?v=20261212-1400", APP_SCOPE).href,
   new URL("../personal/checkin.js?v=20261226-2020", APP_SCOPE).href,
   new URL("../personal/guias.js?v=20261212-1400", APP_SCOPE).href,
-  new URL("../ajustes-bento.js?v=20261212-1400", APP_SCOPE).href,
+  new URL("../ajustes-bento.js?v=20270101-2145", APP_SCOPE).href,
+  new URL("../herramientas.js?v=20270101-2145", APP_SCOPE).href,
+  new URL("../tutorial.js?v=20270101-2145", APP_SCOPE).href,
+  new URL("../img/marca/n-body.png", APP_SCOPE).href,
+  new URL("../img/marca/star.png", APP_SCOPE).href,
   new URL("../personal/semana-ui.js?v=20261212-1400", APP_SCOPE).href,
   new URL("../personal/actividades.js?v=20261125-1552", APP_SCOPE).href,
   new URL("personal-jornada.js?v=20261125-1552", APP_SCOPE).href,

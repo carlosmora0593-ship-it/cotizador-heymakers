@@ -169,7 +169,7 @@ function crear(t){
   let m='';try{m=localStorage.getItem(MARCA)||'';}catch(_){}if(!m||!app){clearInterval(reloj);return;}
   if(!t.cuenta()||!t.listo())return;if(m!==String(t.cuenta())){clearInterval(reloj);return;}
   if(A().sales.length||vivos().length||Object.keys(A().costos||{}).length){quita();clearInterval(reloj);return;}
-  if(document.hidden||!t.admin()||t.vista()!=='inicio'||!t.libre())return;quita();clearInterval(reloj);bienvenida();
+  if(document.hidden||window.NuvoorTutorial?.ocupa()||!t.admin()||t.vista()!=='inicio'||!t.libre())return;quita();clearInterval(reloj);bienvenida();
  },700);
  return {pinta,aviso,menus,ganancia,empieza,listo:()=>!!app,ocupada:()=>!!app&&app.ocupada(),  refresca(){memo=null;if(app&&app.abierta()&&!t.admin())app.cierra();menus();aviso();if(t.vista()==='costos'&&!(app&&app.ocupada()))pinta();},
   guia(id){if(!app||!prod(id))return;sel=id;app.abre(id);},ver(id){sel=id;panel='platillo';t.ve('costos');}};

@@ -1,0 +1,109 @@
+/* Nuvoor · Herramientas, dentro de Ajustes (Restaurant, Imprenta y Store).
+   Tres partes: lo que usa el negocio, cuánto le rinde lo que compra y cómo se cobra su impuesto.
+   Cada sistema entrega window.NuvoorHerramientasDatos() = { producto, guardadas, guarda(mapa), platos, iva, moneda, cambiaTasa }.
+   Guardar una herramienta sólo la quita del menú: nunca borra datos. */
+(() => { 'use strict';
+  if (window.NuvoorHerramientas) return;
+  const $ = (s, d = document) => d.querySelector(s), S0 = window.__siembra || (() => { try { return window.parent.__siembra; } catch (_) { return null; } })() || {}, X = S0.herramientas || {}, ID = X.idioma || 0;
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const t = (s) => { const q = String(s).split('|'); return q[ID] || q[0]; };
+  const I = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  /* clave, nombre, para qué sirve, botones del menú que se guardan con ella, dónde está si no tiene botón propio */
+  const LISTA = {
+    restaurant: [
+      ['caja', 'Caja|Register|Caisse|Caixa', 'Cobrar, cortes y propinas|Payments, cash-outs and tips|Encaissements, fermetures et pourboires|Cobranças, fechamentos e gorjetas', '', 1],
+      ['mesas', 'Mesas|Tables|Tables|Mesas', 'Plano de mesas y cuentas abiertas|Floor plan and open bills|Plan de salle et additions ouvertes|Mapa de mesas e contas abertas', '#tabs [data-tab="mesas"],[data-nb="mesas"]'],
+      ['cocina', 'Cocina|Kitchen|Cuisine|Cozinha', 'Comandas en pantalla o impresora|Orders on screen or printer|Commandes à l’écran ou imprimées|Pedidos na tela ou na impressora', '#tabs [data-tab="cocina"],[data-nb="cocina"]'],
+      ['eventos', 'Eventos|Events|Événements|Eventos', 'Banquetes y puestos de temporada|Banquets and seasonal stands|Banquets et kiosques saisonniers|Banquetes e pontos de temporada', '#tabs [data-tab="eventos"]'],
+      ['compras', 'Compras e inventario|Purchases and stock|Achats et stock|Compras e estoque', 'Proveedores, entradas y lo que queda|Suppliers, deliveries and what is left|Fournisseurs, entrées et restant|Fornecedores, entradas e o que sobra', '#tabs [data-tab="compras"]'],
+      ['costos', 'Costos|Costs|Coûts|Custos', 'Cuánto deja cada platillo|What each dish leaves you|Ce que rapporte chaque plat|Quanto deixa cada prato', '#tabs [data-tab="costos"]'],
+      ['personal', 'Personal|Staff|Personnel|Equipe', 'Turnos, claves, bloqueo y reloj checador|Shifts, PINs, screen lock and time clock|Horaires, NIP, verrouillage et pointeuse|Turnos, PIN, bloqueio e ponto', '', 1],
+      ['llevar', 'Para llevar y apps|Takeout and apps|À emporter et applis|Para viagem e apps', 'Pedidos sin mesa y comisión de cada app|Orders without a table and each app’s fee|Commandes sans table et commission des applis|Pedidos sem mesa e comissão de cada app', '', 'En Inicio y en Pedidos por app|In Home and App orders|Dans Accueil et Commandes par appli|Em Início e Pedidos por app'],
+      ['kilo', 'Venta por kilo|Sale by weight|Vente au poids|Venda por quilo', 'Precio por kilo y báscula|Price by weight and scale|Prix au poids et balance|Preço por quilo e balança', '', 'En cada platillo de tu menú|In each dish on your menu|Dans chaque plat du menu|Em cada prato do cardápio']
+    ],
+    imprenta: [
+      ['cotiza', 'Cotizar|Quote|Soumissionner|Orçar', 'Precio por servicio, medida y cantidad|Price by service, size and quantity|Prix par service, format et quantité|Preço por serviço, medida e quantidade', '', 1],
+      ['caja', 'Caja|Register|Caisse|Caixa', 'Anticipos, saldos y cortes|Deposits, balances and cash-outs|Acomptes, soldes et fermetures|Sinais, saldos e fechamentos', '', 1],
+      ['taller', 'Taller|Production|Production|Produção', 'Cada pedido y en qué paso va|Each order and its current step|Chaque commande et son étape|Cada pedido e em que etapa está', '[data-a="ir"][data-x="taller"]'],
+      ['compras', 'Compras e inventario|Purchases and stock|Achats et stock|Compras e estoque', 'Rollos, playeras y tintas|Rolls, shirts and inks|Rouleaux, t-shirts et encres|Rolos, camisetas e tintas', '[data-a="ir"][data-x="materiales"]'],
+      ['personal', 'Personal|Staff|Personnel|Equipe', 'Turnos y reloj checador con PIN|Shifts and time clock with PIN|Horaires et pointeuse avec NIP|Turnos e ponto com PIN', '', 1],
+      ['maquila', 'Precios de maquila|Trade prices|Prix aux revendeurs|Preços para revenda', 'Precio fijo por cliente|Fixed price per customer|Prix fixe par client|Preço fixo por cliente', '', 'En cada cliente|In each customer|Dans chaque client|Em cada cliente'],
+      ['armador', 'Armador de pliegos|Gang sheet builder|Montage de planches|Montador de folhas', 'Acomoda diseños en el metro|Arranges designs on the roll|Dispose les motifs sur le rouleau|Organiza desenhos no metro', '', 'En Cotizar|In Quote|Dans Soumissionner|Em Orçar'],
+      ['prepress', 'Pre-Press|Pre-press|Prépresse|Pré-impressão', 'Cortes, rebase y acomodo|Cuts, bleed and layout|Coupes, fond perdu et imposition|Cortes, sangria e montagem', '', 'En el menú de Inicio|In the Home menu|Dans le menu Accueil|No menu Início'],
+      ['costos', 'Costos|Costs|Coûts|Custos', 'Cuánto deja cada trabajo|What each job leaves you|Ce que rapporte chaque travail|Quanto deixa cada trabalho', '', 'En tus servicios|In your services|Dans vos services|Nos seus serviços']
+    ],
+    store: [
+      ['caja', 'Caja|Register|Caisse|Caixa', 'Venta rápida y cortes|Quick sale and cash-outs|Vente rapide et fermetures|Venda rápida e fechamentos', '', 1],
+      ['productos', 'Productos|Products|Produits|Produtos', 'Código de barras, precio y existencia|Barcode, price and stock|Code-barres, prix et stock|Código de barras, preço e estoque', '', 1],
+      ['compras', 'Compras e inventario|Purchases and stock|Achats et stock|Compras e estoque', 'Proveedores, entradas y lo que queda|Suppliers, deliveries and what is left|Fournisseurs, entrées et restant|Fornecedores, entradas e o que sobra', '[data-view="compras"]'],
+      ['costos', 'Costos|Costs|Coûts|Custos', 'Cuánto deja cada producto|What each product leaves you|Ce que rapporte chaque produit|Quanto deixa cada produto', '[data-view="costos"]'],
+      ['citas', 'Citas|Appointments|Rendez-vous|Horários', 'Agenda por persona o silla|Schedule per person or chair|Horaire par personne ou chaise|Agenda por pessoa ou cadeira', '', 'Se activa en Perfil y giro|Turned on in Profile|S’active dans Profil|Ativa em Perfil'],
+      ['variantes', 'Tallas y colores|Sizes and colours|Tailles et couleurs|Tamanhos e cores', 'Cada talla con su existencia|Each size with its own stock|Chaque taille avec son stock|Cada tamanho com seu estoque', '', 0],
+      ['envio', 'Pedidos a domicilio|Deliveries|Livraisons|Entregas', 'Quién lleva qué y cuánto cobra|Who takes what and how much they collect|Qui livre quoi et combien encaisser|Quem leva o quê e quanto cobra', '', 0]
+    ]
+  };
+  const ICO = { rinde: '<path d="M12 4v16M6 20h12M5 7h14"/><path d="M5 7l-3 7h6zM19 7l-3 7h6z"/>', caja: '<path d="M4 9h16v11H4zM7 9V4h10v5M8 13h8M8 16.500h4"/>', mesas: '<rect x="4" y="4" width="7" height="7" rx="1.500"/><rect x="13" y="4" width="7" height="7" rx="1.500"/><rect x="4" y="13" width="7" height="7" rx="1.500"/><rect x="13" y="13" width="7" height="7" rx="1.500"/>', cocina: '<path d="M7 3v7a2 2 0 0 0 2 2v9M5 3v5M9 3v5M17 3c-2 1-3 4-3 7h3v11"/>', eventos: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>', compras: '<path d="M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9"/>', costos: '<path d="M12 3v18M16.500 7c0-1.700-2-2.700-4.500-2.700S7.500 5.300 7.500 7s2 2.500 4.500 3 4.500 1.300 4.500 3.100-2 2.900-4.500 2.900-4.500-1.200-4.500-2.900"/>', personal: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.500 4-6.500 8-6.500s7 2 8 6.500"/>', llevar: '<path d="M5 8h14l-1 13H6zM9 8V6a3 3 0 0 1 6 0v2"/>', kilo: '<path d="M4 7h16M12 7v3M6 20a6 6 0 0 1 12 0z"/>', otro: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>' };
+  const dat = () => { try { return window.NuvoorHerramientasDatos ? window.NuvoorHerramientasDatos() || {} : {}; } catch (_) { return {}; } };
+  const mapa = (D) => Object.assign({}, X.usa || {}, D.guardadas || {});
+  const lista = (D) => (LISTA[D.producto] || []).map(([k, n, l, sel, fija]) => { const m = mapa(D), puede = !!sel && !!$(sel); return { k, n: t(n), l: t(l), sel, puede, on: puede ? m[k] !== false : fija !== 0, fija, donde: typeof fija === 'string' ? t(fija) : '' }; }).filter((h) => h.puede || h.fija === 1 || (h.fija === 0 ? X.usa && X.usa[h.k] : h.donde && (!X.usa || X.usa[h.k])));
+
+  /* ---- lo que está guardado se quita del menú ---- */
+  const hoja = document.createElement('style'); hoja.id = 'nvhOculta'; document.head.append(hoja);
+  function aplica() { const D = dat(), m = mapa(D), L = (LISTA[D.producto] || []).filter(([k, , , sel]) => sel && m[k] === false).map((x) => x[3]); const c = L.length ? L.join(',') + '{display:none!important}' : ''; if (hoja.textContent !== c) hoja.textContent = c; }
+
+  let parte = 'usas', plato = 0, pago = 'efectivo', host = null;
+  const din = (v) => '$' + Number(v || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  /* Sin los datos del alta, el recibo se arma con la tasa que el negocio ya tiene en Identidad. */
+  function imp(D) {
+    if (X.impuesto) return X.impuesto;
+    const iva = Number(D.iva), P = (D.platos || []).filter((p) => +p.precio > 0).slice(0, 8); if (!Number.isFinite(iva) || !P.length) return null;
+    return { sitio: '', corto: 'IVA ' + iva + '%', nota: '', negocio: D.negocio || '', pie: t('El precio de tu menú es lo que paga el cliente. El impuesto va adentro.'), platos: P.map((p) => { const v = +p.precio, x = v - v / (1 + iva / 100), q = { l: [['Total', din(v), 'tt'], ['IVA ' + iva + '%, incluido', din(x), 'ch']] }; return { n: p.nombre, svg: p.svg || '', p: din(v), rec: { efectivo: q, tarjeta: q } }; }) };
+  }
+  const PARTES = () => { const D = dat(), L = [['usas', t('Lo que usas|What you use|Ce que vous utilisez|O que você usa')]]; if (imp(D)) L.push(['impuesto', t('Tu impuesto|Your tax|Votre taxe|Seu imposto')]); return L; };
+
+  const VE = {
+    usas(D) { const L = lista(D), fila = (h) => `<label class="nvhF${h.on ? '' : ' off'}"><i>${I(ICO[h.k] || ICO.otro)}</i><span><b>${esc(h.n)}</b><small>${esc(h.donde || h.l)}</small></span>${h.puede ? `<input type="checkbox" role="switch" data-nvh="usa" data-k="${h.k}"${h.on ? ' checked' : ''}>` : h.fija === 0 ? `<em>${t('Falta programar|Not built yet|À programmer|Falta programar')}</em>` : h.fija === 1 ? `<em class="g">${t('Siempre|Always|Toujours|Sempre')}</em>` : ''}</label>`;
+      return `<p class="nvhN">${t('Quita del menú lo que no uses. Se guarda, no se borra: si lo vuelves a encender, ahí siguen tus datos.|Take off the menu what you do not use. It is put away, not deleted: turn it back on and your data is still there.|Retirez du menu ce qui ne sert pas. C’est rangé, pas effacé : réactivez-le et vos données sont là.|Tire do menu o que você não usa. Fica guardado, não é apagado: ligue de novo e seus dados continuam lá.')}</p><div class="nvhL">${L.map(fila).join('')}</div>${D.rinde ? `<div class="nvhU"><i class="r">${I(ICO.rinde)}</i><span><b>${t('Rendimiento|Yield|Rendement|Rendimento')}</b><small>${t('Cuánto te queda de lo que cocinas por tanda. Está en Compras.|How much you get from each batch you cook. It is in Purchases.|Ce qui vous reste de chaque fournée. C’est dans Achats.|Quanto sobra de cada leva que você cozinha. Fica em Compras.')}</small></span><button type="button" class="nvhB" data-nvh="rinde">${t('Abrir|Open|Ouvrir|Abrir')}</button></div>` : ''}${window.NuvoorTutorial && window.NuvoorTutorialApp ? `<div class="nvhU">${window.NuvoorTutorial.personaje()}<span><b>${t('Tutorial de Nuvoor|Nuvoor tutorial|Tutoriel Nuvoor|Tutorial do Nuvoor')}</b><small>${t('Te enseña dónde está cada cosa, paso a paso.|Shows you where everything is, step by step.|Vous montre où tout se trouve, étape par étape.|Mostra onde está cada coisa, passo a passo.')}</small></span><button type="button" class="nvhB" data-nvh="tutorial">${t('Verlo otra vez|See it again|Le revoir|Ver de novo')}</button></div>` : ''}`; },
+    impuesto(D) { const M = imp(D), p = M.platos[Math.min(plato, M.platos.length - 1)], r = p.rec[pago];
+      return `<p class="nvhN"><b>${esc([M.sitio, M.corto].filter(Boolean).join(' · '))}</b>${M.nota ? '<br>' + esc(M.nota) : ''}</p><div class="nvhI"><div><h3>${t('Elige algo de tu menú|Pick something from your menu|Choisissez un article du menu|Escolha algo do seu cardápio')}</h3><div class="nvhP">${M.platos.map((q, i) => `<button type="button" data-nvh="plato" data-k="${i}" aria-pressed="${q === p}"><span>${q.svg}</span><b>${esc(q.n)}</b><small>${esc(q.p)}</small></button>`).join('')}</div></div>
+        <div class="nvhT"><div class="nvhS" role="group" aria-label="${t('Forma de pago|Payment|Paiement|Pagamento')}">${[['efectivo', 'Efectivo|Cash|Comptant|Dinheiro'], ['tarjeta', 'Tarjeta|Card|Carte|Cartão']].map(([k, n]) => `<button type="button" data-nvh="pago" data-k="${k}" aria-pressed="${pago === k}">${t(n)}</button>`).join('')}</div><div class="papel"><b class="n">${esc(M.negocio)}</b><hr><p><span>1 ${esc(p.n)}</span><span>${esc(p.p)}</span></p><hr>${r.l.map((x) => `<p class="${x[2] || ''}"><span>${esc(x[0])}</span><span>${esc(x[1])}</span></p>`).join('')}</div><p class="nvhN">${esc(M.pie)}</p>${D.cambiaTasa ? `<button type="button" class="nvhB" data-nvh="tasa">${t('Cambiar la tasa en Identidad|Change the rate in Identity|Modifier le taux dans Identité|Mudar a taxa em Identidade')}</button>` : ''}</div></div>`; }
+  };
+  function pinta() {
+    if (!host || !host.isConnected) host = $('#herramientasCuerpo'); aplica(); if (!host) return; const D = dat(), L = PARTES(); if (!L.some((x) => x[0] === parte)) parte = 'usas';
+    const h = `<div class="nvh">${L.length > 1 ? `<div class="nvhS g" role="tablist">${L.map(([k, n]) => `<button type="button" role="tab" data-nvh="parte" data-k="${k}" aria-selected="${parte === k}">${n}</button>`).join('')}</div>` : ''}${VE[parte](D)}</div>`;
+    if (host.__h !== h) { const f = document.activeElement, q = f && host.contains(f) && f.dataset.nvh ? `[data-nvh="${f.dataset.nvh}"][data-k="${f.dataset.k}"]` : ''; host.__h = h; host.innerHTML = h; if (q) $(q, host)?.focus({ preventScroll: true }); }
+  }
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button[data-nvh]'); if (!b) return; const k = b.dataset.k, a = b.dataset.nvh; if (a === 'parte') parte = k; else if (a === 'plato') plato = +k; else if (a === 'pago') pago = k; else if (a === 'tutorial') { window.NuvoorTutorial.abre(); return; } else if (a === 'tasa') { dat().cambiaTasa(); return; } else if (a === 'rinde') { dat().rinde(); return; } pinta(); });
+  document.addEventListener('change', (e) => { const c = e.target; if (!c.dataset || c.dataset.nvh !== 'usa') return; const D = dat(), m = mapa(D); m[c.dataset.k] = c.checked; D.guarda && D.guarda(m); pinta(); (window.__siembra || !S0.nuvoor ? window : window.parent).dispatchEvent(new CustomEvent('nuvoor:herramienta', { detail: { k: c.dataset.k, on: c.checked } })); });
+
+  const css = document.createElement('style'); css.textContent = `
+.nvh{--h-c:#fff;--h-f:#f6f8fb;--h-t:#111a2e;--h-s:#4b5a73;--h-l:#dfe5ee;--h-a:#4458a4;--h-as:#eef1fb;color:var(--h-t);font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+:root:is([data-theme="dark"],[data-tema="oscuro"]) .nvh{--h-c:#131c2f;--h-f:#0f1727;--h-t:#e6ebf5;--h-s:#a9b6cb;--h-l:#2a3750;--h-a:#8fa2ea;--h-as:#1b2644}
+.nvh *{box-sizing:border-box}.nvh button{font:inherit;color:inherit;cursor:pointer}.nvh svg{display:block}
+.nvhN{margin:0 0 16px!important;max-width:70ch;font-size:14px;color:var(--h-s)}.nvhN b{color:var(--h-t)}
+.nvhS{display:inline-flex;max-width:100%;gap:3px;padding:3px;border:1px solid var(--h-l);border-radius:11px;background:var(--h-f);margin-bottom:16px}
+.nvhS button{min-height:42px;padding:0 15px;border:0;border-radius:8px;background:none;color:var(--h-s);font-weight:600;font-size:14px;transition:background .18s,color .18s}
+.nvhS :is([aria-selected=true],[aria-pressed=true]){background:var(--h-c);color:var(--h-t);box-shadow:0 1px 3px rgba(20,30,60,.16)}:root:is([data-theme="dark"],[data-tema="oscuro"]) .nvhS :is([aria-selected=true],[aria-pressed=true]){background:#26344f}
+.nvh :is(button,input,label):focus-visible{outline:2px solid var(--h-a);outline-offset:2px}
+.nvhL{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:10px}
+.nvhF{display:flex;align-items:center;gap:12px;min-height:66px;padding:10px 14px;border:1px solid var(--h-l);border-radius:12px;background:var(--h-c);margin:0}.nvh .nvhL label.nvhF{flex-direction:row!important;text-align:left}
+.nvhF:has(input){cursor:pointer}.nvhF i{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:var(--h-as);color:var(--h-a)}.nvhF i svg{width:20px;height:20px}
+.nvhF span{flex:1;min-width:0}.nvhF b{display:block;font-weight:600;font-size:15px}.nvhF small{display:block;font-size:12.500px;line-height:1.35;color:var(--h-s)}
+.nvhF.off i{background:var(--h-f);color:var(--h-s)}.nvhF.off b{color:var(--h-s)}
+.nvhF em{flex:none;font-style:normal;font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;background:#fdf3dc;color:#7a5207}.nvhF em.g{background:var(--h-f);color:var(--h-s)}:root:is([data-theme="dark"],[data-tema="oscuro"]) .nvhF em:not(.g){background:#332812;color:#f0c873}
+.nvh .nvhL .nvhF input[type=checkbox]{min-width:46px!important;max-width:none!important;box-sizing:border-box!important;appearance:none;-webkit-appearance:none;flex:none;width:46px!important;height:28px!important;min-height:28px!important;max-height:28px!important;margin:0;padding:0!important;border:0!important;border-radius:99px!important;background:#aab5c6!important;position:relative;cursor:pointer;transition:background .2s}.nvhL .nvhF input[type=checkbox]::before{content:none!important}
+.nvh .nvhL .nvhF input[type=checkbox]::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .22s cubic-bezier(.3,.9,.3,1)}.nvh .nvhL .nvhF input[type=checkbox]:checked{background:#4458a4!important}.nvh .nvhL .nvhF input[type=checkbox]:checked::after{transform:translateX(18px)}
+.nvhU{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:16px;padding:14px;border:1px solid var(--h-l);border-radius:12px;background:var(--h-f)}.nvhU>span:not(.nvp){flex:1 1 180px}.nvhU .nvp{width:46px;height:46px}.nvhU>i.r{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:12px;background:var(--h-as);color:var(--h-a)}.nvhU>i.r svg{width:23px;height:23px}.nvhU b,.nvhU small{display:block}.nvhU small{font-size:13px;color:var(--h-s)}.nvhU .nvhB{width:auto}
+.nvhI{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,330px);gap:20px;align-items:start}.nvhI h3{margin:0 0 10px;font-size:14px;font-weight:650}
+.nvhP{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px}.nvhP button{min-width:0;padding:0 0 10px;border:1px solid var(--h-l);border-radius:12px;background:var(--h-c);overflow:hidden;text-align:left;transition:border-color .18s,box-shadow .18s}.nvhP button[aria-pressed=true]{border-color:var(--h-a);box-shadow:0 0 0 1px var(--h-a)}
+.nvhP span{display:grid;place-items:center;height:78px;background:var(--h-f);margin-bottom:8px;overflow:hidden}.nvhP svg{width:64px;height:64px}.nvhP b,.nvhP small{display:block;padding:0 10px;font-size:13px;line-height:1.3}.nvhP b{font-weight:600;overflow-wrap:anywhere}.nvhP small{color:var(--h-s)}
+.nvhT .nvhS{display:flex}.nvhT .nvhS button{flex:1}.nvhT .papel{background:#fff;color:#1a2233;border:1px solid var(--h-l);border-radius:6px;padding:16px;margin-bottom:14px;font-size:14px}.papel .n{display:block;text-align:center;font-weight:700}.papel hr{border:0;border-top:1px dashed #b9c3d2;margin:10px 0}.papel p{display:flex;justify-content:space-between;gap:12px;margin:3px 0}.papel p span:last-child{white-space:nowrap}.papel .tt{font-weight:700;font-size:16px}.papel .ch{font-size:12.500px;color:#536079}
+.nvhB{min-height:44px;padding:0 16px;border:1px solid var(--h-l);border-radius:10px;background:var(--h-c);font-weight:600!important;width:100%}
+@media(max-width:760px){.nvhI{grid-template-columns:minmax(0,1fr)}.nvhS.g{display:flex}.nvhS.g button{flex:1;padding:0 6px;font-size:13px}.nvhP{display:flex;overflow-x:auto;scroll-snap-type:x proximity;margin:0 -4px;padding:2px 4px 8px}.nvhP button{flex:0 0 122px;scroll-snap-align:start}}
+@media(prefers-reduced-motion:reduce){.nvh *{transition:none!important}}`; document.head.append(css);
+
+  window.NuvoorHerramientas = { pinta, aplica, monta(h) { host = h; pinta(); }, parte(k) { if (k) parte = k; pinta(); },
+    /* tres accesos para el cuadro de Ajustes */
+    resumen() { const D = dat(), n = lista(D).filter((h) => h.on).length, M = imp(D), L = [['usas', t('Lo que usas|What you use|Ce que vous utilisez|O que você usa'), n + ' ' + t('encendidas|on|activés|ligadas')]]; if (D.rinde) L.push(['rinde', t('Rendimiento|Yield|Rendement|Rendimento'), t('Se abre en Compras|Opens in Purchases|S’ouvre dans Achats|Abre em Compras')]); if (M) L.push(['impuesto', t('Tu impuesto|Your tax|Votre taxe|Seu imposto'), M.corto]); return L; } };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', aplica); else aplica();
+})();
