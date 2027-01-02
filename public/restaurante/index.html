@@ -11,7 +11,7 @@ body:not(.nvListo)::after{content:"";position:fixed;left:50%;top:50%;width:34px;
 @media (prefers-reduced-motion:reduce){body:not(.nvListo)::after{animation:none}}
 </style>
 <script>setTimeout(function(){if(document.body)document.body.classList.add("nvListo");},20000);</script>
-<script id="restaurantThemeBoot">(function(){'use strict';var key="nuvoor_restaurant_tema",root=document.documentElement,media=window.matchMedia?window.matchMedia("(prefers-color-scheme: dark)"):null,choice=null;function read(){try{var v=localStorage.getItem(key);return v==="day"||v==="dark"?v:null;}catch(_){return null;}}function apply(){var theme=choice||(media&&media.matches?"dark":"day");root.setAttribute("data-theme",theme);var meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute("content",theme==="dark"?"#0C1220":"#F2F6FB");document.querySelectorAll("[data-restaurant-theme]").forEach(function(b){var dark=theme==="dark",label=dark?"Modo día":"Modo oscuro";b.setAttribute("aria-label","Activar "+label.toLowerCase());b.setAttribute("aria-pressed",String(dark));b.title=label;var text=b.querySelector("[data-theme-label]"),icon=b.querySelector("[data-theme-icon]");if(text)text.textContent=label;if(icon)icon.textContent=dark?"☀":"☾";});}choice=read();apply();document.addEventListener("DOMContentLoaded",apply);document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-restaurant-theme]");if(!b)return;choice=root.getAttribute("data-theme")==="dark"?"day":"dark";try{localStorage.setItem(key,choice);}catch(_){}apply();});function system(){if(!choice)apply();}if(media){if(media.addEventListener)media.addEventListener("change",system);else if(media.addListener)media.addListener(system);}window.addEventListener("storage",function(e){if(e.key===key){choice=read();apply();}});})();</script>
+<script id="restaurantThemeBoot">(function(){'use strict';var key="nuvoor_restaurant_tema",root=document.documentElement,media=window.matchMedia?window.matchMedia("(prefers-color-scheme: dark)"):null,choice=null;function read(){try{var v=localStorage.getItem(key);return v==="day"||v==="dark"?v:null;}catch(_){return null;}}function apply(){var theme=choice||(media&&media.matches?"dark":"day");root.setAttribute("data-theme",theme);var meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.setAttribute("content",theme==="dark"?"#0C1220":"#F2F6FB");document.querySelectorAll("[data-restaurant-theme]").forEach(function(b){var dark=theme==="dark",label=dark?"Modo día":"Modo oscuro";b.setAttribute("aria-label","Activar "+label.toLowerCase());b.setAttribute("aria-pressed",String(dark));b.title=label;var text=b.querySelector("[data-theme-label]"),icon=b.querySelector("[data-theme-icon]");if(text)text.textContent=label;if(icon)icon.textContent=dark?"☀":"☾";});}choice=read();apply();document.addEventListener("DOMContentLoaded",apply);document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-restaurant-theme]");if(!b)return;choice=root.getAttribute("data-theme")==="dark"?"day":"dark";if(media&&choice===(media.matches?"dark":"day"))choice=null;try{if(choice)localStorage.setItem(key,choice);else localStorage.removeItem(key);}catch(_){}apply();});function system(){if(!choice)apply();}if(media){if(media.addEventListener)media.addEventListener("change",system);else if(media.addListener)media.addListener(system);}window.addEventListener("storage",function(e){if(e.key===key){choice=read();apply();}});})();</script>
 <meta name="description" content="Nuvoor Restaurant: mesas, comandas, caja y servicio para tu restaurante.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -881,6 +881,9 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:#57816a;box-shado
 .ajusteGrupo[data-tono="cobro"] .ajusteIcono{background:var(--accent-soft);color:var(--clay)}
 .ajusteGrupo[data-tono="negocio"] .ajusteIcono{background:var(--warn-soft);color:var(--warn)}
 .ajusteRegreso{margin:0 0 12px}
+.idSec{margin-top:22px;padding-top:20px;border-top:1px solid var(--line);scroll-margin-top:90px}
+.idSec>h3{margin:0 0 12px;font-size:15px;font-weight:700;color:var(--ink)}
+.idSec>h3+.note{margin:-6px 0 14px}
 #inTiles{gap:13px}
 .tile{border-radius:16px;padding:16px 17px 17px;min-height:126px;background:linear-gradient(145deg,#fffefa,#fbf9f3);box-shadow:0 5px 17px rgba(45,61,45,.045)}
 .tile .et{font-size:9.5px;letter-spacing:.13em;color:#7c897d}
@@ -1745,6 +1748,20 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
       <p class="note" style="margin:0 0 14px">El mismo PIN sirve para entrar al perfil y checar entrada o salida.</p>
       <div class="tbl-wrap"><table id="t_equipo"></table></div>
     </div>
+  </div><div class="personalBlock" id="ajusteBloqueo" hidden>
+    <header><h2>Bloqueo de pantalla</h2></header>
+    <div class="body">
+      <div class="grid g3">
+        <div><label class="f" for="p_bloqueo">Bloquear la pantalla si nadie la toca</label>
+          <select id="p_bloqueo">
+            <option value="0">Nunca</option><option value="2">A los 2 minutos</option>
+            <option value="5">A los 5 minutos</option><option value="10">A los 10 minutos</option>
+            <option value="20">A los 20 minutos</option><option value="60">A la hora</option>
+          </select></div>
+        <div style="align-self:end;justify-self:start"><button class="btn" id="bloqueoProbar" type="button">Bloquear ahora</button></div>
+      </div>
+      <p class="note" id="bloqueoNota" style="margin-top:10px"></p>
+    </div>
   </div><div class="personalBlock"  id="personalCorreoCard"><header><h2>Acceso desde celular</h2></header><div style="padding:18px"><p>Invita al correo de cada perfil. La persona confirma su correo y crea su contraseña; conserva su PIN de Personal.</p><button type="button" class="btn primary" id="personalCorreoAbrir">Administrar invitaciones</button><div id="personalCorreoLista" hidden style="margin-top:16px"></div></div></div><div class="personalBlock" id="cardExpedientes" hidden>
     <header><h2>Expedientes</h2><span class="hint">datos, horario y cómo se le paga</span></header>
     <div class="body">
@@ -2107,7 +2124,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
     <div class="body"><p>Este Restaurant está conectado a <strong id="restaurantAccountNameSettings"></strong>. Los datos de esta cuenta se conservan en este dispositivo.</p><div class="fila"><button class="btn sm ghost" id="restaurantChangePOSSettings" type="button">Cambiar de POS</button><button class="btn sm ghost" id="restaurantSignOutSettings" type="button">Cerrar sesión</button></div></div>
   </div>
   <div class="card" id="ajusteNegocio" data-ajuste-panel hidden>
-    <header><h2>Tu negocio</h2></header>
+    <header><h2>Identidad de la empresa</h2><span class="hint">lo que sale en tus tickets y cómo cobras</span></header>
     <div class="body">
       <div class="grid g3">
         <div><label class="f" for="e_nombre">Nombre</label><input id="e_nombre"></div>
@@ -2120,11 +2137,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
           <div class="fila"><button class="btn sm" id="e_logoBtn" type="button">Subir logo</button><button class="btn sm ghost" id="e_logoQuita" type="button" hidden>Quitar</button><input id="e_logoFile" type="file" accept="image/png,image/jpeg,image/webp" hidden></div>
         </div>
       </div>
-    </div>
-  </div>
-  <div class="card" id="ajusteCobro" data-ajuste-panel hidden>
-    <header><h2>Impuestos y servicio</h2></header>
-    <div class="body">
+      <section class="idSec" id="ajusteCobro"><h3>Impuestos y servicio</h3>
       <div class="grid g3">
         <div><label class="f" for="p_iva">IVA %</label><input id="p_iva" type="number" min="0" step="1"></div>
         <div><label class="f" for="p_propina">Propina sugerida %</label><input id="p_propina" type="number" min="0" step="1"></div>
@@ -2132,7 +2145,23 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
       </div>
       <p class="note" style="margin-top:12px">El <b>cargo por servicio</b> se suma solo a la cuenta y es tuyo; la <b>propina</b> la decide el cliente al pagar
         y se reparte. No son lo mismo y por eso van aparte: mezclarlos es de donde salen los pleitos con los meseros.</p>
+      </section>
+      <section class="idSec" id="ajusteFolios"><h3>Folios internos</h3><p class="note">Las letras de tu negocio en cada cuenta. Van aparte del folio fiscal de tus facturas.</p>
+      <div class="grid g3">
+        <div><label class="f" for="f_letras">Tus tres letras</label>
+          <input id="f_letras" maxlength="3" placeholder="TAC" autocomplete="off"
+                 style="text-transform:uppercase;letter-spacing:.18em;font-family:'IBM Plex Mono',monospace"></div>
+        <div><label class="f" for="f_digitos">Cuántos números</label>
+          <select id="f_digitos"><option value="4">4</option><option value="5">5</option>
+            <option value="6">6</option><option value="7">7</option></select></div>
+      </div>
+      <p class="note" id="folNota" style="margin-top:12px"></p>
+      </section>
     </div>
+  </div>
+  <div class="card" id="ajusteHerramientas" data-ajuste-panel hidden>
+    <header><h2>Herramientas</h2><span class="hint">lo que usa tu negocio, cuánto te rinde y tu impuesto</span></header>
+    <div class="body" id="herramientasCuerpo"></div>
   </div>
   <div class="card" id="ajusteTickets" data-ajuste-panel hidden>
     <header><h2>Formato de tickets</h2><span class="hint">lo que sale en papel</span></header>
@@ -2235,35 +2264,6 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
   <div class="card" id="ajusteMesas" data-ajuste-panel hidden>
     <header><h2 id="mesasSetTitle">Mesas y zonas</h2><button class="btn sm ghost" id="mesaNueva" style="margin-left:auto">+ Mesa</button></header>
     <div class="body"><p class="note" id="mesasScopeNote" hidden style="margin:0 0 12px">Esta lista solo pertenece a este evento. Agregar, mover o quitar mesas aquí no cambia las del restaurante ni las de otros eventos.</p><div class="tbl-wrap"><table id="t_mesas"></table></div></div>
-  </div>
-  <div class="card" id="ajusteBloqueo" data-ajuste-panel hidden>
-    <header><h2>Bloqueo de pantalla</h2></header>
-    <div class="body">
-      <div class="grid g3">
-        <div><label class="f" for="p_bloqueo">Bloquear la pantalla si nadie la toca</label>
-          <select id="p_bloqueo">
-            <option value="0">Nunca</option><option value="2">A los 2 minutos</option>
-            <option value="5">A los 5 minutos</option><option value="10">A los 10 minutos</option>
-            <option value="20">A los 20 minutos</option><option value="60">A la hora</option>
-          </select></div>
-        <div style="align-self:end;justify-self:start"><button class="btn" id="bloqueoProbar" type="button">Bloquear ahora</button></div>
-      </div>
-      <p class="note" id="bloqueoNota" style="margin-top:10px"></p>
-    </div>
-  </div>
-  <div class="card" id="ajusteFolios" data-ajuste-panel hidden>
-    <header><h2>Folios</h2><span class="hint">las letras de tu negocio en cada cuenta</span></header>
-    <div class="body">
-      <div class="grid g3">
-        <div><label class="f" for="f_letras">Tus tres letras</label>
-          <input id="f_letras" maxlength="3" placeholder="TAC" autocomplete="off"
-                 style="text-transform:uppercase;letter-spacing:.18em;font-family:'IBM Plex Mono',monospace"></div>
-        <div><label class="f" for="f_digitos">Cuántos números</label>
-          <select id="f_digitos"><option value="4">4</option><option value="5">5</option>
-            <option value="6">6</option><option value="7">7</option></select></div>
-      </div>
-      <p class="note" id="folNota" style="margin-top:12px"></p>
-    </div>
   </div>
 </section>
 
@@ -2687,7 +2687,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 <script src="../personal/semana-ui.js?v=20261212-1400"></script><script src="../personal/actividades.js?v=20261125-1552"></script>
 <script src="./factura-en-linea.js?v=20261228-2030"></script>
 <script src="../costos/motor.js?v=20270101-1851"></script><script src="../costos/dibujos.js?v=20270101-1851"></script><script src="../costos/guia.js?v=20270101-1851"></script>
-<script src="../emisor-cfdi.js?v=20261215-1948"></script><script src="../ajustes-bento.js?v=20261212-1400"></script>
+<script src="../emisor-cfdi.js?v=20261215-1948"></script><script src="../ajustes-bento.js?v=20270101-2145"></script>
 <script>
 (async function(){
 const RESTAURANT_ACCOUNT_CACHE_KEY="nuvoor_restaurant_account_v1";
@@ -3028,7 +3028,7 @@ function cuentasDelAparato(){
   COMANDAS.forEach(c=>{if(c.estado!=="cerrada"||String(c.fecha||"")>=ayer||c.folioPendiente||c.appFolioPendiente)ids.add(c.id);else cerradas.push(c);});
   cerradas.sort((a,b)=>fila(a)<fila(b)?1:-1).slice(0,200).forEach(c=>ids.add(c.id));return ids;
 }
-function comandasParaGuardar(){const ids=cuentasDelAparato();return ids?COMANDAS.filter(c=>ids.has(c.id)):COMANDAS;}
+function comandasParaGuardar(){const ids=cuentasDelAparato();return COMANDAS.filter(c=>!c.practica&&(!ids||ids.has(c.id)));}
 function guardaProyeccion(){
   const ids=cuentasDelAparato(),p=REST_NUBE.projection||{},va=d=>{const b=d&&d.cuerpo||{};return d.coleccion==="rest_lineas"?ids.has(b.comandaId):d.coleccion==="rest_comandas"||d.coleccion==="rest_tickets"?ids.has(b.id):true;};
   return nubeGuarda(REST_NUBE_PROJECTION_KEY,ids?Object.fromEntries(Object.entries(p).filter(([,d])=>va(d))):p);
@@ -3093,7 +3093,7 @@ function proyectaImagenMenuRestaurant(item){
 }
 async function proyectaRestaurant(){
   const out={},ev=nubeEventoId();
-  const f=P.fiscal||{},allowedConfig={nombre:P.negocio&&P.negocio.nombre||"Mi restaurante",tel:P.negocio&&P.negocio.tel||"",dir:P.negocio&&P.negocio.dir||"",iva:num(P.iva),propina:num(P.propina),servicio:num(P.servicio),apps:(P.apps||[]).map(a=>({id:a.id,nombre:a.nombre,comision:num(a.comision),color:a.color,activa:a.activa!==false})),fiscal:{razon:f.razon||"",rfc:f.rfc||"",regimen:f.regimen||"612",cpFiscal:f.cpFiscal||"",pac:f.pac||"",serie:f.serie||"A",folioFactura:num(f.folioFactura,1),sellosAlta:!!f.sellosAlta},bloqueoMin:num(P.bloqueoMin,10),ticket:{mostrarLogo:P.ticket&&P.ticket.mostrarLogo!==false,ancho:num(P.ticket&&P.ticket.ancho,80),encabezado:P.ticket&&P.ticket.encabezado||"",pie:P.ticket&&P.ticket.pie||"¡Gracias por su visita!",mostrarIva:P.ticket&&P.ticket.mostrarIva!==false,mostrarPropina:P.ticket&&P.ticket.mostrarPropina!==false,imprimeCocina:P.ticket&&P.ticket.imprimeCocina!==false,imprimeCuenta:P.ticket&&P.ticket.imprimeCuenta!==false,leyenda:P.ticket&&P.ticket.leyenda||""},folios:nubeClona(P.folios||{}),pinSalt:nubePinSalt()};
+  const f=P.fiscal||{},allowedConfig={nombre:P.negocio&&P.negocio.nombre||"Mi restaurante",tel:P.negocio&&P.negocio.tel||"",dir:P.negocio&&P.negocio.dir||"",iva:num(P.iva),propina:num(P.propina),servicio:num(P.servicio),apps:(P.apps||[]).map(a=>({id:a.id,nombre:a.nombre,comision:num(a.comision),color:a.color,activa:a.activa!==false})),fiscal:{razon:f.razon||"",rfc:f.rfc||"",regimen:f.regimen||"612",cpFiscal:f.cpFiscal||"",pac:f.pac||"",serie:f.serie||"A",folioFactura:num(f.folioFactura,1),sellosAlta:!!f.sellosAlta},bloqueoMin:num(P.bloqueoMin,10),...(P.herramientas?{herramientas:nubeClona(P.herramientas)}:{}),ticket:{mostrarLogo:P.ticket&&P.ticket.mostrarLogo!==false,ancho:num(P.ticket&&P.ticket.ancho,80),encabezado:P.ticket&&P.ticket.encabezado||"",pie:P.ticket&&P.ticket.pie||"¡Gracias por su visita!",mostrarIva:P.ticket&&P.ticket.mostrarIva!==false,mostrarPropina:P.ticket&&P.ticket.mostrarPropina!==false,imprimeCocina:P.ticket&&P.ticket.imprimeCocina!==false,imprimeCuenta:P.ticket&&P.ticket.imprimeCuenta!==false,leyenda:P.ticket&&P.ticket.leyenda||""},folios:nubeClona(P.folios||{}),pinSalt:nubePinSalt()};
   if(esRutaMedioRestaurant(P.negocio.logoRef)||P.negocio.logoRef==="")allowedConfig.logo=P.negocio.logoRef;
   if(P.cocina)allowedConfig.cocina=nubeClona(P.cocina);
   if(P.metaVentas)allowedConfig.metaVentas=nubeClona(P.metaVentas);
@@ -3105,6 +3105,7 @@ async function proyectaRestaurant(){
   (DECOR||[]).forEach(x=>nubePut(out,"rest_mesas",nubeId("decor",x.id),Object.assign({},nubeClona(x),{tipo:"decor",clase:x.tipo,eventoId:ev})));
   Object.keys(P.croquis||{}).forEach(z=>nubePut(out,"rest_mesas",nubeId("croquis",z),{tipo:"croquis",eventoId:ev,zona:z,fondo:P.croquis[z].fondo||"cuadricula"}));
   (COMANDAS||[]).forEach(c=>{
+    if(c.practica)return;
     const head=nubeClona(c);delete head.lineas;delete head.cancelaciones;delete head.reimpresiones;delete head.folioPendiente;delete head.appFolioPendiente;
     head.eventoId=ev;head.estado=c.cancelada?"cancelada":c.estado==="cerrada"?"cobrada":"abierta";
     nubePut(out,"rest_comandas",nubeId("comanda",c.id),head);
@@ -3473,6 +3474,7 @@ function aplicaDocumentosRestaurant(docs){
   docs=nubeDocsDeContexto(docs);docs=Object.fromEntries(Object.entries(docs).map(([k,d])=>[k,Object.assign({},d,{cuerpo:nubeSinMarcaMigracion(d.cuerpo)})]));const raw=Object.values(docs),has=(col)=>raw.some(d=>d&&d.coleccion===col),ev=nubeEventoId(),all=raw.filter(d=>d&&d.cuerpo&&!d.cuerpo._eliminado),mine=all.filter(d=>d.coleccion!=="rest_eventos"&&(d.cuerpo.eventoId||"")===ev),by=(col)=>mine.filter(d=>d.coleccion===col).map(d=>d.cuerpo),oldMenu=MENU||{},oldMesas=MESAS||[],oldEquipo=EQUIPO||[],oldP=P||paramsPorDefecto();
   const cfg=by("rest_config")[0];if(cfg){P=Object.assign(paramsPorDefecto(),P,{negocio:Object.assign({},P.negocio,{nombre:cfg.nombre||P.negocio.nombre,tel:cfg.tel||"",dir:cfg.dir||""}),iva:num(cfg.iva,P.iva),propina:num(cfg.propina,P.propina),servicio:num(cfg.servicio,P.servicio),apps:Array.isArray(cfg.apps)?cfg.apps:P.apps,fiscal:cfg.fiscal||P.fiscal,ticket:Object.assign({},P.ticket,cfg.ticket||{}),folios:cfg.folios||P.folios});guardaSalPinRestaurant(cfg.pinSalt);
     if(Object.prototype.hasOwnProperty.call(cfg,"bloqueoMin"))P.bloqueoMin=num(cfg.bloqueoMin,10);
+    if(cfg.herramientas&&typeof cfg.herramientas==="object"){P.herramientas=cfg.herramientas;window.NuvoorHerramientas?.aplica();}
     if(cfg.cocina&&typeof cfg.cocina==="object")P.cocina=cfg.cocina;
     if(cfg.metaVentas&&typeof cfg.metaVentas==="object")P.metaVentas=cfg.metaVentas;
     if(Object.prototype.hasOwnProperty.call(cfg,"logo")){
@@ -3487,7 +3489,7 @@ function aplicaDocumentosRestaurant(docs){
   P.croquis=P.croquis||{};mesaDocs.filter(x=>x.tipo==="croquis").forEach(x=>{const prev=P.croquis[x.zona]||{};P.croquis[x.zona]={fondo:x.fondo||"cuadricula",plano:prev.plano||""};});
   const headers=by("rest_comandas"),lineDocs=by("rest_lineas"),linesBy={};lineDocs.filter(x=>!x.tipo).forEach(x=>{const l=Object.assign({},x);delete l.eventoId;const id=l.comandaId;(linesBy[id]||(linesBy[id]=[])).push(l);});
   const ticketDocs=by("rest_tickets"),ticketBy={};ticketDocs.forEach(x=>{const y=Object.assign({},x);delete y.eventoId;ticketBy[y.id]=y;REST_NUBE.ticketIds.add(y.id);});
-  if(has("rest_comandas")||has("rest_lineas")||has("rest_tickets")){COMANDAS=headers.map(h=>{const c=Object.assign({},h);delete c.eventoId;c.estado=h.estado==="cobrada"||h.estado==="cancelada"?"cerrada":h.estado==="abierta"&&h.pidioCuenta?"cuenta":h.estado;if(h.estado==="cancelada")c.cancelada=true;c.lineas=(linesBy[c.id]||[]).filter(l=>l.comandaId===c.id);if(ticketBy[c.id])Object.assign(c,ticketBy[c.id]);c.cancelaciones=lineDocs.filter(x=>x.tipo==="cancelacion"&&x.comandaId===c.id).map(x=>{const y=Object.assign({},x);delete y.tipo;delete y.eventoId;delete y.comandaId;return y;});return c;});}
+  if(has("rest_comandas")||has("rest_lineas")||has("rest_tickets")){COMANDAS=headers.map(h=>{const c=Object.assign({},h);delete c.eventoId;c.estado=h.estado==="cobrada"||h.estado==="cancelada"?"cerrada":h.estado==="abierta"&&h.pidioCuenta?"cuenta":h.estado;if(h.estado==="cancelada")c.cancelada=true;c.lineas=(linesBy[c.id]||[]).filter(l=>l.comandaId===c.id);if(ticketBy[c.id])Object.assign(c,ticketBy[c.id]);c.cancelaciones=lineDocs.filter(x=>x.tipo==="cancelacion"&&x.comandaId===c.id).map(x=>{const y=Object.assign({},x);delete y.tipo;delete y.eventoId;delete y.comandaId;return y;});return c;}).concat(comandasPractica());}
   const remoteTeam=by("rest_equipo").map(x=>{const prev=oldEquipo.find(y=>y.id===x.id)||{},y=Object.assign({},prev,{id:x.id,nombre:x.nombre,rol:x.rol,pin_hash:x.pin_hash||"",pinConfigurado:!!x.pinConfigurado,activo:x.activo!==false});delete y.pin;return y;});if(has("rest_equipo"))EQUIPO=remoteTeam;
   EVENTOS=Object.values(docs).filter(d=>d&&d.coleccion==="rest_eventos"&&d.cuerpo&&!d.cuerpo._eliminado).map(d=>Object.assign({},d.cuerpo));EVENTOS.forEach(x=>delete x.eventoId);try{localStorage.setItem(EVENTOS_KEY,JSON.stringify(EVENTOS));}catch(_){}
   setTimeout(revisaFondoLlega,0);
@@ -3734,7 +3736,7 @@ function equipoPorDefecto(){
 
 let MENU     = lsGet("menu", null)     || menuPorDefecto();
 let MESAS    = lsGet("mesas", null)    || mesasPorDefecto();
-let COMANDAS = lsGet("comandas", []);
+let COMANDAS = lsGet("comandas", []).filter(c=>!c.practica);
 let TURNOS   = lsGet("turnos", []);
 let P        = Object.assign(paramsPorDefecto(), lsGet("P", {}));
 let EQUIPO      = lsGet("equipo", null) || equipoPorDefecto();
@@ -4954,7 +4956,7 @@ function abreModalNombreLlevar(modo,c){
 function cierraModalNombreLlevar(){ $("#modalLlevarNombre").hidden=true;comandaNombreLlevarId=""; }
 
 async function abreMesa(mesaId){
-  if(!turnoAbierto() && !POS_EVENTO && rolActual()!=="mesero"){
+  if(!turnoAbierto() && !POS_EVENTO && rolActual()!=="mesero" && !tutorialDesde){
     if(!confirm("La caja está cerrada.\n\n¿Abrir el turno ahora? Sin turno no se puede cobrar.")) return;
     vaA("caja"); abreTurno(); return;
   }
@@ -5047,6 +5049,7 @@ async function comandaReservadaDesdeNube(docId,draft){
   return COMANDAS.find(c=>c.id===id)||null;
 }
 async function nuevaComanda(m, personas, appId){
+  if(tutorialDesde){const c={id:"practica_"+uid(),practica:true,folio:"PRÁCTICA",mesaId:"practica",mesaNombre:m.nombre,cliente:"",personas:Math.max(1,num(personas,1)),abre:horaAhora(),fecha:hoyISO(),mesero:usuarioActual().nombre||"",meseroId:usuarioActual().id||"",lineas:[],estado:"abierta",pagos:[],propina:0,ts:Date.now()};COMANDAS.unshift(c);return c;}
   const redMesero=window.NuvoorRedLocal?.unida();
   if(redMesero&&appId){toast("Abre los pedidos de plataformas desde la caja.");return null;}
   const c = {
@@ -10178,7 +10181,7 @@ function estadoGuardadoConfiguracion(ambito,texto,estado="pendiente"){
   $$('[data-config-status="'+ambito+'"]').forEach(el=>{el.textContent=texto;el.dataset.estado=estado;});
 }
 function marcaGuardadoConfiguracionPendiente(){
-  const ambito=!$("#tab-menu").hidden?"menu":!$("#tab-personal").hidden?"personal":!$("#tab-set").hidden?document.activeElement?.closest("[data-ajuste-panel]")?.id:"";
+  const ambito=!$("#tab-menu").hidden?"menu":!$("#tab-personal").hidden?(document.activeElement?.closest("#ajusteBloqueo")?"ajusteBloqueo":"personal"):!$("#tab-set").hidden?document.activeElement?.closest("[data-ajuste-panel]")?.id:"";
   if(ambito)estadoGuardadoConfiguracion(ambito,"Cambios pendientes de confirmar.");
 }
 function problemaMenuRestaurant(){
@@ -10244,7 +10247,7 @@ async function guardaConfiguracionRestaurant(ambito){
   }catch(err){estadoGuardadoConfiguracion(ambito,err.message||"No se confirmó el guardado. Tus cambios se conservan en este aparato.","error");}
   finally{botones.forEach(b=>{b.disabled=false;b.textContent="Guardar cambios";});}
 }
-$$('#tab-set [data-ajuste-panel]:not(#ajusteRedLocal)').forEach(panel=>{
+$$('#tab-set [data-ajuste-panel]:not(#ajusteRedLocal),#ajusteBloqueo').forEach(panel=>{
   const soloConsulta=["restaurantAccountSettings","ajusteRespaldo"].includes(panel.id);
   const pie=document.createElement("div");pie.className="configSaveBar";
   const mensaje=document.createElement("span");mensaje.dataset.configStatus=panel.id;mensaje.setAttribute("role","status");
@@ -10261,15 +10264,11 @@ const ajustesGrupos = [
     {id:"ajusteRedLocal", titulo:"Red sin internet", detalle:"Configura la tablet central", icono:'<path d="M2 9a16 16 0 0 1 20 0M5 13a11 11 0 0 1 14 0M8 17a6 6 0 0 1 8 0M12 21h.01"/>', soloRestaurante:true},
     {id:"restaurantAppsSettings", titulo:"Pedidos por app", detalle:"Plataformas y comisiones", icono:ICO.eventos, soloRestaurante:true}
   ]},
-  {titulo:"Cobro y facturación", tono:"cobro", tarjetas:[
-    {id:"ajusteCobro", titulo:"Impuestos y servicio", detalle:"IVA, propina y cargo por servicio", icono:ICO.costos},
+  {titulo:"Tu negocio", tono:"negocio", tarjetas:[
+    {id:"ajusteNegocio", titulo:"Identidad de la empresa", detalle:"Logo, impuestos, servicio y folios", icono:ICO.inicio},
     {id:"restaurantFiscalSettings", titulo:"Facturación", detalle:"Datos fiscales del negocio", icono:'<path d="M13 3H5v18h14V9zM13 3v6h6M8 13h8M8 16h5"/>', soloRestaurante:true},
-    {id:"ajusteFolios", titulo:"Folios", detalle:"Numeración de cuentas y turnos", icono:'<path d="M10 3 6 21M18 3l-4 18M4 9h17M3 15h17"/>'}
-  ]},
-  {titulo:"Negocio y acceso", tono:"negocio", tarjetas:[
-    {id:"ajusteNegocio", titulo:"Tu negocio", detalle:"Nombre, dirección y logo", icono:ICO.inicio},
+    {id:"ajusteHerramientas", titulo:"Herramientas", detalle:"Lo que usas, rendimiento y tu impuesto", icono:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>', soloRestaurante:true},
     {id:"restaurantAccountSettings", titulo:"Cuenta Nuvoor", detalle:"Negocio conectado y sesión", icono:ICO.personal},
-    {id:"ajusteBloqueo", titulo:"Bloqueo de pantalla", detalle:"Tiempo de inactividad", icono:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>'},
     {id:"ajusteRespaldo", titulo:"Respaldos", detalle:"Descargar o restaurar una copia", icono:'<path d="M12 3v12m-4-4 4 4 4-4M4 15v5h16v-5"/>'}
   ]}
 ];
@@ -10304,24 +10303,47 @@ $("#tab-set").addEventListener("click",e=>{
 });
 
 /* Ajustes · Bento compartido (ajustes-bento.js). Sólo entrega datos y abre las tarjetas de siempre. */
+/* Impuestos y folios viven dentro de Identidad; el bloqueo, en Personal. Quien pida la tarjeta de antes llega a su lugar nuevo. */
+function abreAjuste(id){
+  if(id==="ajusteBloqueo"){
+    vaA("personal");document.querySelector('[data-personal-tab="equipo"]')?.click();
+    setTimeout(()=>$("#ajusteBloqueo").scrollIntoView({block:"start",behavior:"smooth"}),60);return;
+  }
+  const dentro=id==="ajusteCobro"||id==="ajusteFolios",b=document.querySelector('#ajustesMenu [data-abrir-ajuste="'+(dentro?"ajusteNegocio":id)+'"]');
+  if($("#tab-set").hidden)vaA("set");
+  b?.click();if(dentro)setTimeout(()=>$("#"+id).scrollIntoView({block:"start",behavior:"smooth"}),60);
+}
+/* Tutorial (tutorial.js): la mesa de práctica vive sólo en esta pantalla. No aparta la mesa, no gasta folio, no se guarda ni sube, y al terminar se quita. */
+function comandasPractica(){return COMANDAS.filter(c=>c.practica);}
+let tutorialDesde=0;
+window.NuvoorTutorialApp={producto:POS_EVENTO?"":"restaurant",cuenta:RESTAURANT_ACCOUNT.accountId,get persona(){return usuarioActual().id;},va:k=>vaA(k),vista:()=>lpVista(),
+  lineas:()=>{const c=comandaActual();return c?vivas(c).length:0;},
+  practica:()=>{tutorialDesde=Date.now();},
+  deshaz:()=>{tutorialDesde=0;if(!comandasPractica().length)return;COMANDAS=COMANDAS.filter(c=>!c.practica);if(!comandaActual())comandaId="";vaA("mesas");},
+  bloqueado:()=>bloqueado||document.body.classList.contains("sin-acceso")||!!document.querySelector(".npk:not([hidden])"),
+  menu:()=>document.querySelector("#lpCuenta")||document.querySelector("#barra .barraPie"),cierraMenu:()=>{if(document.body.classList.contains("lpCajon"))lpCierraCajon(false);},
+  nuevo:()=>{try{return localStorage.getItem("nuvoor_tutorial_nuevo")===RESTAURANT_ACCOUNT.accountId;}catch(_){return false;}},
+  ocupado:()=>!document.body.classList.contains("nvListo")||bloqueado||document.body.classList.contains("sin-acceso")||!!document.querySelector(".npk:not([hidden])")||!!document.querySelector("dialog[open]")||!$("#acceso").hidden||[...document.querySelectorAll(".modal")].some(m=>!m.hidden&&m.offsetParent)};
+window.NuvoorHerramientasDatos=()=>({producto:"restaurant",guardadas:P.herramientas,guarda:m=>{P.herramientas=m;persist();},iva:num(P.iva,16),negocio:P.negocio.nombre,
+  platos:(MENU.plats||[]).filter(p=>p.activo!==false).map(p=>({nombre:p.nombre,precio:num(p.precio),svg:window.NVDibujos?NVDibujos.platillo(p,(MENU.cats||[]).find(c=>c.id===p.catId)):""})),cambiaTasa:()=>abreAjuste("ajusteCobro"),
+  /* el Rendimiento es uno solo y vive en Compras */
+  rinde:comprasApp?.REN&&puedeVer("compras")&&P.herramientas?.compras!==false?()=>{comprasApp.est.p="rinde";vaA("compras");scrollTo(0,0);}:null});
 window.NuvoorAjustesDatos=function(){
-  const abreAj=id=>()=>{const b=document.querySelector('#ajustesMenu [data-abrir-ajuste="'+id+'"]');if(b)b.click();};
+  const abreAj=id=>()=>abreAjuste(id);
   const D={
     producto:"restaurant",negocio:P.negocio||{},
+    identidad:true,
     impuestos:{titulo:"Impuestos y servicio",pills:[["IVA "+num(P.iva,16)+"%"],["Propina "+num(P.propina,10)+"%","gris"],[num(P.servicio,0)>0?"Servicio "+num(P.servicio,0)+"%":"Sin cargo por servicio","gris"]]},
     folios:[["Cuentas",(letrasFolio()?letrasFolio()+"-":"")+String(1).padStart(digitosFolio(),"0")]],
-    pins:EQUIPO.filter(u=>u.activo!==false&&(u.pin||u.pinHash)).length,bloqueoMin:num(P.bloqueoMin,10),
-    oscuro:document.documentElement.getAttribute("data-theme")==="dark",
-    alternaTema:quiereOscuro=>{if((document.documentElement.getAttribute("data-theme")==="dark")!==quiereOscuro)document.querySelector("[data-restaurant-theme]")?.click();},
     plan:RESTAURANT_ACCOUNT.plan||"",
     ctx:{cliente:RESTAURANT_SB,cuenta:RESTAURANT_ACCOUNT.accountId},
-    abre:{negocio:abreAj("ajusteNegocio"),impuestos:abreAj("ajusteCobro"),folios:abreAj("ajusteFolios"),claves:abreAj("ajusteBloqueo"),plan:abreAj("restaurantAccountSettings"),personal:()=>vaA("personal")},
+    abre:{negocio:abreAj("ajusteNegocio"),plan:abreAj("restaurantAccountSettings"),personal:()=>vaA("personal")},
     despues:()=>{
       const host=document.getElementById("bntPlano"),menu=document.getElementById("ajustesMenu"),ancho=lpAncho();
       if(host)host.hidden=!!ajusteAbierto;
       /* En pantalla ancha la lista de la izquierda se queda completa (es la navegación); en pantalla angosta
          los azulejos de arriba sustituyen a las tarjetas que ya cubren. */
-      ["ajusteNegocio","ajusteCobro","ajusteFolios","ajusteBloqueo","restaurantAccountSettings","restaurantFiscalSettings"].forEach(id=>{const b=menu.querySelector('[data-abrir-ajuste="'+id+'"]');if(b)b.classList.toggle("bntOculta",!ancho);});
+      ["ajusteNegocio","ajusteHerramientas","restaurantAccountSettings","restaurantFiscalSettings"].forEach(id=>{const b=menu.querySelector('[data-abrir-ajuste="'+id+'"]');if(b)b.classList.toggle("bntOculta",!ancho);});
       let pan=document.getElementById("bntPanorama");
       if(!pan){pan=document.createElement("section");pan.id="bntPanorama";pan.className="ajusteGrupo";pan.dataset.tono="operacion";
         pan.innerHTML='<h2>Resumen</h2><div class="ajusteCuadricula"><button type="button" class="ajusteTarjeta" data-abrir-ajuste="" aria-controls="bntPlano"><span class="ajusteIcono">'+iconoAjuste(ICO.inicio)+'</span><span class="ajusteTexto"><strong>Panorama del negocio</strong><small>Estado y accesos de un vistazo</small></span></button></div>';
@@ -10331,6 +10353,7 @@ window.NuvoorAjustesDatos=function(){
     }
   };
   if(!POS_EVENTO&&!RESTAURANT_ACCOUNT.personal)D.abre.factura=abreAj("restaurantFiscalSettings");
+  if(!POS_EVENTO&&window.NuvoorHerramientas){D.abre.herramientas=parte=>{if(parte==="rinde"){NuvoorHerramientasDatos().rinde?.();return;}NuvoorHerramientas.parte(parte);abreAjuste("ajusteHerramientas");};D.herramientas=NuvoorHerramientas.resumen();}
   return D;
 };
 
@@ -10347,7 +10370,6 @@ function renderSet(){
   $("#e_dir").value = P.negocio.dir||"";
   $("#p_iva").value = num(P.iva,16); $("#p_propina").value = num(P.propina,10);
   $("#p_servicio").value = num(P.servicio,0);
-  $("#p_bloqueo").value = String(num(P.bloqueoMin,10));
   $("#f_letras").value = letrasFolio(); $("#f_digitos").value = String(digitosFolio());
   const tk = P.ticket;
   $("#tk_ancho").value = String(num(tk.ancho,80));
@@ -10365,7 +10387,7 @@ function renderSet(){
     borradorImpresoraPOS=JSON.parse(JSON.stringify(IMPRESORAS[0]));
   }
   renderImpresorasPOS(); pintaNotaRespaldo();
-  pintaNotaBloqueo(); pintaNotaFolio(); renderMesasSet(); aplicaMarca();
+  window.NuvoorHerramientas?.pinta(); pintaNotaFolio(); renderMesasSet(); aplicaMarca();
 }
 function pintaAppsEdit(){
   const host=$("#appsEdit"); if(!host) return;
@@ -10851,6 +10873,9 @@ function renderMesasSet(){
 function renderEquipo(){
   const gerente = esGerente();
   $("#cardEquipoPersonal").hidden = !gerente;
+  $("#ajusteBloqueo").hidden = !gerente;
+  if(document.activeElement !== $("#p_bloqueo")) $("#p_bloqueo").value = String(num(P.bloqueoMin,10));
+  pintaNotaBloqueo();
   if(gerente&&document.activeElement?.closest("#cardEquipoPersonal [data-uk]"))return;
   $("#t_equipo").innerHTML = gerente ? '<thead><tr><th>Nombre</th><th>Acceso</th><th>Rol</th><th>Foto</th>' +
     '<th style="width:80px">Activo</th><th style="width:60px"></th></tr></thead><tbody>' +
@@ -11025,11 +11050,6 @@ $("#tab-set").addEventListener("change", e=>{
   if(t.id === "tk_logo"){ P.ticket.mostrarLogo = t.checked; persist(); return; }
   if(t.id === "tk_iva"){ P.ticket.mostrarIva = t.checked; persist(); return; }
   if(t.id === "tk_propina"){ P.ticket.mostrarPropina = t.checked; persist(); return; }
-  if(t.id === "p_bloqueo"){
-    P.bloqueoMin = num(t.value); reiniciaInactividad(); pintaNotaBloqueo(); persist();
-    toast(num(t.value) ? "Se bloqueará a los " + num(t.value) + " min sin usarlo" : "Ya no se bloquea solo");
-    return;
-  }
   const trm = t.closest("[data-mesafila]");
   if(trm && t.dataset.mk === "activa"){
     const m = MESAS.find(x=>x.id === trm.dataset.mesafila);
@@ -11048,7 +11068,6 @@ $("#tab-set").addEventListener("click", e=>{
     if(comandaDe(dm.dataset.delmesa)){ toast("Esa mesa tiene una cuenta abierta"); return; }
     MESAS = MESAS.filter(m=>m.id !== dm.dataset.delmesa); persist(); renderMesasSet(); return;
   }
-  if(e.target.closest("#bloqueoProbar")){ bloqueaPantalla(true); return; }
   if(e.target.closest("#e_logoBtn")){ $("#e_logoFile").click(); return; }
   if(e.target.closest("#e_logoQuita")){ quitaFotoCompartidaRestaurant("logo","general").catch(err=>toast(err.message)); return; }
   if(e.target.closest("#respCopiaConfig")){
@@ -11059,6 +11078,13 @@ $("#tab-set").addEventListener("click", e=>{
   if(e.target.closest("#respBaja")){ bajaRespaldo(); return; }
   if(e.target.closest("#respSube")){ $("#respFile").click(); return; }
 });
+/* El bloqueo vive en Personal › Equipo y acceso. */
+$("#p_bloqueo").addEventListener("change", e=>{
+  const min = num(e.target.value);
+  P.bloqueoMin = min; reiniciaInactividad(); pintaNotaBloqueo(); persist();
+  toast(min ? "Se bloqueará a los " + min + " min sin usarlo" : "Ya no se bloquea solo");
+});
+$("#bloqueoProbar").addEventListener("click", ()=>bloqueaPantalla(true));
 $("#mesaNueva").addEventListener("click", ()=>{
   const z = zonas()[0] || "Salón";
   MESAS.push({id:uid(), nombre:"Mesa "+(MESAS.length+1), zona:z, lugares:4, activa:true,
@@ -11456,7 +11482,7 @@ function pintaNotaBloqueo(){
   nb.innerHTML = tengoPin()
     ? 'Al bloquearse te va a pedir <b>tu clave</b>. En un restaurante conviene: la caja queda sola todo el tiempo.'
     : '<b>' + esc(yo.nombre||"Tu usuario") + '</b> todavía no tiene PIN, así que su pantalla no se bloquea. ' +
-      'Configura su PIN en Personal → Equipo y claves y entonces sí se bloqueará y lo pedirá.';
+      'Ponle su PIN aquí arriba, en Equipo y claves, y entonces sí se bloqueará y lo pedirá.';
 }
 
 let perfilPendiente = null;
@@ -13275,7 +13301,7 @@ const COS_NUEVO = "nuvoor_costos_nuevo";
 const cosReloj = setInterval(()=>{
   let m = ""; try{ m = localStorage.getItem(COS_NUEVO)||""; }catch(_){} if(!m || m !== String(RESTAURANT_ACCOUNT.accountId||"") || !cosApp){ clearInterval(cosReloj); return; }
   const usado = COMANDAS.length || P.costos || Object.values(RECETAS||{}).some(r=>(r.ings||[]).length); if(usado){ try{ localStorage.removeItem(COS_NUEVO); }catch(_){} clearInterval(cosReloj); return; }
-  if(bloqueado || document.hidden || POS_EVENTO || document.body.classList.contains("sin-acceso") || lpEl("acceso")?.hidden === false || document.querySelector(".npk:not([hidden])") || lpVista() !== "inicio" || !esGerente() || !puedeVer("costos") || document.querySelector("dialog[open]") || [...document.querySelectorAll(".modal")].some(x=>!x.hidden)) return;
+  if(bloqueado || document.hidden || POS_EVENTO || window.NuvoorTutorial?.ocupa() || document.body.classList.contains("sin-acceso") || lpEl("acceso")?.hidden === false || document.querySelector(".npk:not([hidden])") || lpVista() !== "inicio" || !esGerente() || !puedeVer("costos") || document.querySelector("dialog[open]") || [...document.querySelectorAll(".modal")].some(x=>!x.hidden)) return;
   try{ localStorage.removeItem(COS_NUEVO); }catch(_){} clearInterval(cosReloj); cosBienvenida();
 },700);
 /* END COSTOS 2027 */
@@ -13297,7 +13323,7 @@ function red47Estado(foto){
   MENU=foto.menu;MESAS=foto.mesas;
   const propias=COMANDAS.filter(c=>c.red47Borrador||c.lineas?.some(l=>l.red47Local));
   const servidor=Array.isArray(foto.abiertas)?foto.abiertas:[];
-  COMANDAS=[...propias,...servidor.filter(s=>!propias.some(c=>c.id===s.id||c.mesaId!=="llevar"&&c.mesaId===s.mesaId))];
+  COMANDAS=[...comandasPractica(),...propias,...servidor.filter(s=>!propias.some(c=>c.id===s.id||c.mesaId!=="llevar"&&c.mesaId===s.mesaId))];
   if(!$("#tab-mesas").hidden)renderMesas();
 }
 function red47Salida(){
@@ -13319,7 +13345,7 @@ function red47Foto(){
       ivaModo:p.ivaModo,mods:p.mods,activo:p.activo,agotado:!!p.agotado,estacion:p.estacion
     }))
   };
-  return {menu,mesas:nubeClona(MESAS),abiertas:COMANDAS.filter(c=>c.estado!=="cerrada"&&!c.cancelada&&c.mesaId!=="llevar"&&!c.appId).map(c=>({
+  return {menu,mesas:nubeClona(MESAS),abiertas:COMANDAS.filter(c=>!c.practica&&c.estado!=="cerrada"&&!c.cancelada&&c.mesaId!=="llevar"&&!c.appId).map(c=>({
     id:c.id,mesaId:c.mesaId,mesaNombre:c.mesaNombre,personas:c.personas,mesero:c.mesero,meseroId:c.meseroId,
     folio:c.folio,abre:c.abre,fecha:c.fecha,ts:c.ts,estado:"abierta",lineas:[],pagos:[],propina:0,total:totalLineas(c)
   }))};
@@ -13488,6 +13514,8 @@ iniciaRestaurant();
   window.addEventListener("appinstalled",()=>{button.hidden=true;avisaInstalacion("Nuvoor Restaurant quedó instalada.");});
 })();
 </script><script src="../uso.js?v=20261110-1700" data-producto="restaurant" defer></script>
+<script src="../herramientas.js?v=20270101-2145" defer></script>
+<script src="../tutorial.js?v=20270101-2145" defer></script>
 <script src="./estilo-2027.js?v=20261227-0230" defer></script>
 <script src="../nuvoor-telefono.js?v=20261205-2200" defer></script>
 </body>
