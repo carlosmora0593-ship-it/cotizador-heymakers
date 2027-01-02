@@ -10239,7 +10239,7 @@ window.NuvoorTutorialApp={producto:POS_EVENTO?"":"restaurant",cuenta:RESTAURANT_
   deshaz:()=>{if(!tutorialDesde)return;const desde=tutorialDesde;tutorialDesde=0;const antes=COMANDAS.length;
     COMANDAS=COMANDAS.filter(c=>!(c.ts>=desde&&c.estado==="abierta"&&!(c.pagos||[]).length&&!(c.lineas||[]).some(l=>l.enviada)));
     if(COMANDAS.length!==antes){guardaYa();vaA("mesas");}},
-  menu:()=>document.querySelector("#barra .barraPie"),cierraMenu:()=>{if(document.body.classList.contains("lpCajon"))lpCierraCajon(false);},
+  menu:()=>document.querySelector("#lpCuenta")||document.querySelector("#barra .barraPie"),cierraMenu:()=>{if(document.body.classList.contains("lpCajon"))lpCierraCajon(false);},
   nuevo:()=>{try{return localStorage.getItem("nuvoor_tutorial_nuevo")===RESTAURANT_ACCOUNT.accountId;}catch(_){return false;}},
   ocupado:()=>!document.body.classList.contains("nvListo")||bloqueado||!$("#acceso").hidden||[...document.querySelectorAll(".modal")].some(m=>!m.hidden&&m.offsetParent)};
 window.NuvoorHerramientasDatos=()=>({producto:"restaurant",guardadas:P.herramientas,guarda:m=>{P.herramientas=m;persist();},iva:num(P.iva,16),negocio:P.negocio.nombre,
