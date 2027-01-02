@@ -8,6 +8,7 @@
   "use strict";
   const A = window.NEXUS_AJUSTES || { NOMBRE: "Nexus", PLANES: {}, PAQUETES: [], AVISO_PAQUETES: 0.9 };
   const R = window.NexusRespuestas;
+  const MK = window.NuvoorMockups || null;   // mockups con foto real (SQL 180); si no cargó, queda el mockup dibujado
   const NOMBRE = A.NOMBRE || "Nuvoor CRM";
   // El producto se llama Nuvoor CRM; quien contesta es su asistente (Nuvoor IA, o el nombre que le ponga el negocio).
   const ASIS = A.ASISTENTE || "Nuvoor IA";
@@ -155,7 +156,8 @@
       mensajes: [["cliente", "info", 41], ["filtro", "¡Hola! Vendemos stands para Expo Hogar y Diseño y Expo Negocio Verde, desde $18,000 + IVA. ¿Qué te gustaría saber?", 40, { botones: ["¿Qué tamaño?", "¿Para qué expo?", "¿Cuántos stands?"] }, "entregado", "texto", "", "fuera_horario"]] },
     { id: "p4", red: "whatsapp", nombre: "Marta (ejemplo)", telefono: "+52 443 000 0004", etiqueta: "prospecto", ia_activa: false, necesita_persona: false, motivo: "", no_leidos: 0, ultimo_texto: "Te espero el jueves en la puerta 4", ultimo_mensaje: hace(95), ultimo_cliente: hace(100),
       mensajes: [["cliente", "¿Puedo meter mi camioneta para descargar?", 100], ["base", "Sí, por la puerta 4, de 7 a 10 de la mañana el día de montaje. Hay que registrar las placas.", 100, {}, "leido"],
-        ["persona", "Te espero el jueves en la puerta 4", 95, {}, "leido", "texto", "Ana"]] }
+        ["persona", "Te espero el jueves en la puerta 4", 95, {}, "leido", "texto", "Ana"]] },
+    ...(window.NuvoorMockups ? [window.NuvoorMockups.demoPlatica(hace)] : [])
   ].map((p) => Object.assign({ espera_hasta: null }, p, { mensajes: p.mensajes.map(([de, texto, min, media, estado, clase, autor, motivo], i) => ({ id: p.id + "m" + i, de, texto, creado: hace(min), media: media || {}, estado: estado || "recibido", clase: clase || "texto", autor_nombre: autor || "", motivo_ia: motivo || "", error: "" })) }));
   // Horario de ejemplo: lunes a viernes de 9 a 6 y sábado de 10 a 2.
   const DEMO_HORARIO = { activo: true, espera: 5, zona: "America/Mexico_City", modo: "en_horario",
@@ -467,7 +469,7 @@
       try { S.fotos = (await rpc("nexus_ia_fotos", { p_negocio: S.negocio.id })) || {}; } catch (e) { S.fotos = S.fotos || {}; }
       revisaNuevos();
       S.falta76 = false;
-      if (S.abierta) { S.hilo = await rpc("nexus_ia_mensajes", { p_platica: S.abierta }); await cargaProgramados(); }
+      if (S.abierta) { S.hilo = await rpc("nexus_ia_mensajes", { p_platica: S.abierta }); await cargaProgramados(); if (MK) await MK.cargaHilo(S.abierta); }
     } catch (e) {
       if (esFalta76(e)) { S.falta76 = true; S.bandeja = null; } else if (!silencio) { S.msg = leeError(e); S.mal = true; }
     }
@@ -580,6 +582,7 @@
     if (S.ajuste === "horarios") return cargaHorario();
     if (S.ajuste === "personalidad") return cargaPersonalidad();
     if (S.ajuste === "cobro") return cargaCobro();
+    if (S.ajuste === "mockups") return MK && MK.cargaAjuste();
     if (S.ajuste === "supervisor") return cargaSupervisor();
     if (S.ajuste === "resumen") return cargaResumen();
     return cargaEquipo();
@@ -873,7 +876,8 @@
     const hora = `<em>${esc(cuando(m.creado))}</em>`;
     const conArchivo = !(m.media && m.media.cotizacion) && (ARCHIVO.has(m.clase) || (m.media && (m.media.ruta || m.media.mockup)));
     const ver = conArchivo ? `<button class="btn mini" data-a="archivo" data-id="${esc(m.id)}">Ver${m.media && m.media.mockup ? " mockup" : ""}</button>` : "";
-    const mock = m.de === "cliente" && m.clase === "imagen" ? `<button class="btn mini" data-a="mockup" data-id="${esc(m.id)}">Hacer mockup con este logo</button>` : "";
+    const mkr = MK && MK.enMensaje(m);   // con el SQL 180: foto real y link
+    const mock = mkr ? mkr.boton : m.de === "cliente" && m.clase === "imagen" ? `<button class="btn mini" data-a="mockup" data-id="${esc(m.id)}">Hacer mockup con este logo</button>` : "";
     if (m.de === "cliente") return `<div class="m cli${nuevo}">${que && m.clase !== "texto" ? `<span class="pill">${que}</span> ` : ""}${t}${ver || mock ? `<div class="archivo-acc">${ver}${mock}</div>` : ""}<div class="pie">${hora}</div></div>`;
     if (m.estado === "retenido") return `<div class="m ret${nuevo}"><small>${m.media && m.media.propuesta ? "Propuesta de la IA · no se mandó" : "No se mandó"}</small>${t}
       <div class="pie"><button class="btn" data-a="usar" data-id="${esc(m.id)}">Usar esta respuesta</button>${hora}</div></div>`;
@@ -881,7 +885,7 @@
     const quien = m.de === "persona" ? esc(m.autor_nombre || "Tu equipo") : m.de === "filtro" ? `${esc(ASIS)}${porque} · filtro, no cuenta en tu límite` : m.de === "base" ? `${esc(ASIS)}${porque} · desde tu base, sin IA` : `${esc(ASIS)}${porque} · IA revisada`;
     const botones = m.media && m.media.botones && m.media.botones.length ? `<div class="botones">${m.media.botones.map((x) => `<span>${esc(x)}</span>`).join("")}</div>` : "";
     const pdf = m.media && m.media.cotizacion ? `<button class="btn pdf" data-a="pdf" data-id="${esc(m.media.cotizacion)}">Ver PDF ${esc(m.media.folio || "")}</button><div class="archivo-acc"><button class="btn mini" data-a="cobra" data-id="${esc(m.media.cotizacion)}">Mandar forma de pago</button><button class="btn mini" data-a="pagada" data-id="${esc(m.media.cotizacion)}">Marcar pagada</button></div>` : "";
-    return `<div class="m ${m.de === "persona" ? "per" : "nexo"}${nuevo}"><small>${quien}</small>${t}${botones}${pdf}${ver ? `<div class="archivo-acc">${ver}</div>` : ""}<div class="pie">${estado}${hora}</div></div>`;
+    return `<div class="m ${m.de === "persona" ? "per" : "nexo"}${nuevo}"><small>${quien}</small>${t}${mkr ? "" : botones}${pdf}${mkr ? `${mkr.foto}<div class="archivo-acc">${mkr.boton}</div>` : ver ? `<div class="archivo-acc">${ver}</div>` : ""}<div class="pie">${estado}${hora}</div></div>`;
   }
 
   function vHilo() {
@@ -898,7 +902,7 @@
       ${p.espera_hasta && p.ia_activa ? `<div class="msg espera">Si nadie contesta, ${esc(ASIS)} contesta a las ${esc(HORA.format(new Date(p.espera_hasta)))} con lo que está en tu base.</div>` : ""}
       ${viejo ? '<div class="sub" style="color:#7a4300">Pasaron más de 24 horas desde el último mensaje del cliente: Meta no deja contestar hasta que vuelva a escribir.</div>' : ""}
       <div class="msgs">${(S.hilo.mensajes || []).map((m) => vMensaje(m, animar)).join("") || '<div class="sub">Sin mensajes.</div>'}</div>
-      ${S.cotizando ? vCotiza() : ""}${S.mockup ? vMockup() : ""}${S.pago ? vPago() : ""}${vProgramados()}${S.progAbierto ? vProgramar() : ""}
+      ${MK ? MK.vTira() : ""}${S.cotizando ? vCotiza() : ""}${S.mockup ? vMockup() : ""}${S.pago ? vPago() : ""}${vProgramados()}${S.progAbierto ? vProgramar() : ""}
       <div class="compone"><textarea data-k="borrador" rows="${Math.min(7, Math.max(2, (S.borrador.match(/\n/g) || []).length + 2))}" maxlength="4096" placeholder="Escribe tu respuesta…" aria-label="Respuesta">${esc(S.borrador)}</textarea>
         <div class="acc"><button class="btn" data-a="prog" aria-pressed="${!!S.progAbierto}">Programar</button><button class="btn" data-a="cotizar" aria-pressed="${S.cotizando}">Cotizar</button><button class="btn pri" data-a="enviar" ${S.enviando ? "disabled" : ""}>${S.enviando ? "Mandando…" : "Enviar"}</button></div></div>
       <div class="sub">${S.bandeja && S.bandeja.horario && S.bandeja.horario.activo
@@ -1130,6 +1134,7 @@
     ["horarios", "Horario de atención", "Cuándo contesta tu equipo y cuándo tu asistente.", "M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"],
     ["citas", "Citas", "Si agendas citas: cuánto duran y con cuánta anticipación.", "M5 6h14v14H5zM5 10h14M9 4v4M15 4v4"],
     ["personalidad", "Tu asistente", "Su nombre y cómo les habla a tus clientes.", "M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8zM18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z"],
+    ...(MK ? [["mockups", "Mockups", "Las fotos de tus prendas para enseñar el diseño puesto.", "M8 4 3 7l2 4 2-1v10h10V10l2 1 2-4-5-3a4 4 0 0 1-8 0z"]] : []),
     ["cobro", "Cobros", "Tu liga de pago o tus datos para transferencia.", "M3 7h18v10H3zM3 11h18M7 15h3"],
     ["supervisor", "Qué hizo tu asistente", "Lo que contestó solo y lo que te pasó a ti.", "M4 19V5M4 19h16M8 15l4-4 3 3 5-6"],
     ["resumen", "Desempeño del equipo", "Quién atendió, qué tan rápido y cuánto cotizó.", "M5 20V10M12 20V4M19 20v-7"]];
@@ -1154,6 +1159,7 @@
     if (S.ajuste === "resumen") return cab + vResumen();
     if (S.ajuste === "personalidad") return cab + vPersonalidad();
     if (S.ajuste === "cobro") return cab + vCobro();
+    if (S.ajuste === "mockups") return cab + `<div id="mkAjuste" class="aj-cont"></div>`;
     if (S.ajuste === "supervisor") return cab + vSupervisor();
     if (S.falta78) return cab + `<section class="tarj"><h2>Usuarios</h2><div class="sub">Falta correr el SQL 78 en Lab → Base de datos para administrar usuarios.</div></section>` + vMiCuenta(null);
     const e = S.equipo; if (!e) return cab + `<section class="tarj sub">Abriendo…</section>`;
@@ -1824,13 +1830,20 @@
     if (k) { const n = raiz.querySelector(`[data-k="${k}"]`); if (n) { n.focus(); try { if (pos != null) n.setSelectionRange(pos, pos); } catch (e) { /* número */ } } }
     const h = raiz.querySelector(".msgs"); if (h) h.scrollTop = h.scrollHeight;
     if (S.mockup) dibujaMockup();
+    if (MK) MK.trasPintar(raiz);
   }
 
   /* ---------- acciones ---------- */
+  if (MK) {
+    MK.inicia({ S, DEMO, rpc, esc, dinero, aviso, leeError, pinta, cargaBandeja, funcion, esDueno, vendibles: () => vendibles(),
+      sesion: async () => { const { data } = await sb.auth.getSession(); return (data && data.session && data.session.access_token) || ""; } });
+    raiz.addEventListener("change", (e) => { if (e.target.id === "mkSube" || (e.target.dataset && e.target.dataset.mkcfg)) MK.cambia(e.target); });
+  }
   raiz.addEventListener("click", async (e) => {
     if (e.target.classList && e.target.classList.contains("mas-fondo")) { S.masAbierto = false; return pinta(); }
     if (e.target.classList && e.target.classList.contains("capa")) { S.ficha = null; S.citaSel = null; S.citaNueva = null; S.catalogo = null; S.editando = null; return pinta(); }
     const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.mkx && MK) return MK.toca(b);
     if (b.dataset.a === "mas") { S.masAbierto = !S.masAbierto; return pinta(); }
     if (b.dataset.anunred) { S.anunRed = b.dataset.anunred; await cargaAnuncios(); return pinta(); }
     if (b.dataset.anunorden) { S.anunOrden = b.dataset.anunorden; return pinta(); }
