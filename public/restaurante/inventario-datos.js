@@ -1,7 +1,7 @@
 /* Inventario de Restaurant (29 dic 2026): las cuentas, sin pantalla.
    No hay un número que se vaya restando. Lo que queda se calcula siempre desde cero: último conteo + lo que llegó - lo que
    llevan los platillos vendidos - merma. Así dos equipos o una mala señal no descuentan dos veces. En la nube lo calcula el
-   SQL 112; aquí está la misma cuenta para el modo sin nube y para comprobar que las dos dan igual (tests/restaurant/inventario-cuentas.mjs). */
+   SQL 112 (y el 113, que agrega Rendimiento); aquí está la misma cuenta para el modo sin nube y para comprobar que las dos dan igual (tests/restaurant/inventario-cuentas.mjs). */
 (function (root) {
   'use strict';
   const D = root.NuvoorComprasDatos, { num, llano } = D, DIA = 86400000, r4 = (v) => Math.round((num(v) + Number.EPSILON) * 10000) / 10000;
@@ -14,7 +14,7 @@
   /* el insumo de un ingrediente: por su liga o, si no la tiene, por el nombre */
   function busca(L) { const id = new Map(L.map((i) => [i.id, i])), nom = new Map(); L.slice().sort((a, b) => (a.id < b.id ? -1 : 1)).forEach((i) => { const k = llano(i.nombre); if (!nom.has(k)) nom.set(k, i); }); return (g) => (g.insId && id.get(g.insId)) || nom.get(llano(g.nombre)) || null; }
   /* lo que lleva un platillo hoy, en la unidad de cada insumo */
-  function lleva(ings, de) { const M = new Map(), mal = []; (ings || []).forEach((g) => { if (!(num(g.cant) > 0)) return; const i = de(g); if (!i) { mal.push({ g, que: 'liga' }); return; } const f = factor(g.unidad, i); if (f == null) { mal.push({ g, i, que: 'unidad' }); return; } M.set(i.id, (M.get(i.id) || 0) + neto(g) * f); }); return { M, mal }; }
+  function lleva(ings, de) { const M = new Map(), mal = []; (ings || []).forEach((g) => { if (!(num(g.cant) > 0) || g.ren) return; /* lo que viene de Rendimiento ya bajó al entrar a cocinarse */ const i = de(g); if (!i) { mal.push({ g, que: 'liga' }); return; } const f = factor(g.unidad, i); if (f == null) { mal.push({ g, i, que: 'unidad' }); return; } M.set(i.id, (M.get(i.id) || 0) + neto(g) * f); }); return { M, mal }; }
   const fechaEn = (ts, zona) => new Intl.DateTimeFormat('en-CA', { timeZone: zona || undefined, year: 'numeric', month: '2-digit', day: '2-digit' }).format(ts);
   const tsDe = (f, h) => new Date(f + 'T' + (h || '12:00').padStart(5, '0') + ':00').getTime();
 
@@ -29,9 +29,12 @@
     const cuando = (l) => num(l.enviadaTs) || num(l.ts), por = new Map(lineas.map((l) => [l.id, l]));
     lineas.forEach((l) => { if (l.platId && !l.cancelada && (l.enviada || l.cobrada)) usa.push([l, num(l.cant), false]); });
     (cancela || []).forEach((x) => { const l = por.get(x.linId); if (x.merma && l && l.enviada) usa.push([l, num(x.cant), true]); });
+    /* lo que se lleva por tanda (Rendimiento): baja una vez, con lo que entra a cocinarse, y ya no con la receta de cada platillo */
+    const rin = A.filter((d) => d.tipo === 'rinde').map((d) => ({ plats: d.plats || {}, ins: new Set(d.ins || []), de: num(d.desde), a: num(d.baja) || Infinity })), porTanda = (p, k, ts) => rin.some((r) => ts >= r.de && ts < r.a && r.ins.has(k) && p in r.plats);
     const con = [], sin = new Map(); let primera = null;
+    A.forEach((d) => { if (d.tipo === 'tanda') (d.entra || []).forEach((e) => Object.keys(e.ins || {}).forEach((k) => { const q = num(e.ins[k]), ts = num(e.ts); if (ins.has(k) && q > 0 && ts <= H) con.push([k, ts, false, q]); })); });
     usa.forEach(([l, n, cocina]) => { const ts = cuando(l); if (ts > H) return; if (ts >= V && (primera == null || ts < primera)) primera = ts; const R = rec.get(l.platId), O = (l.mods || []).map((m) => opc.get(m.opcionId)).filter(Boolean), v = R && R.find((x) => ts < x.h);
-      if (!(R && R.some((x) => x.M.size)) && ts >= H - 28 * DIA) sin.set(l.platId, (sin.get(l.platId) || 0) + n); if (v) v.M.forEach((q, k) => { if (!O.some((o) => o.quita.has(k))) con.push([k, ts, cocina, n * q]); }); O.forEach((o) => o.M.forEach((q, k) => con.push([k, ts, cocina, n * q]))); });
+      if (!(R && R.some((x) => x.M.size)) && ts >= H - 28 * DIA && !rin.some((r) => r.a === Infinity && l.platId in r.plats)) sin.set(l.platId, (sin.get(l.platId) || 0) + n); if (v) v.M.forEach((q, k) => { if (!O.some((o) => o.quita.has(k)) && !porTanda(l.platId, k, ts)) con.push([k, ts, cocina, n * q]); }); O.forEach((o) => o.M.forEach((q, k) => { if (!porTanda(l.platId, k, ts)) con.push([k, ts, cocina, n * q]); })); });
     const lle = [], mer = [];
     A.forEach((d) => { if (d.tipo === 'pedido') (d.recepciones || []).forEach((r) => (d.partidas || []).forEach((p) => { const i = ins.get(p.ins), n = num((r.lineas || {})[p.id]); if (i && n > 0) lle.push([i.id, num(r.ts) || tsDe(r.fecha, r.hora), n * (num((r.trae || {})[p.id]) || factor(p.unidad, i) || 0)]); }));
       if (d.tipo === 'compra' && num(d.cant) > 0) { const i = de({ nombre: d.insumo }), f = i && factor(d.unidad, i); if (f != null) lle.push([i.id, num(d.ts) || tsDe(d.fecha), num(d.cant) * f]); }
@@ -39,7 +42,7 @@
     const existe = {}, S = (L, k, d, fn) => L.reduce((s, x) => (x[0] === k && x[1] > d && x[1] <= H && (!fn || fn(x)) ? s + x[x.length - 1] : s), 0), porDia = new Map();
     ult.forEach((u, k) => { const venta = S(con, k, u.ts, (x) => !x[2]), cocina = S(con, k, u.ts, (x) => x[2]), llego = S(lle, k, u.ts), merma = S(mer, k, u.ts); existe[k] = { n: r4(u.n + llego - venta - cocina - merma), base: r4(u.n), ts: u.ts, tipo: u.tipo, llego: r4(llego), venta: r4(venta), cocina: r4(cocina), merma: r4(merma) }; });
     if (num(dias)) con.forEach(([k, ts, c, q]) => { if (ts < V) return; const f = fechaEn(ts, zona), K = f + '|' + k, x = porDia.get(K) || porDia.set(K, [k, f, 0, 0]).get(K); x[c ? 3 : 2] += q; });
-    return { ahora: H, existe, dias: [...porDia].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([, x]) => [x[0], x[1], r4(x[2]), r4(x[3])]), sinReceta: num(dias) ? [...sin].sort((a, b) => b[1] - a[1]) : [], primera: num(dias) ? primera : null };
+    return { ahora: H, tandas: true, existe, dias: [...porDia].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([, x]) => [x[0], x[1], r4(x[2]), r4(x[3])]), sinReceta: num(dias) ? [...sin].sort((a, b) => b[1] - a[1]) : [], primera: num(dias) ? primera : null };
   }
 
   /* lo que se acaba de apuntar aquí y la nube todavía no contó */
