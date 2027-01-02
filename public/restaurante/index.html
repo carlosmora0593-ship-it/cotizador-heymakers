@@ -314,11 +314,6 @@ header.top{position:sticky;top:0;z-index:40;background:rgba(14,18,38,.86);
 .lin .cant{font-family:"IBM Plex Mono",monospace;font-weight:600;color:var(--cyan);font-size:13px}
 .lin.porPeso{grid-template-columns:minmax(62px,auto) minmax(0,1fr) auto}
 .lin.porPeso .cant{white-space:nowrap}
-#modsPeso{margin:0 0 16px;padding:14px;border:1px solid var(--line);border-radius:13px;background:var(--surface-2)}
-#modsPeso .fila{margin:8px 0 12px}
-#modsPeso button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink,#241609)}
-#modsPeso small{display:block;margin-top:6px;color:var(--ink-3)}
-#modsPesoResultado{display:block;margin-top:10px;font-size:18px;color:var(--ink)}
 .lin b{font-size:13px;font-weight:600;display:block;line-height:1.3}
 .lin small{display:block;color:var(--ink-3);font-size:11px;line-height:1.4}
 .lin .imp{font-family:"IBM Plex Mono",monospace;font-size:13px;text-align:right}
@@ -565,15 +560,6 @@ header.top{position:sticky;top:0;z-index:40;background:rgba(14,18,38,.86);
 .expFila b{display:block;font-size:13.5px}
 .expFila small{display:block;font-size:11px;color:var(--ink-3)}
 .expFila .der{margin-left:auto;text-align:right;font-size:11.5px;color:var(--ink-3)}
-.mods{display:flex;flex-direction:column;gap:14px}
-.modGrupo b{display:block;font-size:13px;margin-bottom:2px}
-.modGrupo small{display:block;color:var(--ink-3);font-size:11.5px;margin-bottom:7px}
-.modChips{display:flex;gap:6px;flex-wrap:wrap}
-.modChip{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:12.5px;
-  border:1px solid var(--line);border-radius:99px;background:var(--surface-2);color:var(--ink-2);padding:6px 13px}
-.modChip input{display:none}
-.modChip.si{background:var(--cyan);border-color:var(--cyan);color:#06121A;font-weight:600}
-.modChip i{font-style:normal;font-family:"IBM Plex Mono",monospace;font-size:11px;opacity:.8}
 
 /* ---------- cobro ---------- */
 .cobroTot{text-align:center;padding:16px 0 6px}
@@ -1546,15 +1532,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 .configSaveBar [data-estado=guardado]{color:var(--ok,#277249);font-weight:600}
 .configSaveBar>.btn{min-height:42px;flex-shrink:0}
 .menuSaveBar{background:var(--surface,#fffaf2);border:1px solid var(--line);border-radius:14px;box-shadow:0 4px 16px #00000008;margin-bottom:16px}
-#modalMods .modGrupo{padding:14px 0;border-bottom:1px solid var(--line)}
-#modalMods .modGrupo:first-child{padding-top:0}
-#modalMods .modChips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-#modalMods .modChip{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;min-height:58px;min-width:0;box-sizing:border-box;padding:11px 13px;border-radius:12px;white-space:normal;line-height:1.35}
-#modalMods .modOptionName{font-size:13px;font-weight:650;overflow-wrap:anywhere}
-#modalMods .modChip i{font-size:11px;white-space:normal;line-height:1.3;opacity:.85}
-#modalMods .modChip.si{box-shadow:inset 0 0 0 1px currentColor}
-#modalMods .modIncomplete{font-size:11px;color:var(--ink-3);margin:8px 0 0}
-@media(max-width:450px){.configSaveBar{padding:13px}.configSaveBar>.btn{width:100%}#modalMods .modChips{gap:7px}#modalMods .modChip{padding:10px}}
+@media(max-width:450px){.configSaveBar{padding:13px}.configSaveBar>.btn{width:100%}}
 </style>
 <meta name="nuvoor-build" content="20261212-1400">
 <link rel="stylesheet" href="./tema-nuvoor.css?v=20261119-1428">
@@ -1571,6 +1549,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 <link rel="stylesheet" href="./estilo-2027.css?v=20261229-2159">
 <link rel="stylesheet" href="./servicio-2027.css?v=20261227-0230">
 <link rel="stylesheet" href="./cocina-2027.css?v=20261227-0600">
+<link rel="stylesheet" href="./preguntas-2027.css?v=20270102-0000">
 <link rel="stylesheet" href="./administracion-2027.css?v=20261227-0900">
 <link rel="stylesheet" href="./compras-2027.css?v=20261229-2159"><link rel="stylesheet" href="./inventario-2027.css?v=20261229-2159">
 <link rel="stylesheet" href="./factura-en-linea.css?v=20261228-2030">
@@ -2327,44 +2306,48 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 </div>
 
 <!-- ============ MODALES ============ -->
-<div class="modal" id="modalMods" hidden>
-  <div class="card">
-    <header><h2 id="modsTitulo">Opciones</h2><button class="btn sm" id="modsCerrar" style="margin-left:auto">Cerrar</button></header>
-    <div class="body">
-      <div id="modsPeso" hidden>
-        <b id="modsPrecioKilo"></b>
-        <div class="fila" role="group" aria-label="Forma de captura">
-          <button class="btn sm" type="button" data-modo-peso="gramos" aria-pressed="true">Por peso</button>
-          <button class="btn sm" type="button" data-modo-peso="importe" aria-pressed="false">Por importe</button>
-        </div>
-        <div id="modsCapturaGramos">
-          <div class="fila" aria-label="Pesos rápidos">
-            <button class="btn sm" type="button" data-peso-gramos="250">250 g</button>
-            <button class="btn sm" type="button" data-peso-gramos="500">500 g</button>
-            <button class="btn sm" type="button" data-peso-gramos="750">750 g</button>
-            <button class="btn sm" type="button" data-peso-gramos="1000">1 kg</button>
+<!-- Un platillo con preguntas: una a la vez, con palomita y avance solo (2 ene 2027). Estilo en preguntas-2027.css, dibujos en dibujos-opciones.js. -->
+<div class="modal" id="modalMods" hidden role="dialog" aria-modal="true" aria-labelledby="modsTitulo">
+  <div class="card cocHoja pqHoja">
+    <header><i class="pqFoto" id="modsFoto" aria-hidden="true"></i><div><h2 id="modsTitulo">Opciones</h2><small id="modsSub" aria-live="polite"></small></div><button type="button" class="cocX" id="modsCerrar" aria-label="Cerrar sin agregar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+    <div class="pqAvance" id="modsAvance" aria-hidden="true"></div>
+    <div class="body" id="modsPasos">
+      <section class="pqPaso" id="modsPeso" data-paso="peso" hidden>
+        <button type="button" class="pqCab"></button>
+        <div class="pqCont" hidden>
+          <div class="seg cocSeg" role="group" aria-label="Forma de captura">
+            <button type="button" data-modo-peso="gramos" aria-pressed="true">Por peso</button>
+            <button type="button" data-modo-peso="importe" aria-pressed="false">Por importe</button>
           </div>
-          <label class="f" for="modsGramos">Peso en gramos</label>
-          <input id="modsGramos" type="number" inputmode="numeric" min="1" max="100000000" step="1" placeholder="Ej. 750">
+          <div id="modsCapturaGramos">
+            <div class="pqPesos" role="group" aria-label="Pesos rápidos">
+              <button type="button" data-peso-gramos="250">250 g</button>
+              <button type="button" data-peso-gramos="500">500 g</button>
+              <button type="button" data-peso-gramos="750">750 g</button>
+              <button type="button" data-peso-gramos="1000">1 kg</button>
+            </div>
+            <label class="f" for="modsGramos">Otro peso, en gramos</label>
+            <input id="modsGramos" type="number" inputmode="numeric" min="1" max="100000000" step="1" placeholder="Ej. 350">
+          </div>
+          <div id="modsCapturaImporte" hidden>
+            <label class="f" for="modsPresupuesto">Importe en pesos</label>
+            <input id="modsPresupuesto" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="Ej. 100.00">
+            <strong id="modsPesoResultado" aria-live="polite"></strong>
+          </div>
+          <small class="pqAyuda"><b id="modsPrecioKilo"></b><span id="modsPesoNota" aria-live="polite"></span></small>
+          <button type="button" class="btn pqSigue" data-pq-sigue>Seguir</button>
         </div>
-        <div id="modsCapturaImporte" hidden>
-          <label class="f" for="modsPresupuesto">Importe en pesos</label>
-          <input id="modsPresupuesto" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="Ej. 100.00">
-          <strong id="modsPesoResultado" aria-live="polite"></strong>
-        </div>
-        <small id="modsPesoNota" aria-live="polite"></small>
-      </div>
-      <div class="mods" id="modsCuerpo"></div>
-      <label class="f" style="margin-top:16px" for="modsNota">Nota para la cocina</label>
-      <input id="modsNota" placeholder="Bien cocido, sin picante…">
-      <div class="fila" style="margin-top:16px">
-        <label class="f" id="modsCantidadLabel" style="margin:0">Cantidad</label>
-        <button class="btn sm" id="modsMenos">−</button>
-        <b class="mono" id="modsCant" style="min-width:34px;text-align:center;font-size:17px">1</b>
-        <button class="btn sm" id="modsMas">+</button>
-        <button class="btn primary" id="modsOk" style="margin-left:auto">Agregar <span id="modsImporte"></span></button>
-      </div>
+      </section>
+      <div id="modsCuerpo"></div>
+      <section class="pqPaso" id="modsPasoNota" data-paso="nota">
+        <button type="button" class="pqCab"></button>
+        <div class="pqCont" hidden><input id="modsNota" maxlength="200" aria-label="Nota para la cocina" placeholder="Bien cocido, sin picante…"></div>
+      </section>
     </div>
+    <footer class="cocPie pqPie">
+      <span class="r27Pasos" id="modsPiezas" role="group" aria-label="Cantidad"><button type="button" id="modsMenos" aria-label="Uno menos">−</button><output id="modsCant">1</output><button type="button" id="modsMas" aria-label="Uno más">+</button></span>
+      <button type="button" class="btn primary" id="modsOk"><span id="modsOkTexto">Agregar</span> <b id="modsImporte"></b></button>
+    </footer>
   </div>
 </div>
 
@@ -2696,7 +2679,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 <script src="./catalogo-alimentos.js?v=1"></script>
 <script src="./personal-api.js?v=20261228-2030"></script>
 <script src="./personal-admin.js?v=1"></script>
-<script src="../personal/disputas.js?v=20261212-1400"></script><script src="../personal/checkin.js?v=20261226-2020"></script><script src="../personal/pin-dueno.js?v=20261228-2110"></script><script src="../personal/pin-unico.js?v=20261226-1800"></script><script src="./personal-panel.js?v=20261227-0900"></script><script src="./dibujos-platillos.js?v=20261227-0230"></script><script src="./dibujos-insumos.js?v=20270101-2100"></script><script src="./compras-datos.js?v=20261229-2159"></script><script src="./inventario-datos.js?v=20270101-2100"></script><script src="./inventario.js?v=20270101-2100"></script><script src="./dibujos-tanda.js?v=20270101-2100"></script><script src="./rendimiento-datos.js?v=20270101-2100"></script><script src="./rendimiento.js?v=20270101-2100"></script><script src="./compras.js?v=20270101-2100"></script><script src="../personal/guias.js?v=20261212-1400"></script>
+<script src="../personal/disputas.js?v=20261212-1400"></script><script src="../personal/checkin.js?v=20261226-2020"></script><script src="../personal/pin-dueno.js?v=20261228-2110"></script><script src="../personal/pin-unico.js?v=20261226-1800"></script><script src="./personal-panel.js?v=20261227-0900"></script><script src="./dibujos-platillos.js?v=20261227-0230"></script><script src="./dibujos-insumos.js?v=20270101-2100"></script><script src="./compras-datos.js?v=20261229-2159"></script><script src="./inventario-datos.js?v=20270101-2100"></script><script src="./inventario.js?v=20270101-2100"></script><script src="./dibujos-tanda.js?v=20270102-0000"></script><script src="./dibujos-opciones.js?v=20270102-0000"></script><script src="./rendimiento-datos.js?v=20270101-2100"></script><script src="./rendimiento.js?v=20270101-2100"></script><script src="./compras.js?v=20270101-2100"></script><script src="../personal/guias.js?v=20261212-1400"></script>
 <script src="../bloqueo.js?v=20261104-1712"></script>
 <script src="../personal/semana.js?v=20261212-1400"></script>
 <script src="./red-local.js?v=20261128-0930"></script>
@@ -5469,29 +5452,117 @@ function eligeModoCapturaPeso(modo){
   $("#modsCapturaImporte").hidden=modo!=="importe";
   $$("#modsPeso [data-modo-peso]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.modoPeso===modo)));
 }
+/* ---- una pregunta a la vez (Carlos, 2 ene 2027) ----
+   Cada pregunta es un paso: al contestarla queda con palomita y se abre la que sigue. Tocar una ya contestada la vuelve a abrir.
+   De una sola respuesta avanza al tocar; de varias, con «Seguir» o al llegar al máximo. Lo opcional se puede dejar sin elegir.
+   «Agregar» siempre está a la vista: si falta algo obligatorio dice qué falta y lleva ahí. */
+let pqPasos = [], pqAbierto = -1, pqReloj = 0, pqRegresa = null;
+const PQ_PALOMA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="m5 12.500 4.500 4.500L19 7.500"/></svg>';
+function pqLimites(g){
+  const n=(g.ops||[]).filter(o=>String(o.nombre||"").trim()).length, max=Math.max(1,Math.min(Math.max(1,num(g.max,99)),n));
+  return {n, max, min:Math.max(0,num(g.min))};
+}
+const pqElegidas = p => p.tipo==="grupo" ? [...p.e.querySelectorAll(".modChip.si")] : [];
+function pqContestado(p){
+  if(p.tipo==="peso"){ const k=cantidadMods({...modPlat,mods:modsElegidos()}); return Number.isFinite(k)&&k>0; }
+  if(p.tipo==="grupo"){ const n=pqElegidas(p).length; return n>0&&n>=p.min; }
+  return !!$("#modsNota").value.trim();
+}
+const pqFalta = p => p.tipo==="peso" ? !pqContestado(p) : p.tipo==="grupo" && pqElegidas(p).length<p.min;
+function pqPista(p){
+  if(p.tipo==="peso") return "Elige o escribe cuánto";
+  if(p.tipo==="nota") return "Opcional";
+  if(!p.min) return p.max===1 ? "Opcional" : p.max>=p.n ? "Opcional, las que quieras" : "Opcional, hasta "+p.max;
+  return p.max===1 ? "Elige una" : p.min===p.max ? "Elige "+p.min : p.max>=p.n ? "Elige "+(p.min===1?"una":p.min)+" o más" : "Elige de "+p.min+" a "+p.max;
+}
+function pqRespuesta(p){
+  if(p.tipo==="peso") return pqContestado(p) ? etiquetaPeso(cantidadMods({...modPlat,mods:modsElegidos()})) : "";
+  if(p.tipo==="nota") return $("#modsNota").value.trim();
+  return pqElegidas(p).map(b=>b.querySelector(".modOptionName").textContent+(b.dataset.extra?" "+b.dataset.extra:"")).join(", ");
+}
+/* Pinta lo que cambia con cada toque: palomitas, respuestas, avance y el botón. */
+function pqPinta(){
+  const preguntas=pqPasos.filter(p=>p.tipo!=="nota");
+  pqPasos.forEach((p,i)=>{
+    const abierto=i===pqAbierto, ok=pqContestado(p), saltado=!ok&&p.visto&&!pqFalta(p)&&p.tipo==="grupo", r=pqRespuesta(p);
+    p.e.classList.toggle("abierto",abierto);p.e.classList.toggle("listo",ok&&!abierto);p.e.classList.toggle("saltado",saltado&&!abierto);
+    const cab=p.e.querySelector(".pqCab"), sub=abierto||!(ok||saltado)?pqPista(p):ok?r:"Sin elegir",
+      html='<span class="pqN">'+(p.tipo==="nota"?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19h3.500L19 8.500 15.500 5 5 15.500z"/></svg>':ok?PQ_PALOMA:preguntas.indexOf(p)+1)+'</span><span class="pqT"><b>'+esc(p.nombre)+'</b><small>'+esc(sub)+'</small></span>'+(!abierto&&(ok||saltado)?'<span class="pqFin">'+(ok&&p.tipo==="grupo"&&p.dibujos?'<span class="pqMini" aria-hidden="true">'+pqElegidas(p).slice(0,2).map(b=>'<i>'+p.dibujos[b.dataset.n]+'</i>').join("")+'</span>':'')+'<em>Cambiar</em></span>':'');
+    if(cab.pqHtml!==html){cab.pqHtml=html;cab.innerHTML=html;}
+    cab.setAttribute("aria-expanded",String(abierto));
+    p.e.querySelector(".pqCont").hidden=!abierto;
+    const s=p.e.querySelector("[data-pq-sigue]");if(!s)return;
+    const n=pqElegidas(p).length;
+    if(p.tipo==="grupo"){
+      s.hidden=p.max===1&&p.min>0;s.disabled=n<p.min;
+      s.textContent=n<p.min?"Elige "+(p.min-n)+" más":p.max===1||!n?"Seguir sin elegir":"Seguir";
+    }else s.disabled=!ok;
+  });
+  const hechas=preguntas.filter(p=>pqContestado(p)||p.visto&&!pqFalta(p)).length, actual=preguntas.indexOf(pqPasos[pqAbierto]);
+  $("#modsAvance").innerHTML=preguntas.map((p,i)=>'<i class="'+(pqContestado(p)||p.visto&&!pqFalta(p)?"si":i===actual?"va":"")+'"></i>').join("");
+  $("#modsSub").textContent=(vendePorKilo(modPlat)?mx(precioFinalPlatillo(modPlat))+" el kilo":mx(precioFinalPlatillo(modPlat)))+(actual>=0&&preguntas.length>1?" · Pregunta "+(actual+1)+" de "+preguntas.length:hechas===preguntas.length?" · Listo para agregar":"");
+}
+function pqAbre(i,foco=true){
+  clearTimeout(pqReloj);pqAbierto=i;pqPinta();
+  const p=pqPasos[i],caja=$("#modsPasos");if(!p)return;
+  const a=p.e.getBoundingClientRect(),b=caja.getBoundingClientRect();
+  if(a.bottom>b.bottom)caja.scrollTop+=Math.min(a.bottom-b.bottom+8,a.top-b.top);else if(a.top<b.top)caja.scrollTop+=a.top-b.top;
+  /* No se enfocan campos de texto: en tableta y celular saldría el teclado sin pedirlo. */
+  if(foco)(p.tipo==="nota"?$("#modsOk"):p.e.querySelector(".modChip.si,.modChip,[data-peso-gramos]"))?.focus({preventScroll:true});
+}
+/* Un toque doble no debe contestar también la pregunta que acaba de aparecer. */
+function pqQuieto(ms){const b=$("#modsPasos");b.classList.add("pqQuieto");clearTimeout(b.pqT);b.pqT=setTimeout(()=>b.classList.remove("pqQuieto"),ms);}
+function pqSigue(espera=0){
+  const de=pqAbierto,p=pqPasos[de];if(!p)return;
+  p.visto=true;pqPinta();
+  const sin=q=>q.tipo!=="nota"&&!pqContestado(q)&&(!q.visto||pqFalta(q));
+  let k=pqPasos.findIndex((q,i)=>i>de&&sin(q));if(k<0)k=pqPasos.findIndex(sin);if(k<0)k=pqPasos.length-1;
+  pqQuieto(espera+170);clearTimeout(pqReloj);
+  if(espera)pqReloj=setTimeout(()=>{if(modPlat&&pqAbierto===de)pqAbre(k);},espera);else pqAbre(k);
+}
+/* La ventana mide desde el principio lo de su pregunta más larga: así no brinca ni se mueve «Agregar» al avanzar. */
+function pqMide(){
+  if($("#modalMods").hidden||!modPlat)return;
+  const caja=$("#modsPasos"),hoja=caja.parentElement,antes=caja.scrollTop;caja.style.minHeight="";
+  let alto=0;pqPasos.forEach(p=>{const c=p.e.querySelector(".pqCont");pqPasos.forEach(q=>q.e.querySelector(".pqCont").hidden=q!==p);if(c)alto=Math.max(alto,caja.scrollHeight);});
+  pqPasos.forEach((q,i)=>q.e.querySelector(".pqCont").hidden=i!==pqAbierto);
+  const tope=parseFloat(getComputedStyle(hoja).maxHeight)-(hoja.offsetHeight-caja.offsetHeight);
+  caja.style.minHeight=Math.min(alto,Number.isFinite(tope)?tope:alto)+"px";caja.scrollTop=antes;
+}
+window.addEventListener("resize",()=>{if(!$("#modalMods").hidden){pqMide();if(!document.activeElement?.matches("#modsPasos input"))pqAbre(pqAbierto,false);}});
+function pqCierra(){clearTimeout(pqReloj);$("#modalMods").hidden=true;modPlat=null;pqPasos=[];pqAbierto=-1;if(pqRegresa?.isConnected)pqRegresa.focus({preventScroll:true});pqRegresa=null;}
 function pideModificadores(platId){
   const p = (MENU.plats||[]).find(x=>x.id === platId); if(!p||p.activo===false) return;
-  modPlat = p; modCant = 1;
   const porPeso=vendePorKilo(p);
-  const grupos = (p.mods||[]).map(g=>(MENU.grupos||[]).find(x=>x.id===g)).filter(Boolean);
-  if(!porPeso&&!grupos.length){ agregaLinea(p, [], "", 1); return; }
-  $("#modsPeso").hidden=!porPeso;
-  ["#modsCantidadLabel","#modsMenos","#modsCant","#modsMas"].forEach(id=>$(id).hidden=porPeso);
+  const grupos = (p.mods||[]).map(g=>(MENU.grupos||[]).find(x=>x.id===g)).filter(g=>g&&(pqLimites(g).n||num(g.min)>0));
+  modPlat = p; modCant = 1;
+  if(!porPeso&&!grupos.length){ modPlat=null; agregaLinea(p, [], "", 1); return; }
+  const cat=(MENU.cats||[]).find(x=>x.id===p.catId);
+  pqRegresa=document.activeElement;
+  $("#modsPeso").hidden=!porPeso;$("#modsPiezas").hidden=porPeso;
   $("#modsGramos").value="";
   $("#modsPresupuesto").value="";
   eligeModoCapturaPeso("gramos");
   $("#modsTitulo").textContent = p.nombre;
+  $("#modsFoto").innerHTML = p.foto ? '<img src="'+esc(p.foto)+'" alt="">' : NVDibujos.platillo(p,cat);
   $("#modsNota").value = "";
-  $("#modsCuerpo").innerHTML = grupos.map(g=>
-    '<div class="modGrupo" data-grupo="'+esc(g.id)+'"><b>'+esc(g.nombre)+'</b>'+
-    '<small>'+(num(g.min) ? "Escoge al menos "+num(g.min) : "Opcional")+
-      (num(g.max) ? " · hasta "+num(g.max) : "")+'</small>'+
-    '<div class="modChips">'+ (g.ops||[]).filter(o=>String(o.nombre||"").trim()).map(o=>
-      '<label class="modChip" data-op="'+esc(o.id)+'"><input type="checkbox"><span class="modOptionName">'+
-      esc(String(o.nombre).trim())+'</span><i>'+(num(o.extra) ? '+'+mx(o.extra)+(porPeso?" / kg":"") : 'Sin costo extra')+'</i></label>').join("") +
-    '</div>'+((g.ops||[]).some(o=>!String(o.nombre||"").trim())?'<p class="modIncomplete">Hay opciones sin nombre pendientes de completar en El menú.</p>':'')+'</div>').join("");
-  pintaModsImporte();
-  $("#modalMods").hidden = false;
+  if(window.NVOpciones&&!document.getElementById("pqDefs"))document.body.insertAdjacentHTML("beforeend",'<div id="pqDefs" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">'+NVOpciones.defs+'</div>');
+  const dibujosDe={};
+  $("#modsCuerpo").innerHTML = grupos.map(g=>{
+    const ops=(g.ops||[]).filter(o=>String(o.nombre||"").trim()), dibujos=window.NVOpciones?NVOpciones.de(ops.map(o=>o.nombre),g.nombre,p.nombre):null;
+    dibujosDe[g.id]=dibujos;
+    return '<section class="pqPaso" data-paso="grupo" data-grupo="'+esc(g.id)+'"><button type="button" class="pqCab"></button><div class="pqCont" hidden>'+
+    '<div class="modChips'+(dibujos?" conDibujo":"")+(ops.length>6?" muchas":"")+'" role="group" aria-label="'+esc(g.nombre)+'">'+ ops.map((o,i)=>{
+      const extra=num(o.extra)?'+'+mx(o.extra)+(porPeso?" / kg":""):"";
+      return '<button type="button" class="modChip" data-op="'+esc(o.id)+'" data-n="'+i+'" data-extra="'+esc(extra)+'" aria-pressed="false">'+(dibujos?'<i class="pqDib" aria-hidden="true">'+dibujos[i]+'</i>':'')+
+        '<span class="pqOp"><span class="modOptionName">'+esc(String(o.nombre).trim())+'</span>'+(extra?'<small>'+esc(extra)+'</small>':'')+'</span><span class="pqMarca" aria-hidden="true">'+PQ_PALOMA+'</span></button>';}).join("") +
+    '</div>'+((g.ops||[]).length>ops.length||!ops.length?'<p class="pqIncompleta">Hay opciones sin nombre por completar en El menú.</p>':'')+'<button type="button" class="btn pqSigue" data-pq-sigue></button></div></section>';}).join("");
+  pqPasos=[...(porPeso?[{tipo:"peso",nombre:"¿Cuánto va a ser?",e:$("#modsPeso")}]:[]),
+    ...grupos.map((g,i)=>({tipo:"grupo",nombre:g.nombre,...pqLimites(g),dibujos:dibujosDe[g.id],e:$("#modsCuerpo").children[i]})),
+    {tipo:"nota",nombre:"Nota para la cocina",e:$("#modsPasoNota")}];
+  pqAbierto=0;
+  $("#modalMods").hidden = false;$("#modsPasos").scrollTop=0;
+  pintaModsImporte();pqMide();pqAbre(0);pqQuieto(220);
 }
 function modsElegidos(){
   const out = [];
@@ -5520,9 +5591,13 @@ function pintaModsImporte(){
   const cant=cantidadMods(linea);
   const valido=Number.isFinite(cant)&&cant>0;
   const total=valido?importeLinea({...linea,cant}):0;
-  $("#modsOk").disabled=!valido;
+  const falta=pqPasos.find(pqFalta);
+  $("#modsOk").classList.toggle("pqFalta",!!falta);
+  $("#modsOkTexto").textContent=falta?"Falta: "+(falta.tipo==="peso"?"cuánto va a ser":falta.nombre):"Agregar";
   $("#modsCant").textContent = modCant;
-  $("#modsImporte").textContent=valido?mx(total):"";
+  $("#modsMenos").disabled = modCant<2;
+  $("#modsImporte").textContent=valido&&!falta?mx(total):"";
+  pqPinta();
   if(!vendePorKilo(linea)) return;
   const precioKg=importeSinRedondear({...linea,cant:1});
   $("#modsPrecioKilo").textContent=mx(precioKg)+" por kg";
@@ -5536,7 +5611,7 @@ function pintaModsImporte(){
       : "Escribe un importe válido en pesos.";
   }else{
     const gramos=$("#modsGramos").valueAsNumber;
-    $("#modsPesoNota").textContent=valido?etiquetaPeso(cant):"Elige un peso o escribe los gramos.";
+    $("#modsPesoNota").textContent=valido?etiquetaPeso(cant)+" · "+mx(total):"";
     $$("#modsPeso [data-peso-gramos]").forEach(b=>b.setAttribute("aria-pressed",String(Number(b.dataset.pesoGramos)===gramos)));
   }
 }
@@ -5550,38 +5625,46 @@ $("#modsPeso").addEventListener("click",e=>{
     return;
   }
   const b=e.target.closest("[data-peso-gramos]");
-  if(b){$("#modsGramos").value=b.dataset.pesoGramos;pintaModsImporte();}
+  if(b){$("#modsGramos").value=b.dataset.pesoGramos;pintaModsImporte();pqSigue(190);}
 });
-$("#modsCuerpo").addEventListener("click", e=>{
-  const ch = e.target.closest(".modChip"); if(!ch) return;
-  e.preventDefault();
-  const g = ch.closest("[data-grupo]");
-  const grupo = (MENU.grupos||[]).find(x=>x.id === g.dataset.grupo) || {};
-  const max = num(grupo.max, 99);
-  const puestos = [...g.querySelectorAll(".modChip.si")];
-  if(!ch.classList.contains("si") && puestos.length >= max && max === 1){
-    puestos.forEach(x=>x.classList.remove("si"));   /* de uno solo: cambia, no suma */
-  }else if(!ch.classList.contains("si") && puestos.length >= max){
-    toast("En «"+grupo.nombre+"» se pueden escoger hasta "+max); return;
+$("#modsPasos").addEventListener("click", e=>{
+  if(!modPlat) return;
+  const cab=e.target.closest(".pqCab"), paso=e.target.closest(".pqPaso"), i=pqPasos.findIndex(p=>p.e===paso), p=pqPasos[i]; if(!p) return;
+  if(cab){ if(i!==pqAbierto){ const de=pqPasos[pqAbierto]; if(de&&de.tipo==="grupo"&&!pqFalta(de)&&pqElegidas(de).length) de.visto=true; pqAbre(i); } return; }
+  if(e.target.closest("[data-pq-sigue]")){
+    if(p.tipo==="grupo"&&p.max===1) pqElegidas(p).forEach(x=>pqMarca(x,false));
+    pintaModsImporte(); pqSigue(); return;
   }
-  ch.classList.toggle("si");
+  const ch=e.target.closest(".modChip"); if(!ch) return;
+  const puestos=pqElegidas(p), ya=ch.classList.contains("si");
+  if(p.max===1){ puestos.forEach(x=>pqMarca(x,x===ch)); pqMarca(ch,true); }  /* de uno solo: cambia, no suma */
+  else if(!ya && puestos.length>=p.max){ toast("En «"+p.nombre+"» se pueden escoger hasta "+p.max); return; }
+  else pqMarca(ch,!ya);
   pintaModsImporte();
+  if(p.max===1 || !ya && pqElegidas(p).length>=p.max) pqSigue(190);
 });
+function pqMarca(b,si){b.classList.toggle("si",si);b.setAttribute("aria-pressed",String(si));}
+$("#modsPeso").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.matches("input")){e.preventDefault();if(pqContestado(pqPasos[0])){e.target.blur();pqSigue();}}});
+$("#modsNota").addEventListener("input",pqPinta);
 $("#modsMas").addEventListener("click", ()=>{ modCant++; pintaModsImporte(); });
 $("#modsMenos").addEventListener("click", ()=>{ modCant = Math.max(1, modCant-1); pintaModsImporte(); });
-$("#modsCerrar").addEventListener("click", ()=>{ $("#modalMods").hidden = true; modPlat = null; });
+$("#modsCerrar").addEventListener("click", pqCierra);
+$("#modalMods").addEventListener("keydown", e=>{
+  if(e.key==="Escape"){ e.stopPropagation(); pqCierra(); return; }
+  if(e.key!=="Tab") return;
+  const L=[...$("#modalMods").querySelectorAll("button,input")].filter(x=>!x.disabled&&x.offsetParent), a=L[0], z=L[L.length-1];
+  if(e.shiftKey&&document.activeElement===a){ e.preventDefault(); z.focus(); }else if(!e.shiftKey&&document.activeElement===z){ e.preventDefault(); a.focus(); }
+});
 $("#modsOk").addEventListener("click", ()=>{
   if(!modPlat) return;
-  const grupos = (modPlat.mods||[]).map(g=>(MENU.grupos||[]).find(x=>x.id===g)).filter(Boolean);
-  for(const g of grupos){
-    const n = $$('#modsCuerpo [data-grupo="'+g.id+'"] .modChip.si').length;
-    if(n < num(g.min)){ toast("Falta escoger en «"+g.nombre+"»"); return; }
-  }
+  const falta=pqPasos.findIndex(pqFalta);
+  if(falta>=0){ pqAbre(falta); toast(pqPasos[falta].tipo==="peso"?"Falta decir cuánto va a ser":"Falta escoger en «"+pqPasos[falta].nombre+"»"); return; }
   const mods=modsElegidos();
   const cantidad=cantidadMods({...modPlat,mods});
   if(!Number.isFinite(cantidad)||cantidad<=0) return;
-  agregaLinea(modPlat, mods, $("#modsNota").value.trim(), cantidad);
-  $("#modalMods").hidden = true; modPlat = null;
+  const p=modPlat, nota=$("#modsNota").value.trim();
+  pqCierra();
+  agregaLinea(p, mods, nota, cantidad);
 });
 function agregaLinea(p, mods, nota, cant){
   const c = comandaActual(); if(!c||c.estado==="cerrada") return;
