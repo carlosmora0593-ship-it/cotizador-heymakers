@@ -52,6 +52,8 @@ create table if not exists public.nexus_mockup_prendas (
   zona         text        not null default 'pecho' check (zona in ('pecho','grande','bolsillo','gorra')),
   tecnica      text        not null default 'dtf' check (tecnica in ('dtf','serigrafia','vinil','sublimacion','bordado')),
   centro       jsonb,                                  -- dónde está la prenda en la foto, si el dueño lo marcó
+  acomodo      jsonb,                                  -- lugar de siempre del diseño, si el dueño lo dejó puesto
+  medidas      jsonb check (medidas is null or octet_length(medidas::text) < 30000),   -- silueta y medidas (unos 5 KB)
   costo_prenda numeric(10,2) check (costo_prenda is null or costo_prenda >= 0),
   costo_cm2    numeric(10,4) check (costo_cm2 is null or costo_cm2 >= 0),
   costo_mano   numeric(10,2) check (costo_mano is null or costo_mano >= 0),
@@ -73,11 +75,13 @@ create table if not exists public.nexus_mockups (
   prenda_ruta    text        not null default '' check (length(prenda_ruta) <= 160),     -- foto de la prenda del cliente
   resultado_ruta text        not null default '' check (length(resultado_ruta) <= 160),
   acomodo        jsonb,
+  medidas        jsonb check (medidas is null or octet_length(medidas::text) < 30000),   -- de la prenda del cliente
   tecnica        text        not null default '' check (length(tecnica) <= 20),
   color          text        not null default '' check (color = '' or color ~ '^#[0-9a-f]{6}$'),
   quita_fondo    boolean     not null default true,
   seguro         boolean     not null default true,
   nota           text        not null default '' check (length(nota) <= 300),
+  cm             numeric(6,1) check (cm is null or cm between 0 and 2000),              -- ancho del diseño ya puesto
   cantidad       int         check (cantidad is null or cantidad between 1 and 100000),
   version        int         not null default 0,
   token          text        not null default rtrim(replace(replace(encode(decode(replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''), 'hex'), 'base64'), '+', '-'), '/', '_'), '='),
@@ -167,12 +171,12 @@ returns jsonb language sql stable security definer set search_path = public as $
   select jsonb_build_object('id', m.id, 'negocio_id', m.negocio_id, 'negocio', n.nombre, 'platica_id', m.platica_id, 'estado', m.estado, 'paso', m.paso,
     'prenda_id', m.prenda_id, 'pendiente_ruta', m.pendiente_ruta, 'diseno_ruta', m.diseno_ruta, 'prenda_ruta', m.prenda_ruta, 'resultado_ruta', m.resultado_ruta,
     'acomodo', m.acomodo, 'tecnica', coalesce(nullif(m.tecnica, ''), case when m.prenda_ruta <> '' then a.propia_tecnica else p.tecnica end, 'dtf'),
-    'color', m.color, 'quita_fondo', m.quita_fondo, 'seguro', m.seguro, 'nota', m.nota, 'cantidad', m.cantidad, 'version', m.version,
+    'color', m.color, 'quita_fondo', m.quita_fondo, 'seguro', m.seguro, 'nota', m.nota, 'cm', m.cm, 'cantidad', m.cantidad, 'version', m.version,
     'token', m.token, 'vence', m.vence, 'vencido', m.vence < now(), 'aprobado_el', m.aprobado_el, 'aprobado_por', m.aprobado_por, 'cotizacion_id', m.cotizacion_id,
     'sin_archivos', m.sin_archivos is not null, 'creado', m.creado,
     'foto_ruta', case when m.prenda_ruta <> '' then m.prenda_ruta else coalesce(p.foto_ruta, '') end, 'propia', m.prenda_ruta <> '',
     'ancho_cm', case when m.prenda_ruta <> '' then coalesce(a.propia_ancho, 54) else coalesce(p.ancho_cm, 54) end,
-    'zona', case when m.prenda_ruta <> '' then 'pecho' else coalesce(p.zona, 'pecho') end, 'centro', case when m.prenda_ruta = '' then p.centro end,
+    'zona', case when m.prenda_ruta <> '' then 'pecho' else coalesce(p.zona, 'pecho') end, 'centro', case when m.prenda_ruta = '' then p.centro end, 'acomodo_base', case when m.prenda_ruta = '' then p.acomodo end,
     'titulo', case when m.prenda_ruta <> '' then 'Tu prenda' else coalesce(p.nombre, '') end,
     'pieza_id', b.id, 'pieza', b.titulo, 'precio', b.precio,
     'cotiza', coalesce(a.cotiza, true), 'cliente', pl.nombre)
@@ -232,7 +236,7 @@ begin
   select coalesce(max(creado), '-infinity') into v_desde from public.nexus_mensajes where platica_id = pl.id and de <> 'cliente' and estado <> 'retenido';
   return jsonb_build_object(
     'mockup', case when v_m is not null then public.nexus_mockup_json(v_m) end,
-    'propia', jsonb_build_object('activa', true, 'pieza_id', a.propia_id),
+    'ultimo', coalesce((select x.media ? 'mockup' or x.media ? 'link' from public.nexus_mensajes x where x.platica_id = pl.id and x.de <> 'cliente' and x.estado <> 'retenido' order by x.creado desc limit 1), false),   -- ¿lo último que se le mandó fue el mockup?
     'prendas', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'nombre', p.nombre, 'pieza', b.titulo, 'claves', coalesce(b.claves, '')) order by p.orden, p.creado)
         from public.nexus_mockup_prendas p left join public.nexus_base b on b.id = p.base_id
        where p.negocio_id = pl.negocio_id and p.activo and p.foto_ruta <> '' and (p.base_id is null or b.activo)), '[]'::jsonb),
@@ -281,8 +285,10 @@ begin
     prenda_ruta    = case when p ? 'prenda_ruta'    then coalesce(p->>'prenda_ruta', '')    else prenda_ruta end,
     resultado_ruta = case when p ? 'resultado_ruta' then coalesce(p->>'resultado_ruta', '') else resultado_ruta end,
     acomodo = case when p ? 'acomodo' then nullif(p->'acomodo', 'null'::jsonb) else acomodo end,
+    medidas = case when p ? 'medidas' then nullif(p->'medidas', 'null'::jsonb) else medidas end,
     tecnica = coalesce(p->>'tecnica', tecnica), color = coalesce(p->>'color', color), quita_fondo = coalesce((p->>'quita_fondo')::boolean, quita_fondo),
     seguro = coalesce((p->>'seguro')::boolean, seguro), nota = left(coalesce(p->>'nota', nota), 300),
+    cm = case when p ? 'cm' then nullif(p->>'cm', '')::numeric else cm end,
     cantidad = case when p ? 'cantidad' then nullif(p->>'cantidad', '')::int else cantidad end,
     bytes = coalesce((p->>'bytes')::int, bytes), version = version + case when p ? 'resultado_ruta' then 1 else 0 end, actualizado = now()
   where id = m.id;
@@ -290,7 +296,8 @@ begin
 end $$;
 
 create or replace function public.nexus_mockup_trabajo(p_id uuid)
-returns jsonb language sql stable security definer set search_path = public as $$ select public.nexus_mockup_json(p_id) || jsonb_build_object('bytes', (select bytes from public.nexus_mockups where id = p_id)) $$;
+returns jsonb language sql stable security definer set search_path = public as $$ select public.nexus_mockup_json(p_id) || (select jsonb_build_object('bytes', m.bytes, 'medidas', case when m.prenda_ruta <> '' then m.medidas else p.medidas end)
+    from public.nexus_mockups m left join public.nexus_mockup_prendas p on p.id = m.prenda_id where m.id = p_id) $$;
 
 -- A dónde se manda (canal y contacto) y si Meta todavía deja contestar (24 horas).
 create or replace function public.nexus_mockup_canal(p_id uuid)
@@ -361,7 +368,7 @@ begin
     'mes', (select jsonb_build_object('hechos', count(*) filter (where version > 0), 'aprobados', count(*) filter (where estado = 'aprobado'))
               from public.nexus_mockups where negocio_id = p_negocio and creado >= date_trunc('month', now() at time zone 'America/Mexico_City') at time zone 'America/Mexico_City'),
     'prendas', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'nombre', p.nombre, 'base_id', p.base_id, 'con_foto', p.foto_ruta <> '', 'ancho_cm', p.ancho_cm,
-                 'zona', p.zona, 'tecnica', p.tecnica, 'centro', p.centro, 'activo', p.activo)
+                 'zona', p.zona, 'tecnica', p.tecnica, 'centro', p.centro, 'acomodo', p.acomodo, 'activo', p.activo)
                  || case when v_rol = 'dueno' then jsonb_build_object('costo_prenda', p.costo_prenda, 'costo_cm2', p.costo_cm2, 'costo_mano', p.costo_mano) else '{}'::jsonb end
                  order by p.orden, p.creado)
        from public.nexus_mockup_prendas p where p.negocio_id = p_negocio), '[]'::jsonb));
@@ -397,7 +404,8 @@ begin
     nombre = coalesce(nullif(left(btrim(p->>'nombre'), 40), ''), nombre),
     base_id = case when p ? 'base_id' then (select b.id from public.nexus_base b where b.id = nullif(p->>'base_id', '')::uuid and b.negocio_id = p_negocio) else base_id end,
     ancho_cm = coalesce(nullif(p->>'ancho_cm', '')::numeric, ancho_cm), zona = coalesce(p->>'zona', zona), tecnica = coalesce(p->>'tecnica', tecnica),
-    centro = case when p ? 'centro' then nullif(p->'centro', 'null'::jsonb) else centro end, activo = coalesce((p->>'activo')::boolean, activo),
+    centro = case when p ? 'centro' then nullif(p->'centro', 'null'::jsonb) else centro end,
+    acomodo = case when p ? 'acomodo' then nullif(p->'acomodo', 'null'::jsonb) else acomodo end, activo = coalesce((p->>'activo')::boolean, activo),
     costo_prenda = case when p ? 'costo_prenda' then nullif(p->>'costo_prenda', '')::numeric else costo_prenda end,
     costo_cm2 = case when p ? 'costo_cm2' then nullif(p->>'costo_cm2', '')::numeric else costo_cm2 end,
     costo_mano = case when p ? 'costo_mano' then nullif(p->>'costo_mano', '')::numeric else costo_mano end
@@ -423,7 +431,7 @@ begin
   if p.id is null or v_rol is null then raise exception 'No tienes acceso a esa foto.' using errcode = '42501'; end if;
   return jsonb_build_object('id', p.id, 'negocio_id', p.negocio_id, 'foto_ruta', p.foto_ruta, 'dueno', v_rol = 'dueno', 'zona', p.zona, 'centro', p.centro, 'tecnica', p.tecnica, 'ancho_cm', p.ancho_cm);
 end $$;
-create or replace function public.nexus_mockup_prenda_foto(p_id uuid, p_ruta text, p_bytes int)
+create or replace function public.nexus_mockup_prenda_foto(p_id uuid, p_ruta text, p_bytes int, p_medidas jsonb default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare p public.nexus_mockup_prendas; u jsonb;
 begin
@@ -434,7 +442,7 @@ begin
   if (u->>'negocio')::bigint + p_bytes - p.bytes > (u->>'tope')::bigint or (u->>'todos')::bigint + p_bytes - p.bytes > (u->>'tope_todos')::bigint then
     raise exception 'Ya no cabe otra foto: el espacio para mockups está lleno.' using errcode = '53100'; end if;
   insert into public.nexus_mockup_basura(ruta) select p.foto_ruta where p.foto_ruta <> '' and p.foto_ruta <> p_ruta on conflict do nothing;
-  update public.nexus_mockup_prendas set foto_ruta = p_ruta, bytes = p_bytes where id = p_id;
+  update public.nexus_mockup_prendas set foto_ruta = p_ruta, bytes = p_bytes, medidas = p_medidas, acomodo = null, centro = null where id = p_id;
   return jsonb_build_object('ok', true);
 end $$;
 
@@ -464,7 +472,7 @@ begin
   -- Sólo las funciones nuvoor-ia y nuvoor-mockup (llave de servicio):
   foreach f in array array['nexus_mockup_basura_toma()','nexus_mockup_basura_lista(jsonb)','nexus_mockup_uso(uuid)','nexus_mockup_json(uuid)','nexus_mockup_sigue(text,text,text)',
       'nexus_mockup_toma(uuid)','nexus_mockup_suelta(uuid,boolean)','nexus_mockup_contexto(uuid)','nexus_mockup_guarda(uuid,uuid,jsonb)','nexus_mockup_trabajo(uuid)','nexus_mockup_canal(uuid)',
-      'nexus_mockup_aprueba(uuid,text,integer)','nexus_mockup_cotizado(uuid,uuid)','nexus_mockup_por_token(text)','nexus_mockup_acomoda(text,jsonb)','nexus_mockup_prenda_foto(uuid,text,integer)','nexus_mockup_tira()'] loop
+      'nexus_mockup_aprueba(uuid,text,integer)','nexus_mockup_cotizado(uuid,uuid)','nexus_mockup_por_token(text)','nexus_mockup_acomoda(text,jsonb)','nexus_mockup_prenda_foto(uuid,text,integer,jsonb)','nexus_mockup_tira()'] loop
     execute 'revoke all on function public.' || f || ' from public, anon, authenticated';
     execute 'grant execute on function public.' || f || ' to service_role';
   end loop;

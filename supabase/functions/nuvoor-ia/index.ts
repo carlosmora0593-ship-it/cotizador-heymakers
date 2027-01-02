@@ -266,6 +266,13 @@ export function armaEnvio(tipo, canal, contacto, m, version, exacto = false) {
   if (m.imagen) {
     const d = m.imagen;
     if (!/^https:\/\//.test(d.url || "")) throw new Falla("La imagen no tiene liga");
+    // Foto con botón que abre un link (mockups, SQL 180). Messenger e Instagram no lo tienen: ahí la foto va sola y el link en el texto que sigue.
+    if (m.enlace && tipo === "whatsapp") {
+      if (!/^https:\/\//.test(m.enlace.url || "")) throw new Falla("El link no es válido");
+      return { url, body: { messaging_product: "whatsapp", recipient_type: "individual", to: contacto, type: "interactive",
+        interactive: { type: "cta_url", header: { type: "image", image: { link: d.url } }, body: { text: txt(t, 1024) }, ...(m.enlace.pie ? { footer: { text: txt(m.enlace.pie, 60) } } : {}),
+          action: { name: "cta_url", parameters: { display_text: txt(m.enlace.titulo || "Abrir", 20), url: m.enlace.url } } } } };
+    }
     if (tipo === "whatsapp") return { url, body: { messaging_product: "whatsapp", recipient_type: "individual", to: contacto, type: "image",
       image: { link: d.url, caption: txt(t, 1024) } } };
     return { url, body: { recipient: { id: contacto }, messaging_type: "RESPONSE", message: { attachment: { type: "image", payload: { url: d.url, is_reusable: false } } } } };
@@ -897,7 +904,7 @@ async function manda(canal, m) {
     }
     const code = Number(res?.error?.code);
     if (code === 190 && !canal.prueba) await rpc("nexus_ia_canal_error", { p_canal: canal.canal_id, p_error: errorMeta(res) }).catch(() => {});
-    if (!(canal.red === "whatsapp" && REINTENTA_NUMERO.has(code) && i < formas.length - 1)) return { error: errorMeta(res) };
+    if (!(canal.red === "whatsapp" && REINTENTA_NUMERO.has(code) && i < formas.length - 1)) return { error: errorMeta(res), codigo: code };
   }
   return { error: "Meta no aceptó el mensaje" };
 }
@@ -945,6 +952,7 @@ export async function programados(negocio, enviar = manda) {
 async function tareas(negocio) {
   const enviados = await programados(negocio);
   const repartidas = await rpc("nexus_ia_reparte_pendientes", { p_negocio: negocio || null }).catch(() => 0);
+  await limpiaMockups();
   return { enviados, repartidas: Number(repartidas) || 0 };
 }
 
@@ -954,8 +962,30 @@ async function vencidas(negocio) {
   return Array.isArray(v) ? v.filter((x) => x && x.contestar) : [];
 }
 
+// La IA armó una cotización: precios de la base, PDF y se manda.
+async function mandaCotizacion(canal, platica, partidas, notas, motivoIA) {
+  try {
+    const c = await rpc("nexus_ia_cotiza_servicio", { p_platica: platica, p_partidas: partidas, p_notas: notas });
+    const pdf = await subePDF(c);
+    const cap = "Cotización " + c.folio + " por " + dinero(c.total) + " con IVA";
+    const e = await manda(canal, { texto: cap, documento: { url: pdf.url, nombre: c.folio + ".pdf" } });
+    await rpc("nexus_ia_cotizacion_lista", { p_id: c.id, p_ruta: pdf.ruta, p_estado: e.error ? "fallo" : "enviada" });
+    const gc = await rpc("nexus_ia_guarda_salida", { p_platica: platica, p_de: "ia", p_texto: cap, p_estado: e.error ? "fallo" : "enviado", p_id_meta: e.id || "",
+      p_error: e.error || "", p_media: { cotizacion: c.id, folio: c.folio }, p_clase: "documento", p_necesita: !!e.error, p_motivo: e.error ? "No se pudo mandar la cotización" : "" });
+    await motivo(gc, motivoIA);
+    return c;
+  } catch (e) {
+    await rpc("nexus_ia_guarda_salida", { p_platica: platica, p_de: "ia", p_texto: "", p_estado: "retenido", p_id_meta: "", p_error: "",
+      p_media: {}, p_clase: "texto", p_necesita: true, p_motivo: "No se pudo armar la cotización: " + (e instanceof Falla ? e.message : "error") }).catch(() => {});
+    return null;
+  }
+}
+
 async function procesa(r) {
   const canal = { canal_id: r.canal_id, red: r.red, cuenta: r.cuenta, contacto: r.contacto, prueba: r.prueba, platica_id: r.platica_id };
+  // Mockup con foto real (SQL 180): si el mensaje es de eso, aquí se contesta. Sin el SQL 180, o apagado, sigue como antes.
+  if (r.contestar && !r.propone && await mockupAuto(r, canal)) return;
+  if (r.solo_mockup) return;                       // no era del mockup: la espera del horario sigue su curso
   // Personalidad del negocio (SQL 81). Sin el SQL 81 contesta como antes.
   const personalidad = r.negocio && r.negocio.id ? await rpc("nexus_ia_personalidad_servicio", { p_negocio: r.negocio.id }).catch(() => null) : null;
   // Citas (SQL 88): si el negocio agenda, la IA ofrece horarios libres.
@@ -1017,20 +1047,7 @@ async function procesa(r) {
       p_media: {}, p_clase: "texto", p_necesita: true, p_motivo: "La IA confirmó una cita pero ese horario ya se ocupó. Revísala con el cliente" }).catch(() => {});
   }
   if (res.error || !(d.cotizar && d.cotizar.length)) return;
-  // La IA armó una cotización: precios de la base, PDF y se manda.
-  try {
-    const c = await rpc("nexus_ia_cotiza_servicio", { p_platica: r.platica_id, p_partidas: d.cotizar, p_notas: "" });
-    const pdf = await subePDF(c);
-    const cap = "Cotización " + c.folio + " por " + dinero(c.total) + " con IVA";
-    const e = await manda(canal, { texto: cap, documento: { url: pdf.url, nombre: c.folio + ".pdf" } });
-    await rpc("nexus_ia_cotizacion_lista", { p_id: c.id, p_ruta: pdf.ruta, p_estado: e.error ? "fallo" : "enviada" });
-    const gc = await rpc("nexus_ia_guarda_salida", { p_platica: r.platica_id, p_de: "ia", p_texto: cap, p_estado: e.error ? "fallo" : "enviado", p_id_meta: e.id || "",
-      p_error: e.error || "", p_media: { cotizacion: c.id, folio: c.folio }, p_clase: "documento", p_necesita: !!e.error, p_motivo: e.error ? "No se pudo mandar la cotización" : "" });
-    await motivo(gc, r.motivo_ia);
-  } catch (e) {
-    await rpc("nexus_ia_guarda_salida", { p_platica: r.platica_id, p_de: "ia", p_texto: "", p_estado: "retenido", p_id_meta: "", p_error: "",
-      p_media: {}, p_clase: "texto", p_necesita: true, p_motivo: "No se pudo armar la cotización: " + (e instanceof Falla ? e.message : "error") }).catch(() => {});
-  }
+  await mandaCotizacion(canal, r.platica_id, d.cotizar, "", r.motivo_ia);
 }
 
 const enFondo = (p) => {
@@ -1058,6 +1075,8 @@ export async function webhook(req) {
       const r = await rpc("nexus_ia_recibe", { p });
       if (ev.anuncio) await guardaAnuncio(ev);
       if (r && (r.contestar || r.propone)) pendientes.push(r);
+      // En horario la IA espera, pero a quien ya está armando su mockup no se le deja esperando (SQL 180).
+      else if (r && r.espera) { const sg = await rpc("nexus_mockup_sigue", { p_red: ev.tipo, p_canal: ev.canal, p_contacto: ev.contacto }).catch(() => null); if (sg && sg.contestar) pendientes.push(sg); }
       if (!ev.eco && (ev.tipo === "messenger" || ev.tipo === "instagram")) perfiles.push(ev);
     } catch (e) { console.error("nuvoor-ia", e?.message); fallo = true; }
   }
@@ -1240,11 +1259,9 @@ async function bajaLimitado(u, headers) {
   return { bytes: b, mime: txt(r.headers.get("content-type") || "", 80) };
 }
 
-// Abre un archivo de la plática: la primera vez lo baja de Meta y lo guarda; después sólo da la liga.
-async function archivo(sesion, d) {
-  const a = await rpc("nexus_ia_archivo_de", { p_mensaje: d.mensaje }, sesion);
+// Baja de Meta el archivo de un mensaje (WhatsApp por su id; Messenger e Instagram por la liga del aviso).
+async function bajaDeMeta(a) {
   const m = a.media || {};
-  if (m.ruta) return json(200, { ok: true, url: await firmaRuta(m.ruta, 3600), mime: m.mime || "", nombre: m.nombre || "" });
   let baj;
   if (a.red === "whatsapp") {
     if (!m.id) throw new Falla("Ese archivo no trae datos de Meta", 409);
@@ -1258,6 +1275,15 @@ async function archivo(sesion, d) {
     if (!ligaDeMeta(m.url)) throw new Falla("Ese archivo ya no está en Meta", 409);
     baj = await bajaLimitado(m.url, {});
   }
+  return baj;
+}
+
+// Abre un archivo de la plática: la primera vez lo baja de Meta y lo guarda; después sólo da la liga.
+async function archivo(sesion, d) {
+  const a = await rpc("nexus_ia_archivo_de", { p_mensaje: d.mensaje }, sesion);
+  const m = a.media || {};
+  if (m.ruta) return json(200, { ok: true, url: await firmaRuta(m.ruta, 3600), mime: m.mime || "", nombre: m.nombre || "" });
+  const baj = await bajaDeMeta(a);
   const ruta = a.negocio_id + "/archivos/" + a.mensaje_id + "." + extDe(baj.mime || m.mime);
   await guardaEnCarpeta(ruta, baj.bytes, baj.mime || m.mime);
   await rpc("nexus_ia_guarda_ruta", { p_mensaje: a.mensaje_id, p_ruta: ruta, p_mime: baj.mime || m.mime || "" });
@@ -1286,6 +1312,259 @@ async function mandaMockup(sesion, d) {
   try { res = await manda({ ...p, platica_id: d.platica }, { texto: cap, imagen: { url } }); } catch (e) { res = { error: e instanceof Falla ? e.message : "No se pudo hablar con Meta" }; }
   await rpc("nexus_ia_resultado_envio", { p_mensaje: p.mensaje_id, p_id_meta: res.id || "", p_error: res.error || "", p_media: { mockup: true, ruta, mime: "image/png", nombre: "mockup.png" } });
   return json(200, { ok: !res.error, mensaje_id: p.mensaje_id, error: res.error || "" });
+}
+
+/* ---------- Mockup con foto real y link (SQL 180 y función nuvoor-mockup) ----------
+   El cliente manda su diseño, y si quiere la foto de su prenda. Aquí se decide qué falta y se contesta en el chat;
+   las fotos las acomoda y las pinta la función nuvoor-mockup. En el chat no se puede mover nada: por eso va un link. */
+const RE_PRENDA = /\b(playera|camiseta|camisa|polo|sudadera|sueter|gorra|prenda|chamarra|mandil|uniforme)s?\b/;
+const RE_TEMA = /\b(playera|camiseta|camisa|polo|sudadera|sueter|gorra|prenda|chamarra|mandil|uniforme|logo|diseno|estampad[oa]|estampar|imprimir|impresion|serigrafia|bordad[oa]|bordar|vinil|dtf|sublima\w*|mockup)s?\b/;
+const RE_PAGO = /\b(comprobante|transferi|transferencia|deposit\w*|pago|pague|recibo|factura|ticket|constancia)\b/;
+const RE_PIDE = /\b(mockup|como (se ve|se veria|queda|quedaria)|ver (mi|el) (logo|diseno))\b/;
+const RE_SI = /^(si|ok|okay|va|sale|listo|claro|dale)\b.{0,12}$/;
+const RE_GUSTA = /^(perfecto|excelente|aprobado|(si,? )?lo apruebo|apruebo|me (gusta|encanta|late|encanto|gusto)|asi (esta bien|me gusta|dejalo)|queda (bien|perfecto)|esta (bien|perfecto|padre))\b(?!.*\b(pero|mas|no|cambia|mueve|otro|otra|menos)\b)/;
+const PALABRA_A_NUM = { dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, docena: 12, quince: 15, veinte: 20, treinta: 30, cincuenta: 50, cien: 100 };
+const sinAcento = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+const esFoto = (m) => m.clase === "imagen" || (m.clase === "documento" && /^image\/(png|jpe?g)/.test(String(m.media?.mime || "")));
+
+const fotosNuevas = (c) => (c.mensajes || []).some(esFoto);
+
+export function cantidadEn(t) {
+  const x = sinAcento(t), m = /(?:^|[^\d$.,])(\d{1,3}(?:,\d{3})+|\d{1,6})(?![\d.,]*\s*(?:cm|mm|x|%|pesos|por|am|pm|hrs?|:))/.exec(" " + x);
+  if (m) { const n = Number(m[1].replace(/,/g, "")); return n >= 1 && n <= 100000 ? n : null; }
+  if (/^(un|una|uno)( sola| solo| pieza)?$|\b(una|un) (sola|solo|pieza)\b/.test(x)) return 1;
+  for (const w of x.split(/[^a-z]+/)) if (PALABRA_A_NUM[w]) return PALABRA_A_NUM[w] * (w === "docena" || !/\bdocenas?\b/.test(x) ? 1 : 12);
+  return null;
+}
+// ¿Cuál de las fotos del negocio pidió? «2», «la negra», «playeras negras». Si empatan dos, no se adivina.
+export function prendaPedida(t, prendas, porNumero = true) {
+  const x = sinAcento(t); if (!x) return null;
+  const n = porNumero ? /^(?:la |el |opcion )?(\d{1,2})\b(?!.*\d)/.exec(x) : null;
+  if (n && Number(n[1]) >= 1 && Number(n[1]) <= prendas.length && x.length < 16) return prendas[Number(n[1]) - 1].id;
+  const raiz = (w) => w.replace(/(es|s)$/, "").replace(/[ao]$/, ""), dice = new Set(x.split(/[^a-z0-9]+/).filter(Boolean).map(raiz));
+  const cal = prendas.map((p) => { const w = sinAcento(p.nombre).split(/[^a-z0-9]+/).filter((q) => q.length > 2).map(raiz); return { id: p.id, tiene: w.filter((q) => dice.has(q)).length, de: w.length }; }).filter((p) => p.tiene).sort((a, b) => b.tiene - a.tiene || a.de - b.de);
+  if (!cal.length || (cal[1] && cal[1].tiene === cal[0].tiene && cal[1].de === cal[0].de)) return null;
+  if (cal[1] && cal[1].tiene === cal[0].tiene && cal[0].tiene < cal[0].de) return null;
+  return porNumero || cal[0].tiene === cal[0].de ? cal[0].id : null;
+}
+// «Más grande», «súbelo», «a la izquierda»: se mueve desde el chat, sin abrir el link.
+export function mueveConPalabras(t, a) {
+  const x = sinAcento(t), b = a && { ...a }; if (!b || x.length > 80) return null; const poco = /\b(poco|poquito|tantito)\b/.test(x), k = poco ? .5 : 1; let si = false;
+  const hay = (re) => re.test(x) && (si = true);
+  if (hay(/\b(mas grande|agranda\w*|mas ancho)\b/)) b.w *= 1 + .3 * k; if (hay(/\b(mas (chico|chica|pequen\w*)|achica\w*|reduce\w*|menos grande)\b/)) b.w *= 1 - .22 * k;
+  if (hay(/\b(mas (arriba|alto)|sube\w*)\b/)) b.cy -= .06 * k; if (hay(/\b(mas abajo|baja(lo|le|r)?)\b/)) b.cy += .06 * k;
+  if (hay(/\b(a la |mas a la |hacia la )izquierda\b/)) b.cx -= .06 * k; if (hay(/\b(a la |mas a la |hacia la )derecha\b/)) b.cx += .06 * k;
+  if (hay(/\b(centra\w*|al centro|en medio)\b/)) { b.giro = 0; b.cx = .5; } return si ? b : null;
+}
+
+/* El siguiente paso de la plática. Función pura: recibe lo que hay y regresa qué guardar y qué contestar.
+   c = contexto del SQL; fotos = [{id, tipo:'diseno'|'foto'|'duda', ruta, medidas}] ya guardadas; regresa
+   { nada } si no es del mockup, o { guarda, pinta, pregunta, botones, aprueba, cantidad, persona }. */
+export function pasoMockup(c, fotos) {
+  const m = c.mockup, prendas = c.prendas || [], textos = (c.mensajes || []).map((x) => x.texto).filter(Boolean).join(" · "), t = sinAcento(textos), antes = sinAcento(c.antes);
+  const g = {}, tiene = { diseno: !!(m && m.diseno_ruta), prenda: !!(m && (m.prenda_ruta || m.prenda_id)) };
+  const pon = (f, rol) => { if (rol === "diseno") { g.diseno_ruta = f.ruta; tiene.diseno = true; g.acomodo = null; } else { g.prenda_ruta = f.ruta; if (f.medidas !== undefined) g.medidas = f.medidas; else if (m && m.prenda_ruta) g.medidas = null; g.acomodo = null; tiene.prenda = true; } };
+  let paso = m ? m.paso : "";
+  if (m && m.estado === "aprobado" && paso === "cantidad" && !fotos.length) { const n = cantidadEn(t); return n ? { cantidad: n } : { nada: true }; }
+  if (!fotos.length) {
+    if (!m) return RE_PIDE.test(t) ? { guarda: { paso: "diseno" }, pregunta: "¡Claro! Mándame tu diseño o logo y te enseño cómo queda. Si lo tienes en PNG sin fondo, mándalo como documento para que se vea mejor." } : { nada: true };
+    if (!t) return { nada: true };
+    if ((paso === "confirma" || paso === "que_es") && m.pendiente_ruta) {
+      if (/\b(otra cosa|no es|ninguna)\b/.test(t) || /^no\b/.test(t)) return { guarda: { ...(m.resultado_ruta ? {} : { estado: "cerrado" }), paso: "", pendiente_ruta: "" }, persona: "El cliente mandó una foto. Lo ve una persona" };
+      const rol = /\b(diseno|logo|imagen|dibujo|estampado)\b/.test(t) ? "diseno" : RE_PRENDA.test(t) ? "prenda" : /^(si|ok|claro|va|sale)\b/.test(t) ? "diseno" : "";
+      if (!rol) return { nada: true };
+      g.pendiente_ruta = ""; pon({ ruta: m.pendiente_ruta }, rol);   // sus medidas ya están guardadas
+    } else if (paso === "prenda") {
+      const id = prendaPedida(t, prendas), propia = prendas.length ? Number((/^(\d{1,2})$/.exec(t) || [])[1]) === prendas.length + 1 || /\b(mi|mio|mia|propia|tengo|otra)\b/.test(t) : true;
+      if (id) { g.prenda_id = id; tiene.prenda = true; }
+      else if (propia && prendas.length) return { guarda: { paso: "prenda" }, pregunta: "Mándame la foto de tu prenda: extendida, de frente y sobre un fondo de otro color." };
+      else return { nada: true };
+    } else if (m.estado === "listo") {
+      if (RE_GUSTA.test(t) || (c.ultimo && RE_SI.test(t))) return { aprueba: true, ...(cantidadEn(t) ? { piezas: cantidadEn(t) } : {}) };
+      const a = mueveConPalabras(t, m.acomodo); if (a) return { guarda: { acomodo: a }, pinta: true };
+      const id = /\b(en|ponlo|ponla|mejor|otra|otro|cambia\w*|color|quiero)\b/.test(t) ? prendaPedida(t, prendas, false) : null;
+      if (id && id !== m.prenda_id) return { guarda: { prenda_id: id, prenda_ruta: "", acomodo: null }, pinta: true };
+      return { nada: true };
+    } else return { nada: true };
+  } else {
+    const tema = m || RE_TEMA.test(t) || RE_TEMA.test(antes);
+    if (RE_PAGO.test(t) && (!m || m.estado === "listo")) return { nada: true };
+    if (!tema) return { guarda: { paso: "confirma", pendiente_ruta: fotos[0].ruta, medidas: fotos[0].medidas || null }, pregunta: "¡Gracias por la foto! ¿Quieres ver cómo queda puesta en una prenda?", botones: ["Sí, es mi diseño", "Es mi prenda", "Es otra cosa"] };
+    const pie = (f) => sinAcento(f.texto), rolDe = (f) => { const x = pie(f); if (f.tipo === "diseno") return "diseno"; if (/\b(est[ae]|mi|tengo|en)\b.*\b(playera|camiseta|camisa|polo|sudadera|sueter|gorra|prenda|chamarra|mandil)\b/.test(x) && !/\b(est[ae]|mi|el) (logo|diseno|imagen|dibujo)\b/.test(x)) return "prenda"; if (/\b(logo|diseno|imagen|dibujo)\b/.test(x)) return "diseno"; if (paso === "diseno") return "diseno"; if (paso === "prenda") return "prenda"; return ""; };
+    const roles = fotos.slice(-2).map((f) => [f, rolDe(f)]), libres = roles.filter((x) => !x[1]);
+    // Dos fotos juntas: si una es clara, la otra es lo que falta.
+    if (roles.length === 2 && libres.length === 1) libres[0][1] = roles.find((x) => x !== libres[0])[1] === "diseno" ? "prenda" : "diseno";
+    for (const [f, rol] of roles) if (rol) pon(f, rol);
+    const duda = roles.find((x) => !x[1]);
+    if (duda) return { guarda: { ...g, paso: "que_es", pendiente_ruta: duda[0].ruta, ...(m && m.prenda_ruta ? {} : { medidas: duda[0].medidas || null }) }, pregunta: "Recibí tu foto. ¿Es tu diseño o la prenda donde va?", botones: ["Es mi diseño", "Es mi prenda", "Es otra cosa"] };
+  }
+  // Lo que ya dijo antes: «quiero este logo en una playera negra».
+  if (tiene.diseno && !tiene.prenda && prendas.length) { const id = prendaPedida(antes || t, prendas, false); if (id) { g.prenda_id = id; tiene.prenda = true; } }
+  if (!tiene.diseno) return { guarda: { ...g, paso: "diseno" }, pregunta: "Ya tengo la foto de tu prenda. Ahora mándame tu diseño o logo; si lo tienes en PNG sin fondo, mándalo como documento." };
+  if (!tiene.prenda) {
+    if (!prendas.length) return { guarda: { ...g, paso: "prenda" }, pregunta: "Ya tengo tu diseño. Ahora mándame la foto de tu prenda: extendida, de frente y sobre un fondo de otro color." };
+    if (prendas.length <= 2 && prendas.every((p) => p.nombre.length <= 20)) return { guarda: { ...g, paso: "prenda" }, pregunta: "Ya tengo tu diseño. ¿Dónde quieres verlo?", botones: [...prendas.map((p) => p.nombre), "En mi prenda"] };
+    return { guarda: { ...g, paso: "prenda" }, pregunta: "Ya tengo tu diseño. ¿Dónde quieres verlo? Contesta con el número:\n" + [...prendas.slice(0, 9).map((p) => p.nombre), "En mi propia prenda"].map((n, i) => (i + 1) + ". " + n).join("\n") };
+  }
+  return { guarda: { ...g, paso: "" }, pinta: true };
+}
+
+async function pideMockup(d) {
+  const r = await fetch(SB() + "/functions/v1/nuvoor-mockup", { method: "POST", signal: AbortSignal.timeout(30000),
+    headers: { apikey: SERVICIO(), Authorization: "Bearer " + SERVICIO(), "Content-Type": "application/json", "x-nuvoor-interno": SERVICIO() }, body: JSON.stringify(d) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) { const e = new Falla(j.error || "No se pudo armar la foto", 409); e.noSeLee = !!j.no_se_lee; throw e; }
+  return j;
+}
+// Pinta; si la foto es pesada para el servidor, lo intenta otra vez más chica.
+const pintaMockup = (id) => pideMockup({ accion: "pinta", id }).catch((e) => { if (e.noSeLee) throw e; return pideMockup({ accion: "pinta", id, max: 640 }); }).then((j) => j.mockup);
+// Guarda en privado la foto que mandó el cliente. Hasta 8 MB: lo demás lo ve una persona.
+async function fotoDeCliente(a) {
+  const baj = await bajaDeMeta(a), png = baj.bytes[0] === 0x89;
+  if (baj.bytes.byteLength > 8 * 1024 * 1024) throw new Falla("La foto pesa más de 8 MB", 413);
+  const ruta = a.negocio_id + "/mockups/" + crypto.randomUUID() + (png ? ".png" : ".jpg");
+  await guardaEnCarpeta(ruta, baj.bytes, png ? "image/png" : "image/jpeg");
+  try { const v = await pideMockup({ accion: "revisa", ruta }); return { ruta, tipo: v.tipo, medidas: v.medidas || null, bytes: v.bytes }; }
+  catch (e) { await borraRutas([ruta]).catch(() => {}); throw e; }
+}
+async function borraRutas(rutas) {
+  const r = await fetch(SB() + "/storage/v1/object/nuvoor-ia", { method: "DELETE", signal: AbortSignal.timeout(15000), headers: { apikey: SERVICIO(), Authorization: "Bearer " + SERVICIO(), "Content-Type": "application/json" }, body: JSON.stringify({ prefixes: rutas }) });
+  if (!r.ok) throw new Falla("No se pudo borrar", 409);
+}
+// Fotos vencidas: se borran de la carpeta y luego de la lista. Sin el SQL 180 no hace nada.
+async function limpiaMockups() {
+  const rutas = await rpc("nexus_mockup_basura_toma").catch(() => null);
+  if (!Array.isArray(rutas) || !rutas.length) return 0;
+  try { await borraRutas(rutas); await rpc("nexus_mockup_basura_lista", { p_rutas: rutas }); return rutas.length; } catch (e) { console.error("nuvoor-ia mockups", e?.message); return 0; }
+}
+
+export const ligaMockup = (token) => (env("NUVOOR_APP_URL") || "https://app.nuvoor.mx").replace(/\/+$/, "") + "/mockup/#" + token;
+const diaCorto = (iso) => new Intl.DateTimeFormat("es-MX", { timeZone: ZONA_MX, day: "numeric", month: "long" }).format(new Date(iso));
+// Lo que dice el mensaje que acompaña a la foto. Precio del catálogo del negocio, o nada.
+export function textoMockup(m, red) {
+  const donde = m.propia ? "en tu prenda" : "en " + String(m.titulo || "la prenda").replace(/^./, (x) => x.toLowerCase());
+  const l = ["Así queda tu diseño " + donde + (m.cm ? ", de unos " + Math.round(m.cm) + " cm de ancho" : "") + "."];
+  if (!m.seguro) l.push("No distinguí bien tu prenda, así que revisa el lugar en el link.");
+  if (m.pierde > .3) l.push("Ojo: parte del diseño es casi del color de la tela y se pierde.");
+  if (m.precio != null) l.push("Cuesta " + dinero(m.precio) + " por pieza, más IVA.");
+  return l.join(" ") + "\n\n" + (red === "whatsapp" ? "Si te gusta así, contesta «Me gusta». Para moverlo o cambiar su tamaño, toca el botón." : "Si te gusta así, contesta «Me gusta». Para moverlo o cambiar su tamaño, abre este link (vence el " + diaCorto(m.vence) + "):\n" + ligaMockup(m.token));
+}
+// Manda la foto y el link. WhatsApp: un solo mensaje con botón. Messenger e Instagram: la foto y luego el texto con el link.
+async function mandaFotoMockup(canal, m, texto) {
+  const url = await firmaRuta(m.resultado_ruta, 3600), out = [], media = { mockup: m.id, ruta: m.resultado_ruta, mime: "image/jpeg", nombre: "mockup.jpg" };
+  const intenta = async (x) => { try { return await manda(canal, x); } catch (e) { return { error: e instanceof Falla ? e.message : "No se pudo hablar con Meta" }; } };
+  if (canal.red === "whatsapp") {
+    let r = await intenta({ texto, imagen: { url }, enlace: { url: ligaMockup(m.token), titulo: "Mover y aprobar", pie: "El link vence el " + diaCorto(m.vence) } });
+    // Si Meta no acepta el botón (por ejemplo, en un número viejo), va la foto con el link escrito.
+    if (r.error && [100, 131009, 131051].includes(r.codigo)) { texto += "\n" + ligaMockup(m.token); r = await intenta({ texto, imagen: { url } }); }
+    return [{ clase: "imagen", texto, media: { ...media, link: true }, r }];
+  }
+  const a = await intenta({ texto: "", imagen: { url } }); out.push({ clase: "imagen", texto: "", media, r: a });
+  if (!a.error) { const b = await intenta({ texto, botones: ["Me gusta"] }); out.push({ clase: "texto", texto, media: { botones: ["Me gusta"], link: true }, r: b }); }
+  return out;
+}
+const guardaSalida = (platica, de, x, necesita = "") => rpc("nexus_ia_guarda_salida", { p_platica: platica, p_de: de, p_texto: x.texto, p_estado: x.r.error ? "fallo" : "enviado", p_id_meta: x.r.id || "", p_error: x.r.error || "",
+  p_media: x.media || {}, p_clase: x.clase || "texto", p_necesita: !!x.r.error || !!necesita, p_motivo: x.r.error ? "No se pudo mandar: " + x.r.error : necesita });
+const pasaAPersona = (platica, motivo) => rpc("nexus_ia_guarda_salida", { p_platica: platica, p_de: "ia", p_texto: "", p_estado: "retenido", p_id_meta: "", p_error: "", p_media: {}, p_clase: "texto", p_necesita: true, p_motivo: motivo });
+
+// Regresa true si el mensaje era del mockup (y ya se contestó) o si otra parte lo está atendiendo en este momento.
+async function mockupAuto(r, canal) {
+  let c = await rpc("nexus_mockup_contexto", { p_platica: r.platica_id }).catch(() => null);
+  if (!c) return false;
+  const interesa = (x) => x.mockup || (x.mensajes || []).some(esFoto) || RE_PIDE.test(sinAcento((x.mensajes || []).map((q) => q.texto).join(" ")));
+  if (!interesa(c)) return false;
+  if (!(await rpc("nexus_mockup_toma", { p_platica: r.platica_id }).catch(() => false))) return true;
+  let atendida = false;
+  try {
+    for (let v = 0; v < 3; v++) {
+      if (v) c = await rpc("nexus_mockup_contexto", { p_platica: r.platica_id });
+      if (!c || !(c.mensajes || []).length || !interesa(c)) break;
+      const ult = c.mensajes[c.mensajes.length - 1].id;
+      if (!(await atiendeMockup(r, canal, c))) break;
+      atendida = true;
+      // ¿Escribió algo más mientras se armaba? Se atiende en la misma vuelta.
+      const n = await rpc("nexus_mockup_contexto", { p_platica: r.platica_id }).catch(() => null); if (!n || !(n.mensajes || []).length || n.mensajes[n.mensajes.length - 1].id === ult) break;
+    }
+  } catch (e) {
+    console.error("nuvoor-ia mockup", e?.message); atendida = true;
+    await pasaAPersona(r.platica_id, e?.noSeLee ? "El cliente mandó una foto que no se pudo leer. Lo ve una persona" : "No se pudo armar el mockup: " + (e instanceof Falla ? e.message : "error")).catch(() => {});
+  } finally { await rpc("nexus_mockup_suelta", { p_platica: r.platica_id, p_atendida: atendida }).catch(() => {}); }
+  return atendida;
+}
+async function atiendeMockup(r, canal, c) {
+  const t = (c.mensajes || []).map((x) => x.texto).filter(Boolean).join(" "), fotos = [];
+  if (RE_PAGO.test(sinAcento(t)) && (!c.mockup || c.mockup.estado === "listo")) return false;
+  let bytes = c.mockup && fotosNuevas(c) ? Number((await rpc("nexus_mockup_trabajo", { p_id: c.mockup.id }))?.bytes) || 0 : 0;
+  for (const x of c.mensajes.filter(esFoto).slice(-2)) { const f = await fotoDeCliente({ red: r.red, canal_id: r.canal_id, prueba: r.prueba, negocio_id: r.negocio.id, media: x.media }); bytes += f.bytes || 0; fotos.push({ ...f, id: x.id, texto: x.texto }); }
+  const p = pasoMockup(c, fotos);
+  if (p.nada) { if (fotos.length) await borraRutas(fotos.map((f) => f.ruta)).catch(() => {}); return false; }
+  const contesta = async (texto, botones, necesita) => { let e; try { e = await manda(canal, { texto, botones }); } catch (x) { e = { error: x instanceof Falla ? x.message : "No se pudo hablar con Meta" }; }
+    await motivo(await guardaSalida(r.platica_id, "base", { texto, media: botones && botones.length ? { botones } : {}, r: e }, necesita), r.motivo_ia); };
+  let m = c.mockup;
+  if (p.guarda) {
+    try { m = await rpc("nexus_mockup_guarda", { p_id: m ? m.id : null, p_platica: r.platica_id, p: { ...p.guarda, ...(fotos.length ? { bytes } : {}) } }); }
+    catch (e) { await borraRutas(fotos.map((f) => f.ruta)).catch(() => {}); throw e; }
+  }
+  if (p.persona) { await pasaAPersona(r.platica_id, p.persona); return true; }
+  if (p.pregunta) { await contesta(p.pregunta, p.botones || []); return true; }
+  if (p.aprueba) { const a = await rpc("nexus_mockup_aprueba", { p_id: m.id, p_por: "chat", p_cantidad: p.piezas || null }); if (!a.ya) await mockupAprobado(m.id, "chat", canal, r.motivo_ia); return true; }
+  if (p.cantidad) { await rpc("nexus_mockup_guarda", { p_id: m.id, p_platica: null, p: { cantidad: p.cantidad, paso: "" } }); await cotizaMockup(await rpc("nexus_mockup_trabajo", { p_id: m.id }), canal, r.motivo_ia); return true; }
+  const x = await pintaMockup(m.id);
+  for (const s of await mandaFotoMockup(canal, x, textoMockup(x, r.red))) await motivo(await guardaSalida(r.platica_id, "base", s), r.motivo_ia);
+  return true;
+}
+
+// Partida y notas: el precio es el del catálogo; las medidas van en las notas para que salgan en el PDF y en el pedido.
+export const notaMockup = (m) => txt("Mockup aprobado por el cliente: " + (m.propia ? "en su propia prenda" : m.titulo) + ", " + ({ dtf: "DTF", serigrafia: "serigrafía", vinil: "vinil textil", sublimacion: "sublimación", bordado: "bordado" }[m.tecnica] || m.tecnica) + (m.cm ? ", diseño de " + String(m.cm).replace(/\.0$/, "") + " cm de ancho" : "") + ".", 500);
+async function cotizaMockup(m, canal, motivoIA) {
+  if (!m.pieza_id || m.precio == null) { await pasaAPersona(m.platica_id, "Aprobó su mockup y falta ponerle precio"); return null; }
+  const c = await mandaCotizacion(canal, m.platica_id, [{ id: m.pieza_id, cantidad: m.cantidad }], notaMockup(m), motivoIA);
+  if (c) await rpc("nexus_mockup_cotizado", { p_id: m.id, p_cotizacion: c.id }).catch(() => {});
+  return c;
+}
+// El cliente aprobó: se confirma en el chat y sale la cotización con los precios del negocio.
+async function mockupAprobado(id, por, canal, motivoIA) {
+  const m = await rpc("nexus_mockup_trabajo", { p_id: id }), k = canal || await rpc("nexus_mockup_canal", { p_id: id });
+  if (!m || !k) throw new Falla("Ese mockup ya no existe", 404);
+  const que = m.propia ? "tu prenda" : m.titulo;
+  if (!canal && !k.abierta) { await pasaAPersona(m.platica_id, "Aprobó su mockup desde el link. Ya pasaron 24 horas y Meta no deja escribirle hasta que escriba"); return { mandado: false }; }
+  const conPrecio = m.cotiza && m.pieza_id && m.precio != null, pide = conPrecio && !m.cantidad;
+  const texto = "¡Listo! Quedó aprobado tu diseño en " + String(que).replace(/^./, (x) => x.toLowerCase()) + (m.cantidad ? ", " + m.cantidad + (m.cantidad === 1 ? " pieza" : " piezas") : "") + ". " +
+    (pide ? "¿Cuántas piezas quieres? Con eso te mando tu cotización." : conPrecio ? "Ahora te mando tu cotización." : "En un momento te escribimos para darte el precio y la entrega.");
+  let r; const media = {};
+  try {
+    if (por === "link" && m.resultado_ruta) {   // desde el link pudo moverlo: se manda la foto como quedó
+      const url = await firmaRuta(m.resultado_ruta, 3600); Object.assign(media, { mockup: m.id, ruta: m.resultado_ruta, mime: "image/jpeg", nombre: "mockup-aprobado.jpg", aprobado: true });
+      r = await manda(k, { texto, imagen: { url } });
+      if (!r.error && k.red !== "whatsapp") { await guardaSalida(m.platica_id, "base", { clase: "imagen", texto: "", media, r }); r = await manda(k, { texto }); for (const q of Object.keys(media)) delete media[q]; }
+    } else r = await manda(k, { texto });
+  } catch (e) { r = { error: e instanceof Falla ? e.message : "No se pudo hablar con Meta" }; }
+  await motivo(await guardaSalida(m.platica_id, "base", { clase: media.ruta ? "imagen" : "texto", texto, media, r }, conPrecio ? "" : "Aprobó su mockup y falta ponerle precio"), motivoIA);
+  if (r.error) return { mandado: false };
+  if (pide) { await rpc("nexus_mockup_guarda", { p_id: id, p_platica: null, p: { paso: "cantidad" } }); return { mandado: true }; }
+  const c = conPrecio ? await cotizaMockup(m, k, motivoIA) : null;
+  return { mandado: true, ...(c ? { folio: c.folio, total: c.total } : {}) };
+}
+
+// ---------- Lo mismo, hecho por una persona del equipo desde la Bandeja ----------
+// «Ponerlo en una prenda»: toma la foto que mandó el cliente como diseño (o como prenda) y abre el mockup.
+async function mockupArma(sesion, d) {
+  const a = await rpc("nexus_ia_archivo_de", { p_mensaje: d.mensaje }, sesion), f = await fotoDeCliente(a), cfg = await rpc("nexus_mockup_config", { p_negocio: a.negocio_id }, sesion);
+  const ya = d.mockup ? await rpc("nexus_mockup_mio", { p_id: d.mockup }, sesion) : null; if (ya && ya.platica_id !== a.platica_id) throw new Falla("Ese mockup es de otra plática", 403);
+  const con = (cfg.prendas || []).filter((p) => p.con_foto && p.activo), g = d.rol === "prenda" ? { prenda_ruta: f.ruta, medidas: f.medidas, acomodo: null } : { diseno_ruta: f.ruta, acomodo: null, ...(!ya && con.length ? { prenda_id: con[0].id } : {}) };
+  const m = await rpc("nexus_mockup_guarda", { p_id: ya ? ya.id : null, p_platica: a.platica_id, p: { ...g, bytes: f.bytes } });
+  const listo = m.diseno_ruta && m.foto_ruta ? await pintaMockup(m.id) : m;
+  return json(200, { ok: true, id: m.id, falta: !m.diseno_ruta ? "diseno" : !m.foto_ruta ? "prenda" : "", nota: listo.nota || "" });
+}
+async function mockupManda(sesion, d) {
+  const m = await rpc("nexus_mockup_mio", { p_id: d.mockup }, sesion);
+  if (!m.resultado_ruta) throw new Falla("Todavía no está pintado", 409);
+  if (m.vencido) throw new Falla("El link de este mockup ya venció. Haz otro con la misma foto", 409);
+  const red = (await rpc("nexus_mockup_canal", { p_id: m.id })).red, texto = txt(String(d.texto || "").trim(), 900) || textoMockup(m, red), cap = red === "whatsapp" || texto.includes(ligaMockup(m.token)) ? texto : texto + "\n" + ligaMockup(m.token);
+  const p = await rpc("nexus_ia_prepara_envio", { p_platica: m.platica_id, p_texto: cap, p_nombre: txt(d.nombre, 60) }, sesion);
+  const s = await mandaFotoMockup({ ...p, platica_id: m.platica_id }, m, cap), mal = s.find((x) => x.r.error);
+  await rpc("nexus_ia_resultado_envio", { p_mensaje: p.mensaje_id, p_id_meta: (s[s.length - 1].r.id) || "", p_error: mal ? mal.r.error : "", p_media: { ...s[0].media, link: true } });
+  return json(200, { ok: !mal, mensaje_id: p.mensaje_id, error: mal ? mal.r.error : "" });
 }
 
 async function pdf(sesion, d) {
@@ -1527,10 +1806,17 @@ export async function atiende(req) {
       const t = await tareas(null);
       return json(200, { ok: true, contestadas: v.length, programados: t.enviados, repartidas: t.repartidas });
     }
+    // La función nuvoor-mockup avisa que el cliente aprobó desde su link (SQL 180). Pide la llave de servicio.
+    if (req.headers.has("x-nuvoor-interno")) {
+      if (!igualSeguro(req.headers.get("x-nuvoor-interno"), SERVICIO())) return new Response("no", { status: 403 });
+      const d = await req.json().catch(() => ({}));
+      if (d.accion === "mockup_aprobado") return json(200, { ok: true, ...(await mockupAprobado(d.id, "link")) });
+      throw new Falla("Acción desconocida", 400);
+    }
     const sesion = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
     if (!sesion || sesion === ANON()) throw new Falla("Inicia sesión", 401);
     const d = await req.json().catch(() => ({}));
-    const acciones = { estado, conectar_whatsapp: conectarWhatsApp, conectar_paginas: conectarPaginas, conectar_prueba: conectarPrueba, enviar, cotizar, pdf, probar, vencidas: vencidasApp, archivo, manda_mockup: mandaMockup, calendario, modelos, plantilla_manda: plantillaManda, plantilla_revisa: plantillaRevisa, envio_manda: envioManda };
+    const acciones = { estado, conectar_whatsapp: conectarWhatsApp, conectar_paginas: conectarPaginas, conectar_prueba: conectarPrueba, enviar, cotizar, pdf, probar, vencidas: vencidasApp, archivo, manda_mockup: mandaMockup, mockup_arma: mockupArma, mockup_manda: mockupManda, calendario, modelos, plantilla_manda: plantillaManda, plantilla_revisa: plantillaRevisa, envio_manda: envioManda };
     const f = acciones[d.accion];
     if (!f) throw new Falla("Acción desconocida", 400);
     return await f(sesion, d);

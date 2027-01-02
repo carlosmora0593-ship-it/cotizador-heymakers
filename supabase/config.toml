@@ -70,3 +70,9 @@ verify_jwt = false
 # reintentar) revisan la sesión y el rol dentro de la función.
 [functions.factura-en-linea]
 verify_jwt = false
+
+# Mockups con foto real de Nuvoor CRM (SQL 180). El cliente abre su link sin cuenta: lo que
+# protege es la clave al azar de ese mockup, que vence. Las acciones del equipo revisan la
+# sesión en la base y las internas piden la llave de servicio, todo dentro de la función.
+[functions.nuvoor-mockup]
+verify_jwt = false
