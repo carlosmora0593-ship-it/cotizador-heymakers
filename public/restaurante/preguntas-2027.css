@@ -1,0 +1,64 @@
+/* Restaurant 2027: la ventana de un platillo, una pregunta a la vez (2 ene 2027). Misma capa que estilo-2027.css. */
+@layer r27{
+body.lp .modal .pqHoja{width:min(560px,100%)!important;max-height:min(780px,calc(100dvh - 32px))!important}
+body.lp .pqHoja>header{align-items:center!important;padding:14px 20px!important;border-bottom:0!important;gap:14px!important}
+.pqHoja>:is(header,.pqAvance,footer){flex:none}.pqHoja>header small{font-variant-numeric:tabular-nums}
+.pqFoto{flex:none;width:60px;height:60px;border-radius:10px;overflow:hidden;background:var(--surface-2);display:grid;place-items:center}.pqFoto svg{width:54px;height:54px}.pqFoto img{width:100%;height:100%;object-fit:cover}
+/* avance: una raya por pregunta */
+.pqAvance{display:flex;gap:6px;padding:0 20px 14px;border-bottom:1px solid var(--line-soft)}.pqAvance i{flex:1;height:4px;border-radius:2px;background:var(--line);transition:background .2s var(--r27-curva)}.pqAvance i.va{background:color-mix(in srgb,var(--accent) 45%,var(--line))}.pqAvance i.si{background:var(--accent)}
+body.lp .pqHoja>.body{display:block!important;padding:0!important;overscroll-behavior:contain;scrollbar-width:thin}
+.pqQuieto{pointer-events:none}
+/* cada pregunta es un renglón; la abierta enseña sus opciones */
+.pqPaso{border-bottom:1px solid var(--line-soft)}.pqPaso[hidden]{display:none}#modsPasoNota{border-bottom:0}
+body.lp .pqCab{display:grid!important;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 20px!important;border:0!important;border-radius:0!important;background:none!important;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+body.lp .pqPaso:not(.abierto)>.pqCab:hover{background:var(--surface-2)!important}body.lp .pqPaso.abierto>.pqCab{cursor:default;padding-top:14px!important;min-height:0}
+body.lp :is(.pqCab,.modChip,.pqPesos button):focus-visible{outline:3px solid var(--accent)!important;outline-offset:-3px}
+.pqN{display:grid;place-items:center;width:28px;height:28px;border:1.5px solid var(--line);border-radius:50%;color:var(--ink-2);font-size:13.5px;font-weight:650;font-variant-numeric:tabular-nums}.pqN svg{width:16px;height:16px}
+.abierto>.pqCab .pqN{border-color:var(--accent);color:var(--accent-text)}.pqPaso:not([data-paso=nota]).listo>.pqCab .pqN,.pqPaso:not([data-paso=nota])>.pqCab .pqN:has(path[pathLength]){border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}
+.pqT{min-width:0;display:grid;gap:1px}.pqT b{font-size:15px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}.pqT small{font-size:13.5px;line-height:1.35;color:var(--ink-2);overflow-wrap:anywhere}
+.abierto>.pqCab .pqT b{font-size:18px;font-weight:650}
+.listo>.pqCab .pqT b{font-size:13.5px;font-weight:500;color:var(--ink-2)}.listo>.pqCab .pqT small{font-size:15.5px;font-weight:600;color:var(--ink)}
+/* la respuesta también se ve: el dibujo de lo elegido */
+.pqFin{display:flex;align-items:center;gap:10px}.pqMini{display:flex}.pqMini i{display:grid;place-items:center;width:46px;height:40px;border-radius:8px;background:#f6f8fb}.pqMini i+i{margin-left:4px}.pqMini svg{width:44px;height:36px}:root[data-theme="dark"] .pqMini i{background:#dfe6f0}
+.pqCab em{font-style:normal;font-size:13.5px;font-weight:600;color:var(--accent-text)}
+.pqCont{padding:10px 20px 18px}.pqCont[hidden]{display:none}
+body.lp .pqCont:not([hidden]){animation:r27-ap .16s var(--r27-curva)!important}
+/* opciones: tarjeta grande, con dibujo cuando toda la pregunta lo tiene */
+body.lp .modChips{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+body.lp .modChip{position:relative;display:flex!important;align-items:center!important;gap:10px!important;min-height:64px!important;min-width:0;padding:12px 44px 12px 16px!important;border:1.5px solid var(--line)!important;border-radius:10px!important;background:var(--surface)!important;color:var(--ink)!important;font:inherit;text-align:left;white-space:normal;cursor:pointer;transition:border-color .12s var(--r27-curva),background .12s var(--r27-curva)}
+@media (hover:hover){body.lp .modChip:hover{border-color:var(--accent)!important}}
+.pqOp{min-width:0;display:grid;gap:2px}body.lp .modOptionName{font-size:16px!important;font-weight:600!important;line-height:1.25;overflow-wrap:anywhere;color:var(--ink)!important}.pqOp small{font-size:13.5px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.pqMarca{position:absolute;right:12px;top:50%;width:22px;height:22px;margin-top:-11px;display:grid;place-items:center;border:1.5px solid var(--line);border-radius:50%;color:transparent}.pqMarca svg{width:14px;height:14px}
+body.lp .modChip.si{border-color:var(--accent)!important;background:color-mix(in srgb,var(--accent) 9%,var(--surface))!important;box-shadow:inset 0 0 0 1px var(--accent)!important}
+.modChip.si .pqMarca{border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}
+.modChip.si .pqMarca path{stroke-dasharray:1;animation:none}
+body.lp .modChip.si .pqMarca path{animation:r27-traza .18s var(--r27-curva)!important}@keyframes r27-traza{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+body.lp .conDibujo .modChip{flex-direction:column;align-items:stretch!important;justify-content:flex-end;gap:6px!important;padding:10px 12px 12px!important;text-align:center}
+.pqDib{display:grid;place-items:center;height:92px;border-radius:8px;background:#f6f8fb}.pqDib svg{height:84px;width:100px}.conDibujo .pqOp{justify-items:center}.conDibujo .pqMarca{top:16px;right:16px;margin:0;background:#fff;border-color:#b4bfd2}.conDibujo .modChip.si .pqMarca{border-color:var(--accent);background:var(--accent)}
+:root[data-theme="dark"] .pqDib{background:#dfe6f0}
+@media (min-width:520px){body.lp .conDibujo:has(.modChip:nth-child(3)){grid-template-columns:repeat(3,minmax(0,1fr))}body.lp .conDibujo:has(.modChip:nth-child(4)):not(:has(.modChip:nth-child(5))){grid-template-columns:repeat(2,minmax(0,1fr))}body.lp .modChips.muchas:not(.conDibujo){grid-template-columns:repeat(3,minmax(0,1fr))}}
+.conDibujo:not(:has(.modChip:nth-child(3))) .pqDib{height:124px}.conDibujo:not(:has(.modChip:nth-child(3))) .pqDib svg{height:114px;width:137px}
+.muchas .pqDib{height:72px}.muchas .pqDib svg{height:66px;width:79px}
+body.lp .pqHoja .pqSigue{display:flex!important;align-items:center;justify-content:center;width:100%!important;min-height:46px!important;margin-top:12px!important;font-size:15px!important}body.lp .pqHoja .pqSigue[hidden]{display:none!important}
+.pqIncompleta{margin:10px 0 0;font-size:13.5px;color:var(--ink-2)}
+/* por kilo */
+#modsPeso .cocSeg{margin-bottom:12px}.pqPesos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+body.lp .pqPesos button{min-height:56px;border:1.5px solid var(--line)!important;border-radius:10px!important;background:var(--surface)!important;color:var(--ink);font:inherit;font-size:16px;font-weight:600;cursor:pointer}body.lp .pqPesos button[aria-pressed="true"]{border-color:var(--accent)!important;background:color-mix(in srgb,var(--accent) 9%,var(--surface))!important;box-shadow:inset 0 0 0 1px var(--accent)!important;color:var(--accent-text)}
+body.lp :is(#modsGramos,#modsPresupuesto,#modsNota){width:100%;min-height:48px;font-size:16px!important}
+#modsPesoResultado{display:block;margin-top:8px;font-size:18px}#modsPesoResultado:empty{display:none}
+.pqAyuda{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px;font-size:13.5px;color:var(--ink-2)}.pqAyuda b{font-weight:600}
+/* abajo, siempre a la vista */
+body.lp .pqPie{align-items:center;background:var(--surface)}body.lp .pqPie .r27Pasos{flex:none}.pqPie .r27Pasos[hidden]{display:none}body.lp .pqPie .r27Pasos button{width:48px;height:48px;font-size:24px!important;line-height:1}body.lp .pqPie .r27Pasos output{font-size:17px}.pqPie .r27Pasos button:disabled{opacity:.4}
+body.lp .pqPie #modsOk{min-height:50px!important;min-width:0;font-size:16px!important;font-variant-numeric:tabular-nums}#modsOkTexto{min-width:0}#modsImporte{font-weight:650}#modsImporte:empty{display:none}
+body.lp .pqPie #modsOk.pqFalta{background:var(--surface-2)!important;border:1px solid var(--line)!important;color:var(--ink)!important;font-size:15px!important;line-height:1.2!important;white-space:normal!important;padding:6px 12px!important}.pqFalta #modsOkTexto{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* celular: sale de abajo, al alcance del pulgar */
+@media (max-width:699px){
+body.lp #modalMods{place-items:end stretch!important;padding:0!important}body.lp #modalMods .pqHoja{width:100%!important;max-width:none!important;max-height:calc(100dvh - 28px)!important;border-radius:14px 14px 0 0!important}
+body.lp .pqHoja>header{padding:12px 16px!important}.pqFoto{width:52px;height:52px}.pqFoto svg{width:46px;height:46px}.pqAvance{padding:0 16px 12px}body.lp .pqCab{padding:7px 16px!important;min-height:54px}.pqCont{padding:8px 16px 16px}.cocPie.pqPie{padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+.pqDib{height:80px}.pqDib svg{height:74px;width:89px}.conDibujo:not(:has(.modChip:nth-child(3))) .pqDib{height:104px}.conDibujo:not(:has(.modChip:nth-child(3))) .pqDib svg{height:96px;width:115px}
+body.lp .conDibujo:has(.modChip:nth-child(3)):not(:has(.modChip:nth-child(4))){grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}body.lp .conDibujo:has(.modChip:nth-child(3)):not(:has(.modChip:nth-child(4))) .modChip{padding:7px 6px 10px!important;justify-content:flex-start}body.lp .conDibujo:has(.modChip:nth-child(3)):not(:has(.modChip:nth-child(4))) .modOptionName{font-size:14.5px!important}.conDibujo:has(.modChip:nth-child(3)):not(:has(.modChip:nth-child(4))) .pqMarca{top:11px;right:10px}.conDibujo:has(.modChip:nth-child(3)):not(:has(.modChip:nth-child(4))) .pqDib svg{width:78px;height:65px;margin-top:10px}body.lp .modChip{padding-left:14px!important}
+}
+@media (max-width:360px){body.lp .modChips:not(.conDibujo) .modChip{padding:10px 32px 10px 10px!important;gap:6px!important}body.lp .modOptionName{font-size:15px!important}.modChips:not(.conDibujo) .pqMarca{right:8px;width:20px;height:20px;margin-top:-10px}}
+@media (max-height:640px){.pqDib,.conDibujo:not(:has(.modChip:nth-child(3))) .pqDib{height:64px}.pqDib svg,.conDibujo:not(:has(.modChip:nth-child(3))) .pqDib svg{height:58px;width:70px}body.lp .modChip{min-height:54px!important}.pqFoto{width:44px;height:44px}.pqFoto svg{width:40px;height:40px}}
+@media (prefers-reduced-motion:reduce){body.lp .pqCont:not([hidden]),body.lp .modChip.si .pqMarca path{animation:none!important}.pqAvance i,body.lp .modChip{transition:none}}
+}
