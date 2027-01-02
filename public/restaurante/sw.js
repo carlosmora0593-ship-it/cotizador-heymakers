@@ -1,5 +1,5 @@
-// Sello Restaurant: 20270101-1851
-const CACHE_NAME = "nuvoor-restaurant-v99-costos";
+// Sello Restaurant: 20270101-2100
+const CACHE_NAME = "nuvoor-restaurant-v100-rendimiento";
 const MEDIOS_CACHE = "nuvoor-restaurant-medios-v1";
 const APP_SCOPE = new URL(self.registration.scope);
 const APP_ASSETS = [
@@ -30,15 +30,15 @@ const APP_ASSETS = [
   new URL("administracion-2027.css?v=20261227-0900", APP_SCOPE).href,
   new URL("compras-2027.css?v=20261229-2159", APP_SCOPE).href,
   new URL("inventario-2027.css?v=20261229-2159", APP_SCOPE).href,
-  new URL("inventario-datos.js?v=20270101-2215", APP_SCOPE).href,
-  new URL("inventario.js?v=20270101-2215", APP_SCOPE).href,
-  new URL("dibujos-tanda.js?v=20270101-2215", APP_SCOPE).href,
-  new URL("rendimiento-datos.js?v=20270101-2215", APP_SCOPE).href,
-  new URL("rendimiento.js?v=20270101-2215", APP_SCOPE).href,
-  new URL("rendimiento.css?v=20270101-2215", APP_SCOPE).href,
-  new URL("compras.js?v=20270101-2215", APP_SCOPE).href,
+  new URL("inventario-datos.js?v=20270101-2100", APP_SCOPE).href,
+  new URL("inventario.js?v=20270101-2100", APP_SCOPE).href,
+  new URL("dibujos-tanda.js?v=20270101-2100", APP_SCOPE).href,
+  new URL("rendimiento-datos.js?v=20270101-2100", APP_SCOPE).href,
+  new URL("rendimiento.js?v=20270101-2100", APP_SCOPE).href,
+  new URL("rendimiento.css?v=20270101-2100", APP_SCOPE).href,
+  new URL("compras.js?v=20270101-2100", APP_SCOPE).href,
   new URL("compras-datos.js?v=20261229-2159", APP_SCOPE).href,
-  new URL("dibujos-insumos.js?v=20270101-2215", APP_SCOPE).href,
+  new URL("dibujos-insumos.js?v=20270101-2100", APP_SCOPE).href,
   new URL("../costos/motor.js?v=20270101-1851", APP_SCOPE).href,
   new URL("../costos/dibujos.js?v=20270101-1851", APP_SCOPE).href,
   new URL("../costos/guia.js?v=20270101-1851", APP_SCOPE).href,

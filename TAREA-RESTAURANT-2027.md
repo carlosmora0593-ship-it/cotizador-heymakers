@@ -113,9 +113,9 @@ Pedido por Carlos: «La 1 y la 2» (1: inventario que baja solo; 2: pedido suger
 - `inventario.mjs mezcla` abre el mismo negocio con la versión anterior (`VIEJA=carpeta/public`) y la nueva a la vez. `inventario.mjs telefono` es el personal con su correo; con `SIN111=1` y `SIN112=1` prueba lo que pasa sin cada uno. `actualiza.mjs` actualiza en pleno servicio y regresa.
 - Sin el 111: el personal no ve Compras en su propio teléfono; los equipos del negocio sí. Sin el 112: el inventario no baja ni hay pedido sugerido; el conteo que se haga en un equipo del negocio se guarda y cuenta al correrlo.
 
-## Rendimiento: cuánto rinde lo que se cocina por tanda (rama `restaurant-rendimiento`, 2 ene 2027, SIN publicar)
+## Rendimiento: cuánto rinde lo que se cocina por tanda (1 ene 2027, publicado con el sello 20270101-2100)
 
-Pedido por Carlos: «intégralo al restaurante, al nuevo restaurante, para poder utilizarlo en las tablets que ya tengo» y «que sea dependiendo de los platillos. Hay que buscar esa integración con los platillos del menú». Publicar espera su sí.
+Pedido por Carlos: «intégralo al restaurante, al nuevo restaurante, para poder utilizarlo en las tablets que ya tengo» y «que sea dependiendo de los platillos. Hay que buscar esa integración con los platillos del menú». Publicado con su sí («Publicar»).
 
 - **Dónde.** Pestaña «Rendimiento» dentro de Compras. El nombre es propuesta: se cambia en un solo lugar (`NOMBRE` en `rendimiento.js`).
 - **Qué se pesa.** Lo que entra (todo junto, sin separar cortes), lo que sobra y el hueso, una vez cada uno. Lo vendido se cuenta solo con lo mandado a cocina o cobrado. Una prueba (una pieza cruda y cocida, o toda la olla) dice cuánto se encoge; sin ella la cuenta usa los gramos que calcula el negocio y lo dice.
@@ -128,4 +128,4 @@ Pedido por Carlos: «intégralo al restaurante, al nuevo restaurante, para poder
 - **Quién ve qué.** El dinero sólo lo ve gerencia. Cocina y caja anotan sin ver costos, también desde su teléfono cuando esté el SQL 113.
 - **Por confirmar con Carlos:** si el kilo se vende con o sin hueso (hoy: sin hueso; si es con hueso cambia la cuenta), quién pesa y cuánto se encoge su menudo.
 - **Pruebas.** `rendimiento-cuentas.mjs [n]` (negocios inventados, sin usar fórmulas de la app), `rendimiento.mjs barbacoa|menudo|dos|cocina|orillas|personal|fotos` (`personal` también con `SIN113=1`) e `inventario-cuentas.mjs` (SQL contra app).
-- **Para publicar:** 1) cambiar `?v=`, `version.json` y `sw.js` al sello del momento; 2) publicar; 3) correr el SQL 113 desde Lab y quitarle «Todavía no lo corras». Para regresar: da69617.
+- **Para regresar:** da69617 con un sello nuevo. Lo anotado en Rendimiento se conserva. El SQL 113 se corre desde Lab después del 112 y puede quedarse aunque se regrese.
