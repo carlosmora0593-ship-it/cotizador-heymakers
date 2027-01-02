@@ -35,11 +35,12 @@
    SUPABASE_URL, SUPABASE_ANON_KEY y SUPABASE_SERVICE_ROLE_KEY las pone Supabase sola.
    Publicar con «Verify JWT» apagado: Meta no manda sesión; la función revisa las dos cosas.
 
-   Va en un solo archivo, sin importar nada, para poder pegarla en el tablero.
+   Sólo importa _shared/llaves.ts (qué llave de Supabase usar). Se publica sola desde GitHub.
    Las pruebas (tests/nuvoor-ia-funcion.mjs) importan este mismo archivo.
    ------------------------------------------------------------------ */
 
 // @ts-nocheck
+import { fetch, llavePublica, llaveServidor } from "../_shared/llaves.ts";
 const DENO = typeof Deno !== "undefined" ? Deno : null;
 const env = (k) => (DENO ? DENO.env.get(k) || "" : (globalThis.__NUVOOR_IA_ENV || {})[k] || "");
 
@@ -803,8 +804,8 @@ export { Falla };
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization,content-type,apikey,x-client-info", "Access-Control-Allow-Methods": "GET,POST,OPTIONS" };
 const json = (status, data) => new Response(JSON.stringify(data), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 const SB = () => env("SUPABASE_URL").replace(/\/+$/, "");
-const SERVICIO = () => env("SUPABASE_SERVICE_ROLE_KEY");
-const ANON = () => env("SUPABASE_ANON_KEY") || SERVICIO();
+const SERVICIO = () => llaveServidor(env);
+const ANON = () => llavePublica(env) || SERVICIO();
 const VERSION = () => versionOk(env("META_GRAPH_VERSION"));
 
 async function rpc(nombre, datos, sesion) {

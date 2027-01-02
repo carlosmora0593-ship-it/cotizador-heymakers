@@ -1,6 +1,7 @@
 // SMTP y credenciales administrativas permanecen en Supabase.
+import {llaveServidor,fetch} from '../_shared/llaves.ts';
 const SB=(Deno.env.get('SUPABASE_URL')||'').replace(/\/+$/,'');
-const KEY=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||'';
+const KEY=llaveServidor();
 const SITE=(Deno.env.get('SITIO_URL')||'https://app.nuvoor.mx').replace(/\/+$/,'');
 const EMAIL_KEY=Deno.env.get('RESTAURANT_EMAIL_KEY')||'';
 const EMAIL_FROM=Deno.env.get('RESTAURANT_EMAIL_FROM')||'';

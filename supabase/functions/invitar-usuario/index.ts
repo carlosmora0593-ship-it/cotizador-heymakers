@@ -3,7 +3,7 @@
    a propósito: cada función se pega sola en el tablero de Supabase y
    no debe depender de que exista otro archivo al lado.
 
-   No se importa NADA. Ni la librería de Supabase. Todo se hace con
+   No se importa ninguna librería, ni la de Supabase. Todo se hace con
    fetch contra las direcciones que Supabase ya expone, porque una
    dependencia menos es una cosa menos que se rompa el día que algo
    cambie de versión.
@@ -13,10 +13,10 @@
    aquí, nunca viaja al navegador y nunca se pega en un archivo.
    ------------------------------------------------------------------ */
 
+import { fetch, llaveServidor } from "../_shared/llaves.ts";
+
 const SB = (Deno.env.get("SUPABASE_URL") || "").replace(/\/+$/, "");
-const LLAVE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")
-  || Deno.env.get("SUPABASE_SERVICE_KEY")
-  || "";
+const LLAVE = llaveServidor();
 
 /* El cotizador se sirve desde GitHub Pages y la función vive en
    supabase.co: son dos direcciones distintas, así que el navegador

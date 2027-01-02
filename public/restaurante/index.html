@@ -2692,7 +2692,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 
 <script src="../config.js"></script>
 <script src="../alta-guardia.js?v=20261215-0325"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script><script src="../captcha.js?v=20270101-2330"></script>
 <script src="./catalogo-alimentos.js?v=1"></script>
 <script src="./personal-api.js?v=20261228-2030"></script>
 <script src="./personal-admin.js?v=1"></script>
@@ -11584,7 +11584,7 @@ if(typeof window.__anuncios !== "function") window.__anuncios = async function()
   if(!window.CONFIG || !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY || !navigator.onLine) return [];
   try{
     const u = String(CONFIG.SUPABASE_URL).replace(/\/+$/,"")+"/rest/v1/anuncios?select=id,titulo,imagen,enlace,alt,lugar,interna,giros,estados&order=orden.asc,id.asc";
-    const r = await restaurantWithTimeout(fetch(u,{headers:{apikey:CONFIG.SUPABASE_ANON_KEY,Authorization:"Bearer "+CONFIG.SUPABASE_ANON_KEY},cache:"no-store"}),8000);
+    const r = await restaurantWithTimeout(fetch(u,{headers:{apikey:CONFIG.SUPABASE_ANON_KEY},cache:"no-store"}),8000);
     if(!r.ok) return [];
     const data = await r.json();
     /* El Restaurant todavia no sabe en que estado esta: lo segmentado por estado no sale aqui. */

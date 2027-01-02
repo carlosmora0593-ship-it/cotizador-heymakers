@@ -22,9 +22,11 @@
    ------------------------------------------------------------------ */
 import { LUGARES_GZ } from "./lugares.ts";
 import { atiende } from "./atiende.js";
+import { fetch, llaveServidor } from "../_shared/llaves.ts";
 
 Deno.serve(atiende({
   url: Deno.env.get("SUPABASE_URL") || "",
-  llave: Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SERVICE_KEY") || "",
+  llave: llaveServidor(),
+  pide: fetch,
   lugares: LUGARES_GZ,
 }));

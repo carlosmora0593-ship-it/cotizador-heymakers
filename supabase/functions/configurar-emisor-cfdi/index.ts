@@ -18,7 +18,8 @@
 import {AUTOSERVICIO,EmisorError,REGIMENES,ajustaSerie,errorFacturapi,leeCer,llaveAutoservicio,olvidaLlave,organizaciones,realActivada,revisaCer,userKey,validaDatos} from '../_shared/emisor-cfdi.ts';
 import {PacError} from '../_shared/pac.ts';
 import {AVISO_VERSION,avisoParaPantalla,hexUtf16,sha256Hex} from '../_shared/aviso-legal.ts';
-const SB=(Deno.env.get('SUPABASE_URL')||'').replace(/\/+$/,''),SERVICE=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||'';
+import {llaveServidor,fetch} from '../_shared/llaves.ts';
+const SB=(Deno.env.get('SUPABASE_URL')||'').replace(/\/+$/,''),SERVICE=llaveServidor();
 const cab={apikey:SERVICE,Authorization:'Bearer '+SERVICE,'Content-Type':'application/json'};
 const CORS={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type,apikey,x-client-info','Access-Control-Allow-Methods':'POST,OPTIONS'};
 const respuesta=(status:number,data:any)=>new Response(JSON.stringify(data),{status,headers:{...CORS,'Content-Type':'application/json','Cache-Control':'no-store'}});

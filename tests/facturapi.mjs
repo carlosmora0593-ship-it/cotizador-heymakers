@@ -60,7 +60,6 @@ await as(owner,()=>query('select lab_facturapi_solicita($1)',[fid]));await call(
 await query("update facturas_suscripcion set proveedor_id=null,pdf_ref=null,xml_ref=null,estado='pendiente'");providerDoc.livemode=true;
 await as(owner,()=>query('select lab_facturapi_solicita($1)',[fid]));await call();assert.equal((await query('select estado from facturas_suscripcion'))[0].estado,'pendiente');providerDoc.livemode=false;
 env.FACTURAPI_LLAVE_PRUEBA='sk_live_FAKE_REJECT'; // La constante ya capturada se prueba con otra instancia.
-fs.writeFileSync('tmp/facturapi-llave-invalida.ts',fs.readFileSync('supabase/functions/facturacion-suscripcion/index.ts','utf8'));
-await import('../tmp/facturapi-llave-invalida.ts');await call('','comprobar');
+await import('../supabase/functions/facturacion-suscripcion/index.ts?llave-invalida');await call('','comprobar');
 assert.equal((await query('select disponible from facturapi_conexion'))[0].disponible,false);
 console.log('Facturapi: SQL repetible, roles, cola autorizada, prueba exclusiva, PDF/XML privados con checksum, respuesta perdida, reintentos sin duplicar y rechazo live: OK');await db.close();

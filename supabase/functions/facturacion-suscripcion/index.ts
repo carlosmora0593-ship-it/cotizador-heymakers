@@ -2,7 +2,8 @@
    La cola sólo acepta solicitudes financieras autorizadas y pagos de prueba.
    Al arrancar se comprueba la conexión y se atiende un trabajo YA autorizado;
    despertar el servidor no crea ni autoriza trabajos nuevos. No envía correos. */
-const SB=(Deno.env.get('SUPABASE_URL')||'').replace(/\/+$/,''),SERVICE=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')||'';
+import {llaveServidor,fetch} from '../_shared/llaves.ts';
+const SB=(Deno.env.get('SUPABASE_URL')||'').replace(/\/+$/,''),SERVICE=llaveServidor();
 const KEY=Deno.env.get('FACTURAPI_LLAVE_PRUEBA')||'';
 const CORS={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization,content-type,apikey,x-client-info','Access-Control-Allow-Methods':'POST,OPTIONS'};
 const cab={apikey:SERVICE,Authorization:'Bearer '+SERVICE,'Content-Type':'application/json'};

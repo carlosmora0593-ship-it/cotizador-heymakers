@@ -19,12 +19,14 @@
      otros, pon AVISO_ALTAS_RESEND_KEY y AVISO_ALTAS_DE.
    · SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY las pone Supabase sola.
 
-   No se importa nada: se pega sola en el tablero. Va escrita en JS
+   Sólo importa _shared/llaves.ts; se publica sola desde GitHub. Va escrita en JS
    simple (sin tipos) para poder probar la plantilla del correo.
    ------------------------------------------------------------------ */
 
+import { fetch, llaveServidor } from "../_shared/llaves.ts";
+
 const SB = (Deno.env.get("SUPABASE_URL") || "").replace(/\/+$/, "");
-const LLAVE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SERVICE_KEY") || "";
+const LLAVE = llaveServidor();
 const RESEND = Deno.env.get("AVISO_ALTAS_RESEND_KEY") || Deno.env.get("RESTAURANT_EMAIL_KEY") || "";
 const DE = Deno.env.get("AVISO_ALTAS_DE") || Deno.env.get("RESTAURANT_EMAIL_FROM") || "";
 const PARA = (Deno.env.get("AVISO_ALTAS_PARA") || "")
