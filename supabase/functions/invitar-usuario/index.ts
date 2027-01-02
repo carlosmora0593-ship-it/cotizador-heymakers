@@ -211,9 +211,18 @@ Deno.serve(async (req) => {
     const suPerfil = await una("perfiles?select=cuenta_id&id=eq." + esc(nuevoId));
     const cuentaSobrante = suPerfil && suPerfil.cuenta_id;
 
-    await graba("perfiles?id=eq." + esc(nuevoId), "PATCH", {
-      cuenta_id: yo.cuenta_id, cuenta_activa: yo.cuenta_id, rol, nombre: nombre || null,
-    });
+    // Desde el SQL 63 al invitado ya no se le crea perfil solo: si falta, se crea aquí.
+    // Sin perfil no salía en la lista del equipo ni sabíamos qué negocio abrirle.
+    if (suPerfil) {
+      await graba("perfiles?id=eq." + esc(nuevoId), "PATCH", {
+        cuenta_id: yo.cuenta_id, cuenta_activa: yo.cuenta_id, rol, nombre: nombre || null,
+      });
+    } else {
+      await graba("perfiles", "POST", {
+        id: nuevoId, cuenta_id: yo.cuenta_id, cuenta_activa: yo.cuenta_id, rol, nombre: nombre || null,
+        correo: String(correo).trim().toLowerCase(),
+      });
+    }
     await graba("membresias?usuario_id=eq." + esc(nuevoId), "DELETE");   // la que le creó su propia alta
     await graba("membresias", "POST", { usuario_id: nuevoId, cuenta_id: yo.cuenta_id, rol });
     if (cuentaSobrante && cuentaSobrante !== yo.cuenta_id) {

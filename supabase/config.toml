@@ -70,3 +70,8 @@ verify_jwt = false
 # reintentar) revisan la sesión y el rol dentro de la función.
 [functions.factura-en-linea]
 verify_jwt = false
+
+# Puerta única (SQL 171): invitación del equipo por correo. Revisa la sesión
+# dentro; quién puede invitar y cuántos caben lo decide la base.
+[functions.puerta-invitar]
+verify_jwt = false

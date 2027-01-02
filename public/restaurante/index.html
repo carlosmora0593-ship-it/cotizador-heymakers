@@ -2694,6 +2694,7 @@ section[id^="tab-inicio"].module-entering #inTiles>*:nth-child(5){animation-dela
 <script src="../alta-guardia.js?v=20261215-0325"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
 <script src="./catalogo-alimentos.js?v=1"></script>
+<script src="../puerta/js/arranque.js?v=20270102-0300"></script>
 <script src="./personal-api.js?v=20261228-2030"></script>
 <script src="./personal-admin.js?v=1"></script>
 <script src="../personal/disputas.js?v=20261212-1400"></script><script src="../personal/checkin.js?v=20261226-2020"></script><script src="../personal/pin-dueno.js?v=20261228-2110"></script><script src="../personal/pin-unico.js?v=20261226-1800"></script><script src="./personal-panel.js?v=20261227-0900"></script><script src="./dibujos-platillos.js?v=20261227-0230"></script><script src="./dibujos-insumos.js?v=20261229-2159"></script><script src="./compras-datos.js?v=20261229-2159"></script><script src="./inventario-datos.js?v=20261229-2159"></script><script src="./inventario.js?v=20261229-2159"></script><script src="./compras.js?v=20261229-2159"></script><script src="../personal/guias.js?v=20261212-1400"></script>
@@ -2841,6 +2842,8 @@ const RESTAURANT_ACCOUNT=await preparaCuentaRestaurant();
 try{if(window.RESTAURANT_PERSONAL&&window.NuvoorCheckin){const P=RESTAURANT_PERSONAL;NuvoorCheckin.guardia({client:P.client.personal.raw,cuenta:P.ctx.cuenta,aparato:P.device});}}catch(e){console.warn("Check-in:",e&&e.message);}
 if(!RESTAURANT_ACCOUNT)return;
 migraDatosRestaurant(RESTAURANT_ACCOUNT);
+/* 2 ene 2027 · puerta única: un negocio recién creado empieza con la carta de su giro. Sin marca del alta no hace nada. */
+if(window.NuvoorArranque)await NuvoorArranque.restaurant(RESTAURANT_ACCOUNT,RESTAURANT_SB);
 /* ===================================================================
    NUVOR RESTAURANT · mesas, comandas y cobro
    Edición de Nuvoor. Comparte plataforma con Nuvoor Imprenta —cuentas,

@@ -12764,6 +12764,14 @@ function arranqueSiEsNuevo(){
   if(typeof rolActual === "function" && rolActual() !== "admin") return false;
   const puerta = $("#acceso");
   if(puerta && !puerta.hidden){ setTimeout(arranqueSiEsNuevo, 1500); return true; }
+  /* 2 ene 2027 · puerta única: lo que este asistente pregunta ya se contestó al crear la cuenta */
+  const mk = window.NuvoorArranque && NuvoorArranque.taller(ceCuenta());
+  if(mk){
+    arrEstado = {paso:3, oficios:mk.oficios, familias:mk.familias, tocoFamilias:true, modo:"nuevo", nombre:mk.nombre || "", tel:mk.tel || ""};
+    svCat().secciones.forEach(s=>{ if(mk.secciones.includes(s.id)) delete s.off; else s.off = true; });
+    aplicaArranque();
+    return true;
+  }
   setTimeout(()=> abreArranque("nuevo"), 500);
   return true;
 }
@@ -29908,6 +29916,7 @@ setInterval(()=>{const panel=document.querySelector('#tab-sav');if(panel&&!panel
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.js"></script>
 <script src="suspension.js?v=20261104-1712"></script>
+<script src="puerta/js/arranque.js?v=20270102-0300"></script>
 <script src="nota-venta.js?v=20270101-1851"></script>
 <script src="enviar-pdf.js?v=20270101-1851"></script>
 <script src="reportes-excel.js?v=20270101-1851"></script>

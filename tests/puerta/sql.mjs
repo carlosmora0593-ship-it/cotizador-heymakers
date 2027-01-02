@@ -1,0 +1,91 @@
+/* SQL 170 y 171 en un Postgres de verdad con TODOS los SQL del proyecto: alta completa, edad, países, dos cuentas que no se ven, Lab sólo administradores, cambio de sistema e invitaciones del equipo.
+   Correr: PGHOST=/tmp PGPORT=5433 PGUSER=postgres node tests/puerta/sql.mjs */
+import assert from 'node:assert/strict';
+process.env.PIN_DB='puerta_sql_prueba';
+const {q,x,rpc,falla,psql,DB,uid,dI,dR,vend,I,R}=await import('../pin-unico/negocios.mjs');
+for(const f of ['100-pin-unico','120-permisos-por-puesto','131-restaurant-ajustes-protegidos','170-puerta-unica','171-puerta-equipo','170-puerta-unica','171-puerta-equipo'])psql(DB,['-f',`sql/${f}.sql`]);
+x('alter table auth.users enable trigger user');
+let n=0;const t=(c,m)=>{assert.ok(c,m);n++;},no=(fn,re)=>{falla(fn,re);n++;};
+const AV=q("select version from legal_versiones where documento='aviso_privacidad'")[0].version,J=o=>JSON.stringify(o).replace(/'/g,"''");
+const nace=(correo,meta={},ex={})=>{const id=uid();x(`insert into auth.users(id,email,raw_user_meta_data,raw_app_meta_data,email_confirmed_at,invited_at) values('${id}','${correo}','${J(meta)}','${J({provider:ex.via||'email'})}',${ex.sin?'null':'now()'},${ex.inv?'now()':'null'})`);return id;};
+const puerta=(c,ex)=>nace(c,{puerta:'1',aviso_privacidad:AV,...ex});
+const D=(o={})=>({negocio:'Taquería QA',responsable:'Lucía Méndez',telefono:'+52 443 555 0142',idioma:'es',pais:'MX',calle:'Av. Madero 120',colonia:'Centro',codigo_postal:'58000',ciudad:'Morelia',estado:'Michoacán',sistema:'restaurant',giros:['taqueria'],tipos:{taqueria:['pastor','suadero']},atiende:['mesas'],nacimiento:{mes:8,ano:1988},aviso_privacidad:AV,...o});
+const abre=(u,o)=>rpc(u,'puerta_abre',{p_datos:D(o)});
+/* antes de todo: cuentas cerradas */
+x("insert into ajustes_publicos(clave,valor) values('altas','{\"abiertas\":false}') on conflict(clave) do update set valor=excluded.valor");
+no(()=>puerta('cerrada@ejemplo.test'),/ALTAS_CERRADAS/);
+x("update ajustes_publicos set valor='{\"abiertas\":true}' where clave='altas'");
+no(()=>nace('sinaviso@ejemplo.test',{puerta:'1'}),/FALTA_AVISO/);
+/* la puerta crea el usuario SIN negocio; el alta de hoy sigue igual */
+const a=puerta('a@ejemplo.test');t(q(`select 1 from membresias where usuario_id='${a}'`).length===0,'sin negocio todavía');
+const v=nace('vieja@ejemplo.test',{nombre:'Pedro Paz',negocio:'Taller de hoy',producto:'taller',aviso_privacidad:AV});t(q(`select c.alta_completa from membresias m join cuentas c on c.id=m.cuenta_id where usuario_id='${v}'`)[0].alta_completa===false,'el alta de hoy no cambia');
+t(rpc(v,'completar_alta',{p_cuenta:q(`select cuenta_id from membresias where usuario_id='${v}'`)[0].cuenta_id,p_datos:{negocio:'Taller de hoy',responsable:'Pedro Paz',telefono:'4431234567',ciudad:'Morelia',estado:'Michoacán'}}).ok,'completar_alta sigue');
+no(()=>rpc(a,'crear_negocio',{nombre:'Atajo',producto:'taller'}),/Primero termina tu alta/);
+/* borrador: cada quien el suyo, sin contraseña */
+t(rpc(a,'puerta_borrador_guarda',{p_datos:{nombre:'Taq',password:'x',pw:'y'}})===true&&JSON.stringify(rpc(a,'puerta_borrador'))==='{"nombre":"Taq"}','borrador limpio');no(()=>{try{rpc(v,'puerta_borrador');}catch(e){if(/Unexpected end/.test(e))throw Error('vacío');}},/vacío/);
+/* lo que se rechaza */
+for(const [o,re] of [[{nacimiento:null},/Falta tu mes/],[{nacimiento:{mes:13,ano:1988}},/Falta tu mes/],[{nacimiento:{mes:1,ano:new Date().getFullYear()-17}},/18 años o más/],[{aviso_privacidad:'vieja'},null],[{pais:'CA',estado:'ON',codigo_postal:'L6V 1A1'},/ese país/],[{idioma:'fr'},/ese idioma/],[{sistema:'salud'},/todavía no se puede/],[{telefono:'123'},/10 números/],[{codigo_postal:'580'},/5 números/],[{calle:''},/calle/],[{estado:'Ontario'},/estado/],[{giros:[]},/qué vendes/],[{giros:["'; drop"]},/qué vendes/],[{atiende:[]},/cómo atiendes/],[{negocio:'x'},/nombre del negocio/]])if(re)no(()=>abre(a,o),re);
+t(q(`select 1 from usuarios_nacimiento where usuario_id='${a}'`).length===0&&q(`select 1 from membresias where usuario_id='${a}'`).length===0,'lo rechazado no deja nada guardado');
+/* abre bien y guarda todo */
+const ra=abre(a),ca=ra.cuenta,fa=q(`select * from cuentas_registro where cuenta_id='${ca}'`)[0],cu=q(`select * from cuentas where id='${ca}'`)[0];
+t(fa.telefono==='4435550142'&&fa.calle==='Av. Madero 120'&&fa.codigo_postal==='58000'&&fa.pais==='MX'&&fa.moneda==='MXN'&&JSON.stringify(fa.impuesto)==='[["IVA",16]]'&&fa.impuesto_incluido===true&&fa.idioma==='es'&&fa.giros[0]==='taqueria'&&fa.tipos.taqueria.length===2&&fa.atiende[0]==='mesas'&&fa.correo==='a@ejemplo.test'&&fa.entra_con==='email'&&fa.plan_alta==='prueba','ficha guardada completa');
+t(cu.producto==='restaurant'&&cu.plan==='prueba'&&cu.alta_completa&&cu.es_prueba&&Math.round((new Date(cu.vence)-Date.now())/864e5)===15,'prueba de 15 días');t(q(`select mes,ano from usuarios_nacimiento where usuario_id='${a}'`)[0].ano===1988,'nacimiento guardado aparte');
+t(q(`select cuenta_id from aceptaciones_legales where usuario_id='${a}'`)[0].cuenta_id===ca&&q(`select 1 from puerta_borradores where usuario_id='${a}'`).length===0,'aceptación ligada y borrador borrado');
+t(rpc(a,'mi_cuenta')===ca,'entra a su negocio');
+t(abre(a,{negocio:'Segundo',sistema:'taller',giros:['textil'],tipos:{},nacimiento:null}).ok,'otro negocio sin repetir la edad');
+/* frontera */
+const fr=puerta('fr@ejemplo.test'),rf=abre(fr,{ciudad:'Tijuana',estado:'Baja California',codigo_postal:'22000',frontera:true});t(JSON.stringify(q(`select impuesto from cuentas_registro where cuenta_id='${rf.cuenta}'`)[0].impuesto)==='[["IVA",8]]','8% en frontera');
+const nf=puerta('nf@ejemplo.test'),rn=abre(nf,{frontera:true,sin_local:true,calle:null,codigo_postal:null});t(JSON.stringify(q(`select impuesto,sin_local,calle from cuentas_registro where cuenta_id='${rn.cuenta}'`)[0])==='{"impuesto":[["IVA",16]],"sin_local":true,"calle":null}','sin frontera en Michoacán; sin local fijo');
+/* dos cuentas: ninguna ve a la otra */
+const tabla=(u,s)=>{const o=psql(DB,[],`select set_config('request.jwt.claim.sub','${u}',false);set role authenticated;\n\\echo ===\n${s}`);return o.split('===\n')[1].trim();};
+t(tabla(a,`select count(*) from cuentas_registro where cuenta_id='${ca}'`)==='1'&&tabla(fr,`select count(*) from cuentas_registro where cuenta_id='${ca}'`)==='0','cada negocio lee sólo su ficha');
+no(()=>rpc(fr,'puerta_mis_datos',{p_cuenta:ca}),/Sólo el dueño/);no(()=>rpc(fr,'puerta_mis_datos_guarda',{p_cuenta:ca,p_datos:{ciudad:'X'}}),/Sólo el dueño/);no(()=>rpc(fr,'puerta_cambia_sistema',{p_cuenta:ca,p_datos:{sistema:'taller'}}),/Sólo el dueño/);no(()=>rpc(fr,'puerta_equipo',{p_cuenta:ca}),/administrador/);no(()=>rpc(fr,'puerta_abre',{p_datos:D(),p_cuenta:ca}),/Sólo el dueño/);
+for(const tb of ['usuarios_nacimiento','cuentas_registro_cambios','puerta_borradores','puerta_opciones','puerta_invitaciones'])no(()=>tabla(a,`select * from ${tb}`),/permission denied/);
+no(()=>tabla(a,`update cuentas_registro set ciudad='X'`),/permission denied/);
+/* ni el dueño ni soporte ven la fecha de nacimiento; el administrador sí */
+const mi=rpc(a,'puerta_mis_datos',{p_cuenta:ca});t(!/1988/.test(JSON.stringify(mi))&&mi.faltan.length===0&&mi.pais_fijo===false&&mi.puede_cambiar_sistema===true,'Mis datos sin nacimiento');
+const sup=uid(),sop=uid();x(`alter table auth.users disable trigger user;insert into auth.users(id,email) values('${sup}','super@ejemplo.test'),('${sop}','soporte@ejemplo.test');alter table auth.users enable trigger user;insert into staff(id,nombre,rol) values('${sup}','Dirección','dueno'),('${sop}','Soporte','soporte')`);
+no(()=>rpc(a,'puerta_ficha',{p_cuenta:ca}),/Sólo un administrador/);no(()=>rpc(sop,'puerta_ficha',{p_cuenta:ca}),/Sólo un administrador/);no(()=>rpc(sop,'puerta_ficha_guarda',{p_cuenta:ca,p_datos:{ciudad:'X'}}),/Sólo un administrador/);t(tabla(sop,'select count(*) from cuentas_registro')==='0','soporte no lee direcciones');
+const fi=rpc(sup,'puerta_ficha',{p_cuenta:ca});t(fi.nacimiento.mes===8&&fi.nacimiento.ano===1988&&fi.nacimiento.mayor&&fi.datos.calle&&fi.documentos[0].version===AV&&fi.titular.correo==='a@ejemplo.test'&&!/password|encrypted/.test(JSON.stringify(fi)),'ficha de Lab completa');
+const f2=rpc(sup,'puerta_ficha_guarda',{p_cuenta:ca,p_datos:{telefono:'4430000001',nacimiento:{mes:9,ano:1987}},p_motivo:'Me avisó por teléfono'});t(f2.datos.telefono==='4430000001'&&f2.nacimiento.ano===1987&&f2.datos.calle==='Av. Madero 120'&&f2.cambios.some(c=>c.desde==='lab'&&c.campos.includes('telefono')&&c.antes.telefono==='4435550142'&&c.quien==='Dirección'),'Lab corrige y queda anotado');
+/* un negocio de antes: le faltan datos, nada lo detiene y Lab lo corrige por partes */
+const mo=rpc(dI,'puerta_mis_datos',{p_cuenta:I});t(mo.faltan.includes('pais')&&mo.faltan.includes('nacimiento')&&mo.completa,'negocio de antes: vacíos y abierto');
+x(`set request.jwt.claim.sub='${dI}';insert into documentos(cuenta_id,coleccion,doc_id,cuerpo) values('${I}','clientes','c1','{}')`);t(true,'sigue guardando');
+t(rpc(sup,'puerta_ficha_guarda',{p_cuenta:I,p_datos:{telefono:'4439998877'}}).datos.telefono==='4439998877','Lab corrige sólo un dato');
+t(rpc(dI,'puerta_mis_datos_guarda',{p_cuenta:I,p_datos:{pais:'MX',estado:'Michoacán',ciudad:'Morelia',nacimiento:{mes:3,ano:1980}}}).faltan.every(k=>!['pais','ciudad','nacimiento'].includes(k)),'el dueño completa por partes');
+no(()=>rpc(dI,'puerta_mis_datos_guarda',{p_cuenta:I,p_datos:{pais:'CA',estado:'ON'}}),/ese país/);rpc(dI,'puerta_mis_datos_guarda',{p_cuenta:I,p_datos:{nacimiento:{mes:1,ano:1970}}});t(rpc(sup,'puerta_ficha',{p_cuenta:I}).nacimiento.ano===1980,'la edad no se cambia sola');
+/* opciones desde Lab: se abre Canadá, Québec sigue cerrado; Health no se abre */
+no(()=>rpc(sop,'staff_puerta_opcion',{p_tipo:'pais',p_clave:'CA',p_abierto:true}),/administrador/);no(()=>rpc(sup,'staff_puerta_opcion',{p_tipo:'sistema',p_clave:'salud',p_abierto:true}),/Health/);no(()=>rpc(sup,'staff_puerta_opcion',{p_tipo:'pais',p_clave:'MX',p_abierto:false}),/al menos una/);
+rpc(sup,'staff_puerta_opcion',{p_tipo:'pais',p_clave:'CA',p_abierto:true});const k=puerta('k@ejemplo.test'),C={pais:'CA',estado:'BC',codigo_postal:'v6b 1a1',ciudad:'Vancouver',telefono:'1 604 555 0142',calle:'120 Queen St'};
+no(()=>abre(k,{...C,estado:'QC'}),/esa provincia/);const rk=abre(k,C);t(JSON.stringify(q(`select moneda,impuesto,impuesto_incluido,telefono,codigo_postal from cuentas_registro where cuenta_id='${rk.cuenta}'`)[0])==='{"moneda":"CAD","impuesto":[["GST",5],["PST",7]],"impuesto_incluido":false,"telefono":"6045550142","codigo_postal":"V6B 1A1"}','Canadá abierto desde Lab');
+/* los 21 países: cada uno abre con su moneda, su teléfono y el mismo impuesto que enseña la pantalla */
+{const {readFileSync}=await import('node:fs'),vm=(await import('node:vm')).default,c=vm.createContext({});vm.runInContext(['datos','pt','reglas','paises'].map(f=>readFileSync(`public/puerta/js/${f}.js`,'utf8')).join('\n')+';globalThis.X={PAISES,tasaDe}',c);const {PAISES,tasaDe}=c.X,es=s=>String(s).split('|')[0];
+let i=0;for(const k of Object.keys(PAISES)){if(k==='MX'||k==='CA')continue;const X=PAISES[k],u=puerta(`p${++i}@ejemplo.test`),reg=X.R[X.R.length-1],base={pais:k,estado:reg,ciudad:X.cd,calle:'Calle 5 número 20',telefono:'+'+X.t+' '+'2345678912'.slice(0,X.d[0]).padEnd(X.d[0],'3'),codigo_postal:X.cp===0?null:X.cpe};
+no(()=>abre(u,base),/ese país/);rpc(sup,'staff_puerta_opcion',{p_tipo:'pais',p_clave:k,p_abierto:true});no(()=>abre(u,{...base,estado:'Michoacán'}),/región de la lista/);no(()=>abre(u,{...base,telefono:'12'}),/debe tener/);
+if(X.cp!==0&&!X.cpo)no(()=>abre(u,{...base,codigo_postal:null}),/código postal va así/);if(X.cp instanceof Object)no(()=>abre(u,{...base,codigo_postal:'!!!'}),/código postal va así/);
+for(const s of ['restaurant','tiendita']){const r=abre(u,{...base,sistema:s,giros:[s==='restaurant'?'taqueria':'abarrotes'],tipos:{},nacimiento:s==='restaurant'?{mes:3,ano:1988}:null}),f=q(`select moneda,impuesto,impuesto_incluido,estado,telefono,codigo_postal from cuentas_registro where cuenta_id='${r.cuenta}'`)[0],e=tasaDe({pais:k,region:reg,sis:s==='restaurant'?'restaurant':'store'},s==='restaurant'?'f':'g');
+t(f.moneda===X.mo[0]&&f.estado===reg&&f.telefono.length===X.d[0]&&f.impuesto_incluido===!!X.imp[2]&&(k==='BR'?f.impuesto.length===0:f.impuesto[0][0]===es(e[0])&&+f.impuesto[0][1]===e[1]),k+' '+s+' '+JSON.stringify(f)+JSON.stringify(e));
+if(k==='US'&&s==='tiendita'){rpc(u,'puerta_mis_datos_guarda',{p_cuenta:r.cuenta,p_datos:{tasa:'8.25'}});rpc(u,'puerta_mis_datos_guarda',{p_cuenta:r.cuenta,p_datos:{colonia:'Suite 2'}});t(+q(`select impuesto from cuentas_registro where cuenta_id='${r.cuenta}'`)[0].impuesto[0][1]===8.25,'la tasa de su dirección se queda');no(()=>rpc(u,'puerta_mis_datos_guarda',{p_cuenta:r.cuenta,p_datos:{tasa:'45'}}),/Revisa la tasa/);}}}}
+x(`set request.jwt.claim.sub='${k}';insert into documentos(cuenta_id,coleccion,doc_id,cuerpo) values('${rk.cuenta}','rest_tickets','t1','{}')`);no(()=>rpc(k,'puerta_mis_datos_guarda',{p_cuenta:rk.cuenta,p_datos:{pais:'MX',estado:'Michoacán',codigo_postal:'58000'}}),/sólo lo puede cambiar Nuvoor/);
+/* términos de uso: se piden solos cuando existan */
+x("insert into legal_versiones(documento,version,url) values('terminos_uso','t1','x')");const te=puerta('te@ejemplo.test');no(()=>abre(te),/términos de uso/);t(abre(te,{terminos_uso:'t1'}).ok,'con términos abre');x("delete from legal_versiones where documento='terminos_uso'");
+/* cambiar de sistema en la prueba, sin perder nada, y de regreso */
+x(`set request.jwt.claim.sub='${a}';insert into documentos(cuenta_id,coleccion,doc_id,cuerpo) values('${ca}','rest_carta','p1','{"nombre":"Taco"}')`);
+const ch=rpc(a,'puerta_cambia_sistema',{p_cuenta:ca,p_datos:{sistema:'tiendita',giros:['abarrotes'],atiende:['mostrador']}}),cn=q(`select producto,vence,plan from cuentas where id='${ch.cuenta}'`)[0];t(cn.producto==='tiendita'&&cn.vence===cu.vence&&rpc(a,'mi_cuenta')===ch.cuenta,'otro sistema, los mismos días');
+t(q(`select 1 from documentos where cuenta_id='${ca}'`).length===1&&q(`select pasa_a from cuentas_registro where cuenta_id='${ca}'`)[0].pasa_a===ch.cuenta,'lo anterior queda guardado');no(()=>rpc(a,'puerta_cambia_sistema',{p_cuenta:ca,p_datos:{sistema:'taller'}}),/ya cambió/);
+const vu=rpc(a,'puerta_cambia_sistema',{p_cuenta:ch.cuenta,p_datos:{sistema:'restaurant',giros:['taqueria'],atiende:['mesas']}});t(vu.cuenta===ca&&q(`select 1 from documentos where cuenta_id='${ca}'`).length===1,'regresa al mismo con sus datos');no(()=>rpc(dI,'puerta_cambia_sistema',{p_cuenta:I,p_datos:{sistema:'tiendita'}}),/durante la prueba/);
+/* Google y código de invitación */
+const go=nace('go@ejemplo.test',{full_name:'Gis Ola'},{via:'google'});t(abre(go).ok&&q(`select entra_con from cuentas_registro where correo='go@ejemplo.test'`)[0].entra_con==='google','Google por la puerta');
+x("update ajustes_publicos set valor='{\"abiertas\":false}' where clave='altas'");const g2=nace('g2@ejemplo.test',{},{via:'google'});no(()=>abre(g2),/ALTAS_CERRADAS/);x("insert into codigos(codigo,plan,dias) values('HM-PRUEBA','maker',30) on conflict do nothing");t(abre(g2,{codigo:'hm-prueba'}).codigo==='HM-PRUEBA','con código abre');x("update ajustes_publicos set valor='{\"abiertas\":true}' where clave='altas'");
+/* equipo por correo */
+no(()=>rpc(vend,'puerta_invita',{p_cuenta:I,p_correo:'z@ejemplo.test',p_nombre:'Z',p_rol:'admin'}),/administrador/);no(()=>rpc(dR,'puerta_invita',{p_cuenta:R,p_correo:'z@ejemplo.test',p_nombre:'Z',p_rol:'ventas'}),/Personal/);no(()=>rpc(dI,'puerta_invita',{p_cuenta:I,p_correo:'mal',p_nombre:'Z',p_rol:'ventas'}),/correo válido/);
+const inv=rpc(dI,'puerta_invita',{p_cuenta:I,p_correo:' Nora@Ejemplo.test ',p_nombre:'Nora Gil',p_rol:'produccion'});t(inv.correo==='nora@ejemplo.test','invitación');t(rpc(dI,'puerta_invita',{p_cuenta:I,p_correo:'nora@ejemplo.test',p_nombre:'Nora Gil',p_rol:'produccion'}).id===inv.id,'no se duplica');
+const nora=nace('nora@ejemplo.test',{},{inv:true,sin:true}),otro=nace('otro@ejemplo.test',{},{inv:true});t(rpc(nora,'puerta_invitaciones_mias').length===0,'sin confirmar el correo no ve nada');no(()=>rpc(nora,'puerta_invitacion_acepta',{p_id:inv.id}),/otro correo/);x(`update auth.users set email_confirmed_at=now() where id='${nora}'`);
+t(rpc(otro,'puerta_invitaciones_mias').length===0,'otro correo no la ve');no(()=>rpc(otro,'puerta_invitacion_acepta',{p_id:inv.id}),/otro correo/);t(rpc(nora,'puerta_invitaciones_mias')[0].sistema==='taller','la ve');
+const ac=rpc(nora,'puerta_invitacion_acepta',{p_id:inv.id});t(ac.cuenta===I&&rpc(nora,'mi_cuenta')===I&&q(`select rol from membresias where usuario_id='${nora}'`)[0].rol==='produccion','abre el negocio que la invitó');
+t(tabla(nora,`select count(*) from cuentas`)==='1'&&tabla(nora,`select count(*) from cuentas_registro`)==='0'&&tabla(nora,`select count(*) from documentos where coleccion='clientes'`)==='0','sólo su negocio y su puesto');no(()=>rpc(nora,'puerta_mis_datos',{p_cuenta:I}),/Sólo el dueño/);no(()=>rpc(nora,'puerta_invita',{p_cuenta:I,p_correo:'y@ejemplo.test',p_nombre:'',p_rol:'admin'}),/administrador/);
+t(rpc(dI,'puerta_equipo',{p_cuenta:I}).equipo.some(e=>e.nombre==='Nora Gil'&&e.rol==='produccion'),'sale en el equipo');t(q(`select 1 from perfiles where id='${vend}'`).length===1,'a quien se invitó antes ya le creó su perfil');
+const i2=rpc(dI,'puerta_invita',{p_cuenta:I,p_correo:'otro@ejemplo.test',p_nombre:'Otro',p_rol:'ventas'});t(rpc(dI,'puerta_invitacion_cancela',{p_id:i2.id})===true,'cancela');no(()=>rpc(otro,'puerta_invitacion_acepta',{p_id:i2.id}),/ya no sirve/);
+x(`select set_config('makers.cambio_autorizado','si',false);update cuentas set plan='maker' where id='${I}'`);no(()=>{rpc(dI,'puerta_invita',{p_cuenta:I,p_correo:'p4@ejemplo.test',p_nombre:'',p_rol:'ventas'});},/permite 3/);
+no(()=>psql(DB,[],"set role anon;select puerta_abre('{}')"),/permission denied/);no(()=>psql(DB,[],`set role authenticated;select puerta_invitacion_enviada('${inv.id}')`),/permission denied/);no(()=>psql(DB,[],"set role authenticated;select puerta_revisa('{}','taller')"),/permission denied/);t(JSON.parse(psql(DB,[],"set role anon;select puerta_opciones_ver()")).opciones.length>15,'opciones públicas');
+console.log('Puerta única, SQL 170 y 171: '+n+' revisiones bien');

@@ -412,6 +412,8 @@ async function entra(session){
     $("#redeemCode").value=recibido.slice(0,64);
     mensajeCanje(errorCanje,errorCanje?"error":"");
   }catch(e){
+    /* Puerta única: quien dejó su alta a medias, o llega invitado por su jefe, sigue en la puerta. */
+    const meta=sesion.user.user_metadata||{};if(e&&e.code==="CUENTA_NO_ENCONTRADA"&&(meta.puerta==="1"||meta.invitado===true)){location.replace("./puerta/"+(android?"?app=android":""));return;}
     if(entroConGoogle()&&e&&e.code==="CUENTA_NO_ENCONTRADA"){await muestraAltaGoogle();return;}
     show("#accountPanel");$("#accountTitle").textContent="Tu acceso necesita revisión";
     $("#accountEmail").textContent=sesion.user.email||"";

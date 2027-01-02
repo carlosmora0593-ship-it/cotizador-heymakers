@@ -494,7 +494,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="../config.js"></script>
+<script src="../config.js"></script><script src="../puerta/js/arranque.js?v=20270102-0300"></script>
 <script src="../alta-guardia.js?v=20261215-0325"></script>
 <script src="../personal/semana.js?v=20261212-1400"></script>
 <script src="../personal/semana-ui.js?v=20261212-1400"></script>
@@ -747,7 +747,7 @@
     const mismaCuenta=!!connected&&connected.id===cuenta.id;
     connected={id:cuenta.id,name:cuenta.nombre||"Mi Store",plan:cuenta.plan,estado:cuenta.estado,vence:cuenta.vence,active:resolved.activa,sinRevisar:!!resolved.cached,profile:{id:prof&&prof.id||sess.user.id,nombre:prof&&prof.nombre||"",correo:prof&&prof.correo||sess.user.email,rol:cuenta.rol||""}};
     localBusiness={id:cuenta.id,name:connected.name};
-    $("#accountLabel").textContent=connected.name;if(!mismaCuenta){loadState();renderAll();}
+    $("#accountLabel").textContent=connected.name;if(!mismaCuenta){if(cloudSyncEnabled&&window.NuvoorArranque)await NuvoorArranque.tiendita(connected,client);loadState();renderAll();}
     if(cloudSyncEnabled&&personalStore)activaPersonalStore();
     if(!cloudSyncEnabled){syncLabel(resolved.cached?"Sin conexión · guardado en este dispositivo":"Guardado en este dispositivo · falta sql/19 para sincronizar",true);await cargarAnunciosLab();renderAll();return;}
     if(!puedeNube()){app.products=app.products.filter(p=>!p.sample||p.deleted);saveState(false);syncLabel("Tu acceso no abre el catálogo ni la caja de este negocio. Pide que abran Store con la cuenta del dueño y entra con tu PIN.",true);await refreshTeam();await cargarAnunciosLab();renderAll();return;}
