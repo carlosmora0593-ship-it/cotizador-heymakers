@@ -49,7 +49,7 @@ const S={
   const due=q(`select email from auth.users where id='${dI}'`)[0].email;CLAVES[due]='dueno-123';
   const p=await abre('c',{sesion:sesionDe(due),ruta:'/puerta/index.html?elige=1'});await espera(p,'negocios');t(/Equipo/.test(await tx(p)),'mis negocios');await p.click('[data-a=equipo]');await espera(p,'equipo');
   await p.fill('#iMail','nada');await p.click('#bInvi');t(/correo completo/.test(await tx(p,'#e-iMail')),'correo malo');
-  await p.fill('#iNom','Luis Mora');await p.fill('#iMail','luis@ejemplo.test');await p.selectOption('#iRol','produccion');await p.click('#bInvi');await p.waitForFunction(()=>/Invitada/.test(document.querySelector('#main').innerText));
+  await p.fill('#iNom','Luis Mora');await p.fill('#iMail','luis@ejemplo.test');await p.selectOption('#iRol','produccion');await p.click('#bInvi');await p.waitForFunction(()=>/Pendiente/.test(document.querySelector('#main').innerText));
   t(CORREOS.length===1&&CORREOS[0].to[0]==='luis@ejemplo.test'&&!/contraseña temporal/i.test(CORREOS[0].html),'le llega a su correo');
   /* abre el enlace, crea su contraseña y entra a Imprenta */
   const vu=new URL(decodeURIComponent(/redirect_to=([^"&]*)/.exec(CORREOS[0].html)[1]));t(vu.pathname==='/puerta/'&&vu.searchParams.get('clave')==='1','enlace');
