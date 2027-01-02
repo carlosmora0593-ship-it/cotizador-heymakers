@@ -64,7 +64,7 @@ await t('Messenger: foto de su playera y luego su logo; la foto va sola y el lin
   let n = w.enviados.length; await w.llega('messenger', FB, 'Hola, tengo esta playera y le quiero poner un logo'); n = w.enviados.length;
   await w.db.exec('reset role'); await w.db.query("update nexus_platicas set necesita_persona=false where contacto=$1", [FB]);
   await w.llega('messenger', FB, '', BLANCA); assert.equal(w.enviados.length, n + 1); assert.match(ult(w).message.text, /tu diseño o la prenda/); assert.deepEqual(ult(w).message.quick_replies.map((q) => q.title), ['Es mi diseño', 'Es mi prenda', 'Es otra cosa']);
-  await w.llega('messenger', FB, 'Es mi prenda'); assert.match(ult(w).message.text, /mándame tu diseño/);
+  await w.llega('messenger', FB, 'Es mi prenda'); assert.match(ult(w).message.text, /mándame tu diseño/); assert.doesNotMatch(ult(w).message.text, /documento/);
   await w.llega('messenger', FB, '', DIS); const s = w.enviados.slice(-2); assert.equal(s[0].message.attachment.type, 'image'); assert.match(s[1].message.text, /en tu prenda/); assert.match(s[1].message.text, /\$95 por pieza/); assert.match(s[1].message.text, /https:\/\/app\.nuvoor\.mx\/mockup\/#/); assert.equal(s[1].message.quick_replies[0].title, 'Me gusta'); assert.ok(s[1].message.text.length < 1000);
 });
 await t('contesta «Me gusta», pregunta cuántas y con el número sale la cotización', async () => {

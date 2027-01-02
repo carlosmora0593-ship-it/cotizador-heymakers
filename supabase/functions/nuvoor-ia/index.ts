@@ -1497,6 +1497,8 @@ async function atiendeMockup(r, canal, c) {
   let bytes = c.mockup && fotosNuevas(c) ? Number((await rpc("nexus_mockup_trabajo", { p_id: c.mockup.id }))?.bytes) || 0 : 0;
   for (const x of c.mensajes.filter(esFoto).slice(-2)) { const f = await fotoDeCliente({ red: r.red, canal_id: r.canal_id, prueba: r.prueba, negocio_id: r.negocio.id, media: x.media }); bytes += f.bytes || 0; fotos.push({ ...f, id: x.id, texto: x.texto }); }
   const p = pasoMockup(c, fotos);
+  // «Mándalo como documento» sólo existe en WhatsApp.
+  if (p.pregunta && r.red !== "whatsapp") p.pregunta = p.pregunta.replace(/[.;] si lo tienes en PNG sin fondo[^.]*\./i, ".");
   if (p.nada) { if (fotos.length) await borraRutas(fotos.map((f) => f.ruta)).catch(() => {}); return false; }
   const contesta = async (texto, botones, necesita) => { let e; try { e = await manda(canal, { texto, botones }); } catch (x) { e = { error: x instanceof Falla ? x.message : "No se pudo hablar con Meta" }; }
     await motivo(await guardaSalida(r.platica_id, "base", { texto, media: botones && botones.length ? { botones } : {}, r: e }, necesita), r.motivo_ia); };

@@ -29,7 +29,9 @@
     function fino() { clearTimeout(tF); if (!vivo) return; const r = M.pinta(an, ds, A, o(W, sF)); sF = r.c; fuera = r.fuera; pon(sF); marco(); }
     const medida = () => { const w = A.w / telaFrac * ancho; return { w, h: w * ds.r, fuera, ppp: ds.px / (w / 2.54), pierde: M.pierde(an, ds, d.color || "") > .3 }; };
     const avisa = (fin) => op.alCambiar && op.alCambiar({ acomodo: copia(A), ...medida(), giro: A.giro, deshacer: hist.length > 0, fin: !!fin });
-    const pts = () => M.esquinas(A, ds.r, W).map((p) => [A.cx * W + p[0], A.cy * H + p[1]]), esc = () => W / (sobre.clientWidth || W);
+    const esc = () => W / (sobre.clientWidth || W);
+    // El marco va 7 px afuera del diseño para no taparle la orilla.
+    const pts = () => { const q = M.esquinas(A, ds.r, W), k = esqs ? 0 : 7 * esc(), u = (a, b) => { const l = Math.hypot(q[a][0] - q[b][0], q[a][1] - q[b][1]) || 1; return [(q[a][0] - q[b][0]) / l * k, (q[a][1] - q[b][1]) / l * k]; }; return q.map((p, i) => { const x = u(i, i ^ 1), y = u(i, 3 - i); return [A.cx * W + p[0] + x[0] + y[0], A.cy * H + p[1] + x[1] + y[1]]; }); };
     const giroPt = (q) => { const e = esc(), m = [(q[0][0] + q[1][0]) / 2, (q[0][1] + q[1][1]) / 2], c = [A.cx * W, A.cy * H], k = dis(m, c) || 1, s = m[1] - 34 * e * Math.abs((m[1] - c[1]) / k) < 14 * e ? -1 : 1; return [m[0] + (m[0] - c[0]) / k * 34 * e * s, m[1] + (m[1] - c[1]) / k * 34 * e * s]; };
     function marco() {
       cs.clearRect(0, 0, W, H); if (sin || op.quieto) return; const e = esc(), q = pts(), g = giroPt(q), tono = "#4458a4", bola = (p, r, f) => { cs.beginPath(); cs.arc(p[0], p[1], r * e, 0, 7); cs.fillStyle = f; cs.fill(); cs.lineWidth = 2.5 * e; cs.strokeStyle = "#fff"; cs.stroke(); };
