@@ -754,7 +754,7 @@ html,.app{overflow-x:clip}
 .btn.pri{box-shadow:0 12px 26px -14px color-mix(in srgb,var(--marca) 80%,transparent)}
 .nav-cot,.tabbar .mas-c{color:var(--sobre-marca)!important}
 .btn.ia{color:#fff}
-.nota-papel{--tinta:#0a0e1a;--tinta2:#44516b;--tinta3:#5a6983;--marca:#4458a4;--sobre-marca:#fff;--panel2:#edf2f8;--linea:#d9e1ef;--linea2:#e8edf5}
+.nota-papel{--naranja:#966019;--tinta:#0a0e1a;--tinta2:#44516b;--tinta3:#5a6983;--marca:#4458a4;--sobre-marca:#fff;--panel2:#edf2f8;--linea:#d9e1ef;--linea2:#e8edf5}
 .b12 i{background:color-mix(in srgb,var(--lila) 55%,transparent)}
 .riel .pie .redondo{border-color:var(--linea)}
 @media (min-width:900px) and (max-width:1500px){.cam4 .svIco,.cam4 .maq{width:84px;height:74px}.cam4 button{min-height:176px}}
