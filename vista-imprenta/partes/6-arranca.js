@@ -13,17 +13,18 @@ let an = innerWidth < 900; addEventListener("resize", () => { const a = innerWid
 ["pointerdown", "keydown", "wheel", "touchstart"].forEach((e) => document.addEventListener(e, () => B.toca(), { passive: true, capture: true }));
 /* ---- subir a la nube: se avisa sólo si no se pudo ---- */
 N.alGuardar.folio = (antes, f) => { if (ui.p && ui.p.f === antes) { ui.p.f = f; if ($("#flujo").hidden) pinta(); } toast("El folio " + antes + " ya era de otra cotización. Ésta quedó como " + f + "."); };
+N.alGuardar.cambio = (m) => { toast(m); pinta(); };
 N.alGuardar.falla = (g, m) => { B.abre({ sigue: true }); pregunta("No se guardó en la nube", esc(m) + " Tu cotización " + g.folio + " sigue aquí mientras no cierres la aplicación.", "Reintentar", () => N.reintenta(), "Después"); };
 addEventListener("online", () => N.reintenta());
 addEventListener("beforeunload", (e) => { if (Object.keys(N.porSubir).length) { e.preventDefault(); e.returnValue = ""; } });
 /* ---- quien la abre (puente.js) dice a dónde llegar ---- */
 function llega(q, ya) { if (q.recorrido) setTimeout(() => { if (ui.dentro && $("#flujo").hidden) A.tour(); }, 900); if (q.sigue) return; quitaAviso(); tema(); huecos(); N.fotoTodo(); if (q.vista && LISTAS.includes(q.vista)) { if (!$("#flujo").hidden && C) { return; } ui.dentro = false; ui.hist = []; va(q.vista, q.p); B.traeCambios(); return; }
-  if (q.cot) { const g = N.de(q.cot); if (g) { ui.dentro = false; $("#main").innerHTML = ""; const c = N.copia(g); if (!c.items || !c.items.length) { c.items = [M.itemDeCot(c)]; c.itemId = c.items[0].id; c.iAct = 0; } return abreCot(c, "revisa"); } }
+  if (q.cot) { const g = N.de(q.cot); if (g) { ui.dentro = false; $("#main").innerHTML = ""; const c = N.edita(g); if (!c.items || !c.items.length) { c.items = [M.itemDeCot(c)]; c.itemId = c.items[0].id; c.iAct = 0; } return abreCot(c, "revisa"); } }
   if (!N.ve("cot")) { ui.dentro = false; ui.hist = []; return va(N.ve("dis") ? "diseno" : "taller"); }
   if (!ya || q.nueva) { ui.dentro = false; $("#main").innerHTML = ""; menu(); A.cotizar(); } }
 function huecos() { const h = B.huecos(); ["t", "r", "b", "l"].forEach((k, i) => document.documentElement.style.setProperty("--hueco-" + k, h[i])); }
 addEventListener("resize", huecos);
 M.svDefs(); N.carga(); tema(); huecos();
-window.IM = { cos: { calculaC, desarmaC, muestraC, negocioC, realC, palancaC, idC, moC, hay: () => !!cgApp }, N, A, ui, pinta, va, ojillosEn, anunciosDe, get pz() { return PQ; } };
+window.IM = { cos: { suyoC, hoyC, ivaC, itemC, calculaC, desarmaC, muestraC, negocioC, realC, palancaC, idC, moC, hay: () => !!cgApp }, N, A, ui, pinta, va, ojillosEn, anunciosDe, get pz() { return PQ; } };
 llega(B.lista({ llega, toast, recorrido: () => { if ($("#flujo").hidden) A.tour(); }, pendiente: (f) => !!N.porSubir[f], porSubir: (f) => { N.porSubir[f] = 2; }, cambio: () => { N.fotoTodo(); const f = document.activeElement; if (ui.dentro && !haciendo && !(cgApp && cgApp.ocupada()) && $("#flujo").hidden && $("#velo").hidden && !(f && /^(INPUT|TEXTAREA)$/.test(f.tagName) && f.type !== "checkbox" && f.value)) pinta(); } }));
 })();

@@ -14,7 +14,7 @@ let marco = null, dentro = null, enEspera = null, tab0 = "";
 const NIM = {
   pon(){}, usa(q, fn){ const antes = cot; cot = q; try{ return fn(); } finally { cot = antes; } },
   defaults, defaultParams, icMigra, mx, num, uid, hoyISO, horaAhora, iso, CHECKS, ESTATUS, ROLES, PRIORIDADES, REGIMENES, USOS_CFDI, FORMAS_SAT, ESTADO_REQ, CAMPOS_ITEM,
-  nuevaCot, calcDe, calcUno, sincronizaArmado, armadoDe, piezasDe, svcDe, svcsParaTecnica, svcDeApp, escalaDe, sumaTallas, usaTallas, llevaTallas, llevaColores, coloresDe,
+  nuevaCot, calcDe, calcUno, ajFoto, conAj, sincronizaArmado, armadoDe, piezasDe, svcDe, svcsParaTecnica, svcDeApp, escalaDe, sumaTallas, usaTallas, llevaTallas, llevaColores, coloresDe,
   itemsDe, itemDeCot, guardaItemActivo, nombreItem, descripcionCot, partidasDeCot, cantConUnidad, consumoDe, mueveInsumo, insumoDe, svDescuentaServicios,
   saldoDe, creditoDe, puedeFacturar, autorizacionVigente, plazoDeCliente, ventasDeCliente, vencidaDe, diasDe, textoCobro, facturaDe, baseComision,
   estadoCot, estadoDiseno, opEmpezada, faltaPara, limiteEntrega, mensajeListo, siguienteFolio, folioNuevo, serieFolio, abrevUni: u => u === "m2" ? "m²" : u === "ml" ? "m" : u,
@@ -41,6 +41,14 @@ async function guardaCotizacion(rec){
   try{
     plan();
     const doc = () => ({cot:rec, fecha:rec.fecha, cliente:rec.cliente||"", total:num(rec._total)});
+    const ref = DB ? DB.collection("cotizaciones").doc(rec.folio) : null;
+    /* ya existía: se junta con lo que otro aparato haya cambiado, y si otro la confirmó ya es un pedido y no se encima */
+    if(DB && !rec.op && (!rec.nid || yaEnNube.has(rec.nid) || rec.de)){
+      const d = await ref.get(), hoy = !d.error && d.exists ? (d.data()||{}).cot : null;
+      if(hoy && hoy.op && mismoDoc(hoy, rec)){ ponOrden(copiaDe(hoy)); return {error:"Este pedido ya se confirmó en otro aparato. Lo que cambiaste aquí no se guardó.", cambio:true}; }
+      if(hoy && rec.nid && mismoDoc(hoy, rec)) yaEnNube.add(rec.nid);
+    }
+    delete rec.de;
     /* la primera vez se crea sin encimar: si otro aparato ya usó ese folio, toma el que sigue */
     if(rec.nid && !yaEnNube.has(rec.nid)){
       const antes = rec.folio;
@@ -48,7 +56,11 @@ async function guardaCotizacion(rec){
       yaEnNube.add(rec.nid);
       if(!DB) lsSet("cots", guardadas);
       if(rec.folio !== antes) return {ok:true, folio:rec.folio, antes};
-    } else if(DB) await DB.collection("cotizaciones").doc(rec.folio).set(doc());
+    } else if(DB){
+      await ref.set(doc());
+      /* si se juntó con lo que cambió otro aparato, el total es el de la cotización ya junta */
+      const t = calcDe(rec); if(Math.abs(num(rec._total) - t.total) > 0.004){ rec._total = t.total; rec._unit = t.precioUnit; await ref.set(doc()); }
+    }
     else lsSet("cots", guardadas);
   }catch(e){ return {error: e && e.message && e.code !== "red" ? e.message : "No se guardó en la nube. Revisa tu internet y vuelve a intentarlo."}; }
   return {ok:true};

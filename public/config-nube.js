@@ -287,7 +287,7 @@
       return revisando;
     }
 
-    return {db: op.db, base, guarda, revisa, pendiente, estado};
+    return {db: op.db, base, guarda, revisa, pendiente, estado, sinSubir: () => fallando && pendiente()};
   }
 
   window.NuvoorConfigNube = {canon, mezcla, aplicaEnSitio, crea};

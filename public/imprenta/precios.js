@@ -35,9 +35,9 @@
   function busca(q, ks) { const c = cliente(q), L = listaDe(q); for (const k of ks) { const e = c && c.pactos && c.pactos[k]; if (e && e.v != null) return { v: n(e.v), de: "cliente", k }; } if (!L.base) for (const k of ks) if (L.px[k] != null && L.px[k] !== "") return { v: n(L.px[k]), de: "lista", l: L.nom, k }; return null; }
   function uno(q, it, llena) {
     if (it.modo === "impresion") {
-      if (!it.svc || !it.svc.st) return; const { pid, st } = it.svc, o = opDe(pid, st); if (!o) return; const k = String(o.id), v0 = st.px || {};
+      if (!it.svc || !it.svc.st) return; const { pid, st } = it.svc; if (!llena) { delete st.cong; if (st.rmat) delete st.rmat.cong; } const o = opDe(pid, st); if (!o) return; const k = String(o.id), v0 = st.px || {};
       if (st.pf && st.pf.m === "unidad" && st.pf.op !== k) { it._pfFue = 1; delete st.pf; }
-      if (llena) M().svCongela(pid, st); else { delete st.cong; if (st.rmat) delete st.rmat.cong; } if (llena && v0[k]) return; st.px = llena ? v0 : {}; st.px[k] = busca(q, [kSvc(pid, k)]) || { v: n(o.p), de: "pub" }; return;
+      if (llena) M().svCongela(pid, st); if (llena && v0[k]) return; st.px = llena ? v0 : {}; st.px[k] = busca(q, [kSvc(pid, k)]) || { v: n(o.p), de: "pub" }; return;
     }
     const a = it.px || {}, px = llena ? a : {}; if (!px.tec || !llena) px.tec = llena && a.tec ? a.tec : {};
     const kp = kPieza(it); if (!llena || px.kp !== kp) { const e = it.articuloId && (it.apps || []).length ? busca(q, [kp]) : null; if (e && e.de === "cliente") px.pieza = e; else delete px.pieza; px.kp = kp; }
@@ -45,9 +45,9 @@
     (it.apps || []).forEach((p) => { const m = [p.tecnicaId, p.tamanoId || "", n(p.ancho), n(p.alto)].join("|"); if (llena && px.tec[p.id] && px.tec[p.id].m === m) return; const e = busca(q, (p.tamanoId ? ["t:" + p.tecnicaId + ":" + p.tamanoId] : []).concat(["t:" + p.tecnicaId])) || { v: null, de: "pub" }; e.m = m; px.tec[p.id] = e; });
     it.px = px;
   }
-  function resuelve(q) { if (!q || !S() || !S().cat.listas) return;  const its = q.items && q.items.length ? q.items : null; uno(q, q, !!q.cong); if (its) its.forEach((it, i) => { if (it.id === q.itemId || i === q.iAct) { it.px = q.px; it.pf = q.pf; if (q.modo === "impresion") it.svc = q.svc; } else uno(q, it, !!q.cong); }); }
+  function resuelve(q) { if (!q || !S() || !S().cat.listas) return; if (!q.cong) delete q.aj;  const its = q.items && q.items.length ? q.items : null; uno(q, q, !!q.cong); if (its) its.forEach((it, i) => { if (it.id === q.itemId || i === q.iAct) { it.px = q.px; it.pf = q.pf; if (q.modo === "impresion") it.svc = q.svc; } else uno(q, it, !!q.cong); }); }
   /* una cotización guardada se queda con sus precios aunque después cambien el catálogo o las listas */
-  function congela(g) { const its = g.items && g.items.length ? g.items : [g]; its.forEach((it) => uno(g, it, true)); if (its[0] !== g) { const it = its.find((x) => x.id === g.itemId) || its[0]; g.px = it.px; g.pf = it.pf; if (it.svc) g.svc = it.svc; } g.cong = true; }
+  function congela(g) { const its = g.items && g.items.length ? g.items : [g]; its.forEach((it) => uno(g, it, true)); if (its[0] !== g) { const it = its.find((x) => x.id === g.itemId) || its[0]; g.px = it.px; g.pf = it.pf; if (it.svc) g.svc = it.svc; } g.cong = true; if (M().ajFoto) g.aj = M().ajFoto(g); }
 
   /* ---- de dónde sale el precio de un concepto ---- */
   function origen(q, it) {

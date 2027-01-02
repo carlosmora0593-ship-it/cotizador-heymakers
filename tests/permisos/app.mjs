@@ -8,7 +8,7 @@ export {q,x,I,vend,dI,uid};
 export const V2=uid(),TAL=uid(),DIS=uid();
 export const zz=ms=>new Promise(r=>setTimeout(r,ms)),bien=[],mal=[];
 /* espera a que la base tenga algo, hasta 10 segundos */
-export const hasta=async f=>{for(let i=0;i<50;i++){try{if(f())return true;}catch{}await zz(200);}return false;};
+export const hasta=async (f,ms=10000)=>{for(let i=0;i<ms/200;i++){try{if(f())return true;}catch{}await zz(200);}return false;};
 export const T=(n,c,v)=>{(c?bien:mal).push(n);console.log((c?'✓ ':'✗ ')+n+(c?'':' → '+JSON.stringify(v)?.slice(0,600)));};
 /* ---------- los datos ---------- */
 x(`alter table auth.users disable trigger user;`+[V2,TAL,DIS].map((u,i)=>`insert into auth.users(id,email) values('${u}','p${i}@ejemplo.test');`).join('')+
