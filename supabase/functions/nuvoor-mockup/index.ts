@@ -119,7 +119,7 @@ const publicas: Record<string, (d: any) => Promise<Response>> = {
   aprueba: async (d) => {
     const m = await delLink(d.t);
     if (m.estado !== "aprobado") {
-      await rpc("nexus_mockup_acomoda", { p_token: d.t, p: cambios(d) });
+      await rpc("nexus_mockup_acomoda", { p_token: d.t, p: { ...cambios(d), final: true } });
       const a = await rpc("nexus_mockup_aprueba", { p_id: m.id, p_por: "link", p_cantidad: cantidadDe(d.cantidad) });
       if (!a.ya) {
         // Aunque la foto final no se pudiera pintar, lo aprobado ya quedó guardado con su lugar y su tamaño.

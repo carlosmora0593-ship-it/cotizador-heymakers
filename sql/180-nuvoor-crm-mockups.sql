@@ -349,7 +349,7 @@ begin
   select * into m from public.nexus_mockups where token = p_token and vence > now() and sin_archivos is null for update;
   if m.id is null then raise exception 'Este link ya venció.' using errcode = '22023'; end if;
   if m.estado = 'aprobado' then raise exception 'Este mockup ya está aprobado.' using errcode = '22023'; end if;
-  if m.cambios >= 60 then raise exception 'Ya se guardó muchas veces. Escríbele al negocio por el chat.' using errcode = '22023'; end if;
+  if m.cambios >= 60 and not coalesce((p->>'final')::boolean, false) then raise exception 'Ya se guardó muchas veces. Escríbele al negocio por el chat.' using errcode = '22023'; end if;
   if octet_length(p::text) > 2000 then raise exception 'Datos no válidos.' using errcode = '22023'; end if;
   update public.nexus_mockups set acomodo = coalesce(p->'acomodo', acomodo), quita_fondo = coalesce((p->>'quita_fondo')::boolean, quita_fondo),
          cantidad = coalesce(nullif(p->>'cantidad', '')::int, cantidad), cambios = cambios + 1, actualizado = now() where id = m.id;
