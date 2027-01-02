@@ -5,7 +5,7 @@
   "use strict";
   const LLAVE = "nuvoor_arranque", uid = () => "a" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const lee = () => { try { return JSON.parse(w.localStorage.getItem(LLAVE) || "null"); } catch (e) { return null; } };
-  const quita = () => { try { w.localStorage.removeItem(LLAVE); } catch (e) { } };
+  const quita = () => { const m = lee(); try { if (m) w.localStorage.setItem("nuvoor_tutorial_nuevo", String(m.cuenta)); w.localStorage.removeItem(LLAVE); } catch (e) { } };
   const marca = (cuenta, sis) => { const m = lee(); return m && String(m.cuenta) === String(cuenta) && m.sis === sis ? m : null; };
   /* ¿la nube de este negocio está vacía? Si no se puede saber, no se toca nada. */
   async function vacia(sb, cuenta, prefijo) { try { let q = sb.from("documentos").select("doc_id").eq("cuenta_id", cuenta); if (prefijo) q = q.like("coleccion", prefijo + "%"); const { data, error } = await q.limit(1); return !error && Array.isArray(data) && !data.length; } catch (e) { return false; } }

@@ -8,6 +8,7 @@
  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const G=n=>{try{return (0,eval)(n)}catch(e){return undefined}};          /* lee un global declarado con let/const */
  const ICO={
+  herr:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
   sat:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8.5 15l2.2 2.2L15.5 12.5"/>',
   precio:'<path d="M12 2v20"/><path d="M17 6.5c0-1.9-2.2-3-5-3s-5 1.1-5 3 2.2 2.8 5 3.3 5 1.4 5 3.4-2.2 3.3-5 3.3-5-1.4-5-3.3"/>',
   folios:'<path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h4"/>',
@@ -47,6 +48,11 @@
 .bnt:hover,.bnt:focus-visible{transform:translateY(-2px);box-shadow:0 10px 24px -12px rgba(15,23,42,.28);border-color:#cbd5e1;outline:none}
 .bnt:focus-visible{border-color:var(--b-ac);box-shadow:0 0 0 3px rgba(37,99,235,.25)}
 .bnt.ancho{grid-column:span 2;grid-row:span 2;justify-content:space-between;gap:20px;background:linear-gradient(135deg,var(--b-card) 0%,var(--b-acs) 100%)}
+.bnt.todo{grid-column:1/-1;cursor:default}.bnt.todo:hover{transform:none;box-shadow:none;border-color:var(--b-line)}
+.bntTres{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px}
+.bntTres button{position:relative;min-height:64px;padding:11px 40px 11px 14px;text-align:left;border:1px solid var(--b-line);border-radius:11px;background:var(--b-bg);color:inherit;font:inherit;cursor:pointer;transition:border-color .18s,background .18s}
+.bntTres button:hover{border-color:var(--c)}.bntTres button:focus-visible{outline:2px solid var(--b-ac);outline-offset:2px}
+.bntTres b{display:block;font-size:14px;font-weight:700}.bntTres small{display:block;font-size:12.5px;color:var(--b-sub)}.bntTres svg{position:absolute;right:13px;top:50%;width:17px;height:17px;margin-top:-8.5px;color:var(--b-mute)}
 .bntCab{display:flex;align-items:center;gap:10px}
 .bnt{--c:var(--b-ac)}
 .bntIco{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c);flex:none}
@@ -86,7 +92,8 @@
 .bntLink{align-self:flex-start;border:0;background:none;padding:0;color:var(--b-ac);font:700 12.5px/1.2 inherit;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .bntNum{position:absolute;top:20px;right:48px;min-width:20px;height:20px;border-radius:10px;padding:0 6px;background:var(--b-warn);color:#fff;font:700 11px/20px inherit;text-align:center}
 @container bnt (max-width:760px){.bntGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.bnt.ancho{grid-row:auto}}
-@container bnt (max-width:480px){.bntGrid{grid-template-columns:minmax(0,1fr)}.bnt.ancho{grid-column:auto;grid-row:auto}}
+@container bnt (max-width:940px){.bntPlanoHost .bntGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.bntPlanoHost .bnt.ancho{grid-row:auto}}
+@container bnt (max-width:480px){.bntPlanoHost .bntGrid{grid-template-columns:minmax(0,1fr)}.bntPlanoHost .bnt.ancho{grid-column:auto}.bntGrid{grid-template-columns:minmax(0,1fr)}.bnt.ancho{grid-column:auto;grid-row:auto}}
 @media (prefers-reduced-motion:reduce){.bnt{transition:none}.bnt:hover{transform:none}}
 `;
  const st=document.createElement('style');st.id='bntCss';st.textContent=CSS;document.head.appendChild(st);
@@ -245,7 +252,7 @@
   const ab=(k)=>D.abre&&D.abre[k]?'data-bnt-abre="'+k+'"':'';
   const f=PLANO.ficha,N=D.negocio||{},T=PLANO.timbres;
   const rest=T&&Number.isFinite(+T.restantes)&&+T.incluye>0?String(T.restantes)+' de '+T.incluye:'—';
-  const A=[],B=[];
+  const A=[],B=[],C=[];
   if(D.abre&&D.abre.factura){
    const on=!!(f&&f.conectado);let venc='—',vp='';
    if(f&&f.csd_vigencia_hasta){const n=dias(f.csd_vigencia_hasta);venc=fecha(f.csd_vigencia_hasta);if(n<0)vp=pill('Sello vencido','bad');else if(n<=30)vp=pill('Vence en '+n+' días','warn')}
@@ -254,28 +261,20 @@
     '<div class="bntDatos">'+dato('RFC vinculado',(f&&f.rfc)||'Sin capturar')+dato('Vence tu sello (CSD)',venc)+dato('Timbres restantes',rest)+'</div>'+
     '<p class="bntMini">'+(on?'Tus datos fiscales, sellos y aviso de privacidad están en un solo lugar.':'Captura tus datos, sube tus sellos y acepta el aviso: en minutos facturas desde aquí.')+'</p></div>');
   }
-  if(D.impuestos&&D.abre.impuestos)A.push('<div class="bnt" role="button" tabindex="0" '+ab('impuestos')+' style="--c:'+COL.precio+'">'+cab('precio',D.impuestos.titulo||'Impuestos y servicio','IVA, propina y cargo por servicio')+'<div class="bntFilas">'+D.impuestos.pills.map(x=>pill(x[0],x[1]||'')).join('')+'</div></div>');
-  if(D.folios&&D.abre.folios)A.push('<div class="bnt" role="button" tabindex="0" '+ab('folios')+' style="--c:'+COL.folios+'">'+cab('folios','Folios internos','prefijo y formato')+'<div>'+D.folios.map(x=>'<div class="bntFolio"><span>'+esc(x[0])+'</span><code>'+esc(x[1])+'</code></div>').join('')+'</div><p class="bntMini">Aparte del folio fiscal de tus facturas.</p></div>');
+  /* Identidad lleva también los impuestos, el servicio y los folios: todo lo que es de la empresa en un solo cuadro. */
   if(D.abre.negocio){
    const nom=N.nombre||'Tu negocio',ini=esc((nom.trim()[0]||'N').toUpperCase());
-   B.push('<div class="bnt" role="button" tabindex="0" '+ab('negocio')+' style="--c:'+COL.empresa+'">'+cab('empresa','Identidad de empresa','lo que sale impreso')+
-    '<div class="bntEnc">'+(N.logo?'<img src="'+esc(N.logo)+'" alt="Logo de '+esc(nom)+'">':'<i>'+ini+'</i>')+'<div><b>'+esc(nom)+'</b><small>'+esc(N.tel||'Sin teléfono')+'</small><small>'+esc(N.dir||'Sin dirección')+'</small></div></div></div>');
-  }
-  if(D.abre.claves){
-   const pins=+D.pins||0,min=+D.bloqueoMin||0;
-   B.push('<div class="bnt" role="button" tabindex="0" '+ab('claves')+' style="--c:'+COL.claves+'">'+cab('claves','Claves, PIN y bloqueo','el PIN para checar y entrar')+
-    '<div class="bntFilas">'+pill(pins+(pins===1?' PIN activo':' PINs activos'),pins?'':'gris')+pill(min>0?'Bloqueo a los '+min+' min':'Sin bloqueo automático',min>0?'':'gris')+'</div>'+
-    (D.abre.personal?'<button type="button" class="bntLink" data-bnt-abre="personal">Altas y permisos en Personal →</button>':'')+'</div>');
-  }
-  if(D.alternaTema){
-   B.push('<div class="bnt" role="button" tabindex="0" data-bnt-abre="tema" style="--c:'+COL.tema+'">'+cab('tema','Apariencia y marca','tema claro u oscuro')+
-    '<div class="bntFilas"><div class="bntSw" role="group" aria-label="Modo de color"><button type="button" data-bnt-modo="claro" aria-pressed="'+(!D.oscuro)+'">Claro</button><button type="button" data-bnt-modo="oscuro" aria-pressed="'+(!!D.oscuro)+'">Oscuro</button></div></div></div>');
+   B.push('<div class="bnt" role="button" tabindex="0" '+ab('negocio')+' style="--c:'+COL.empresa+'">'+cab('empresa','Identidad de la empresa',D.impuestos?'lo impreso, tus impuestos y tus folios':'lo que sale impreso')+
+    '<div class="bntEnc">'+(N.logo?'<img src="'+esc(N.logo)+'" alt="Logo de '+esc(nom)+'">':'<i>'+ini+'</i>')+'<div><b>'+esc(nom)+'</b>'+(D.impuestos||N.tel?'<small>'+esc(N.tel||'Sin teléfono')+'</small>':'')+(D.impuestos||N.dir?'<small>'+esc(N.dir||'Sin dirección')+'</small>':'')+'</div></div>'+
+    (D.impuestos?'<div class="bntFilas">'+D.impuestos.pills.map(x=>pill(x[0],x[1]||'')).join('')+'</div>':'')+
+    (D.folios?'<div>'+D.folios.map(x=>'<div class="bntFolio"><span>Folio de '+esc(x[0].toLowerCase())+'</span><code>'+esc(x[1])+'</code></div>').join('')+'</div>':'')+'</div>');
   }
   const ia=D.creditosIA;
   B.push('<div class="bnt" role="button" tabindex="0" '+(D.abre.plan?ab('plan'):'')+' style="--c:'+COL.plan+'">'+cab('plan','Mi plan y créditos',D.vence?'vigente hasta '+D.vence:'')+
    '<div class="bntFilas">'+pill('Plan '+(D.plan||'Prueba gratis'))+'</div><div class="bntDatos">'+dato('Timbres CFDI del mes',rest)+dato('Créditos de IA',ia!=null?String(ia):'Próximamente')+'</div></div>');
-  const html='<div class="bntw">'+(A.length?'<section class="bntBloque"><h3>Operación y finanzas</h3><p>Lo que cobras, cómo facturas y cómo se numera.</p><div class="bntGrid">'+A.join('')+'</div></section>':'')+
-   '<section class="bntBloque"><h3>Empresa, seguridad y cuenta</h3><p>Tu negocio, quién entra y tu suscripción.</p><div class="bntGrid">'+B.join('')+'</div></section></div>';
+  if(D.abre.herramientas&&D.herramientas)C.push('<div class="bnt todo" style="--c:'+COL.tema+'">'+'<div class="bntCab"><span class="bntIco">'+svg(ICO.herr)+'</span><span class="bntT">Herramientas<small>lo que usa tu negocio, cuánto te rinde y tu impuesto</small></span></div><div class="bntTres">'+
+   D.herramientas.map(x=>'<button type="button" data-bnt-abre="herramientas" data-bnt-parte="'+esc(x[0])+'"><b>'+esc(x[1])+'</b><small>'+esc(x[2])+'</small>'+svg(ICO.flecha)+'</button>').join('')+'</div></div>');
+  const html='<div class="bntw"><div class="bntGrid">'+A.concat(B,C).join('')+'</div></div>';
   if(h.__h!==html){h.__h=html;h.innerHTML=html}
   if(typeof D.despues==='function'){try{D.despues()}catch(e){}}
   cargaPlano(D);
@@ -294,12 +293,9 @@
  document.addEventListener('click',e=>{
   const w=e.target.closest&&e.target.closest('#bntPlano');if(!w)return;
   let D=null;try{D=window.NuvoorAjustesDatos()}catch(x){}if(!D)return;
-  const m=e.target.closest('[data-bnt-modo]');
-  if(m){e.stopPropagation();try{D.alternaTema(m.dataset.bntModo==='oscuro')}catch(x){}setTimeout(pintaPlano,150);return}
   const a=e.target.closest('[data-bnt-abre]');if(!a)return;
   e.stopPropagation();const k=a.dataset.bntAbre;
-  if(k==='tema')return;
-  try{D.abre[k]&&D.abre[k]()}catch(x){}
+  try{D.abre[k]&&D.abre[k](a.dataset.bntParte)}catch(x){}
   pintaPlano();
  },true);
 
