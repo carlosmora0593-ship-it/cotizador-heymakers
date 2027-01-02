@@ -3896,6 +3896,8 @@ function vaA(k){
   });
   $$("#tabs button").forEach(b=> b.setAttribute("aria-selected", String(b.dataset.tab === k)));
   if(k === "inicio")   renderInicio();
+  /* Al entrar a una cuenta se pregunta a la nube de una vez: si el menú cambió en otro equipo, ya no hay que esperar la vuelta de cada 10 segundos. */
+  if(cambioVista && k === "comanda") recargaCambiosNube();
   if(k === "eventos")  renderEventos();
   if(k === "mesas")    renderMesas();
   if(k === "cocina")   renderCocina();
@@ -5526,11 +5528,11 @@ function pqSigue(espera=0){
 /* La ventana mide desde el principio lo de su pregunta más larga: así no brinca ni se mueve «Agregar» al avanzar. */
 function pqMide(){
   if($("#modalMods").hidden||!modPlat)return;
-  const caja=$("#modsPasos"),hoja=caja.parentElement,antes=caja.scrollTop;caja.style.minHeight="";
+  const caja=$("#modsPasos"),hoja=caja.parentElement,antes=caja.scrollTop;caja.style.flex="";
   let alto=0;pqPasos.forEach(p=>{const c=p.e.querySelector(".pqCont");pqPasos.forEach(q=>q.e.querySelector(".pqCont").hidden=q!==p);if(c)alto=Math.max(alto,caja.scrollHeight);});
   pqPasos.forEach((q,i)=>q.e.querySelector(".pqCont").hidden=i!==pqAbierto);
-  const tope=parseFloat(getComputedStyle(hoja).maxHeight)-(hoja.offsetHeight-caja.offsetHeight);
-  caja.style.minHeight=Math.min(alto,Number.isFinite(tope)?tope:alto)+"px";caja.scrollTop=antes;
+  /* Si el alto no cabe, la hoja lo encoge y la pregunta abierta se acomoda sola a la vista. */
+  caja.style.flex="0 1 "+alto+"px";caja.scrollTop=antes;
 }
 window.addEventListener("resize",()=>{if(!$("#modalMods").hidden){pqMide();if(!document.activeElement?.matches("#modsPasos input"))pqAbre(pqAbierto,false);}});
 function pqCierra(){clearTimeout(pqReloj);$("#modalMods").hidden=true;modPlat=null;pqPasos=[];pqAbierto=-1;if(pqRegresa?.isConnected)pqRegresa.focus({preventScroll:true});pqRegresa=null;}
@@ -13515,7 +13517,7 @@ iniciaRestaurant();
 })();
 </script><script src="../uso.js?v=20261110-1700" data-producto="restaurant" defer></script>
 <script src="../herramientas.js?v=20270101-2145" defer></script>
-<script src="../tutorial.js?v=20270101-2145" defer></script>
+<script src="../tutorial.js?v=20270102-0000" defer></script>
 <script src="./estilo-2027.js?v=20261227-0230" defer></script>
 <script src="../nuvoor-telefono.js?v=20261205-2200" defer></script>
 </body>
