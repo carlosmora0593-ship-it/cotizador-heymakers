@@ -1,5 +1,5 @@
 /* Nuvoor · Tutorial dentro de la aplicación.
-   El personaje es la N de Nuvoor con su estrella: la estrella va a lo que hay que tocar y la N lo mira.
+   El personaje es el ajolote de Nuvoor (ajolote.js): se para sobre el globo, mira y señala lo que hay que tocar.
    Se avanza usando la aplicación de verdad. Queda en el menú 15 días por persona y siempre en Ajustes › Herramientas.
    Cada sistema entrega window.NuvoorTutorialApp = { producto, cuenta, persona, va(vista), vista(), practica(), deshaz() } y aquí van sus pasos. */
 (() => { 'use strict';
@@ -47,7 +47,8 @@
   };
 
   /* ---- el personaje ---- */
-  const personaje = () => `<span class="nvp" aria-hidden="true"><img class="n" src="${BASE}img/marca/n-body.png" alt=""><i class="o a"><b></b></i><i class="o z"><b></b></i></span>`;
+  const LISTO = window.NuvoorAjolote ? Promise.resolve() : new Promise((ya) => { const s = document.createElement('script'); s.src = BASE + 'ajolote.js' + ((document.currentScript || {}).src || '').replace(/^[^?]*/, ''); s.onload = s.onerror = () => { ya(); boton(); }; document.head.append(s); });
+  let carita = ''; const personaje = () => { if (!carita && window.NuvoorAjolote) carita = NuvoorAjolote.svg('reposo', { vb: '-6 42 492 262', t: 1 }); return `<span class="nvp" aria-hidden="true">${carita}</span>`; };
   const css = document.createElement('style'); css.textContent = `
 .nvt{position:fixed;inset:0;z-index:2147482000;pointer-events:none;font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--t-c:#fff;--t-t:#111a2e;--t-s:#4b5a73;--t-l:#dfe5ee;--t-a:#4458a4}
 :root:is([data-theme="dark"],[data-tema="oscuro"]) .nvt{--t-c:#172136;--t-t:#eef2fa;--t-s:#b3bfd2;--t-l:#33415d;--t-a:#5d73c9}
@@ -59,20 +60,19 @@
 .nvt .g{position:fixed;left:0;top:0;width:min(372px,calc(100vw - 24px));pointer-events:auto;transition:transform .42s cubic-bezier(.3,.8,.3,1);z-index:2}
 .nvt .b{position:relative;padding:18px 18px 16px;border-radius:16px;background:var(--t-c);color:var(--t-t);box-shadow:0 18px 50px -12px rgba(8,14,30,.5);animation:nvtE .3s cubic-bezier(.2,.8,.3,1)}
 @keyframes nvtE{from{opacity:0;transform:translateY(8px)}}
-.nvt .b .cab{display:flex;align-items:center;gap:8px;min-height:30px;margin:0 0 8px;padding-left:74px;font-size:12.500px;font-weight:600;color:var(--t-s)}.nvt .b .cab span{flex:1;min-width:0}
+.nvt .b .cab{display:flex;align-items:center;gap:8px;min-height:30px;margin:0 0 8px;font-size:12.500px;font-weight:600;color:var(--t-s)}.nvt .b .cab span{flex:1;min-width:0}
 .nvt h2{margin:0 0 5px;font-size:19px;line-height:1.25;font-weight:700;letter-spacing:-.01em;color:var(--t-t);font-family:inherit;text-transform:none;font-style:normal}.nvt h2:is(:focus,:focus-visible){outline:none!important;box-shadow:none!important}.nvt .b p{margin:0;color:var(--t-s);font-size:15px}
 .nvt .ba{height:4px;border-radius:9px;background:var(--t-l);overflow:hidden;margin:14px 0 12px}.nvt .ba i{display:block;height:100%;border-radius:9px;background:var(--t-a);transition:width .4s}
 .nvt .bo{display:flex;gap:8px;align-items:center}.nvt .bo span{flex:1;font-size:13px;font-weight:600;color:var(--t-a)}:root:is([data-theme="dark"],[data-tema="oscuro"]) .nvt .bo span{color:#a9b9f5}
 .nvt button{min-height:44px;padding:0 16px;border:1px solid var(--t-l);border-radius:10px;background:transparent;color:var(--t-t);font:600 14.500px/1 Inter,system-ui,sans-serif;cursor:pointer;margin:0}.nvt button.pri{background:#4458a4;border-color:#4458a4;color:#fff}.nvt button.sa{border:0;padding:0 8px;min-height:44px;margin:-8px -8px -8px 0;color:var(--t-s);font-size:13px}.nvt button:focus-visible{outline:3px solid #8fa2ea;outline-offset:2px}
-.nvp{position:relative;display:block;width:62px;height:62px}.nvp .n{display:block;width:100%;height:100%;object-fit:contain}
-.nvp .o{position:absolute;top:14%;width:11.500%;height:16%;border-radius:50%;background:#fff;overflow:hidden;animation:nvtP 4.600s infinite}.nvp .o.a{left:8.500%}.nvp .o.z{left:22.500%}
-.nvp .o b{position:absolute;left:50%;top:50%;width:58%;height:54%;margin:-27% 0 0 -29%;border-radius:50%;background:#141b33;transform:translate(var(--mx,0),var(--my,0));transition:transform .35s}
-@keyframes nvtP{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.08)}}
-.nvt .b>.nvp{position:absolute;left:14px;top:-26px;transform-origin:50% 100%;animation:nvtS .6s cubic-bezier(.3,1.400,.5,1)}
-@keyframes nvtS{0%{transform:translateY(20px) scaleY(.8)}60%{transform:translateY(-5px) scaleY(1.04)}}
-.nvt .b.gr{padding-top:22px;text-align:center}.nvt .b.gr>.nvp{position:relative;left:auto;top:auto;width:112px;height:112px;margin:0 auto 12px}.nvt .b.gr h2{font-size:23px}.nvt .b.gr .bo{justify-content:center;margin-top:18px;flex-wrap:wrap}.nvt .b.gr button{flex:1 1 130px}
-.nvtA>div{position:absolute;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));width:max-content;max-width:calc(100vw - 24px);transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:10px 16px 10px 12px;border-radius:14px;background:var(--t-c);color:var(--t-t);box-shadow:0 14px 40px -10px rgba(8,14,30,.5);font-size:14px;animation:nvtF .3s}.nvtA b{display:block;font-weight:600;font-size:12.500px;color:var(--t-s)}.nvtA .nvp{width:38px;height:38px;flex:none}@keyframes nvtF{from{opacity:0}}
-.nvtMenu{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:none;color:inherit;font:600 14px/1.2 Inter,system-ui,sans-serif;text-align:left;cursor:pointer}.nvtMenu .nvp{width:24px;height:24px;flex:none}.nvtMenu span.x{flex:1}.nvtMenu small{white-space:nowrap;font-weight:500;font-size:12px;opacity:.75}.nvtMenu:hover{background:rgba(68,88,164,.1)}.nvtMenu:focus-visible{outline:2px solid #4458a4}
+.nvp{display:block;width:62px;height:34px}.nvp svg{display:block;width:100%;height:100%}
+.nvt .per{position:fixed;left:0;top:0;width:100px;height:100px;z-index:3;transform-origin:50% 100%;transition:transform .62s cubic-bezier(.3,1.08,.4,1),width .42s cubic-bezier(.3,.8,.3,1),height .42s cubic-bezier(.3,.8,.3,1),opacity .25s}.nvt .per.no{opacity:0}
+.nvt .per>div{width:100%;height:100%;transition:transform .34s cubic-bezier(.4,0,.2,1);transform-origin:46% 50%}.nvt .per.vol>div{transform:scaleX(-1)}.nvt .per svg{display:block;width:100%;height:100%;overflow:visible}
+:root:is([data-theme="dark"],[data-tema="oscuro"]) :is(.nvt .per,.nvp) svg{filter:drop-shadow(0 0 1px rgba(200,214,255,.6))}.nvt .per svg{filter:drop-shadow(0 4px 8px rgba(8,14,34,.28))}
+.nvt .b>.nvp{display:none}.nvt .g.solo .b>.nvp{display:block;position:absolute;left:15px;top:9px;width:58px}
+.nvt .b.gr{padding-top:calc(var(--per,210px) + 18px);text-align:center}.nvt .b.gr h2{font-size:23px}.nvt .b.gr .bo{justify-content:center;margin-top:18px;flex-wrap:wrap}.nvt .b.gr button{flex:1 1 130px}
+.nvtA>div{position:absolute;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));width:max-content;max-width:calc(100vw - 24px);transform:translateX(-50%);display:flex;align-items:center;gap:12px;padding:10px 16px 10px 12px;border-radius:14px;background:var(--t-c);color:var(--t-t);box-shadow:0 14px 40px -10px rgba(8,14,30,.5);font-size:14px;animation:nvtF .3s}.nvtA b{display:block;font-weight:600;font-size:12.500px;color:var(--t-s)}.nvt .g.solo .cab{padding-left:70px}.nvtA .nvp{width:62px;height:34px;flex:none}@keyframes nvtF{from{opacity:0}}
+.nvtMenu{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:none;color:inherit;font:600 14px/1.2 Inter,system-ui,sans-serif;text-align:left;cursor:pointer}.nvtMenu .nvp{width:30px;height:17px;margin:0 -3px;flex:none}.nvtMenu span.x{flex:1}.nvtMenu small{white-space:nowrap;font-weight:500;font-size:12px;opacity:.75}.nvtMenu:hover{background:rgba(68,88,164,.1)}.nvtMenu:focus-visible{outline:2px solid #4458a4}
 .nvt .g.mini .b{display:flex;flex-direction:row-reverse;align-items:center;gap:8px;padding:4px 14px;animation:none}.nvt .g.mini :is(.nvp,p,.ba,.bo,.cab>span){display:none}.nvt .g.mini .cab{margin:0;padding:0;flex:none}.nvt .g.mini h2{flex:1;min-width:0;margin:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.nvt .g.mini .sa{margin:0 -8px 0 0}
 @media(max-width:400px){.nvt h2{font-size:18px}.nvt .b{padding:16px 15px 14px}}
 @media(prefers-reduced-motion:reduce){.nvt *,.nvp *{transition:none!important;animation:none!important}}`; document.head.append(css);
@@ -84,14 +84,14 @@
   const dias = (n) => n === 1 ? t('queda 1 día|1 day left|1 jour restant|resta 1 dia') : t('quedan # días|# days left|# jours restants|restam # dias').replace('#', n);
 
   /* ---- motor ---- */
-  let L = null, i = 0, raiz = null, obj = null, cuadro = 0, sig = 0, ultimo = '', desdePaso = 0, yendo = false, sinPaso = 0, vuelta = 0, otro = false;
+  let L = null, i = 0, raiz = null, obj = null, cuadro = 0, sig = 0, ultimo = '', desdePaso = 0, yendo = false, sinPaso = 0, vuelta = 0, otro = false, aj = null, gesto = '';
   const el = (c) => raiz.querySelector(c);
   function abre() {
     if (L || !PASOS[app().producto]) return; L = [{ m: 'centro', k: 'hola' }, ...PASOS[app().producto], { m: 'centro', k: 'fin' }]; i = 0; pon({ visto: Date.now() });
-    raiz = document.createElement('div'); raiz.className = 'nvt'; raiz.innerHTML = '<div class="p"></div><div class="p"></div><div class="p"></div><div class="p"></div><div class="h no"></div><div class="e"><img src="' + BASE + 'img/marca/star.png" alt=""></div><div class="g" role="dialog" aria-live="polite" aria-label="Tutorial"></div>'; document.body.append(raiz);
+    raiz = document.createElement('div'); raiz.className = 'nvt'; raiz.innerHTML = '<div class="p"></div><div class="p"></div><div class="p"></div><div class="p"></div><div class="h no"></div><div class="e"><img src="' + BASE + 'img/marca/star.png" alt=""></div><div class="per no" aria-hidden="true"><div></div></div><div class="g" role="dialog" aria-live="polite" aria-label="Tutorial"></div>'; document.body.append(raiz); aj = window.NuvoorAjolote ? NuvoorAjolote.monta(el('.per>div'), { pose: 'saluda' }) : null; gesto = ''; if (!aj) LISTO.then(() => { if (L && !aj && window.NuvoorAjolote) { aj = NuvoorAjolote.monta(el('.per>div'), { pose: 'saluda' }); gesto = ''; coloca(); } });
     document.addEventListener('click', toque, true); document.addEventListener('keydown', tecla, true); paso(0, 1); cuadro = requestAnimationFrame(sigue);
   }
-  function cierra() { if (!L) return; const n = L.length; cancelAnimationFrame(cuadro); clearTimeout(sig); document.removeEventListener('click', toque, true); document.removeEventListener('keydown', tecla, true); try { app().deshaz && app().deshaz(); } catch (_) {} if (i >= n - 1) pon({ hecho: Date.now() }); L = null; obj = null; raiz.remove(); raiz = null; }
+  function cierra() { if (!L) return; const n = L.length; cancelAnimationFrame(cuadro); clearTimeout(sig); document.removeEventListener('click', toque, true); document.removeEventListener('keydown', tecla, true); try { app().deshaz && app().deshaz(); } catch (_) {} if (i >= n - 1) pon({ hecho: Date.now() }); L = null; obj = null; if (aj) aj.quita(); aj = null; raiz.remove(); raiz = null; }
   /* busca el siguiente paso que se puede enseñar: si algo no existe para esta persona, se lo salta */
   function paso(n, dir) {
     clearTimeout(sig); yendo = true; if (n < 0) n = 0; if (n >= L.length) return cierra(); const s = L[n]; if (s.si && !s.si()) return paso(n + dir, n + dir < 0 ? 1 : dir);
@@ -113,21 +113,34 @@
   /* al salir antes de tiempo se dice dónde quedó */
   function avisa() { const a = document.createElement('div'); a.className = 'nvt nvtA'; a.setAttribute('role', 'status'); a.innerHTML = `<div>${personaje()}<span>${t('Aquí te espero: Tutorial, en tu menú.|I’ll be here: Tutorial, in your menu.|Je vous attends : Tutorial, dans votre menu.|Espero você aqui: Tutorial, no seu menu.')} <b>${dias(quedan())}</b></span></div>`; document.body.append(a); setTimeout(() => a.remove(), 4200); }
   function coloca() {
-    el('.g').classList.remove('mini'); const W = innerWidth, H = innerHeight, s = L[i], g = el('.g'), h = el('.h'), e = el('.e'), P = [...raiz.querySelectorAll('.p')], gw = g.offsetWidth; let gh = g.offsetHeight, r = null, x, y, alto = 34;
+    el('.g').classList.remove('mini', 'solo'); const W = innerWidth, H = innerHeight, s = L[i], g = el('.g'), h = el('.h'), e = el('.e'), P = [...raiz.querySelectorAll('.p')], gw = g.offsetWidth, grande = W >= 760 && H >= 640, tam = s.k ? Math.min(grande ? 250 : 214, H * .32) : grande ? 190 : H < 560 ? 0 : 148; if (s.k) g.style.setProperty('--per', Math.round(tam) + 'px'); let gh = g.offsetHeight, r = null, x, y, alto = 34;
     if (obj) { const q = obj.getBoundingClientRect(), a = Math.max(4, q.left - 6), b = Math.max(4, q.top - 6), c = Math.min(W - 4, q.right + 6), d = Math.min(H - 4, q.bottom + 6); r = { x: a, y: b, w: Math.max(10, c - a), h: Math.max(10, d - b) }; }
     if (!r) { x = (W - gw) / 2; y = (H - gh) / 2; h.classList.add('no'); h.style.transform = `translate(${W / 2}px,${H / 2}px)`; P.forEach((p, k) => { p.style.cssText = k ? 'display:none' : 'inset:0'; }); }
     else {
       h.classList.remove('no'); h.style.width = r.w + 'px'; h.style.height = r.h + 'px'; h.style.transform = `translate(${r.x}px,${r.y}px)`;
       const libre = s.m !== 'mira', R = [[0, 0, W, r.y], [0, r.y + r.h, W, H - r.y - r.h], [0, r.y, r.x, r.h], [r.x + r.w, r.y, W - r.x - r.w, r.h]]; P.forEach((p, k) => { const c = libre ? R[k] : k ? null : [0, 0, W, H]; p.style.cssText = c ? `left:${c[0]}px;top:${c[1]}px;width:${Math.max(0, c[2])}px;height:${Math.max(0, c[3])}px` : 'display:none'; });
+      if (tam && H - (r.y + r.h) >= gh + tam + 20) alto = tam - 8;
       const m = 16, ab = H - (r.y + r.h), ar = r.y, de = W - (r.x + r.w), iz = r.x, cx = Math.min(W - gw - 12, Math.max(12, r.x + r.w / 2 - gw / 2)), cy = Math.min(H - gh - 14, Math.max(alto + 10, r.y + r.h / 2 - gh / 2));
       if (de >= gw + m + 12) { x = r.x + r.w + m; y = cy; } else if (ab >= gh + alto + m + 8) { x = cx; y = r.y + r.h + m + alto; } else if (ar >= gh + alto + m + 4) { x = cx; y = r.y - gh - m; } else if (iz >= gw + m + 12) { x = r.x - gw - m; y = cy; } else { x = (W - gw) / 2; const abajo = s.m === 'mira' || r.y > H * .4 && ar < gh + alto; y = s.m === 'mira' ? H - gh - 16 : ab > ar ? H - gh - 12 : alto + 10; if (!abajo && s.m === 'hace') y = H - gh - 12; 
         /* pantalla chica o teclado abierto: el globo se encoge a una línea para no tapar lo que se pide */
         if (s.m === 'hace' || s.m === 'toca') { g.classList.add('mini'); gh = g.offsetHeight; y = ar >= gh + 8 || ar >= ab ? Math.max(6, r.y - gh - 10) : H - gh - 6; } }
     }
     g.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`;
-    const per = { x: x + (s.k ? gw / 2 : 45), y: y + (s.k ? 80 : 5) }, c = s.k ? { x: x + gw / 2 + 34, y: y + 14 } : r && r.w * r.h < W * H * .5 ? { x: Math.min(W - 40, r.x + r.w - 20), y: Math.max(2, r.y - 20) } : { x: x + 62, y: y - 42 };
+    const c = s.k ? { x: x + gw / 2 + tam * .42, y: y + 22 } : r && r.w * r.h < W * H * .5 ? { x: Math.min(W - 40, r.x + r.w - 20), y: Math.max(2, r.y - 20) } : { x: -60, y: -60 };
     e.style.transform = `translate(${Math.round(c.x)}px,${Math.round(c.y)}px)`;
-    const dx = c.x + 19 - per.x, dy = c.y + 19 - per.y, z = Math.hypot(dx, dy) || 1, n = $('.nvp', g); if (n) { n.style.setProperty('--mx', (dx / z * 42).toFixed(0) + '%'); n.style.setProperty('--my', (dy / z * 40).toFixed(0) + '%'); }
+    ajolote(s, r, x, y, gw, tam);
+  }
+  /* se para en la orilla de arriba del globo, del lado que no tape lo que se pide; si no cabe, asoma la cara dentro del globo */
+  function ajolote(s, r, x, y, gw, tam) {
+    const p = el('.per'), W = innerWidth, H = innerHeight; let q = null, k = tam;
+    if (s.k) q = [x + (gw - tam) / 2 + tam * .03, y + 12];
+    else for (const z of tam ? [1, .84, .7] : []) { k = tam * z; const ty = y - k * .965, lados = [x + gw - k - 4, x + 4].map((a) => [a, ty]).filter(([a, b]) => b >= 4 && a >= 0 && a + k <= W && !(r && a + k * .97 > r.x && a + k * .03 < r.x + r.w && b + k > r.y && b + k * .06 < r.y + r.h));
+      if (r) lados.sort((a, b) => Math.abs(a[0] + k / 2 - r.x - r.w / 2) - Math.abs(b[0] + k / 2 - r.x - r.w / 2)); if (lados.length) { q = lados[0]; break; } }
+    p.classList.toggle('no', !q || !aj); if (!q) { if (!el('.g').classList.contains('mini')) el('.g').classList.add('solo'); return; }
+    p.style.width = p.style.height = Math.round(k) + 'px'; p.style.transform = `translate(${Math.round(q[0])}px,${Math.round(q[1])}px)`; if (!aj) return;
+    let pose = s.k === 'fin' ? 'celebra' : 'saluda', vol = false, dir = 180, mira = [0, .1];
+    if (!s.k && r) { const ox = r.x + r.w / 2 - q[0] - k * .46, oy = r.y + r.h / 2 - q[1] - k * .58, z = Math.hypot(ox, oy) || 1; vol = ox > 0; pose = 'senala'; dir = Math.round(Math.atan2(oy, -Math.abs(ox)) * 180 / Math.PI / 6) * 6; if (dir < 0) dir += 360; dir = Math.max(120, Math.min(262, dir)); mira = [-Math.abs(ox) / z, oy / z]; }
+    const g2 = [pose, vol, dir].join(); if (g2 !== gesto) { gesto = g2; p.classList.toggle('vol', vol); aj.pose(pose, { dir, voltea: vol, mira }); }
   }
   function sigue() {
     if (!L) return; const s = L[i];
